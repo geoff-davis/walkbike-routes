@@ -22,9 +22,11 @@
 #   unzip tl_2025_06_scsd.zip
 study: Los Altos schools
 area:
-  source: place
-  place: Los Altos, California
-  buffer_m: 5000
+  # Streets and homes for each school's own area (its attendance area, or the
+  # high school district), plus a margin so routes can leave an area and
+  # come back.
+  source: destinations
+  buffer_m: 1000
 destinations:
   - id: almond
     name: Almond Elementary School
