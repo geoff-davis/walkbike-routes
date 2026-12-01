@@ -2,9 +2,9 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
-- Review target: `ca80c1e` -> `aeb567c`
+- Status: complete, accepted at `aeb567c`
+- Next action: none
+- Review target: `ca80c1e` -> `aeb567c` (accepted, round 1)
 - Open findings: none
 - Decisions needed from the user: none (the user approved publishing both Los Altos studies)
 
@@ -35,3 +35,15 @@
   - The user approved publishing both Los Altos studies after the source terms were checked: the VTA bikeways item's licence field asks only for credit, and the city layers carry no stated condition. Credits for the private local layers are set in the git-ignored local configs, which the reviewer may not read.
   - What the export leaves out (homes, routes, crash layers) was settled in the site-export review.
 - Known limitations and out of scope: the rerun and export of the real studies happen outside the repository; their outputs are not committed.
+
+## Review, round 1
+
+- Loop: `publish-los-altos-1`, round 1, Standard tier.
+- Target: `ca80c1e..aeb567c` (`aeb567c6633576788ef029d3a428d439368e8930`); handoff read from `135a264`.
+- Verdict: **accepted at `aeb567c`**. No findings.
+- Both public configs load with `local=False`, `Site(publish=True, city="Los Altos")`, and the expected categories: eleven school destinations and one downtown destination. Their serialized manifest settings preserve these exact values for the existing exporter.
+- Base/head comparison: removing only the new site block and category fields makes each parsed YAML exactly equal to its base. Resetting those same fields on the parsed Study objects also gives equality with base, covering areas, destinations, entrances, age ranges, presets and other routing inputs. No routing behavior or export guard implementation changed.
+- Retained the declared Standard tier: this config applies the author's publishing choice recorded in the handoff; it does not alter the already-reviewed export boundary. The settled source approval and private local-layer credits were not reopened or independently inspected.
+- Independent detached snapshot: `uv sync --locked --offline` and `make check` passed (lint, format, types; 1,066 tests passed, 22 deselected, 94.68% coverage). Three existing multiprocessing fork warnings. `git diff --check ca80c1e..aeb567c` passed. Validation checks not repeated for this config-only change.
+- Privacy exclusions: `tests/test_env_file.py` ignored; the 21 earlier companion-private-YAML parameter cases plus `test_a_site_export_leaves_the_crash_layers_out` deselected. No `.env`, `*.local.yaml`, repository data/output, private source files or real records read. Real-study reruns/exports remain outside this review.
+- Implementer tree unchanged apart from this entry. Review snapshot removed after the verdict. Acceptance authorizes no commit, push, merge or publication.
