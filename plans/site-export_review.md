@@ -2,15 +2,15 @@
 
 ## Current state
 
-- Status: awaiting review, round 1
+- Status: awaiting review, round 2
 - Next action: reviewer
-- Review target: `5eb9189` -> `bc4bab4`
-- Open findings: none yet
+- Review target: `bc4bab4` -> `1ea5c83` (round 2; round 1 target `5eb9189` -> `bc4bab4`)
+- Open findings: SE1, SE2 (fixed in `1ea5c83`, to verify)
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `site-export-1`, round 1 of at most 3
+- Loop ID and round: `site-export-1`, round 2 of at most 3 (Critical tier)
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -73,3 +73,59 @@
 - Known limitations and out of scope: map size work is a separate change.
   Whether any real study sets `publish` is the user's decision, not part of
   this change.
+
+## Review, round 1
+
+- Loop: `site-export-1`, round 1.
+- Target: `5eb9189..bc4bab4` (`bc4bab4ab7d886ed610d4b093216e2e6501e1b42`); handoff read from `11db0df`.
+- Tier raised to **Critical**: the new public-export opt-in is a privacy boundary. Exporting data outside the current opted-in manifest can carry prior private-run content into the public artifact. No publication action was performed in this review.
+- Verdict: **changes requested at `bc4bab4`**. Two confirmed blocking findings; no hypotheses reported.
+
+### SE1 — P1, blocking: stale joint lists bypass the current run's export boundary
+
+- Location: `src/walkbike_routes/report/site_export.py:84` and `:88`.
+- Trigger: run several destinations into a folder with `site.publish: false`, then rerun a single destination into the same folder with `site.publish: true`. Old `all-destinations/<mode>-<preset>/` lists remain on disk, but are absent from the new manifest.
+- Violated invariant: the export must describe the current opted-in run, using the single destination's own priorities; prior private-run files are outside that scope. The regular map path already uses the manifest's listed files, but `priority` chooses a joint directory using `is_dir()` and reads any existing place file using `exists()`.
+- Evidence: a synthetic two-destination, publish-false run left an old joint street list. After a publish-true, single-destination rerun, the old path was absent from the current manifest. A made-up sentinel label inserted in that prior list nevertheless appeared in `site/site.json` (one stale priority entry). The current map correctly used the single destination, so JSON and map also disagreed. A fresh single-destination output exported 19 legitimate priorities, confirming this depends on stale files, not lack of current data.
+- Requested fix: select joint versus destination lists from current-run metadata and restrict every priority read to manifest-listed files. Add a same-folder multi-to-single rerun regression, with the earlier run not opted in, and assert the export contains only current destination priorities.
+
+### SE2 — P2, blocking: the valid destination ID `NA` loses its priority entries
+
+- Location: `src/walkbike_routes/report/site_export.py:43`.
+- Trigger: export a fresh single-destination run whose ID is the literal `NA`.
+- Violated invariant: destination identifiers remain text and the priority list includes that destination's current priority places. Specifying `dtype=str` alone does not disable pandas' default NA parsing. The ID becomes a missing value, `priority` turns it into the folder name `nan`, and silently returns an empty list.
+- Evidence: a fully parsed synthetic NA-ID study, using relabeled demo destination/access-point tables, had 19 current priority places. `export_site` wrote zero priority entries, while its map preserved `NA` correctly. Feeding `priority` the same CSV with default NA parsing disabled returned all 19. Existing map/report summary readers explicitly preserve identifiers, so reuse that behavior here.
+- Requested fix: read export summary identifiers with default NA conversion disabled (or reuse the existing summary reader), without changing numeric handling. Add a single-destination `NA` regression asserting its exported priority list matches its current place files.
+
+### Verification and limits
+
+- Independent detached snapshot at the exact target. `uv sync --locked --offline` passed. Final completed `make check`: lint, format, types passed; 1,064 tests passed, 22 deselected, 94.62% coverage. Three existing multiprocessing fork warnings. `make validation-check`: passed, 58 tests. `git diff --check 5eb9189..bc4bab4`: passed.
+- Extra probes passed for fresh single-destination export, local credit propagation, and crash omission on both single and combined maps: patched crash readers would raise if reached, but were never called, and all three exported crash fields were empty/null. No crash records were used. Base/head map-refactor comparison found identical data across three synthetic demo maps; the map-code block was identical across them.
+- Final-run exclusions: `tests/test_env_file.py` ignored; the previous 21 companion-private-YAML parameter cases plus the new `test_a_site_export_leaves_the_crash_layers_out` deselected. An initial check invocation included that new test, which creates/reads its own synthetic companion YAML, before I noticed the missing exclusion; I stopped that invocation and restarted with the corrected filter. No implementer-private files or real records were accessed. Crash omission was independently verified with in-memory instrumentation instead.
+- All additional outputs and sentinel values were made up in temporary folders. The findings concern the new export contract; no preexisting-export regression is claimed because the base has no export API. Implementation tree unchanged apart from this entry. Snapshot and probe artifacts removed after the verdict.
+
+## Handoff, round 2
+
+- Target: `bc4bab4..1ea5c83`. Tier: Critical, as raised in round 1.
+- SE1 fixed: `priority(out, summary, listed)` reads only files in the
+  current manifest's `files`. It chooses the joint lists only when the
+  current run listed a joint place file for that run, and otherwise reads the
+  first destination's own lists. `export_site` builds `listed` the same way
+  `map._inputs` does.
+- SE2 fixed: `map.read_summary(out)` (factored out of `map._inputs`, which now
+  calls it) reads identifiers as text with default NA parsing off, then
+  `in_order`. `export_site` uses it.
+- Verification:
+
+  | Command | Revision | Result | Run by |
+  | --- | --- | --- | --- |
+  | `make check` | `1ea5c83` | 1090 passed | implementer |
+  | `make validation-check` | `1ea5c83` | 58 passed | implementer |
+  | SE1 reproduction (demo: two destinations unpublished, then one published, same folder) | `bc4bab4` | export listed `S1` with 38 people from the stale joint list; the school's own street list had no priority places | implementer |
+  | the 2 new tests with `src/` at `bc4bab4` | base src, head tests | import error: no `read_summary` (behavioural evidence is the row above, and round 1's SE2 probe) | implementer |
+
+- New tests: `test_an_earlier_private_run_into_the_same_folder_is_not_exported`
+  (same-folder multi-destination unpublished run, then a single published
+  one; the export equals the destination's own current priority list);
+  `test_a_destination_called_na_keeps_its_priority_places` (an `NA` id keeps
+  its places; an unlisted file is not read).
