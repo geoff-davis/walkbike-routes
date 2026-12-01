@@ -38,6 +38,7 @@ from walkbike_routes.download.http import DownloadError
 from walkbike_routes.download.lodes import CREDIT as LODES_CREDIT
 from walkbike_routes.outputs.manifests import git_provenance
 from walkbike_routes.report.map import build_maps
+from walkbike_routes.report.site_export import ExportError, export_site
 from walkbike_routes.report.tables import build_report
 
 LAYERS = ("nodes", "links", "homes", "destinations", "access_points")
@@ -96,7 +97,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     report = commands.add_parser("report", help="write the maps and report from a finished run")
     report.add_argument("--out", type=Path, required=True, help="the run's output folder")
-    for command in (run, report):
+    export = commands.add_parser(
+        "site-export",
+        help="write site/ in a finished run's folder for a public site (docs/site-export.md)",
+    )
+    export.add_argument("--out", type=Path, required=True, help="the run's output folder")
+    for command in (run, report, export):
         command.add_argument(
             "--offline", action="store_true", help="build the map library into each map"
         )
@@ -104,10 +110,16 @@ def main(argv: Sequence[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     # httpx logs full request URLs, keys included, at INFO.
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    if args.command == "report":
+    if args.command in ("report", "site-export"):
         if not (args.out / "manifest.json").exists():
             parser.exit(2, f"{args.out}: no manifest.json; is this a run's output folder?\n")
-        _write_reports(args.out, maps=True, offline=args.offline)
+        if args.command == "report":
+            _write_reports(args.out, maps=True, offline=args.offline)
+            return
+        try:
+            logging.info("wrote %s", export_site(args.out, offline=args.offline))
+        except ExportError as err:
+            parser.exit(2, f"{args.out}: {err}\n")
         return
     try:
         loaded = load_env_file()  # keys such as CENSUS_API_KEY
@@ -284,7 +296,8 @@ def sources(study: settings.Study, town: Town) -> list[str]:
     if "elevation_m" in town.nodes and town.nodes.elevation_m.notna().any():
         found.append("Elevation: USGS 3D Elevation Program")
     for layer in study.local_layers:
-        found.append(f"Local {layer.kind}: {layer.name or layer.file.name}")
+        credit = f" ({layer.credit})" if layer.credit else ""
+        found.append(f"Local {layer.kind}: {layer.name or layer.file.name}{credit}")
     for destination in study.destinations:
         if destination.outline is not None:
             drawn = destination.outline

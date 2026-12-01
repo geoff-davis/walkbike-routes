@@ -134,8 +134,21 @@ def _limit_views(runs: list[Run], listed: set[Path]) -> list[Run]:
     return views
 
 
-def build_maps(out: Path, *, offline: bool = False) -> list[Path]:
-    """Write ``map.html`` for each destination in a run folder; return the paths."""
+@dataclass(frozen=True)
+class _Inputs:
+    """What every map of a run is drawn from."""
+
+    manifest: dict[str, Any]
+    summary: pd.DataFrame
+    links: gpd.GeoDataFrame
+    homes: gpd.GeoDataFrame
+    destinations: gpd.GeoDataFrame
+    listed: set[Path]
+    outlines: gpd.GeoDataFrame | None
+    to_degrees: Transformer
+
+
+def _inputs(out: Path) -> _Inputs:
     manifest = json.loads((out / "manifest.json").read_text())
     # Identifiers stay text: a destination "001" is not the number 1.
     # (Nor is "NA" missing.)
@@ -154,30 +167,58 @@ def build_maps(out: Path, *, offline: bool = False) -> list[Path]:
         gpd.read_parquet(out / "outlines.parquet") if out / "outlines.parquet" in listed else None
     )
     to_degrees = Transformer.from_crs(links.crs, 4326, always_xy=True)
+    return _Inputs(manifest, summary, links, homes, destinations, listed, outlines, to_degrees)
+
+
+def _destination_data(out: Path, got: _Inputs, destination_id: str) -> dict[str, Any]:
+    """One destination's page data, before the crash layers are added."""
+    summary, listed, outlines = got.summary, got.listed, got.outlines
+    rows = summary[summary.destination_id.astype(str).eq(destination_id)]
+    runs, seen = [], set()
+    for row in rows.to_dict("records"):
+        mode, preset = str(row["mode"]), str(row["preset"])
+        runs.append(
+            Run(mode, preset, out / destination_id / f"{mode}-{preset}",
+                _clean({str(k): v for k, v in row.items()}), main=mode not in seen)
+        )  # fmt: skip
+        seen.add(mode)
+    runs += _limit_views(runs, listed)
+    destinations = got.destinations
+    target = destinations[destinations.destination_id.astype(str).eq(destination_id)]
+    drawn = (
+        None
+        if outlines is None
+        else outlines[outlines.destination_id.astype(str).eq(destination_id)]
+    )
+    return page_data(
+        destination_id, runs, got.links, got.homes, target, out / destination_id, listed, drawn
+    )
+
+
+def site_map(out: Path, *, offline: bool = False) -> str:
+    """The map a site export publishes: every destination together, or the only
+    one, with no crash layers (they come from crash records, which stay private)."""
+    got = _inputs(out)
+    data = combined_page_data(
+        out, got.summary, got.links, got.destinations, got.listed, got.outlines
+    )
+    if data is None:
+        data = _destination_data(out, got, str(got.summary.destination_id.iloc[0]))
+    return page(
+        {**data, "crash": [], "crashYears": None, "crashes": []}, got.manifest, offline=offline
+    )
+
+
+def build_maps(out: Path, *, offline: bool = False) -> list[Path]:
+    """Write ``map.html`` for each destination in a run folder; return the paths."""
+    got = _inputs(out)
+    manifest, summary, listed, to_degrees = got.manifest, got.summary, got.listed, got.to_degrees
     crash = crash_points(out, listed, to_degrees)
     crash_years = forecast_years(out, listed)
     crashes = recorded_points(out, listed, to_degrees)
     written = []
     for destination_id in dict.fromkeys(summary.destination_id.astype(str)):
-        rows = summary[summary.destination_id.astype(str).eq(destination_id)]
-        runs, seen = [], set()
-        for row in rows.to_dict("records"):
-            mode, preset = str(row["mode"]), str(row["preset"])
-            runs.append(
-                Run(mode, preset, out / destination_id / f"{mode}-{preset}",
-                    _clean({str(k): v for k, v in row.items()}), main=mode not in seen)
-            )  # fmt: skip
-            seen.add(mode)
-        runs += _limit_views(runs, listed)
-        target = destinations[destinations.destination_id.astype(str).eq(destination_id)]
-        drawn = (
-            None
-            if outlines is None
-            else outlines[outlines.destination_id.astype(str).eq(destination_id)]
-        )
-        data = page_data(
-            destination_id, runs, links, homes, target, out / destination_id, listed, drawn
-        )
+        data = _destination_data(out, got, destination_id)
         text = page(
             {**data, "crash": crash, "crashYears": crash_years, "crashes": crashes},
             manifest,
@@ -186,7 +227,7 @@ def build_maps(out: Path, *, offline: bool = False) -> list[Path]:
         path = out / destination_id / "map.html"
         path.write_text(text)
         written.append(path)
-    together = combined_page_data(out, summary, links, destinations, listed, outlines)
+    together = combined_page_data(out, summary, got.links, got.destinations, listed, got.outlines)
     if together is not None:
         path = out / ALL_DESTINATIONS / "map.html"
         path.write_text(

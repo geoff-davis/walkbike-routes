@@ -64,8 +64,10 @@ def _result(page: Path, exercise: str = EXERCISE) -> list[str]:
     """What the page reports after drawing and being exercised: ok, or its script errors."""
     assert CHROME is not None
     text = page.read_text()
-    assert "<script>\nconst D=" in text and "</body>" in text
-    text = text.replace("<script>\nconst D=", WATCH + "<script>\nconst D=", 1)
+    assert '<script id="map-data">\nconst D=' in text and "</body>" in text
+    text = text.replace(
+        '<script id="map-data">\nconst D=', WATCH + '<script id="map-data">\nconst D=', 1
+    )
     copy = page.with_name("_smoke.html")
     copy.write_text(text.replace("</body>", RUN % exercise, 1))
     return _dump(copy)
@@ -170,9 +172,9 @@ def test_fix_first_starts_off_unless_a_link_names_one_of_its_places(
     assert tag is not None
     # The report's link: centre, zoom, run, place.
     linked = text.replace(
-        "<script>\nconst D=",
+        "<script id=\"map-data\">\nconst D=",
         f"<script>history.replaceState(null,'','#0,0,3,walk-broach-2016,{tag[1]}');</script>"
-        "<script>\nconst D=", 1,
+        "<script id=\"map-data\">\nconst D=", 1,
     )  # fmt: skip
     copy = page.with_name("_linked.html")
     copy.write_text(linked)

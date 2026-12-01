@@ -81,8 +81,12 @@ body.printing .leaflet-control-attribution{display:none}
 </header>
 <div id="banner"><div id="btitle"></div><div id="bsub"></div></div>
 <main><div id="map"></div><div id="pkey"></div><aside id="panel"></aside></main>
-<script>
+<!-- The data block: everything that differs between maps. The code block after it is the
+     same in every map built by one version, so a site can share it. -->
+<script id="map-data">
 const D=/*DATA*/;const CREDITS=/*CREDITLIST*/;/*TILES*/
+</script>
+<script id="map-code">
 const L_=window.L,$=id=>document.getElementById(id);
 // The page for every destination together: summed trips and the joint lists, no catchment.
 const ALL=Array.isArray(D.combined),TO=ALL?"all destinations":D.name;
