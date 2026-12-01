@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: awaiting review, round 2
-- Next action: reviewer
-- Review target: `bc4bab4` -> `1ea5c83` (round 2; round 1 target `5eb9189` -> `bc4bab4`)
-- Open findings: SE1, SE2 (fixed in `1ea5c83`, to verify)
+- Status: complete, accepted at `1ea5c83`
+- Next action: none
+- Review target: `5eb9189` -> `1ea5c83` (accepted, round 2)
+- Open findings: none (SE1 and SE2 fixed in `1ea5c83`)
 - Decisions needed from the user: none
 
 ## Loop
@@ -129,3 +129,15 @@
   one; the export equals the destination's own current priority list);
   `test_a_destination_called_na_keeps_its_priority_places` (an `NA` id keeps
   its places; an unlisted file is not read).
+
+## Review, round 2
+
+- Loop: `site-export-1`, round 2, Critical tier.
+- Target: `bc4bab4..1ea5c83` (`1ea5c833b256d6d0b74ae57958b4bb51ae4c178b`); handoff read from `33ad738`.
+- Verdict: **accepted at `1ea5c83`**. SE1 and SE2 resolved; no new findings.
+- SE1 verified: priority selection and every place-file read now depend on the current manifest's listed paths. The same synthetic unpublished multi-destination -> published single-destination rerun probe reproduced one stale private-run sentinel on `bc4bab4`; head exported zero such entries and its entire priority list exactly matched a fresh current single-destination run. Instrumenting `_read_places` confirmed every head priority read was manifest-listed.
+- SE2 verified end to end with a fully parsed synthetic `NA`-ID study and relabeled made-up destination/access-point tables. The same export wrote zero priorities on `bc4bab4`, versus all 19 expected priorities on head. Head's list matched the fresh school study's priorities exactly. The shared summary reader preserves identifier text while retaining numeric parsing; map input behavior is unchanged by its extraction.
+- Opt-in refusal still raised ExportError before creating `site/` in the synthetic unpublished run. Single-destination and combined export-map paths still left all crash fields empty/null, with instrumented crash readers never called. These probes used no crash input files or real records.
+- Independent detached snapshot checks: `uv sync --locked --offline` and `make check` passed: lint, format, types; 1,066 tests passed, 22 deselected, 94.68% coverage. Three existing multiprocessing fork warnings. `make validation-check` passed, 58 tests. `git diff --check bc4bab4..1ea5c83` passed.
+- Privacy exclusions applied from the start this round: `tests/test_env_file.py` ignored; the 21 earlier companion-private-YAML parameter cases plus `test_a_site_export_leaves_the_crash_layers_out` deselected. No `.env`, `*.local.yaml`, repository data/output, implementer-private files or real records read. All extra builds and sentinel values were synthetic and temporary.
+- Implementation tree unchanged apart from this entry. Base/head snapshots and probe artifacts removed after the verdict. Acceptance authorizes no commit, push or merge.
