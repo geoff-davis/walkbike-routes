@@ -295,7 +295,6 @@ def tier_reason(
     rule = rule or FixFirst()
     need = people_bar(rule, counted)
     pts, _ = _against(points, rule.min_points)
-    bar = f"{rule.min_points:.12g}"  # a setting reads as set: 3.001 is not "3"
     if points < rule.min_points:
         if people >= need and people >= busiest:
             return (f"Priority: among the busiest {percent(rule.busiest_share or 0)} of places "
@@ -303,22 +302,22 @@ def tier_reason(
                     f"{_points_word(pts)}.")  # fmt: skip
         if people < need:  # short on both: say both
             used, needed = _people_against(people, need, rule)
-            text = (f"Watch: it has {pts} {_points_word(pts)} (priority needs {bar}), and fewer "
+            text = (f"Watch: it has {pts} {_points_word(pts)} and fewer "
                     f"than {_use(needed, flow)} (about {used}{_bar_note(rule, counted)})")  # fmt: skip
         else:
             text = (f"Watch: {_use("about " + _about(people), flow)}, but it has {pts} "
-                    f"{_points_word(pts)}; priority needs {bar}")  # fmt: skip
+                    f"{_points_word(pts)}")  # fmt: skip
         if math.isfinite(busiest):
             # Being among the busiest and over the minimum is the same as reaching both.
             used, top = _whole_against(people, max(busiest, need))
             if max(busiest, need) == rule.min_people:
                 top = f"{rule.min_people:.12g}"
-            text += (f", or about {top} {_noun(top, flow)} or more, which would put it among the busiest "
+            text += (f"; about {top} {_noun(top, flow)} or more would put it among the busiest "
                      f"{percent(rule.busiest_share or 0)} of places and over the minimum "
                      f"(this has about {used})")  # fmt: skip
         return text + "."
     if people >= need:
-        return (f"Priority: {pts} {_points_word(pts)} (priority needs {bar}), "
+        return (f"Priority: {pts} {_points_word(pts)}, "
                 f"and {_use("about " + _about(people), flow)}.")  # fmt: skip
     used, needed = _people_against(people, need, rule)
     return (f"Watch: {pts} {_points_word(pts)}, but fewer than {_use(needed, flow)} "

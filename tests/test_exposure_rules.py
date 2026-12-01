@@ -97,8 +97,8 @@ def test_the_busiest_share_makes_a_busy_place_fix_first_whatever_its_points() ->
         "though it has 2 risk points."
     )
     assert ranked.tier_reason[1] == (
-        "Watch: about 10 people use it, but it has 2 risk points; priority needs 3, "
-        "or about 100 people or more, which would put it among the busiest 50% of places "
+        "Watch: about 10 people use it, but it has 2 risk points; "
+        "about 100 people or more would put it among the busiest 50% of places "
         "and over the minimum (this has about 10)."
     )
 
@@ -113,7 +113,8 @@ def test_the_busiest_share_still_needs_the_people_bar() -> None:
 def test_a_raised_bar_is_used_and_stated() -> None:
     rule = FixFirst(min_points=5, min_people=20)
     assert exposure_rules.tier_of(4, 100, 1000, rule) == "watch"
-    assert "priority needs 5." in exposure_rules.tier_reason(4, 100, 1000, rule)
+    assert "Priority: 5 or more risk points" in exposure_rules.fix_first_rule(rule)
+    assert exposure_rules.tier_reason(4, 100, 1000, rule).endswith("but it has 4 risk points.")
     assert "fewer than 20 people" in exposure_rules.tier_reason(6, 12, 1000, rule)
     streets, _ = exposure.exposure(
         _edges(), _nodes(), pd.Series({"mw": 10.0}), _shares(("mw", 10.0)), "bike",
@@ -144,7 +145,7 @@ def test_a_busy_place_under_the_people_bar_is_told_so() -> None:
     rule = FixFirst(busiest_share=0.5)
     reason = exposure_rules.tier_reason(2, 4, 1000, rule, busiest=1)
     assert exposure_rules.tier_of(2, 4, 1000, rule, busiest=1) == "watch"
-    assert "or about 5 people or more" in reason and "over the minimum" in reason
+    assert "; about 5 people or more" in reason and "over the minimum" in reason
 
 
 def test_decimal_settings_add_up_and_print_as_written() -> None:
@@ -218,8 +219,10 @@ def test_streets_tied_at_the_edge_of_the_busiest_share_all_count() -> None:
 
 
 def test_a_configured_bar_reads_as_set() -> None:
-    assert "priority needs 3.001." in exposure_rules.tier_reason(
-        2, 10, 1000, FixFirst(min_points=3.001)
+    assert "3.001 or more risk points" in exposure_rules.fix_first_rule(FixFirst(min_points=3.001))
+    # Points under the bar read as under it: 2.9995 shows as 2.999, not "3".
+    assert "it has 2.999 risk points." in exposure_rules.tier_reason(
+        2.9995, 10, 1000, FixFirst(min_points=3.001)
     )
     rule = FixFirst(min_people=5.0001)
     assert "fewer than 5.0001 people" in exposure_rules.tier_reason(4, 5, 1000, rule)
@@ -242,7 +245,7 @@ def test_a_null_setting_is_refused_except_to_turn_the_busiest_rule_off() -> None
 
 def test_the_busiest_reason_states_a_configured_people_bar_as_set() -> None:
     rule = FixFirst(min_people=5.0001, busiest_share=1)
-    assert "or about 5.0001 people or more" in exposure_rules.tier_reason(
+    assert "; about 5.0001 people or more" in exposure_rules.tier_reason(
         2, 4, 1000, rule, busiest=4
     )
 
@@ -250,7 +253,7 @@ def test_the_busiest_reason_states_a_configured_people_bar_as_set() -> None:
 def test_a_reason_counts_in_the_runs_own_words_and_whole_numbers() -> None:
     reason = exposure_rules.tier_reason
     assert reason(4, 114.2, 1000, flow="expected trips") == (
-        "Priority: 4 risk points (priority needs 3), and about 114 expected trips use it."
+        "Priority: 4 risk points, and about 114 expected trips use it."
     )
     # Decimals only where a whole number would misstate the comparison with the bar.
     assert reason(4, 4.6, 1000, flow="students").endswith(
@@ -265,7 +268,7 @@ def test_a_reason_counts_in_the_runs_own_words_and_whole_numbers() -> None:
         4, 0.4, 20, FixFirst(min_people=1, min_share=1), flow="households"
     )
     busy = reason(2, 7.4, 1000, FixFirst(busiest_share=0.1), busiest=12.3, flow="expected trips")
-    assert "or about 12 expected trips or more" in busy and "(this has about 7)" in busy
+    assert "; about 12 expected trips or more" in busy and "(this has about 7)" in busy
 
 
 def test_lists_for_several_destinations_use_a_shared_word_or_people() -> None:
