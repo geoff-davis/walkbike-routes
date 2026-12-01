@@ -177,8 +177,10 @@ drawn, and every home within reach still counts:
       limits: true                 # only homes inside make trips here (default)
 ```
 
-[`config/los_altos_schools.yaml`](config/los_altos_schools.yaml) has three
-schools with their entrances and drop-off points.
+[`config/los_altos_schools.yaml`](config/los_altos_schools.yaml),
+[`config/mountain_view_schools.yaml`](config/mountain_view_schools.yaml) and
+[`config/palo_alto_schools.yaml`](config/palo_alto_schools.yaml) list each
+district's schools with their entrances and drop-off points.
 
 Optional settings, each with a default that suits most studies:
 
