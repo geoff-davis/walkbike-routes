@@ -303,6 +303,23 @@ def test_shorter_limits_must_increase_and_stay_under_both_active_limits() -> Non
         config.parse(GOOD | {"shorter_limits_min": 10})
 
 
+def test_a_map_opens_on_a_mode_and_one_of_its_limits() -> None:
+    assert config.parse(GOOD).map == config.MapStart()
+    shorter = GOOD | {"shorter_limits_min": [10]}
+    chosen = config.parse(shorter | {"map": {"mode": "bike", "limit_min": 10}}).map
+    assert (chosen.mode, chosen.limit_min) == ("bike", 10.0)
+    assert config.parse(GOOD | {"map": {"mode": "walk", "limit_min": 20}}).map.limit_min == 20.0
+    assert config.parse(GOOD | {"map": {"mode": "bike"}}).map.limit_min is None
+    with pytest.raises(config.ConfigError, match=r"map.mode: 'car' is not one of walk, bike"):
+        config.parse(GOOD | {"map": {"mode": "car"}})
+    with pytest.raises(config.ConfigError, match=r"12 is not a limit the map offers \(10, 15\)"):
+        config.parse(shorter | {"map": {"mode": "bike", "limit_min": 12}})
+    with pytest.raises(config.ConfigError, match="needs map.mode"):
+        config.parse(GOOD | {"map": {"limit_min": 15}})
+    with pytest.raises(config.ConfigError, match="unknown setting 'zoom'"):
+        config.parse(GOOD | {"map": {"zoom": 12}})
+
+
 def test_an_unknown_setting_that_is_not_text_is_named_not_a_crash() -> None:
     with pytest.raises(config.ConfigError, match="unknown setting"):
         raw: dict[Any, Any] = GOOD | {2026: "x", "zzz": "y"}

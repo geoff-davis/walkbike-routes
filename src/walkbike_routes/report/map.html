@@ -24,7 +24,7 @@ main{flex:1;display:flex;min-height:0}
 #panel h2{font-size:13px;margin:12px 0 4px}#panel h2:first-child{margin-top:0}
 #panel table{border-collapse:collapse;width:100%}#panel td,#panel th{text-align:left;vertical-align:top;padding:2px 6px 2px 0;border-bottom:1px solid #eeece8}
 #panel th{font-weight:600;color:var(--muted)}#panel .n{text-align:right;font-variant-numeric:tabular-nums}
-.gl{border-bottom:1px dotted currentColor;cursor:help}#panel .note{color:var(--muted)}#panel tr.on td{background:var(--hi)}
+.gl{border-bottom:1px dotted currentColor;cursor:help}#tipbox{position:fixed;z-index:2000;display:none;max-width:300px;padding:6px 8px;border-radius:4px;background:#1f2328;color:#fff;font-size:12px;line-height:1.4;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.3)}#panel .note{color:var(--muted)}#panel tr.on td{background:var(--hi)}
 #tip{position:fixed;z-index:10000;max-width:20rem;background:var(--fg);color:#fff;padding:5px 8px;border-radius:4px;font-size:12px;line-height:1.35;pointer-events:none}
 #panel tr[data-go]{cursor:pointer}#panel tr[data-go]:hover td{background:#f3f1ec}
 #panel details{margin-top:12px}#panel summary{cursor:pointer;font-weight:600}
@@ -97,6 +97,17 @@ const GLRE=GLK.length?new RegExp("(^|[^\\w-])("+GLK.join("|")+")(?![\\w-])","gi"
 const gl=s=>{const t=esc(s);if(!GLRE)return t;const seen=new Set();
   return t.replace(GLRE,(m,pre,w)=>{const k=w.toLowerCase();if(seen.has(k))return m;seen.add(k);return `${pre}<span class="gl" tabindex="0" title="${esc(GL[k])}">${w}</span>`;});};
 const tip=(label,t)=>`<span class="gl" tabindex="0" title="${esc(t)}">${esc(label)}</span>`;
+// A defined term shows its definition at once, on hover, focus or tap, in one box
+// (the browser's own title tip is slow and never shows on touch screens).
+const tipbox=document.createElement("div");tipbox.id="tipbox";tipbox.setAttribute("role","tooltip");document.body.appendChild(tipbox);
+const termOf=e=>e.target&&e.target.closest?e.target.closest(".gl"):null;
+function showTip(e){const g=termOf(e);if(!g){tipbox.style.display="none";return;}if(g.title){g.dataset.tip=g.title;g.removeAttribute("title");}if(!g.dataset.tip)return;
+  tipbox.textContent=g.dataset.tip;tipbox.style.display="block";g.setAttribute("aria-describedby","tipbox");
+  const b=g.getBoundingClientRect(),w=tipbox.offsetWidth,h=tipbox.offsetHeight;let y=b.bottom+6;if(y+h>innerHeight-4)y=b.top-h-6;
+  tipbox.style.left=Math.max(4,Math.min(b.left,innerWidth-w-4))+"px";tipbox.style.top=Math.max(4,y)+"px";}
+function hideTip(e){const g=termOf(e);if(g){tipbox.style.display="none";g.removeAttribute("aria-describedby");}}
+document.addEventListener("mouseover",showTip);document.addEventListener("focusin",showTip);
+document.addEventListener("mouseout",hideTip);document.addEventListener("focusout",hideTip);
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const modeColour=m=>css("--"+m)||"#444";
 // Figures read the same for every reader, and as the report prints them.
@@ -134,6 +145,10 @@ const hv=location.hash.slice(1).split(","),hn=hv.slice(0,3).map(Number);
 const hok=hv.length>=3&&hv.slice(0,3).every(x=>x.trim()!=="")&&hn.every(isFinite)&&Math.abs(hn[0])<=90&&Math.abs(hn[1])<=180&&hn[2]>=0&&hn[2]<=22;
 let hr=null;try{hr=hv[3]?D.runs.find(r=>r.id===decodeURIComponent(hv[3]))||null:null;}catch(e){hr=null;}
 if(hr){modeSel.value=hr.mode;fillLimits();limitSel.value=limitKey(hr);fillRuns();runSel.value=hr.id;}
+// Otherwise the study's chosen view, if this map has it: a mode, then one of its limits.
+else if(D.start&&D.start.mode&&[...modeSel.options].some(o=>o.value===D.start.mode)){modeSel.value=D.start.mode;fillLimits();
+  const want=D.start.limit,pick=want===null||want===undefined?null:[...limitSel.options].find(o=>o.value===""?(()=>{const f=D.runs.find(r=>r.mode===modeSel.value&&limitKey(r)==="");return f&&capOf(f)===+want;})():+o.value===+want);
+  if(pick)limitSel.value=pick.value;fillRuns();}
 modeSel.addEventListener("change",()=>{fillLimits();fillRuns();draw();});
 limitSel.addEventListener("change",()=>{fillRuns();draw();});
 const map=L_.map("map");
@@ -283,6 +298,10 @@ function figures(r){const s=r.summary,cap=capOf(r),f=[],first=r.fix_first||{stre
     if(s.median_minutes_within_cap!==null&&s.median_minutes_within_cap!==undefined)f.push([dec(s.median_minutes_within_cap),cap!==null?"minutes, the median trip within the limit":"minutes, the median trip"]);}
   if(r.exposure.length||n)f.push([num(n),`priority: ${num(first.street)} ${first.street===1?"street":"streets"}, ${num(first.crossing)} ${first.crossing===1?"crossing":"crossings"}`]);
   return f.length?`<div class="figs">${f.map(([a,b])=>`<div class="fig"><b>${a}</b><span>${b}</span></div>`).join("")}</div>`:"";}
+// What the expected-trips figure means, with the curve's own numbers when it is a shipped one.
+function expectedTip(r){const s=r.summary,c=(D.curves||{})[s.decay_curve],u=r.unit||"people";
+  const how=c?`the share of trips in the 2017 National Household Travel Survey (${c.title.toLowerCase()}) that are at least as long as the home's route. Half of those trips are under ${dec(c.median_miles)} miles, so a home that far away counts half its ${u}, nearer homes more and farther ones less`:"the national share of trips at least as long as the home's route (the named distance-decay curve)";
+  return `Not a count of trips. Each home counts only in part, by how often people make a trip that long: ${how}. Added up, it is roughly how many trips to expect if people here travelled as far as people do nationally. The figures above count everyone who can get there in full; people here may go farther where streets are easy, or less far where they are not.`;}
 function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   let h=`<h2>${esc(MODE[r.mode]||r.mode)} to ${esc(TO)}</h2>`+figures(r),how="";
   const full=limitKey(r)!==""&&D.runs.find(x=>x.mode===r.mode&&x.preset===r.preset&&limitKey(x)==="");
@@ -292,7 +311,7 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   for(const b of bands)h+=`<tr><td>Within ${dec(b)} minutes</td><td class="n">${num(s["within_"+String(b).replace(/\.0$/,"")+"_min_weight"]??s["within_"+b+"_min_weight"])}</td></tr>`;
   h+=`<tr><td>${tip("Connected by street or path, at any time","Everyone with a street or path to the destination, however long the trip takes.")}</td><td class="n">${num(s.reachable_weight)}</td></tr>`;
   if(s.mean_routes_per_origin!==null&&s.mean_routes_per_origin!==undefined)h+=`<tr><td>${tip("Routes shared per home, on average","Each home's trips are shared among a few likely routes rather than one: this is how many, on average.")}</td><td class="n">${dec(s.mean_routes_per_origin)}</td></tr>`;
-  if(s.expected_weight!==null&&s.expected_weight!==undefined)h+=`<tr><td>${tip(`Expected trips if usual shares applied (${s.decay_curve})`,"Trips the model expects: each home counts at the national share of trips of its length (the named distance-decay curve). Not a count.")}</td><td class="n">${num(s.expected_weight)}</td></tr>`;
+  if(s.expected_weight!==null&&s.expected_weight!==undefined)h+=`<tr><td>${tip(`Expected trips if usual shares applied (${s.decay_curve})`,expectedTip(r))}</td><td class="n">${num(s.expected_weight)}</td></tr>`;
   h+="</table>";
   const same=D.runs.filter(x=>x.mode===r.mode&&limitKey(x)===limitKey(r));
   if(same.length>1){h+=`<h2>${esc(MODE[r.mode]||r.mode)} under each route model</h2><table><tr><th>${tip("Route model",GL["route model"]||"")}</th><th class="n">Can get there</th><th class="n">Median min</th></tr>`+

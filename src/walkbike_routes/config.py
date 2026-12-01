@@ -39,6 +39,7 @@ from walkbike_routes.config_models import (
     Destination,
     LocalLayer,
     LonLat,
+    MapStart,
     Mode,
     NetworkFlows,
     Outline,
@@ -269,6 +270,7 @@ def parse(raw: Mapping[str, Any], base: Path = Path("."), source: Path | None = 
         network_flows=network,
         synthetic=checks.flag(top.get("synthetic", False), "synthetic"),
         site=_site(top.get("site")),
+        map=_map_start(top.get("map"), modes, limits, top.get("shorter_limits_min")),
         source=source,
     )
 
@@ -320,6 +322,28 @@ def _release(raw: Any) -> str:
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.\d+", text):
         raise ConfigError(f"area.overture_release: expected a name like 2026-10-21.0, got {text!r}")
     return text
+
+
+def _map_start(
+    raw: Any, modes: tuple[Mode, ...], limits: Mapping[Mode, float], shorter: Any
+) -> MapStart:
+    if raw is None:
+        return MapStart()
+    top = checks.keys(checks.mapping(raw, "map"), MapStart, "map")
+    raw_mode = top.get("mode")
+    mode = None if raw_mode is None else cast(Mode, checks.choice(raw_mode, "map.mode", modes))
+    limit = top.get("limit_min")
+    if limit is not None:
+        limit = checks.positive(limit, "map.limit_min")
+        if mode is None:
+            raise ConfigError("map.limit_min: needs map.mode, since each mode has its own limits")
+        offered = {limits[mode]} if mode in limits else set()
+        if mode in ("walk", "bike"):
+            offered |= {float(v) for v in shorter or ()}
+        if limit not in offered:
+            listed = ", ".join(f"{v:g}" for v in sorted(offered))
+            raise ConfigError(f"map.limit_min: {limit:g} is not a limit the map offers ({listed})")
+    return MapStart(mode=mode, limit_min=limit)
 
 
 def _site(raw: Any) -> Site:
@@ -691,7 +715,7 @@ def _crs(raw: Any) -> str:
 
 __all__ = [
     "AREA_SOURCES", "BUILDING_SOURCES", "DESTINATION_KINDS", "FACILITY_VALUES", "LAYER_KINDS",
-    "LOCAL_SUFFIX", "NO_DECAY", "PURPOSES", "RESERVED_IDS", "TRAFFIC_SOURCES", "WEIGHTS", "Area",
+    "LOCAL_SUFFIX", "MapStart", "NO_DECAY", "PURPOSES", "RESERVED_IDS", "TRAFFIC_SOURCES", "WEIGHTS", "Area",
     "ConfigError", "Demand", "Destination", "LocalLayer", "LonLat", "Mode", "NetworkFlows",
     "Outline", "Study", "decay_for", "demand_for", "load", "local_file", "missing_files",
     "named_files", "parse",

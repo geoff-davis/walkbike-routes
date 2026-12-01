@@ -83,6 +83,10 @@ fields:
   the same results as a run at that limit. Barriers are worked out at the
   full limit only. Each must be below both the walk and bike limits; the
   outputs go in a `limit-<minutes>` folder inside each run's folder.
+- **`map`** (optional): the view each map opens on, such as
+  `{mode: bike, limit_min: 10}`. `limit_min` is the mode's limit or one of
+  `shorter_limits_min`. Unset, a map opens on the first mode at its full
+  limit. A view saved in the map's address still wins.
 - **`demand`**: who travels. `weight: residents` (with `min_age` and
   `max_age` for a school) or `weight: households`.
 
