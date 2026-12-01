@@ -219,3 +219,6 @@ your town.
 - **The improvement screen** is a list of where to look, not a design or a
   recommendation. The overlap layer is where to look, not a measure of risk.
 - **The demo town** is made up. Never present its figures as a real place.
+- **For a public site,** `walkbike-routes site-export` writes a small export
+  of a run that leaves out homes, routes and crash layers. It runs only once
+  the config sets `site.publish`. See [site-export.md](site-export.md).

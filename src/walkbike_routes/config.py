@@ -42,6 +42,7 @@ from walkbike_routes.config_models import (
     Mode,
     NetworkFlows,
     Outline,
+    Site,
     Study,
 )
 from walkbike_routes.config_values import ConfigError
@@ -267,6 +268,7 @@ def parse(raw: Mapping[str, Any], base: Path = Path("."), source: Path | None = 
         crs=None if top.get("crs") is None else _crs(top["crs"]),
         network_flows=network,
         synthetic=checks.flag(top.get("synthetic", False), "synthetic"),
+        site=_site(top.get("site")),
         source=source,
     )
 
@@ -318,6 +320,17 @@ def _release(raw: Any) -> str:
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.\d+", text):
         raise ConfigError(f"area.overture_release: expected a name like 2026-10-21.0, got {text!r}")
     return text
+
+
+def _site(raw: Any) -> Site:
+    if raw is None:
+        return Site()
+    top = checks.keys(checks.mapping(raw, "site"), Site, "site")
+    city = top.get("city")
+    return Site(
+        publish=checks.flag(top.get("publish", False), "site.publish"),
+        city=None if city is None else checks.text(city, "site.city"),
+    )
 
 
 def _destination(raw: Mapping[str, Any], base: Path, area: Area, demand: Demand) -> Destination:
@@ -373,6 +386,11 @@ def _destination(raw: Mapping[str, Any], base: Path, area: Area, demand: Demand)
         max_age=high,
         purpose=checks.choice(top.get("purpose", "everyday"), f"{where} purpose", PURPOSES),
         nearest=nearest,
+        category=(
+            None
+            if top.get("category") is None
+            else checks.text(top["category"], f"{where} category")
+        ),
     )
 
 
@@ -487,6 +505,7 @@ def _layer(raw: Mapping[str, Any], base: Path, index: int) -> LocalLayer:
         values=values,
         where=filters,
         name=None if top.get("name") is None else checks.text(top["name"], f"{where}.name"),
+        credit=None if top.get("credit") is None else checks.text(top["credit"], f"{where}.credit"),
     )
 
 

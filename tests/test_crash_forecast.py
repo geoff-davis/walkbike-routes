@@ -16,6 +16,7 @@ from shapely.geometry import Point, box
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config, demo, layers
 from walkbike_routes.report import map as report
+from walkbike_routes.report.site_export import export_site
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 
@@ -166,3 +167,18 @@ def test_the_main_config_may_not_name_forecast_years() -> None:
     raw = yaml.safe_load(DEMO.read_text())
     with pytest.raises(config.ConfigError, match="unknown setting 'crash_forecast_years'"):
         config.parse({**raw, "crash_forecast_years": [2014, 2026]}, base=DEMO.parent)
+
+
+def test_a_site_export_leaves_the_crash_layers_out(tmp_path: Path) -> None:
+    path = _study(tmp_path, forecast=True)
+    raw = yaml.safe_load(path.read_text())
+    raw["site"] = {"publish": True}
+    path.write_text(yaml.safe_dump(raw))
+    out = tmp_path / "out"
+    cli.build(config.load(path), out)
+    report.build_maps(out)
+    assert _crash((out / "school" / "map.html").read_text())  # the private map draws it
+    export_site(out)
+    published = (out / "site" / "map.html").read_text()
+    assert _crash(published) == []
+    assert '"crashes":[]' in published and '"crashYears":null' in published

@@ -117,6 +117,10 @@ class Destination:
     ``serves`` or a limiting outline as well (the school district, say), a
     member draws only on the homes inside its own area, and each home goes to
     the nearest member whose area holds it.
+
+    ``category`` is what the destination is for readers (school, downtown,
+    library); it changes nothing in the run and is passed to a site export
+    (``docs/site-export.md``) as the destination's ``kind``.
     """
 
     id: str
@@ -132,6 +136,7 @@ class Destination:
     max_age: int | None = None
     purpose: str = "everyday"
     nearest: str | None = None
+    category: str | None = None
 
 
 @dataclass(frozen=True)
@@ -153,7 +158,8 @@ class LocalLayer:
     ``where`` keeps only features whose columns have one of the given values;
     ``match_m`` is how far a feature may be from its street (0: the kind's
     default in ``LAYER_KINDS``); ``name`` labels
-    the source in the outputs (default: the file name).  See
+    the source in the outputs (default: the file name), and ``credit`` says
+    whose data it is, for the outputs' credits.  See
     :mod:`walkbike_routes.local_layers`.
     """
 
@@ -164,6 +170,7 @@ class LocalLayer:
     values: dict[str, str] = field(default_factory=dict)
     where: dict[str, tuple[str, ...]] = field(default_factory=dict)
     name: str | None = None
+    credit: str | None = None
 
 
 @dataclass(frozen=True)
@@ -181,6 +188,19 @@ class NetworkFlows:
     purpose: str = "everyday"
     jobs_year: int = 2023
     workers: int = 1
+
+
+@dataclass(frozen=True)
+class Site:
+    """What a site export may publish; see ``docs/site-export.md``.
+
+    ``publish`` must be set before a run's outputs can be exported for a
+    public site: a study is private until its author says otherwise.
+    ``city`` is the place a site files the study under.
+    """
+
+    publish: bool = False
+    city: str | None = None
 
 
 @dataclass(frozen=True)
@@ -226,6 +246,8 @@ class Study:
     crash_parties: Path | None = None
     # True when the inputs are made up: every output is then labelled synthetic.
     synthetic: bool = False
+    # Whether and how the outputs may be exported for a public site.
+    site: Site = Site()
     source: Path | None = field(default=None, compare=False)
     # The private file next to the config whose local layers were added, if any.
     local_source: Path | None = field(default=None, compare=False)

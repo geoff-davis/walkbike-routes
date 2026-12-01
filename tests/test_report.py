@@ -51,7 +51,7 @@ def test_a_map_is_written_for_each_destination(out: Path) -> None:
     paths = report.build_maps(out)
     assert paths == [out / "school" / "map.html"]
     page = paths[0].read_text()
-    assert "/*" not in page.split("<script>", 1)[1].split("const D=", 1)[0]
+    assert "/*" not in page.split('<script id="map-data">', 1)[1].split("const D=", 1)[0]
     assert not re.search(r"/\*[A-Z]+\*/", page)
 
 
@@ -403,7 +403,10 @@ def test_the_page_has_a_mode_menu_a_title_and_plain_labels(out: Path) -> None:
     assert 'id="btitle"' in page and "Not shaded: areas over" in page
     assert "<title>Demo Elementary, Demo town · route access map</title>" in page
     # The key does not name a data source the run may not have used.
-    assert "2020 Census" not in page.split("<script>", 1)[1].split("const CREDITS=", 1)[1]
+    assert (
+        "2020 Census"
+        not in page.split('<script id="map-data">', 1)[1].split("const CREDITS=", 1)[1]
+    )
     assert "Barriers: where a change would open new routes" in page
     assert "Where routes meet risk" in page
     # Figures read the same whatever the reader's language.

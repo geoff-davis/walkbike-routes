@@ -392,6 +392,10 @@ source. The figures come only from the run's own outputs.
 To write the maps and report again from a finished run, use
 `walkbike-routes report --out out/`.
 
+For a public site, `walkbike-routes site-export --out out/` writes a small
+export of the run, without homes, routes or crash layers, once the config
+sets `site.publish`: see [`docs/site-export.md`](docs/site-export.md).
+
 The data credits come from the manifest. A map of a real place shows people's
 homes only as 150 m squares, but it is still made from local data: check what
 it shows before you share it.
