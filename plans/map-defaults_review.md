@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer verifies the MD1 fix (round 2)
-- Review target: `9f2b9c5` -> `04d7da0` (round 2; full range `901a277` -> `04d7da0`)
-- Open findings: MD1 fixed in `04d7da0`, awaiting verification
+- Status: complete, accepted at `04d7da0`
+- Next action: none
+- Review target: `901a277` -> `04d7da0` (accepted, round 2)
+- Open findings: none (MD1 fixed in `04d7da0`)
 - Decisions needed from the user: none
 
 ## Loop
@@ -79,3 +79,14 @@
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
 | MD1 | P2 | yes | `report/map.html` tooltip handlers | fixed | `04d7da0`; the browser test above |
+
+## Review, round 2
+
+- Loop: `map-defaults-1`, round 2, Standard tier.
+- Target: `9f2b9c5..04d7da0` (`04d7da0ef16df3154a652f41f8d1beed234e8b6c`); handoff read from `fd11773`.
+- Verdict: **accepted at `04d7da0`**. MD1 resolved; no new findings.
+- The duplicate tooltip DOM/CSS/listeners are removed. Defined terms now use the existing `#tip` implementation alongside other control notes; the expected-trips explanation is retained. This implements the requested single-box behavior by consolidation.
+- Identical synthetic Chromium probes on base and head: base showed two boxes on hover/focus and left `tipbox` after wheel/scroll; head showed only `tip` on hover/focus and none after wheel/scroll. Non-term control notes still showed one box and dismissed on mouseout. Titles moved into `data-tip` as intended. The updated expected-trips/default-view regression failed on base and passed on head.
+- Independent detached snapshot checks: `uv sync --locked --offline` and `make check` passed (lint, format, types; 1,068 tests passed, 22 deselected, 94.68% coverage). Three existing multiprocessing fork warnings. `git diff --check 9f2b9c5..04d7da0` passed. Validation checks not repeated for this HTML/browser-test-only fix; round 1 passed 58 validation tests.
+- Privacy exclusions applied from the start: `tests/test_env_file.py` ignored; the 21 earlier companion-private-YAML parameter cases plus `test_a_site_export_leaves_the_crash_layers_out` deselected. No `.env`, `*.local.yaml`, repository data/output, private source files or real records read. Browser probes used temporary made-up demo outputs only.
+- Round-1 conclusions for config defaults, hash precedence, full-limit selection and reason wording remain valid; their implementation is unchanged. Implementer tree unchanged apart from this review entry. Base/head snapshots and probe artifacts removed after the verdict. Acceptance authorizes no commit, push or merge.
