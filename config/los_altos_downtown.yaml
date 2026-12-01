@@ -2,6 +2,10 @@
 # Census, Overture, USGS). The destination is the downtown grid, entered at
 # its eight Main Street and State Street intersections.
 study: Downtown Los Altos
+site:
+  # Exported for public sites by `walkbike-routes site-export`.
+  publish: true
+  city: Los Altos
 area:
   source: place
   place: Los Altos, California
@@ -10,6 +14,7 @@ destinations:
   - id: downtown
     name: Downtown Los Altos
     kind: point
+    category: downtown
     location: [-122.116350, 37.379687]
     access_points:
       - [-122.114786, 37.380450]  # Main Street and State Street
