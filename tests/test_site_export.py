@@ -6,12 +6,22 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
 import pytest
 import yaml
 
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config
-from walkbike_routes.report.site_export import AS_PROVIDED, VERSION, ExportError, export_site
+from walkbike_routes.report import text as words
+from walkbike_routes.report.map import read_summary
+from walkbike_routes.report.site_export import (
+    AS_PROVIDED,
+    VERSION,
+    ExportError,
+    export_site,
+    priority,
+)
+from walkbike_routes.report.tables import _first, _read_places
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 
@@ -81,3 +91,58 @@ def test_a_local_layer_takes_a_credit() -> None:
     raw = {"kind": "sidewalks", "file": "s.shp", "name": "Sidewalks", "credit": "City of Demo"}
     layer = config._layer(raw, Path("."), 1)
     assert layer.credit == "City of Demo"
+
+
+def _own_priority(out: Path, destination: str, run: str) -> list[tuple[str, int]]:
+    """A destination's own priority places, as (tag, people), worst first."""
+    found = []
+    for kind, name in (
+        ("street", "exposure_streets.parquet"),
+        ("crossing", "exposure_crossings.parquet"),
+    ):
+        path = out / destination / run / name
+        if path.exists():
+            table = _first(_read_places(path))
+            found += [
+                (float(r["exposure"]), (words.tag(kind, int(r["rank"])), round(float(r["people"]))))
+                for r in table.to_dict("records")
+            ]
+    return [p for _, p in sorted(found, key=lambda f: -f[0])]
+
+
+def test_an_earlier_private_run_into_the_same_folder_is_not_exported(tmp_path: Path) -> None:
+    raw = yaml.safe_load(DEMO.read_text())
+    raw["modes"], raw["presets"], raw["time_caps_min"] = (
+        ["walk"],
+        {"walk": ["shortest"]},
+        {"walk": 20},
+    )
+    path, out = tmp_path / "study.yaml", tmp_path / "out"
+    path.write_text(yaml.safe_dump(raw))  # every destination, not published
+    cli.build(config.load(path), out)
+    assert (out / "all-destinations" / "walk-shortest").is_dir()
+    raw["destinations"] = [d for d in raw["destinations"] if d["id"] == "school"]
+    raw["site"] = {"publish": True}
+    path.write_text(yaml.safe_dump(raw))
+    cli.build(config.load(path), out)  # the old joint lists are left on disk
+    places = json.loads(export_site(out).read_text())["priority"]
+    assert [(p["tag"], p["people"]) for p in places] == _own_priority(
+        out, "school", "walk-shortest"
+    )
+
+
+def test_a_destination_called_na_keeps_its_priority_places(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    run = out / "NA" / "walk-shortest"
+    run.mkdir(parents=True)
+    pd.DataFrame(
+        {"rank": [1], "tier": ["priority"], "label": ["Made-up Street"], "people": [12.4],
+         "risk_factors": ["no known sidewalk (+2); 35 mph or faster (+1)"], "exposure": [37.2]}
+    ).to_parquet(run / "exposure_streets.parquet")  # fmt: skip
+    pd.DataFrame({"destination_id": ["NA"], "mode": ["walk"], "preset": ["shortest"]}).to_csv(
+        out / "summary.csv", index=False
+    )
+    listed = {run / "exposure_streets.parquet"}
+    places = priority(out, read_summary(out), listed)
+    assert [(p["tag"], p["where"], p["people"]) for p in places] == [("S1", "Made-up Street", 12)]
+    assert priority(out, read_summary(out), set()) == []  # an unlisted file is not read

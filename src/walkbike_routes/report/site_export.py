@@ -17,7 +17,7 @@ import pandas as pd
 
 from walkbike_routes.analysis.exposure_lists import ALL_DESTINATIONS
 from walkbike_routes.report import text
-from walkbike_routes.report.map import in_order, site_map
+from walkbike_routes.report.map import read_summary, site_map
 from walkbike_routes.report.tables import _first, _read_places, _spots
 
 VERSION = 1
@@ -40,7 +40,10 @@ def export_site(out: Path, *, offline: bool = False) -> Path:
             "site.publish is not set in the study config: a study is exported for a public "
             "site only once its author sets it (see docs/site-export.md)"
         )
-    summary = pd.read_csv(out / "summary.csv", dtype={"destination_id": str, "mode": str})
+    summary = read_summary(out)
+    # Only files this run wrote: an earlier run into the same folder, perhaps
+    # one not meant to be published, can leave others behind.
+    listed = {out / name for name in manifest["files"]}
     if summary.empty:
         raise ExportError("the run has no destinations to export")
     folder = out / FOLDER
@@ -57,7 +60,7 @@ def export_site(out: Path, *, offline: bool = False) -> Path:
             {"id": str(d["id"]), "name": str(d["name"]), "kind": d.get("category")}
             for d in settings.get("destinations", [])
         ],
-        "priority": priority(out, summary),
+        "priority": priority(out, summary, listed),
         "credits": [*manifest.get("sources", []), AS_PROVIDED],
         "files": {"map": "map.html"},
     }
@@ -66,26 +69,27 @@ def export_site(out: Path, *, offline: bool = False) -> Path:
     return path
 
 
-def priority(out: Path, summary: pd.DataFrame) -> list[dict[str, Any]]:
+def priority(out: Path, summary: pd.DataFrame, listed: set[Path]) -> list[dict[str, Any]]:
     """The priority places of each mode's main route model, worst first.
 
     With several destinations these are the joint lists, every destination's
-    routes added up; with one, that destination's own.
+    routes added up; with one, that destination's own.  Only ``listed`` files,
+    the ones the current run wrote, are read.
     """
-    ordered = in_order(summary)
     together = out / ALL_DESTINATIONS
-    first = str(ordered.destination_id.iloc[0])
+    first = str(summary.destination_id.iloc[0])
     found: list[dict[str, Any]] = []
     for mode in ("walk", "bike"):
-        rows = ordered[ordered["mode"].astype(str).eq(mode)]
+        rows = summary[summary["mode"].astype(str).eq(mode)]
         if rows.empty:
             continue
         run = f"{mode}-{rows.preset.iloc[0]}"
-        base = together if (together / run).is_dir() else out / first
+        joint = any(together / run / name in listed for _, name in PLACE_FILES)
+        base = together if joint else out / first
         places: list[tuple[float, dict[str, Any]]] = []
         for kind, name in PLACE_FILES:
             path = base / run / name
-            if not path.exists():
+            if path not in listed:
                 continue
             table = _first(_read_places(path))
             for row, spot in zip(table.to_dict("records"), _spots(table), strict=True):

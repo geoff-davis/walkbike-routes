@@ -134,6 +134,18 @@ def _limit_views(runs: list[Run], listed: set[Path]) -> list[Run]:
     return views
 
 
+def read_summary(out: Path) -> pd.DataFrame:
+    """A run's ``summary.csv``, each destination's main run first."""
+    # Identifiers stay text: a destination "001" is not the number 1.
+    # (Nor is "NA" missing.)
+    ids = ["destination_id", "mode", "preset"]
+    summary = pd.read_csv(out / "summary.csv")
+    summary[ids] = pd.read_csv(out / "summary.csv", usecols=ids, dtype=str, keep_default_na=False)[
+        ids
+    ]
+    return in_order(summary)
+
+
 @dataclass(frozen=True)
 class _Inputs:
     """What every map of a run is drawn from."""
@@ -150,14 +162,7 @@ class _Inputs:
 
 def _inputs(out: Path) -> _Inputs:
     manifest = json.loads((out / "manifest.json").read_text())
-    # Identifiers stay text: a destination "001" is not the number 1.
-    # (Nor is "NA" missing.)
-    ids = ["destination_id", "mode", "preset"]
-    summary = pd.read_csv(out / "summary.csv")
-    summary[ids] = pd.read_csv(out / "summary.csv", usecols=ids, dtype=str, keep_default_na=False)[
-        ids
-    ]
-    summary = in_order(summary)
+    summary = read_summary(out)
     links = gpd.read_parquet(out / "links.parquet")
     homes = gpd.read_parquet(out / "homes.parquet")
     destinations = gpd.read_parquet(out / "destinations.parquet")
