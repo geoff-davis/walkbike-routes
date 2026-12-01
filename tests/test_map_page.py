@@ -435,17 +435,23 @@ def test_the_map_gives_a_share_only_for_a_destination_with_an_area(pages: list[P
 
 
 # Before anything is clicked: the study's chosen view, and the expected-trips
-# figure explained at once when its term is hovered.
+# figure explained in the page's one tip box when its term is hovered, gone on
+# the wheel or when the pointer leaves.
 OPENS = """
 if ($("mode").value !== "bike" || $("limit").value !== "5") throw new Error("opened on " + $("mode").value + " " + $("limit").value);
 const term = [...document.querySelectorAll("#panel .gl")].find(g => g.textContent.startsWith("Expected trips"));
 if (!term) throw new Error("no expected-trips term");
 term.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
-const box = $("tipbox");
-if (box.style.display !== "block" || !box.textContent.startsWith("Not a count of trips") || !box.textContent.includes("National Household Travel Survey"))
-  throw new Error("tip: " + box.style.display + " " + box.textContent);
-document.body.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
-if (box.style.display !== "none") throw new Error("tip stayed open");
+const shown = [...document.querySelectorAll('[role="tooltip"]')].filter(b => !b.hidden && getComputedStyle(b).display !== "none");
+if (shown.length !== 1) throw new Error(shown.length + " tips shown");
+const box = shown[0];
+if (!box.textContent.startsWith("Not a count of trips") || !box.textContent.includes("National Household Travel Survey"))
+  throw new Error("tip: " + box.textContent);
+dispatchEvent(new WheelEvent("wheel"));
+if (!box.hidden) throw new Error("tip stayed open after the wheel");
+term.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
+term.dispatchEvent(new MouseEvent("mouseout", {bubbles: true}));
+if (!box.hidden) throw new Error("tip stayed open after the pointer left");
 """
 
 
