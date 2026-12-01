@@ -43,6 +43,7 @@ from walkbike_routes.analysis.exposure_rules import (
 from walkbike_routes.analysis.overlap import mode_tiers
 from walkbike_routes.analysis.screens import PARTS_PER_STREET, priorities
 from walkbike_routes.costs import presets
+from walkbike_routes.demand import decay
 from walkbike_routes.report import text
 from walkbike_routes.report.text import (
     DRAFT,
@@ -720,6 +721,28 @@ def basemap(
     return lines, [entry for _, entry in labels.values()]
 
 
+def _start(manifest: Mapping[str, Any]) -> dict[str, Any]:
+    """The view the map opens on, from the study's ``map`` setting; empty if unset."""
+    start = (manifest.get("settings") or {}).get("map") or {}
+    return {"mode": start.get("mode"), "limit": start.get("limit_min")}
+
+
+def _curves(data: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """Each distance-decay curve the runs use: its title and median trip, for the
+    expected-trips explanation. A curve that is not shipped is left out."""
+    found: dict[str, dict[str, Any]] = {}
+    for run in data.get("runs", []):
+        name = (run.get("summary") or {}).get("decay_curve")
+        if not isinstance(name, str) or name in ("", text.NO_DECAY) or name in found:
+            continue
+        try:
+            curve = decay.load(name)
+        except decay.DecayError:
+            continue
+        found[name] = {"title": curve.title, "median_miles": curve.median_miles}
+    return found
+
+
 def page(data: dict[str, Any], manifest: dict[str, Any], *, offline: bool = False) -> str:
     """Fill the page template with one destination's data."""
     template = resources.files("walkbike_routes.report").joinpath("map.html").read_text()
@@ -738,6 +761,8 @@ def page(data: dict[str, Any], manifest: dict[str, Any], *, offline: bool = Fals
                 "exposure_note": text.exposure_note(rules),
                 # With the plain rule a priority place's people and points are its whole reason.
                 "plain_rule": text.standard_reason(rules.fix_first),
+                "start": _start(manifest),
+                "curves": _curves(data),
             }
         ),
         "/*CREDITLIST*/": compact(credits),

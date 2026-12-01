@@ -134,6 +134,10 @@ const hv=location.hash.slice(1).split(","),hn=hv.slice(0,3).map(Number);
 const hok=hv.length>=3&&hv.slice(0,3).every(x=>x.trim()!=="")&&hn.every(isFinite)&&Math.abs(hn[0])<=90&&Math.abs(hn[1])<=180&&hn[2]>=0&&hn[2]<=22;
 let hr=null;try{hr=hv[3]?D.runs.find(r=>r.id===decodeURIComponent(hv[3]))||null:null;}catch(e){hr=null;}
 if(hr){modeSel.value=hr.mode;fillLimits();limitSel.value=limitKey(hr);fillRuns();runSel.value=hr.id;}
+// Otherwise the study's chosen view, if this map has it: a mode, then one of its limits.
+else if(D.start&&D.start.mode&&[...modeSel.options].some(o=>o.value===D.start.mode)){modeSel.value=D.start.mode;fillLimits();
+  const want=D.start.limit,pick=want===null||want===undefined?null:[...limitSel.options].find(o=>o.value===""?(()=>{const f=D.runs.find(r=>r.mode===modeSel.value&&limitKey(r)==="");return f&&capOf(f)===+want;})():+o.value===+want);
+  if(pick)limitSel.value=pick.value;fillRuns();}
 modeSel.addEventListener("change",()=>{fillLimits();fillRuns();draw();});
 limitSel.addEventListener("change",()=>{fillRuns();draw();});
 const map=L_.map("map");
@@ -283,6 +287,10 @@ function figures(r){const s=r.summary,cap=capOf(r),f=[],first=r.fix_first||{stre
     if(s.median_minutes_within_cap!==null&&s.median_minutes_within_cap!==undefined)f.push([dec(s.median_minutes_within_cap),cap!==null?"minutes, the median trip within the limit":"minutes, the median trip"]);}
   if(r.exposure.length||n)f.push([num(n),`priority: ${num(first.street)} ${first.street===1?"street":"streets"}, ${num(first.crossing)} ${first.crossing===1?"crossing":"crossings"}`]);
   return f.length?`<div class="figs">${f.map(([a,b])=>`<div class="fig"><b>${a}</b><span>${b}</span></div>`).join("")}</div>`:"";}
+// What the expected-trips figure means, with the curve's own numbers when it is a shipped one.
+function expectedTip(r){const s=r.summary,c=(D.curves||{})[s.decay_curve],u=r.unit||"people";
+  const how=c?`the share of trips in the 2017 National Household Travel Survey (${c.title.toLowerCase()}) that are at least as long as the home's route. Half of those trips are under ${dec(c.median_miles)} miles, so a home that far away counts half its ${u}, nearer homes more and farther ones less`:"the national share of trips at least as long as the home's route (the named distance-decay curve)";
+  return `Not a count of trips. Each home counts only in part, by how often people make a trip that long: ${how}. Added up, it is roughly how many trips to expect if people here travelled as far as people do nationally. The figures above count everyone who can get there in full; people here may go farther where streets are easy, or less far where they are not.`;}
 function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   let h=`<h2>${esc(MODE[r.mode]||r.mode)} to ${esc(TO)}</h2>`+figures(r),how="";
   const full=limitKey(r)!==""&&D.runs.find(x=>x.mode===r.mode&&x.preset===r.preset&&limitKey(x)==="");
@@ -292,7 +300,7 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   for(const b of bands)h+=`<tr><td>Within ${dec(b)} minutes</td><td class="n">${num(s["within_"+String(b).replace(/\.0$/,"")+"_min_weight"]??s["within_"+b+"_min_weight"])}</td></tr>`;
   h+=`<tr><td>${tip("Connected by street or path, at any time","Everyone with a street or path to the destination, however long the trip takes.")}</td><td class="n">${num(s.reachable_weight)}</td></tr>`;
   if(s.mean_routes_per_origin!==null&&s.mean_routes_per_origin!==undefined)h+=`<tr><td>${tip("Routes shared per home, on average","Each home's trips are shared among a few likely routes rather than one: this is how many, on average.")}</td><td class="n">${dec(s.mean_routes_per_origin)}</td></tr>`;
-  if(s.expected_weight!==null&&s.expected_weight!==undefined)h+=`<tr><td>${tip(`Expected trips if usual shares applied (${s.decay_curve})`,"Trips the model expects: each home counts at the national share of trips of its length (the named distance-decay curve). Not a count.")}</td><td class="n">${num(s.expected_weight)}</td></tr>`;
+  if(s.expected_weight!==null&&s.expected_weight!==undefined)h+=`<tr><td>${tip(`Expected trips if usual shares applied (${s.decay_curve})`,expectedTip(r))}</td><td class="n">${num(s.expected_weight)}</td></tr>`;
   h+="</table>";
   const same=D.runs.filter(x=>x.mode===r.mode&&limitKey(x)===limitKey(r));
   if(same.length>1){h+=`<h2>${esc(MODE[r.mode]||r.mode)} under each route model</h2><table><tr><th>${tip("Route model",GL["route model"]||"")}</th><th class="n">Can get there</th><th class="n">Median min</th></tr>`+

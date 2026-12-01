@@ -204,6 +204,19 @@ class Site:
 
 
 @dataclass(frozen=True)
+class MapStart:
+    """The view a map opens on, unless its address names another.
+
+    ``mode`` is one of the study's modes; ``limit_min`` is that mode's time
+    limit or one of ``shorter_limits_min``. Unset, the map opens on the first
+    mode at its full limit.
+    """
+
+    mode: Mode | None = None
+    limit_min: float | None = None
+
+
+@dataclass(frozen=True)
 class Study:
     study: str
     area: Area
@@ -248,6 +261,8 @@ class Study:
     synthetic: bool = False
     # Whether and how the outputs may be exported for a public site.
     site: Site = Site()
+    # The view each map opens on.
+    map: MapStart = MapStart()
     source: Path | None = field(default=None, compare=False)
     # The private file next to the config whose local layers were added, if any.
     local_source: Path | None = field(default=None, compare=False)
