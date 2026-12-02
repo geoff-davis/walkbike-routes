@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete
+- Next action: open the PR; merge when the user says so
 - Review target: `0e0cda6` -> `5c937e8`
-- Open findings: none
+- Open findings: none (accepted at 5c937e8)
 - Decisions needed from the user: none
 
 ## Loop
@@ -87,3 +87,15 @@
   - Choice schools' district-wide outline overlaps the neighbourhood
     schools' areas, so their figures double-count children with those
     schools. Each config says this beside the school.
+
+## Review, round 1
+
+- Loop: `mv-pa-schools-1`, round 1, Small tier.
+- Target: `0e0cda6..5c937e8` (`5c937e86358b32e48a0e9042acb8cdd5a657085b`); handoff read from `6390fda`.
+- Verdict: **accepted at `5c937e8`**. No findings.
+- Both committed configs load with `local=False`: Mountain View has 12 destinations (9 elementary including the 2 choice schools, 2 middle, 1 high); Palo Alto has 17 (12 elementary including the 2 choice schools, 3 middle, 2 high). All have the requested age bands, school category/purpose, locations, walk/bike access points and car access points. All 171 entrance-coordinate lines carry explanatory comments. Modes, presets, time caps/bands, shorter limits, map start and demand match Los Altos exactly. No overrides or site block is present; publishing defaults to false.
+- Each config has exactly two public limiting outlines for its choice schools. Synthetic two-polygon probes of the real outline selector kept exactly the matching NAME polygon for each; configured paths resolve under the expected ignored TIGER folders. Other destinations have no outline when loaded without the private companion, as documented. Headers record the source/draft status and the named boundary/placement assumptions.
+- Public-source checks: the intended school names align with the [MVWSD directory](https://www.mvwsd.org/quick_links/staff_directory__contact_us) and [PAUSD directory](https://www.pausd.org/schools). Census's 2025 [elementary-district table](https://tigerweb.geo.census.gov/tigerwebmain/Files/acs25/tigerweb_acs25_sdelm_ca.html) and [unified-district table](https://tigerweb.geo.census.gov/tigerwebmain/Files/acs25/tigerweb_acs25_sduni_ca.html) confirm the exact configured district NAME values. The official [ELSD archive directory](https://www2.census.gov/geo/tiger/TIGER2025/ELSD/) and [UNSD archive directory](https://www2.census.gov/geo/tiger/TIGER2025/UNSD/) list the California 2025 downloads used by the headers. These checks used public HTML only, not downloaded boundary files.
+- Independent detached snapshot checks: `uv sync --locked --offline` and `make check` passed (lint, format, types; 1,070 tests passed, 22 deselected, 94.68% coverage). Three existing multiprocessing fork warnings. README's `markdownlint-cli2` hook passed; `git diff --check 0e0cda6..5c937e8` passed. Validation checks not repeated for this config/README-only change.
+- Privacy exclusions: `tests/test_env_file.py` ignored; the 21 earlier companion-private-YAML parameter cases plus `test_a_site_export_leaves_the_crash_layers_out` deselected. No `.env`, `*.local.yaml`, repository data/output, private source files or real records read. The implementer's private 29-shape containment checks and real-study end-to-end runs were not repeated or inspected. Draft gate positions and the settled assumptions were not re-reported as findings; acceptance is based on the committed config, public checks, synthetic selection probes and stated handoff evidence.
+- Implementer tree unchanged apart from this entry. Review snapshot removed after the verdict. Acceptance authorizes no commit, push, merge or publication.
