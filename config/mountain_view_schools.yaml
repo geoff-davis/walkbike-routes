@@ -35,11 +35,6 @@ site:
   # Exported for public sites by `walkbike-routes site-export`.
   publish: true
   city: Mountain View
-area:
-  # Streets and homes for each school's own area, plus a margin so routes
-  # can leave an area and come back.
-  source: destinations
-  buffer_m: 1000
 destinations:
   - id: imai
     name: Amy Imai Elementary School

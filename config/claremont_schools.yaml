@@ -9,10 +9,6 @@
 # south side and most are tagged locked, so none are used: its trips end at
 # the street nearest the school's mapped centre.
 study: Claremont
-area:
-  source: place
-  place: Claremont, California
-  buffer_m: 3000
 destinations:
   - id: el-roble
     name: El Roble Intermediate School

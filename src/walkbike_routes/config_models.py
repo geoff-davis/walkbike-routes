@@ -13,6 +13,7 @@ Mode = Literal["walk", "bike", "car"]
 
 
 AREA_SOURCES = ("demo", "place", "boundary_file", "destinations")
+ROUTING_MARGIN_M = 1000.0  # beyond the destinations' own areas, so routes can leave and come back
 
 
 BUILDING_SOURCES = ("overture", "none")
@@ -52,8 +53,9 @@ class Area:
     your own; ``destinations`` is the destinations' own areas (a limiting
     outline or ``serves``), and around one with no area the farthest a walk or
     ride within its time limit could start, so no reader needs a separate
-    "study area" explained.  ``buffer_m`` widens the area so routes can leave
-    and re-enter it.
+    "study area" explained.  It is the default: a config may leave out ``area``.
+    ``buffer_m`` widens the area so routes can leave and re-enter it; with
+    ``destinations`` it defaults to ``ROUTING_MARGIN_M``.
     ``osm_file`` is an OpenStreetMap file to use instead of a Geofabrik extract.
     ``buildings`` spreads each Census block's counts over its buildings
     ("overture") or keeps one point per block ("none"); ``overture_release``
@@ -62,7 +64,7 @@ class Area:
     ("hpms") or leaves traffic to be inferred from road class ("none").
     """
 
-    source: str
+    source: str = "destinations"
     place: str | None = None
     boundary_file: Path | None = None
     buffer_m: float = 0.0

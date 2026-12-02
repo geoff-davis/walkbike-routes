@@ -372,3 +372,13 @@ def test_a_yaml_merge_is_not_a_setting_given_twice(tmp_path: Path) -> None:
 def test_a_folder_dataset_counts_as_a_file_that_is_there(tmp_path: Path) -> None:
     (tmp_path / "centre.geojson").mkdir()  # as a File Geodatabase is a folder
     assert config.missing_files(config.parse(GOOD, base=tmp_path)) == []
+
+
+def test_without_an_area_each_destinations_own_area_is_loaded() -> None:
+    study = config.parse(changed("area", ...))
+    assert study.area.source == "destinations"
+    assert study.area.buffer_m == config.ROUTING_MARGIN_M  # routes can leave an area and come back
+    named = config.parse(changed("area", {"source": "destinations"}))
+    assert named.area.buffer_m == config.ROUTING_MARGIN_M
+    assert config.parse(changed("area.buffer_m", ...)).area.buffer_m == 0  # a place: as before
+    assert config.parse(changed("area", {"buildings": "none"})).area.source == "destinations"
