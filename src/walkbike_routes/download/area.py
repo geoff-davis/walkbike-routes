@@ -1,4 +1,5 @@
-"""The study area: a US place's boundary, or a boundary file, plus a buffer.
+"""The area a run loads streets and homes from (a config's ``area``): the
+destinations' own areas, a US place's boundary or a boundary file, plus a buffer.
 
 Places are looked up in the Census Bureau's TIGERweb service (2020 vintage, to
 match the 2020 block counts), first among incorporated places and then census
@@ -49,7 +50,7 @@ STATES = {
 
 
 class AreaError(ValueError):
-    """The study area cannot be found or used."""
+    """The config's area cannot be found or used."""
 
 
 @dataclass(frozen=True)
@@ -128,7 +129,7 @@ def utm_crs(frame: gpd.GeoDataFrame) -> str:
 def resolve(
     area: Area, fetcher: Fetcher, crs: str | None = None, shapes: gpd.GeoDataFrame | None = None
 ) -> StudyArea:
-    """The study area for a config's ``area`` section; ``shapes`` are the
+    """The area for a config's ``area`` section; ``shapes`` are the
     destinations' own areas, for ``source: destinations``."""
     if area.source == "destinations":
         if shapes is None or shapes.empty:

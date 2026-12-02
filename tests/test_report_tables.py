@@ -114,7 +114,7 @@ def test_a_run_from_before_units_and_decay_were_recorded_still_reports() -> None
          "within_cap_weight": [4.0], "time_cap_min": [20.0]}
     )  # fmt: skip
     assert tables.glance(old, []) == ""
-    assert tables.who_line(old) == "Of the 10 people in the study area:"
+    assert tables.who_line(old) == "Of the 10 people counted:"
     assert tables.who_table(old).rows == (("Walking", "20 min", "4", "40%", "–"),)
 
 

@@ -32,7 +32,7 @@ def car_network(context: Context, profile: MotorPenaltyProfile) -> cars.CarNetwo
     """The streets open to cars with the profile's delays: the same for every destination."""
     network = cars.build(context.edges, context.nodes, profile)
     if network.graph.number_of_nodes() == 0:
-        raise settings.ConfigError("car: no street in the study area is open to cars")
+        raise settings.ConfigError("car: no street in the config's area is open to cars")
     return network
 
 
