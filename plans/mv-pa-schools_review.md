@@ -2,19 +2,19 @@
 
 ## Current state
 
-- Status: complete
-- Next action: open the PR; merge when the user says so
-- Review target: `0e0cda6` -> `5c937e8`
-- Open findings: none (accepted at 5c937e8)
+- Status: ready for reviewer
+- Next action: reviewer reviews round 2
+- Review target: `482bbc8` -> `9964c15`
+- Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `mv-pa-schools-1`, round 1 of at most 3
+- Loop ID and round: `mv-pa-schools-1`, round 2 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-02T01:29Z`
+- Expires (UTC): `2026-12-02T02:35Z`
 
 ## Handoff, round 1
 
@@ -99,3 +99,20 @@
 - Independent detached snapshot checks: `uv sync --locked --offline` and `make check` passed (lint, format, types; 1,070 tests passed, 22 deselected, 94.68% coverage). Three existing multiprocessing fork warnings. README's `markdownlint-cli2` hook passed; `git diff --check 0e0cda6..5c937e8` passed. Validation checks not repeated for this config/README-only change.
 - Privacy exclusions: `tests/test_env_file.py` ignored; the 21 earlier companion-private-YAML parameter cases plus `test_a_site_export_leaves_the_crash_layers_out` deselected. No `.env`, `*.local.yaml`, repository data/output, private source files or real records read. The implementer's private 29-shape containment checks and real-study end-to-end runs were not repeated or inspected. Draft gate positions and the settled assumptions were not re-reported as findings; acceptance is based on the committed config, public checks, synthetic selection probes and stated handoff evidence.
 - Implementer tree unchanged apart from this entry. Review snapshot removed after the verdict. Acceptance authorizes no commit, push, merge or publication.
+
+## Handoff, round 2
+
+- Tier: Small. This round adds comments only: two config headers, no
+  settings changed.
+- Intended behavior and acceptance criteria: the user asked for a note that
+  better entrance data is needed. Each config header now says that better
+  entrance data is wanted, and from where. Both configs still load.
+- Verification:
+
+  | Command | Revision | Result | Skips | Run by |
+  | --- | --- | --- | --- | --- |
+  | `config.load` both configs | 9964c15 | loads | none | implementer |
+  | pre-commit hooks (check yaml) | 9964c15 | passed | none | implementer |
+
+- Settled decisions: as in round 1. The entrances stay as drafted for now.
+- Known limitations: as in round 1.
