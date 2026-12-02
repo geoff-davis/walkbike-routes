@@ -14,7 +14,7 @@
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-02 22:32 UTC`
+- Expires (UTC): `2026-12-02 22:37 UTC`
 
 ## Handoff, round 1
 
