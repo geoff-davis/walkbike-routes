@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete, accepted at `f08bc95`
+- Next action: none
 - Review target: `69af890` -> `f08bc95`
-- Open findings: none
+- Open findings: SR1 (non-blocking, docs), deferred to #61
 - Decisions needed from the user: none
 
 ## Loop
@@ -64,3 +64,60 @@
 - Known limitations: `report` time grows with study size, since it
   rescores every time; slice 3 moves the barriers screen and summary
   wording.
+
+## Review, round 1
+
+- Loop: `score-at-report-1`, round 1, Critical tier.
+- Target: `69af890..f08bc95` (head
+  `f08bc95e1655ea3d9aa3928e14d3b69ade5a6ada`).
+- Verdict: **accepted at f08bc95**. No blocking findings; one non-blocking
+  documentation finding below.
+
+### SR1 — P3, non-blocking: the watch-list note names files no longer written
+
+- Location: `src/walkbike_routes/report/tables.py:542` (`WATCH_NOTE`,
+  especially line 545).
+- Trigger: read the watch-list explanation in a newly rendered report.
+- Invariant: instructions for finding results should name outputs that
+  exist. The explanation still says the full lists are in each run's
+  `exposure_streets.parquet` and `exposure_crossings.parquet`, although
+  format 2 deliberately stops writing those files.
+- Evidence: identical base/head demo runs print that sentence; base has
+  the exposure files, head has none. The same result holds for the study
+  with shorter limits and extra presets. The sentence is retained by the
+  byte-identical-render acceptance criterion, so this does not block this
+  slice's functional acceptance.
+- Home: documentation follow-up for this slice, tracked here as SR1.
+  Replace the obsolete output-file directions with an accurate explanation
+  of where the current renderer exposes the lists. If deferred, attach an
+  issue number. Also clarify README.md:304: the effective rules are current
+  defaults plus `exposure_overrides`, rather than the old effective
+  `exposure` record, which is no longer read.
+
+### Verification and scope
+
+- Independently cloned base and head snapshots, each with its own `.git`;
+  handoff read from `cb9353b`. No implementation-tree changes.
+- Base/head golden comparisons across the demo, a study with two shorter
+  limits, extra walk/bike presets and explicit exposure overrides, a
+  car-only study, and a single-destination study with zero scoring points:
+  all 58 scored tables (3,560 rows) match the old saved tables exactly;
+  23 report/map/site files match (HTML/Markdown byte-for-byte; site JSON
+  structurally). New folders have no saved exposure or overlap parquet.
+- Independent report-only probe: changed a point default and factor words,
+  stubbed routing/build functions to fail, then ran report and site-export.
+  New points and words appear, saved parquet/CSV hashes remain unchanged,
+  and each command calls scoring exactly once. The existing override-wins
+  and invalid-override tests also pass.
+- Both commands reject an actual base-version demo folder with exit 2 and
+  the required older-version message. The dedicated format-refusal test,
+  including direct `build_maps`, passes.
+- Locked dependency sync and `make check` passed: lint, formatting, type
+  checks, 1,093 tests, 94.67% coverage. The 22 parameterized private-config
+  cases were deselected and `tests/test_env_file.py` was excluded.
+  `make validation-check` passed, including 58 tests.
+- No repository data/output folders, environment files, local YAML or
+  actual count/trip/crash records were read. All probes used made-up demo
+  inputs and temporary output folders. Temporary snapshots are removed
+  after this verdict. Review authorization covers the verdict and reply
+  only, not commit, push, merge or publication.
