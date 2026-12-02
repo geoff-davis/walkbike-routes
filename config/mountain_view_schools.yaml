@@ -6,7 +6,9 @@
 #
 # Entrances were read from Esri World Imagery (gates, walkways, driveways and
 # paths meeting the street) with OpenStreetMap paths as a guide. They are
-# drafts and still need checking on the ground. Jose Antonio Vargas is placed
+# drafts and still need checking on the ground.
+# Better entrance data is wanted: from the schools themselves, the city's
+# Safe Routes to School programme, or a visit to each campus. Jose Antonio Vargas is placed
 # on its new 2019 campus, south of the shared field; OpenStreetMap has it on
 # the older campus to the north. Castro and Mistral share a campus: Castro is
 # taken as the west side and Mistral the east (Toft Street), which is assumed.
