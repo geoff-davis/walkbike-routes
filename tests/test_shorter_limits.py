@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import dataclasses
+import functools
 from pathlib import Path
 
+import geopandas as gpd
 import pandas as pd
 import pytest
 
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config
+from walkbike_routes.report import scoring
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 SHORT = 5.0
@@ -29,8 +32,19 @@ def both(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
     return with_short, at_short
 
 
+@functools.cache
+def _scored(out: Path) -> dict[Path, gpd.GeoDataFrame]:
+    return scoring.score(out)
+
+
 def _table(path: Path) -> pd.DataFrame:
-    return pd.read_parquet(path).drop(columns="geometry", errors="ignore")
+    """A table the run wrote, or one of the lists and overlap made from it for the report."""
+    if path.name.startswith(("exposure_", "overlap")):
+        out = next(p for p in path.parents if (p / "manifest.json").is_file())
+        frame = pd.DataFrame(_scored(out)[path])
+    else:
+        frame = pd.read_parquet(path)
+    return frame.drop(columns="geometry", errors="ignore")
 
 
 @pytest.mark.parametrize("destination", ["school", "downtown"])

@@ -291,20 +291,24 @@ destination, mode and preset a folder `out/<destination>/<mode>-<preset>/`:
   crossing beacon (Broach presets); for walking a sidewalk (not for
   `walk/broach-2016`, which has no sidewalk term), a marked crosswalk, or a
   signal or crossing beacon. A screen of where to look, not a design.
-- `exposure_streets.parquet` and `exposure_crossings.parquet` (walking and
-  cycling, first preset): where routes meet risk. Streets and
-  crossings are ranked separately, by flow × hand-set risk points (see
-  "Where routes meet risk" in `docs/assumptions.md`).
 
-With two or more destinations, `out/all-destinations/<mode>-<preset>/` holds
-the same two lists with every destination's routes added up; each place says
-how many of its people come from each destination.
-
-Plus `out/<destination>/overlap.parquet`, where car flow meets walking or
-cycling flow (where to look, not a risk measure), `out/summary.csv` with
+Plus `out/summary.csv` with
 time bands for each destination, mode and preset (and `homes_counted`, whose
 homes it counts, empty for a destination with no area of its own), and `out/manifest.json`
 with a hash of every file and the data sources used.
+
+Where routes meet risk, and where car flow meets walking or cycling flow, are
+not saved: the report and the site export work them out from these files
+each time they are written, so `walkbike-routes report --out out/` shows a
+change to how the code scores or words them without routing again (the
+`exposure` rules are those the run recorded in `manifest.json`). For walking and
+cycling (first preset), streets and crossings are ranked separately, by
+flow × hand-set risk points (see "Where routes meet risk" in
+`docs/assumptions.md`); with two or more destinations there are also lists
+with every destination's routes added up, each place saying how many of its
+people come from each. The car overlap is where to look, not a risk measure.
+A folder written by an older version is refused: run it again once with
+`walkbike-routes run`.
 
 With `network_flows`, also `out/jobs.parquet` (jobs by block) and
 `out/network/`: `destinations.parquet` (the job clusters),

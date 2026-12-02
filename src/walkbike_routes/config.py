@@ -8,6 +8,7 @@ named in the config are read relative to the config file.
 
 from __future__ import annotations
 
+import copy
 import math
 import re
 from collections import Counter
@@ -215,6 +216,7 @@ def parse(raw: Mapping[str, Any], base: Path = Path("."), source: Path | None = 
             "crash_forecast_years",
             "recorded_crashes",
             "crash_parties",
+            "exposure_overrides",
         },
     )
     area = _area(checks.mapping(top["area"], "area"), base)
@@ -262,7 +264,8 @@ def parse(raw: Mapping[str, Any], base: Path = Path("."), source: Path | None = 
         time_bands_min=_bands(top.get("time_bands_min"), limits),
         shorter_limits_min=_shorter(top.get("shorter_limits_min"), limits),
         screen_candidates=checks.count(top.get("screen_candidates", 25), "screen_candidates"),
-        exposure=_exposure(top.get("exposure")),
+        exposure=parse_exposure(top.get("exposure")),
+        exposure_overrides=copy.deepcopy(dict(top.get("exposure") or {})),
         overrides=checks.path(top.get("overrides"), base),
         distance_decay=_decay(top.get("distance_decay", {}), modes),
         local_layers=tuple(
@@ -554,7 +557,8 @@ def _network_flows(raw: Mapping[str, Any], modes: tuple[Mode, ...]) -> NetworkFl
     return flows
 
 
-def _exposure(raw: Any) -> ExposureRules:
+def parse_exposure(raw: Any) -> ExposureRules:
+    """The exposure rules from a config's ``exposure`` settings: the defaults, with those."""
     try:
         return rules_from(None if raw is None else checks.mapping(raw, "exposure"))
     except ValueError as err:

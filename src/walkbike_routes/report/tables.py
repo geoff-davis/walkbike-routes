@@ -2,7 +2,8 @@
 
 Every figure comes from the run's own outputs (``summary.csv``, each run's
 ``flows.parquet`` and ``screen.parquet``, ``links.parquet`` and
-``manifest.json``); the method note comes from each preset's and decay
+``manifest.json``) or is worked out from them (the risk lists, by
+:mod:`walkbike_routes.report.scoring`); the method note comes from each preset's and decay
 curve's YAML.  The report is built once as a list of blocks, then written
 both ways, so the HTML is escaped in one place and needs no Markdown parser.
 """
@@ -35,10 +36,10 @@ from walkbike_routes.costs import presets
 from walkbike_routes.demand import decay
 from walkbike_routes.network.sidewalks import match_sidewalks
 from walkbike_routes.report import text
-from walkbike_routes.report.map import in_order, run_rules
+from walkbike_routes.report.map import in_order
+from walkbike_routes.report.scoring import Scored, run_rules, score
 from walkbike_routes.report.text import (
     DRAFT,
-    FALLBACK_SOURCES,
     MODE_NAMES,
     NOT_COUNTS,
     SYNTHETIC,
@@ -171,10 +172,14 @@ class Fold:
 Block = Heading | Para | Link | Away | Bullets | Table | Scatter | Terms | Fold
 
 
-def build_report(out: Path) -> list[Path]:
-    """Write ``report.md`` and ``report.html`` for a run folder; return their paths."""
+def build_report(out: Path, *, scored: Scored | None = None) -> list[Path]:
+    """Write ``report.md`` and ``report.html`` for a run folder; return their paths.
+
+    ``scored`` is the run's :func:`~walkbike_routes.report.scoring.score`, when
+    the caller has it already.
+    """
     manifest = json.loads((out / "manifest.json").read_text())
-    blocks = report_blocks(out, manifest)
+    blocks = report_blocks(out, manifest, scored)
     title = _report_title(manifest)
     paths = [out / "report.md", out / "report.html"]
     paths[0].write_text(markdown(blocks))
@@ -185,7 +190,7 @@ def build_report(out: Path) -> list[Path]:
 def read_summary(out: Path) -> pd.DataFrame:
     """``summary.csv`` with its identifiers and wording kept as text ("001", "NA", "")."""
     summary = pd.read_csv(out / "summary.csv")
-    ids = ["destination_id", "mode", "preset"] + [c for c in ["homes_counted"] if c in summary]
+    ids = ["destination_id", "mode", "preset", "homes_counted"]
     summary[ids] = pd.read_csv(out / "summary.csv", usecols=ids, dtype=str, keep_default_na=False)[
         ids
     ]
@@ -207,8 +212,10 @@ class Sections:
     busiest: list[Block] = field(default_factory=list)
 
 
-def report_blocks(out: Path, manifest: dict[str, Any]) -> list[Block]:
+def report_blocks(out: Path, manifest: dict[str, Any], scored: Scored | None = None) -> list[Block]:
     """The whole report: what to look at first, then the reference tables."""
+    if scored is None:
+        scored = score(out, manifest)
     summary = in_order(read_summary(out))
     listed = {out / name for name in manifest["files"]}
     links = gpd.read_parquet(out / "links.parquet")
@@ -228,21 +235,21 @@ def report_blocks(out: Path, manifest: dict[str, Any]) -> list[Block]:
         Away("", ABOUT, note=True),
     ]
     rules = run_rules(manifest)
-    has_lists = any(path.name == "exposure_streets.parquet" for path in listed)
+    has_lists = any(path.name == "exposure_streets.parquet" for path in scored)
     if has_lists:
         any_decayed = bool(summary.get("decay_curve", pd.Series(dtype=str)).map(text.decayed).any())
         route_cost = any(path.name == "screen.parquet" for path in listed)
         terms = tuple(text.key_terms(rules, any_decayed, route_cost))
         more = (("Route-cost minutes", text.ROUTE_COST_DOC),) if route_cost else ()
         blocks += [Heading(2, "Key terms"), Terms(terms, more)]
-    together = combined_sections(out, summary, labels, listed, rules)
+    together = combined_sections(out, summary, labels, listed, rules, scored)
     parts = [together]
     for destination_id in dict.fromkeys(summary.destination_id):
         rows = summary[summary.destination_id.eq(destination_id)]
         parts.append(
             destination_sections(
                 out / destination_id, labels.get(destination_id, destination_id), rows, names,
-                listed, rules, brief=bool(together.main), links=links,
+                listed, rules, brief=bool(together.main), links=links, scored=scored,
             )
         )  # fmt: skip
     for part in parts:
@@ -260,7 +267,7 @@ def report_blocks(out: Path, manifest: dict[str, Any]) -> list[Block]:
         blocks.append(_fold(rules_blocks(rules)))
     has_screen = any(path.name == "screen.parquet" for path in listed)
     blocks.append(_fold(method_blocks(summary, screen=has_screen)))
-    sources = [str(s) for s in manifest.get("sources", FALLBACK_SOURCES)]
+    sources = [str(s) for s in manifest["sources"]]
     layers_line = local_layers_line(manifest)
     credits: list[Block] = [Bullets(tuple(sources))]
     if layers_line:
@@ -277,8 +284,8 @@ def _fold(blocks: Sequence[Block]) -> Fold:
 
 
 def local_layers_line(manifest: dict[str, Any]) -> str:
-    """Which city or county layers the run used; empty for a made-up town or an old run."""
-    if manifest.get("synthetic") or "local_layers" not in manifest:
+    """Which city or county layers the run used; empty for a made-up town."""
+    if manifest.get("synthetic"):
         return ""
     layers = manifest["local_layers"]
     if not layers:
@@ -308,6 +315,7 @@ def destination_sections(
     *,
     brief: bool = False,
     links: gpd.GeoDataFrame | None = None,
+    scored: Scored | None = None,
 ) -> Sections:
     """One destination: who can get there, the priority places, and the reference tables.
 
@@ -316,13 +324,14 @@ def destination_sections(
     and leaves its watch list to its map.
     """
     rules = rules or ExposureRules()
+    scored = scored or {}
     main = main_rows(rows)
     lists = []
     for r in rows.to_dict("records"):
         run = folder / f"{r['mode']}-{r['preset']}"
         along, across = run / "exposure_streets.parquet", run / "exposure_crossings.parquet"
-        if along in listed and across in listed:
-            lists.append((r, gpd.read_parquet(along), gpd.read_parquet(across)))
+        if along in scored and across in scored:
+            lists.append((r, scored[along], scored[across]))
     found = Sections()
     found.main = [Heading(2, name), *_map_link(folder, listed)]
     has_map = (folder / "map.html").is_file()
@@ -350,7 +359,7 @@ def destination_sections(
         path = folder / f"{r['mode']}-{r['preset']}" / "screen.parquet"
         if path not in listed:
             continue
-        screen = _read_places(path)
+        screen = gpd.read_parquet(path)
         if screen.empty:
             continue
         table = screen_table(
@@ -385,14 +394,6 @@ def destination_sections(
         found.busiest.append(Heading(3, f"{name}: {MODE_NAMES.get(mode, mode).lower()}"))
         found.busiest += busiest_blocks(tops, spots, mode)
     return found
-
-
-def _read_places(path: Path) -> pd.DataFrame:
-    """A table of places with its shapes, or without them if it was written without."""
-    try:
-        return gpd.read_parquet(path)
-    except ValueError:  # no geometry metadata: an older run, or a hand-made table
-        return pd.read_parquet(path)
 
 
 Spot = tuple[float, float]  # latitude, longitude
@@ -432,9 +433,8 @@ def _lines(items: str) -> Cell:
 
 def counted_words(rows: pd.DataFrame) -> str | None:
     """Whose homes a destination counts ("in the Blach attendance area"); "" when it
-    has no area of its own, so every home within reach counts; None for a run
-    written before the column, which counted every home it loaded."""
-    if "homes_counted" not in rows or rows.empty:
+    has no area of its own, so every home within reach counts; None with no rows."""
+    if rows.empty:
         return None
     value = rows.homes_counted.iloc[0]
     return "" if pd.isna(value) else str(value)
@@ -615,9 +615,8 @@ def _shapes(table: pd.DataFrame) -> list[Any]:
 
 
 def _reason(row: Mapping[Any, Any]) -> str:
-    """The tier and why, in a sentence; older outputs have only the tier."""
-    reason = row.get("tier_reason")
-    return str(reason) if isinstance(reason, str) and reason else str(row.get("tier", ""))
+    """The tier and why, in a sentence."""
+    return str(row["tier_reason"])
 
 
 def fix_first_blocks(
@@ -710,9 +709,10 @@ def combined_blocks(
     labels: Mapping[str, str],
     listed: set[Path],
     rules: ExposureRules | None = None,
+    scored: Scored | None = None,
 ) -> list[Block]:
-    """The lists with every destination's routes added up, when the run wrote them."""
-    return combined_sections(out, summary, labels, listed, rules).main
+    """The lists with every destination's routes added up, when the run has them."""
+    return combined_sections(out, summary, labels, listed, rules, scored).main
 
 
 def combined_sections(
@@ -721,11 +721,13 @@ def combined_sections(
     labels: Mapping[str, str],
     listed: set[Path],
     rules: ExposureRules | None = None,
+    scored: Scored | None = None,
 ) -> Sections:
     """The priority and watch lists with every destination's routes added up."""
+    scored = scored or {}
     folder = out / ALL_DESTINATIONS
     runs = sorted(
-        {p.parent for p in listed if p.parent.parent == folder},
+        {p.parent for p in scored if p.parent.parent == folder},
         key=lambda run: (text.mode_rank(run.name.partition("-")[0]), run.name),
     )
     if summary.destination_id.astype(str).eq(ALL_DESTINATIONS).any():
@@ -734,7 +736,7 @@ def combined_sections(
     where: tuple[str, str] | None = None
     for run in runs:
         streets, crossings = run / "exposure_streets.parquet", run / "exposure_crossings.parquet"
-        if streets not in listed or crossings not in listed:
+        if streets not in scored or crossings not in scored:
             continue
         mode, _, preset = run.name.partition("-")
         rows = summary[summary["mode"].eq(mode) & summary.preset.eq(preset)]
@@ -757,12 +759,12 @@ def combined_sections(
             )
         name = MODE_NAMES.get(mode, mode)
         found.main += fix_first_blocks(
-            name, gpd.read_parquet(streets), gpd.read_parquet(crossings), unit, is_decayed,
+            name, scored[streets], scored[crossings], unit, is_decayed,
             labels, rules, where=(where[0], run.name) if where else None,
         )  # fmt: skip
         found.watch += watch_blocks(
-            f"All destinations together: {name.lower()}", gpd.read_parquet(streets),
-            gpd.read_parquet(crossings), unit, is_decayed, labels,
+            f"All destinations together: {name.lower()}", scored[streets],
+            scored[crossings], unit, is_decayed, labels,
             where=(where[0], run.name) if where else None,
         )  # fmt: skip
     return found

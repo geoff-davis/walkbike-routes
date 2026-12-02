@@ -37,6 +37,7 @@ from walkbike_routes.download.area import AreaError
 from walkbike_routes.download.http import DownloadError
 from walkbike_routes.download.lodes import CREDIT as LODES_CREDIT
 from walkbike_routes.outputs.manifests import git_provenance
+from walkbike_routes.report import scoring
 from walkbike_routes.report.map import build_maps
 from walkbike_routes.report.site_export import ExportError, export_site
 from walkbike_routes.report.tables import build_report
@@ -113,12 +114,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     if args.command in ("report", "site-export"):
         if not (args.out / "manifest.json").exists():
             parser.exit(2, f"{args.out}: no manifest.json; is this a run's output folder?\n")
-        if args.command == "report":
-            _write_reports(args.out, maps=True, offline=args.offline)
-            return
         try:
-            logging.info("wrote %s", export_site(args.out, offline=args.offline))
-        except ExportError as err:
+            scoring.check_format(json.loads((args.out / "manifest.json").read_text()))
+            if args.command == "report":
+                _write_reports(args.out, maps=True, offline=args.offline)
+            else:
+                logging.info("wrote %s", export_site(args.out, offline=args.offline))
+        except (ExportError, scoring.OldRunError, settings.ConfigError) as err:
             parser.exit(2, f"{args.out}: {err}\n")
         return
     try:
@@ -150,8 +152,10 @@ def _write_reports(out: Path, *, maps: bool, offline: bool) -> None:
     if not _has_destinations(out):
         logging.info("no destinations of the study's own: no maps or report")
         return
-    paths = build_maps(out, offline=offline) if maps else []
-    for path in [*paths, *build_report(out)]:
+    # The risk lists and overlap, worked out once for the maps and the report.
+    scored = scoring.score(out, json.loads((out / "manifest.json").read_text()))
+    paths = build_maps(out, offline=offline, scored=scored) if maps else []
+    for path in [*paths, *build_report(out, scored=scored)]:
         logging.info("wrote %s", path)
 
 
@@ -241,6 +245,7 @@ def build(
     ]:
         files[str(path.relative_to(out))] = _sha256(path)
     manifest = {
+        "run_format": scoring.RUN_FORMAT,
         "study": study.study,
         "synthetic": study.synthetic,
         "written": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -264,7 +269,10 @@ def build(
             {"kind": layer.kind, "name": layer.name or layer.file.name}
             for layer in study.local_layers
         ],
+        # The rules as this run worked them out, and the config's own settings,
+        # which the report applies to the defaults of its day.
         "exposure": study.exposure.as_dict(),
+        "exposure_overrides": _plain(study.exposure_overrides),
         "files": files,
     }
     path = out / "manifest.json"

@@ -21,6 +21,7 @@ from walkbike_routes import __main__ as cli
 from walkbike_routes import config, demo
 from walkbike_routes.config import LocalLayer
 from walkbike_routes.report import map as report
+from walkbike_routes.report import scoring
 from walkbike_routes.report import text as words
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
@@ -103,9 +104,9 @@ def test_the_made_up_town_is_labelled_and_credited(out: Path) -> None:
     assert words.NOT_COUNTS in page
 
 
-def test_a_run_from_before_sources_were_listed_still_credits_osm(out: Path) -> None:
+def test_a_real_run_credits_its_sources_and_is_not_called_made_up(out: Path) -> None:
     manifest = json.loads((out / "manifest.json").read_text())
-    del manifest["sources"]
+    manifest["sources"] = ["Streets: \u00a9 OpenStreetMap contributors (ODbL)"]
     manifest["synthetic"] = False
     data = _data(report.build_maps(out)[0].read_text())
     page = report.page(data, manifest)
@@ -391,7 +392,7 @@ def test_files_left_from_an_earlier_run_are_not_shown(tmp_path: Path) -> None:
     raw["time_caps_min"] = {"walk": 20}
     path.write_text(yaml.safe_dump(raw))
     cli.build(config.load(path), tmp_path / "out")
-    assert (tmp_path / "out" / "school" / "overlap.parquet").exists()  # left behind
+    assert (tmp_path / "out" / "school" / "car-central" / "flows.parquet").exists()  # left behind
     data = _data(report.build_maps(tmp_path / "out")[0].read_text())
     assert data["overlap"] == {}
     assert [r["id"] for r in data["runs"]] == ["walk-shortest"]
@@ -434,12 +435,13 @@ def test_the_page_lists_modes_as_walking_cycling_driving(out: Path) -> None:
 def test_every_fix_first_place_is_on_the_map_with_the_reports_figures(out: Path) -> None:
     page = report.build_maps(out)[0].read_text()
     data = json.loads(re.search(r"const D=(\{.*?\});const CREDITS=", page, re.S).group(1))  # type: ignore[union-attr]
+    scored = scoring.score(out)
     for run in data["runs"]:
         if not run["exposure"]:
             continue
         folder = out / data["id"] / run["id"]
         for kind in ("street", "crossing"):
-            listed = gpd.read_parquet(folder / f"exposure_{kind}s.parquet")
+            listed = scored[folder / f"exposure_{kind}s.parquet"]
             first = listed[listed.tier.eq("priority")]
             drawn = [e for e in run["exposure"] if e["kind"] == kind]
             assert run["fix_first"][kind] == len(first)

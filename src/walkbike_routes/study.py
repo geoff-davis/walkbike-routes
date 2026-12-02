@@ -1,4 +1,4 @@
-"""Run a study's analyses: catchments, route shares, flows and overlap.
+"""Run a study's routing: catchments, route shares and flows.
 
 For every destination, mode and preset in the study this
 
@@ -18,16 +18,15 @@ trips for that purpose, nationally, that are at least as long as the home's
 route.  With decay off, every person within the time cap counts in full.
 Car flows always count everyone.  Either way flows show where trips would go,
 not how many happen.
-With car and walking or cycling in one study, the overlap index marks where
-their flows meet.
+Where routes meet risk, and where car flow meets walking or cycling flow, are
+worked out from these files when the report is drawn
+(:mod:`walkbike_routes.report.scoring`).
 """
 
 from __future__ import annotations
 
 import logging
 import multiprocessing
-from collections import defaultdict
-from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import cast
@@ -38,8 +37,6 @@ import pandas as pd
 from walkbike_routes import config as settings
 from walkbike_routes import layers
 from walkbike_routes.adapters import canonical_origins
-from walkbike_routes.analysis import exposure
-from walkbike_routes.analysis.overlap import overlap
 from walkbike_routes.costs import presets
 from walkbike_routes.demo import Town
 from walkbike_routes.network import (
@@ -48,10 +45,9 @@ from walkbike_routes.network import (
     prepare,
 )
 from walkbike_routes.network.motor import MotorPenaltyProfile
-from walkbike_routes.report import text
 from walkbike_routes.study_active import active_run
 from walkbike_routes.study_car import car_network, car_run
-from walkbike_routes.study_context import SNAP_M, Context, limit_folder, write
+from walkbike_routes.study_context import SNAP_M, Context
 from walkbike_routes.study_nearest import nearest_origins
 from walkbike_routes.study_networks import ModeNetwork, mode_network
 
@@ -118,171 +114,44 @@ def analyze(study: settings.Study, town: Town, out: Path, *, workers: int = 1) -
         gates=town.access_points,
         out=out,
     )
-    inventory = build_signal_wait_inventory(shared.nodes, shared.edges)
-    shared = replace(shared, signals=inventory)
-    signal_legs = frozenset(inventory.crossing_leg_edges)
-    signal_nodes = frozenset(inventory.cluster_by_node)
+    shared = replace(shared, signals=build_signal_wait_inventory(shared.nodes, shared.edges))
     origins = nearest_origins(
         shared, study.destinations, [origins_for(study, d, homes) for d in study.destinations]
     )
     contexts = [replace(shared, origins=o) for o in origins]
     # Each preset's network is built once and used for every destination, then let go
     # before the next is built, so only one is held at a time.
-    ran: dict[tuple[str, str, str], tuple[list[Path], list[dict[str, object]], pd.Series]] = {}
+    ran: dict[tuple[str, str, str], Ran] = {}
     for mode in study.modes:
         for index, name in enumerate(study.presets[mode]):
             network: Network | None = None
-            # The first preset is the mode's main case: it feeds overlap and screens.
+            # The first preset is the mode's main case: it gets the screen, and the report's lists.
             first, rest = _order(list(zip(contexts, study.destinations, strict=True)))
             for context, destination in first:
-                files, rows, flow, network = _run(
+                files, rows, network = _run(
                     context, destination, mode, name, network, main=index == 0
                 )
-                ran[destination.id, mode, name] = (files, rows, flow)
+                ran[destination.id, mode, name] = (files, rows)
             for (_, destination), result in zip(
                 rest, _each(rest, mode, name, network, index == 0, workers), strict=True
             ):
                 ran[destination.id, mode, name] = result
     written: list[Path] = []
     summary: list[dict[str, object]] = []
-    # Keyed by mode and time limit (None for the run's own).
-    together: dict[tuple[str, float | None], dict[str, exposure.RunFlows]] = defaultdict(dict)
-    for context, destination in zip(contexts, study.destinations, strict=True):
-        flows: dict[str, pd.Series] = {}
+    for destination in study.destinations:
         for mode in study.modes:
-            for index, name in enumerate(study.presets[mode]):
-                files, rows, flow = ran[destination.id, mode, name]
+            for name in study.presets[mode]:
+                files, rows = ran[destination.id, mode, name]
                 written.extend(files)
                 summary.extend(rows)
-                if index == 0:
-                    flows[mode] = flow
-        if "car" in flows and ({"walk", "bike"} & set(flows)):
-            active = {m: f for m, f in flows.items() if m != "car"}
-            layer = overlap(edges, flows["car"], active)
-            path = out / destination.id / "overlap.parquet"
-            layer.to_parquet(path)
-            written.append(path)
-            # Again at each shorter limit, from the walking and cycling trips cut there.
-            for limit in study.shorter_limits_min:
-                cut = {
-                    m: pd.read_parquet(
-                        limit_folder(
-                            out
-                            / destination.id
-                            / f"{m}-{study.presets[cast(settings.Mode, m)][0]}",
-                            limit,
-                        )
-                        / "flows.parquet"
-                    )
-                    .set_index("physical_edge_id")
-                    .potential_flow
-                    for m in active
-                }
-                path = limit_folder(out / destination.id, limit) / "overlap.parquet"
-                path.parent.mkdir(exist_ok=True)
-                overlap(edges, flows["car"], cut).to_parquet(path)
-                written.append(path)
-        files, runs = _exposure(context, destination, flows, signal_legs, signal_nodes)
-        written.extend(files)
-        for key, run in runs.items():
-            together[key][destination.id] = run
-    written.extend(_combined(shared, together, signal_legs, signal_nodes))
     path = out / "summary.csv"
     pd.DataFrame(summary).to_csv(path, index=False)
     written.append(path)
     return written
 
 
-def _exposure(
-    context: Context,
-    destination: settings.Destination,
-    flows: Mapping[str, pd.Series],
-    signal_legs: frozenset[str],
-    signal_nodes: frozenset[str],
-) -> tuple[list[Path], dict[tuple[str, float | None], exposure.RunFlows]]:
-    """Where each main walking and cycling run is exposed to traffic today.
-
-    Also at each shorter time limit, from the routes split again there.
-    """
-    written: list[Path] = []
-    runs: dict[tuple[str, float | None], exposure.RunFlows] = {}
-    for mode in ("walk", "bike"):
-        if mode not in flows:
-            continue
-        folder = context.out / destination.id / f"{mode}-{context.study.presets[mode][0]}"
-        unit = context.origins.weight_unit.iloc[0] if len(context.origins) else ""
-        weighted = bool(settings.decay_for(context.study, destination, mode))
-        noun = text.flow_noun(text.unit_words(unit), weighted)
-        cap = context.study.time_caps_min[mode]
-        limits: list[float | None] = [
-            None,
-            *(m for m in context.study.shorter_limits_min if m < cap),
-        ]
-        for limit in limits:
-            where = folder if limit is None else limit_folder(folder, limit)
-            shares = pd.read_parquet(where / "route_shares.parquet")
-            flow = (
-                flows[mode]
-                if limit is None
-                else pd.read_parquet(where / "flows.parquet")
-                .set_index("physical_edge_id")
-                .potential_flow
-            )
-            streets, crossings = exposure.exposure(
-                context.edges, context.nodes, flow, shares, mode,
-                flows.get("car"), signal_legs, signal_nodes, context.study.exposure,
-                _lts_column(context.study, mode), noun,
-            )  # fmt: skip
-            written += write(where, exposure_streets=streets, exposure_crossings=crossings)
-            runs[mode, limit] = exposure.RunFlows(flow, shares, flows.get("car"), noun)
-    return written, runs
-
-
-def _lts_column(study: settings.Study, mode: str) -> str:
-    """The stress levels the mode's main preset reads, so the lists agree with its routes."""
-    if mode != "bike":
-        return "lts_best"
-    profile = presets.load(mode, study.presets[cast(settings.Mode, mode)][0]).profile()
-    return str(getattr(profile, "lts_field", "lts_best"))
-
-
-def _combined(
-    context: Context,
-    together: Mapping[tuple[str, float | None], Mapping[str, exposure.RunFlows]],
-    signal_legs: frozenset[str],
-    signal_nodes: frozenset[str],
-) -> list[Path]:
-    """The exposure lists with every destination's routes added up, when there are several.
-
-    Written to ``all-destinations/<mode>-<preset>/``, and to its ``limit-<minutes>``
-    folder for a shorter limit; each place says how many of its people come
-    from each destination.
-    """
-    if any(d.id == exposure.ALL_DESTINATIONS for d in context.study.destinations):
-        log.warning("a destination is called %r: lists for all destinations not written",
-                    exposure.ALL_DESTINATIONS)  # fmt: skip
-        return []
-    written: list[Path] = []
-    for (mode, limit), runs in together.items():
-        if len(runs) < 2:
-            continue
-        folder = (
-            context.out
-            / exposure.ALL_DESTINATIONS
-            / f"{mode}-{context.study.presets[cast(settings.Mode, mode)][0]}"
-        )
-        if limit is not None:
-            folder = limit_folder(folder, limit)
-        folder.mkdir(parents=True, exist_ok=True)
-        streets, crossings = exposure.combined_exposure(
-            context.edges, context.nodes, runs, mode, signal_legs, signal_nodes,
-            context.study.exposure, _lts_column(context.study, mode),
-        )  # fmt: skip
-        written += write(folder, exposure_streets=streets, exposure_crossings=crossings)
-    return written
-
-
 type Network = ModeNetwork | cars.CarNetwork
+type Ran = tuple[list[Path], list[dict[str, object]]]  # a run's files and summary rows
 type Pair = tuple[Context, settings.Destination]
 
 
@@ -313,11 +182,11 @@ def _each(
     network: Network | None,
     main: bool,
     workers: int,
-) -> list[tuple[list[Path], list[dict[str, object]], pd.Series]]:
+) -> list[Ran]:
     """Each destination's run on one network, in order: in ``workers`` forked processes if > 1."""
     global _SHARED
     if workers <= 1 or not pairs:
-        return [_run(c, d, mode, name, network, main=main)[:3] for c, d in pairs]
+        return [_run(c, d, mode, name, network, main=main)[:2] for c, d in pairs]
     _SHARED = (pairs, mode, name, network, main)
     try:
         with multiprocessing.get_context("fork").Pool(min(workers, len(pairs))) as pool:
@@ -326,12 +195,12 @@ def _each(
         _SHARED = None
 
 
-def _shared_run(i: int) -> tuple[list[Path], list[dict[str, object]], pd.Series]:
+def _shared_run(i: int) -> Ran:
     assert _SHARED is not None
     pairs, mode, name, network, main = _SHARED
     context, destination = pairs[i]
-    files, rows, flow, _ = _run(context, destination, mode, name, network, main=main)
-    return files, rows, flow
+    files, rows, _ = _run(context, destination, mode, name, network, main=main)
+    return files, rows
 
 
 def _run(
@@ -342,8 +211,9 @@ def _run(
     network: Network | None = None,
     *,
     main: bool,
-) -> tuple[list[Path], list[dict[str, object]], pd.Series, Network]:
-    """One run, and the network it used: pass that back in for the next destination."""
+) -> tuple[list[Path], list[dict[str, object]], Network]:
+    """One run's files and summary rows, and the network it used: pass that back in
+    for the next destination."""
     preset = presets.load(mode, name)
     folder = context.out / destination.id / f"{mode}-{name}"
     folder.mkdir(parents=True, exist_ok=True)
@@ -353,12 +223,14 @@ def _run(
         assert isinstance(profile, MotorPenaltyProfile)
         assert network is None or isinstance(network, cars.CarNetwork)
         roads = network or car_network(context, profile)
-        return *car_run(context, destination, name, profile, folder, roads), roads
+        files, rows, _ = car_run(context, destination, name, profile, folder, roads)
+        return files, rows, roads
     assert network is None or isinstance(network, ModeNetwork)
     built = mode_network(context, mode, preset, like=network)
-    return *active_run(
+    files, rows, _ = active_run(
         context, destination, mode, preset, folder, screen=main, network=built
-    ), built
+    )
+    return files, rows, built
 
 
 __all__ = [

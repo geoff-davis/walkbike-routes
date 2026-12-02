@@ -16,6 +16,7 @@ from shapely.geometry import Point, box
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config, demo, study
 from walkbike_routes.network import osm_streets as o
+from walkbike_routes.report import scoring
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 
@@ -41,8 +42,11 @@ def test_every_destination_mode_and_preset_is_written_and_listed(
             folder = Path(destination) / f"{mode}-{preset}"
             for name in ("routes", "flows", "entrances"):
                 assert str(folder / f"{name}.parquet") in manifest["files"]
-        assert f"{destination}/overlap.parquet" in manifest["files"]
     assert "summary.csv" in manifest["files"]
+    # The risk lists and overlap are made by the report, from these.
+    assert manifest["run_format"] == scoring.RUN_FORMAT
+    assert not [f for f in manifest["files"] if Path(f).name.startswith(("exposure_", "overlap"))]
+    assert not list(out.rglob("exposure_*.parquet")) and not list(out.rglob("overlap.parquet"))
     summary = pd.read_csv(out / "summary.csv")
     assert len(summary) == 6
     # The school counts its own ages; Downtown counts everyone.
@@ -88,7 +92,7 @@ def test_cars_go_there_and_back(run: tuple[Path, dict[str, Any]]) -> None:
 
 def test_the_overlap_layer_marks_tiers(run: tuple[Path, dict[str, Any]]) -> None:
     out, _ = run
-    layer = gpd.read_parquet(out / "school" / "overlap.parquet")
+    layer = scoring.score(out)[out / "school" / "overlap.parquet"]
     assert {"top 1%", "top 5%", "top 10%"} <= set(layer.overlap_tier)
     assert layer.overlap_index.between(0, 1).all()
 

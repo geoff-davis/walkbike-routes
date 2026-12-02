@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from walkbike_routes.analysis.exposure_rules import ExposureRules
 from walkbike_routes.choice import ChoiceSettings
@@ -238,6 +238,9 @@ class Study:
     screen_candidates: int = 25
     # Risk points and the priority rule of the exposure lists; see analysis/exposure_rules.py.
     exposure: ExposureRules = field(default_factory=ExposureRules)
+    # The config's own ``exposure`` settings, as written: the report applies them to
+    # the code's defaults of the day, so a changed default needs no new run.
+    exposure_overrides: dict[str, Any] = field(default_factory=dict)
     # A city's own sidewalks, signals, speeds or bikeways, laid over OpenStreetMap.
     local_layers: tuple[LocalLayer, ...] = ()
     # A YAML file of reviewed hand corrections to the streets; see walkbike_routes.overrides.
