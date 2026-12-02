@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 3
+- Status: complete
+- Next action: push to PR #54; merge when the user says so
 - Review target: `732d77e` -> `59f69c6`
-- Open findings: none
+- Open findings: none (accepted at 59f69c6)
 - Decisions needed from the user: none
 
 ## Loop
@@ -153,3 +153,15 @@
   for.
 - Known limitations: as in round 1. Exports use the draft entrances and the
   approximate Mountain View Whisman areas. The configs' headers say so.
+
+## Review, round 3
+
+- Loop: `mv-pa-schools-1`, round 3, Small tier.
+- Target: `732d77e..59f69c6` (`59f69c64d2503163197bfd4737a6c579fa21ee1d`); handoff read from `4a5f345`.
+- Verdict: **accepted at `59f69c6`**. No findings. This completes the requested third round.
+- Both public configs load with `local=False`: publishing is true, with city `Mountain View` and `Palo Alto` respectively. The existing school categories serialize correctly for all 12 and 17 destinations, and public choice-school outline credits remain present.
+- Removing only the added site block makes each parsed YAML exactly equal to base. Resetting only the parsed Study.site field likewise gives equality with base Study objects. No area, destination, age, entrance, routing setting or export guard implementation changed.
+- The user's approval to publish with draft entrances, recorded in the round-3 handoff, supersedes the earlier no-site decision. That choice was not reopened. Private bikeway/attendance-area credits were not read or independently verified; their status is taken from the handoff. No real-study rerun or export was performed or inspected in this review.
+- Independent detached snapshot checks: `uv sync --locked --offline` and `make check` passed (lint, format, types; 1,070 tests passed, 22 deselected, 94.68% coverage). Three existing multiprocessing fork warnings. `git diff --check 732d77e..59f69c6` passed. Validation checks not repeated for this config-only change.
+- Privacy exclusions applied from the start: `tests/test_env_file.py` ignored; the 21 earlier companion-private-YAML parameter cases plus `test_a_site_export_leaves_the_crash_layers_out` deselected. No `.env`, `*.local.yaml`, repository data/output, private source files or real records read.
+- Implementer tree unchanged apart from this entry. Review snapshot removed after the verdict. Acceptance authorizes no commit, push, merge or publication.
