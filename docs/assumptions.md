@@ -1023,15 +1023,17 @@ Each reason counts in the run's own words: the study's unit ("residents aged
 whole numbers, with decimals only where a whole number would misstate how a
 place compares with the rule.
 
-The run records the values it used in `manifest.json`. The report prints
-them under "Risk points used", and the notes under each list and on the map
+The report applies the code's current defaults with the config's own
+`exposure` settings, which the run records in `manifest.json` as
+`exposure_overrides`, so new defaults reach a finished run without routing
+again. The report prints the values under "Risk points used", and the notes under each list and on the map
 state the rule, so a list can always be read against its own settings.
 Changing the points is a judgement about risk; checking them against local
 crashes is the better way to revisit them.
 
 **All destinations together.** When a study has two or more destinations
-(the schools of a district, say), the run also writes the lists with every
-destination's routes added up, in `out/all-destinations/`. A place's people
+(the schools of a district, say), the report also makes the lists with every
+destination's routes added up, shown on `out/all-destinations/map.html`. A place's people
 are the sum over the destinations, and `people_by_destination` says how
 many come from each (for a street, at its busiest link). Its tier is judged
 on that sum, against everyone counted for all the destinations, so a street

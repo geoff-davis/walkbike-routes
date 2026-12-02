@@ -157,9 +157,10 @@ def test_a_destination_called_na_keeps_its_priority_places(tmp_path: Path) -> No
          "risk_factors": ["no known sidewalk (+2); 35 mph or faster (+1)"], "exposure": [37.2]},
         geometry=[Point(0, 0)],  # with no CRS: no place to point to
     )  # fmt: skip
-    pd.DataFrame({"destination_id": ["NA"], "mode": ["walk"], "preset": ["shortest"]}).to_csv(
-        out / "summary.csv", index=False
-    )
+    pd.DataFrame(
+        {"destination_id": ["NA"], "mode": ["walk"], "preset": ["shortest"], "weight_unit": [""]}
+    ).to_csv(out / "summary.csv", index=False)
+    (out / "manifest.json").write_text(json.dumps({"settings": {"destinations": []}}))
     places = priority(out, read_summary(out), {run / "exposure_streets.parquet": streets})
     assert [(p["tag"], p["where"], p["people"]) for p in places] == [("S1", "Made-up Street", 12)]
     assert priority(out, read_summary(out), {}) == []

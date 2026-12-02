@@ -168,19 +168,29 @@ EDGES = _edges([
 ORIGINS = pd.DataFrame({"node_id": ["H"], "weight": [10.0], "snap_travel_time_s": [0.0]})
 
 
+def _labels(result: pd.DataFrame) -> list[str]:
+    """Each place of a saved screen in words, as the report words it."""
+    return [screens.label(r) for r in result.to_dict("records")]
+
+
 def test_one_block_alone_saves_nothing_but_the_whole_street_does() -> None:
     result = screens.improvement_screen(
         _graph(), iter(["D"]), ORIGINS, improved=frozenset({"l:m1", "l:m2"}), edges=EDGES,
         mode=Mode.BICYCLE, candidates=10, time_limit_min=None,
     )  # fmt: skip
     best = result.iloc[0]
-    assert best.label == "Main Street (2 sections)"
+    assert _labels(result)[0] == "Main Street (2 sections)"
+    # Saved as data: the kind of place and its street, not the words.
+    assert best.place_kind == "street" and list(best.place_streets) == ["Main Street"]
+    assert best.section_count == 2
     # 300 s today, 100 s with both blocks treated: 200 s = 3 1/3 minutes, for 10 people.
     assert best.weighted_generalized_minutes_saved == pytest.approx(10 * 200 / 60)
-    assert best.benefiting_weight == 10 and best.treatment == "protected bike lane"
+    assert best.benefiting_weight == 10 and best.treatment == "bike_lane"
+    assert screens.treatment_label(best.treatment) == "protected bike lane"
     # Its two blocks are folded into it; alone they save nothing, so neither is named.
-    assert not result.label.str.startswith("Main Street:").any()
-    assert best.best_part == "" and math.isnan(best.best_part_minutes_saved)
+    assert not any(label.startswith("Main Street:") for label in _labels(result))
+    assert best.best_part_id == "" and best.best_part_kind == ""
+    assert screens.best_part_label(best) == "" and math.isnan(best.best_part_minutes_saved)
     assert result["rank"].tolist() == list(range(1, len(result) + 1))
     assert best.geometry.length == pytest.approx(2.0)
 
@@ -197,7 +207,8 @@ def test_a_link_missing_today_can_be_opened() -> None:
         graph, ["D"], ORIGINS, improved=frozenset({"l:s"}), edges=gpd.GeoDataFrame(edges, crs=CRS),
         mode=Mode.PEDESTRIAN, candidates=10, time_limit_min=None,
     )  # fmt: skip
-    assert result.label.tolist() == ["Short Cut: Calm Lane to Main Street"]
+    assert _labels(result) == ["Short Cut: Calm Lane to Main Street"]
+    assert list(result.place_streets.iloc[0]) == ["Short Cut", "Calm Lane", "Main Street"]
     assert result.weighted_generalized_minutes_saved.iloc[0] == pytest.approx(10 * 100 / 60)
 
 
@@ -259,13 +270,20 @@ def test_the_time_cap_and_candidate_count_limit_the_screen() -> None:
 
 def test_each_place_is_ranked_once_with_its_best_part() -> None:
     table = pd.DataFrame({
-        "label": ["Main (3 sections)", "Main: 1st to 2nd", "Oak: A to B", "Main: 2nd to 3rd", "Elm"],
+        "section_id": ["W1", "S1", "S2", "S3", "S4"],
+        "place_kind": ["street", "section", "section", "section", "section"],
+        "place_streets": [["Main"], ["Main", "1st", "2nd"], ["Oak", "A", "B"],
+                          ["Main", "2nd", "3rd"], ["Elm"]],
+        "place_near": [""] * 5,
+        "section_count": [3, 0, 0, 0, 0],
         "physical_edge_ids": ["a;b;c", "b", "x", "c", "a;y"],
         "weighted_generalized_minutes_saved": [90.0, 40.0, 30.0, 20.0, 10.0],
     }, index=[7, 3, 5, 1, 2])  # fmt: skip
     folded = screens.fold_overlaps(table)
-    assert folded.label.tolist() == ["Main (3 sections)", "Oak: A to B"]  # Elm shares link a
-    assert folded.best_part.tolist() == ["Main: 1st to 2nd", ""]
+    assert _labels(folded) == ["Main (3 sections)", "Oak: A to B"]  # Elm shares link a
+    assert folded.best_part_id.tolist() == ["S1", ""]
+    parts = [screens.best_part_label(r) for r in folded.to_dict("records")]
+    assert parts == ["1st to 2nd", ""]  # a part of Main, so named by its cross streets
     assert folded.best_part_minutes_saved.iloc[0] == 40.0
     assert math.isnan(folded.best_part_minutes_saved.iloc[1])
 
@@ -275,7 +293,10 @@ def test_whole_streets_join_named_sections_only() -> None:
         {
             "section_id": ["S1", "S2", "S3", "S4", "S5"],
             "name": ["Oak Street", "Oak Street", "unnamed footway", "unnamed footway", "Elm"],
-            "label": [""] * 5,
+            "place_kind": ["section"] * 5,
+            "place_streets": [["Oak Street"]] * 2 + [["unnamed footway"]] * 2 + [["Elm"]],
+            "place_near": [""] * 5,
+            "section_count": [0] * 5,
             "physical_edge_ids": ["a;b", "c", "d", "e", "f"],
             "edge_count": [2, 1, 1, 1, 1],
             "length_m": [200.0, 100.0, 50.0, 50.0, 80.0],
@@ -283,7 +304,8 @@ def test_whole_streets_join_named_sections_only() -> None:
     )
     streets = screens.whole_streets(sections)
     assert streets.to_dict("records") == [
-        {"section_id": "WS1+S2", "name": "Oak Street", "label": "Oak Street (2 sections)",
+        {"section_id": "WS1+S2", "name": "Oak Street", "place_kind": "street",
+         "place_streets": ["Oak Street"], "place_near": "", "section_count": 2,
          "physical_edge_ids": "a;b;c", "edge_count": 3, "length_m": 300.0}
     ]  # fmt: skip
 
@@ -304,13 +326,13 @@ def test_candidates_come_from_homes_within_the_limit_only() -> None:
             "candidates": 10}  # fmt: skip
     inside = ORIGINS.assign(within_limit=True)
     found = screens.improvement_screen(_graph(), ["D"], inside, time_limit_min=10, **args)  # type: ignore[arg-type]
-    assert "Main Street (2 sections)" in set(found.label)
+    assert "Main Street (2 sections)" in set(_labels(found))
     # A home beyond the limit today proposes no sections: they would save nothing.
     outside = ORIGINS.assign(within_limit=False)
     assert screens.improvement_screen(_graph(), ["D"], outside, time_limit_min=10, **args).empty  # type: ignore[arg-type]
     # Without a limit, everyone who can get there counts.
     free = screens.improvement_screen(_graph(), ["D"], outside, time_limit_min=None, **args)  # type: ignore[arg-type]
-    assert "Main Street (2 sections)" in set(free.label)
+    assert "Main Street (2 sections)" in set(_labels(free))
 
 
 def test_only_homes_within_the_limit_propose_candidates(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -359,10 +381,8 @@ def test_a_junction_treatment_is_ranked_as_one_place() -> None:
     best = result.iloc[0]
     # Today 300 s (Calm Lane; Main is 350); with the signal Main is 113 s.
     assert best.weighted_generalized_minutes_saved == pytest.approx(10 * (300 - 113) / 60)
-    assert (
-        best.label == "Main Street and Side Street"
-        and best.treatment == "signal or crossing beacon"
-    )
+    assert best.place_kind == "junction" and _labels(result) == ["Main Street and Side Street"]
+    assert screens.treatment_label(best.treatment) == "signal or crossing beacon"
     assert best.geometry.geom_type == "Point"
     # Without a junction cost, a junction-only treatment has nothing to try.
     assert screens.improvement_screen(
@@ -380,12 +400,13 @@ def test_a_whole_street_wins_a_tie_with_its_one_useful_section() -> None:
         graph, iter(["D"]), ORIGINS, improved=frozenset({"l:m1", "l:m2"}), edges=EDGES,
         mode=Mode.BICYCLE, candidates=10, time_limit_min=None,
     )  # fmt: skip
-    assert result.label.tolist()[0] == "Main Street (2 sections)"
-    assert "Main Street" not in " ".join(result.label.tolist()[1:])
+    assert _labels(result)[0] == "Main Street (2 sections)"
+    assert "Main Street" not in " ".join(_labels(result)[1:])
     best = result.iloc[0]
-    assert best.best_part != "" and best.best_part_minutes_saved == pytest.approx(
-        best.weighted_generalized_minutes_saved
-    )
+    assert best.best_part_kind == "section" and best.best_part_id.startswith("S")
+    assert list(best.best_part_streets)[0] == "Main Street"
+    assert screens.best_part_label(best) == "Calm Lane to Side Street"
+    assert best.best_part_minutes_saved == pytest.approx(best.weighted_generalized_minutes_saved)
 
 
 def test_crossing_pieces_of_two_ways_are_one_place_and_multipart_edges_are_fine() -> None:
@@ -451,11 +472,13 @@ def test_the_screen_report_says_how_many_people_each_change_helps() -> None:
 
     screen = pd.DataFrame(
         {
-            "rank": [2, 1, 1], "label": ["Oak: A to B", "Main Street", "Elm and 1st"],
-            "treatment": ["protected bike lane"] * 2 + ["marked crosswalk"],
+            "rank": [2, 1, 1], "place_kind": ["section", "section", "junction"],
+            "place_streets": [["Oak", "A", "B"], ["Main Street"], ["1st", "Elm"]],
+            "place_near": [""] * 3, "section_count": [0] * 3,
+            "treatment": ["bike_lane"] * 2 + ["crosswalk"],
             "benefiting_weight": [1.0, 3.0, 0.2], "analyzed_weight": [600.0] * 3,
             "weighted_generalized_minutes_saved": [0.5, 3.6, 0.1],
-            "best_part": [""] * 3, "best_part_minutes_saved": [math.nan] * 3,
+            "best_part_kind": [""] * 3, "best_part_minutes_saved": [math.nan] * 3,
         }
     )  # fmt: skip
     table = screen_table(screen)
@@ -464,7 +487,7 @@ def test_the_screen_report_says_how_many_people_each_change_helps() -> None:
     assert [row[:5] for row in table.rows] == [
         ("protected bike lane", "1", "Main Street", "3", "under 1%"),
         ("protected bike lane", "2", "Oak: A to B", "1", "under 1%"),
-        ("marked crosswalk", "1", "Elm and 1st", "fewer than 1", "under 1%"),
+        ("marked crosswalk", "1", "1st and Elm", "fewer than 1", "under 1%"),
     ]
     unknown = screen_table(screen.assign(analyzed_weight=math.nan))
     assert {row[4] for row in unknown.rows} == {"–"}
@@ -481,7 +504,8 @@ def test_the_map_prints_a_part_of_one_person_helped_as_the_report_does(tmp_path:
     path = tmp_path / "screen.parquet"
     gpd.GeoDataFrame(
         {
-            "rank": [1], "label": ["Elm and 1st"], "treatment": ["marked crosswalk"],
+            "rank": [1], "place_kind": ["junction"], "place_streets": [["1st", "Elm"]],
+            "place_near": [""], "section_count": [0], "treatment": ["crosswalk"],
             "benefiting_weight": [0.2], "analyzed_weight": [600.0],
             "weighted_generalized_minutes_saved": [0.1],
         },
@@ -490,6 +514,7 @@ def test_the_map_prints_a_part_of_one_person_helped_as_the_report_does(tmp_path:
     to_degrees = Transformer.from_crs("EPSG:26910", "EPSG:4326", always_xy=True)
     (row,) = _screen(path, to_degrees, lambda p: True)
     assert row["helped_text"] == "fewer than 1" and row["counted_text"] == "600"
+    assert row["label"] == "1st and Elm" and row["treatment"] == "marked crosswalk"
 
 
 def test_the_map_works_its_shares_from_unrounded_weights() -> None:
@@ -532,3 +557,20 @@ def test_priorities_keep_a_place_at_exactly_the_share() -> None:
         }
     )
     assert priorities(screen)["rank"].tolist() == [1, 2]  # at the share kept, below it cut
+
+
+def test_each_kind_of_saved_place_is_worded_from_its_data() -> None:
+    assert screens.place_label("section", ["Oak", "A", "B"], "", 0) == "Oak: A to B"
+    assert screens.place_label("section", ["Oak", "A"], "", 0) == "Oak near A"
+    assert screens.place_label("street", ["Oak"], "", 3) == "Oak (3 sections)"
+    assert screens.place_label("crossing", ["Oak"], "Elm", 0) == "Crossing of Oak near Elm"
+    assert screens.place_label("crossing", [], "", 0) == "Crossing"
+    assert screens.place_label("junction", ["A", "B", "C"], "", 0) == "A, B and C"
+    assert screens.place_label("junction", ["Oak"], "Elm", 0) == "Oak near Elm"
+    assert screens.place_label("junction", [], "Elm", 0) == "Junction near Elm"
+    # A name holding ";" stays whole: names are saved as a list, not joined.
+    assert screens.place_label("street", ["Oak;Elm"], "", 2) == "Oak;Elm (2 sections)"
+    with pytest.raises(ValueError, match="unknown kind of place"):
+        screens.place_label("bridge", ["Oak"], "", 0)
+    assert {screens.treatment_label(t.key) for m in Mode if m in screens.TREATMENTS
+            for t in screens.treatments(m)} == set(screens.TREATMENT_WORDS.values())  # fmt: skip

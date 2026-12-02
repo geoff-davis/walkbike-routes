@@ -35,6 +35,7 @@ from shapely.geometry import Point, box
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
+from walkbike_routes.analysis import screens
 from walkbike_routes.analysis.exposure import ALL_DESTINATIONS
 from walkbike_routes.analysis.overlap import mode_tiers
 from walkbike_routes.analysis.screens import PARTS_PER_STREET, priorities
@@ -128,15 +129,16 @@ def limit_folders(folder: Path, listed: set[Path]) -> list[Path]:
     return sorted(found, key=lambda sub: float(sub.name.removeprefix("limit-")))
 
 
-def _limit_views(runs: list[Run], listed: set[Path]) -> list[Run]:
+def _limit_views(runs: list[Run], listed: set[Path], study: Mapping[str, Any]) -> list[Run]:
     """Each run's views at the shorter limits, each read from its own summary."""
     views = []
     for run in runs:
         for sub in limit_folders(run.folder, listed):
             if sub / "summary.csv" not in listed:
                 continue
-            row = pd.read_csv(sub / "summary.csv", dtype={"destination_id": str, "mode": str,
-                                                          "preset": str}).iloc[0]  # fmt: skip
+            read = pd.read_csv(sub / "summary.csv", dtype={"destination_id": str, "mode": str,
+                                                           "preset": str})  # fmt: skip
+            row = with_homes_counted(read, study).iloc[0]
             views.append(
                 Run(run.mode, run.preset, sub, _clean({str(k): v for k, v in row.items()}),
                     run.main, limit=float(row["time_cap_min"]), routes_folder=run.folder)
@@ -153,7 +155,26 @@ def read_summary(out: Path) -> pd.DataFrame:
     summary[ids] = pd.read_csv(out / "summary.csv", usecols=ids, dtype=str, keep_default_na=False)[
         ids
     ]
-    return in_order(summary)
+    study = json.loads((out / "manifest.json").read_text())["settings"]
+    return in_order(with_homes_counted(summary, study))
+
+
+def with_homes_counted(
+    summary: pd.DataFrame, study: Mapping[str, Any], none: object = math.nan
+) -> pd.DataFrame:
+    """``summary`` with each row's ``homes_counted`` words, made from the run's settings.
+
+    The column goes after ``weight_unit``, where runs before format 3 saved
+    it; ``none`` stands for a destination with no area of its own ("" as text).
+    """
+    words = [text.homes_counted(study, str(d)) for d in summary.destination_id]
+    found = summary.copy()
+    found.insert(
+        list(found.columns).index("weight_unit") + 1,
+        "homes_counted",
+        pd.Series([w or none for w in words], index=summary.index, dtype=object),
+    )
+    return found
 
 
 @dataclass(frozen=True)
@@ -202,7 +223,7 @@ def _destination_data(out: Path, got: _Inputs, destination_id: str) -> dict[str,
                 _clean({str(k): v for k, v in row.items()}), main=mode not in seen)
         )  # fmt: skip
         seen.add(mode)
-    runs += _limit_views(runs, listed)
+    runs += _limit_views(runs, listed, got.manifest["settings"])
     destinations = got.destinations
     target = destinations[destinations.destination_id.astype(str).eq(destination_id)]
     drawn = (
@@ -935,8 +956,9 @@ def _screen(
         rows.append(
             {
                 "rank": int(row["rank"]),
-                "label": str(row["label"]),
-                "treatment": str(row["treatment"]),
+                "label": screens.label(row),
+                "treatment": screens.treatment_label(row["treatment"]),
+                "key": str(row["treatment"]),  # for its colour, whatever its words
                 "minutes": round(float(row["weighted_generalized_minutes_saved"]), 1),
                 "helped": _finite(row["benefiting_weight"], 1),
                 "counted": _finite(row["analyzed_weight"], 1),
@@ -1028,13 +1050,10 @@ def _share(helped: object, counted: object) -> float | None:
 
 def _part_note(row: Mapping[Any, Any]) -> str:
     """The best of a whole street's busiest sections, as a note; "" if none."""
-    part, saved = row.get("best_part"), row.get("best_part_minutes_saved")
-    if not isinstance(part, str) or not part or saved is None or pd.isna(saved):
+    part, saved = screens.best_part_label(row), row.get("best_part_minutes_saved")
+    if not part or saved is None or pd.isna(saved):
         return ""
-    return (
-        f"Best of its {PARTS_PER_STREET} busiest sections: "
-        f"{part.split(': ', 1)[-1]}, {float(saved):,.1f} min alone"
-    )
+    return f"Best of its {PARTS_PER_STREET} busiest sections: {part}, {float(saved):,.1f} min alone"
 
 
 def _preset(mode: str, name: str) -> tuple[str, str]:

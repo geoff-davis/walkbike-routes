@@ -138,22 +138,27 @@ class Places:
         )
 
     def junction(self, node: str) -> str:
+        return junction_label(*self.junction_names(node))
+
+    def junction_names(self, node: str) -> tuple[list[str], str]:
+        """The streets meeting at ``node``, and the street nearest it when that says more."""
         found = sorted(self.streets_at.get(node, set()))
-        if not found:
-            near = self._nearest(self.points[node], set()) if node in self.points else ""
-            return f"Junction near {near}" if near else "Junction"
-        if len(found) == 1:  # one street meets itself here: say which cross street is near
-            near = self._nearest(self.points[node], set(found)) if node in self.points else ""
-            return f"{found[0]} near {near}" if near else found[0]
-        return ", ".join(found[:-1]) + " and " + found[-1]
+        if len(found) > 1:
+            return found, ""
+        # No street, or one meeting itself here: say which cross street is near.
+        near = self._nearest(self.points[node], set(found)) if node in self.points else ""
+        return found, near
 
     def crossing(self, ids: Iterable[str]) -> str:
+        return crossing_label(*self.crossing_names(ids))
+
+    def crossing_names(self, ids: Iterable[str]) -> tuple[list[str], str]:
+        """The streets a crossing crosses, and the street nearest it."""
+        ids = list(ids)
         nodes = {n for p in ids for n in self.ends.get(p, ())}
         crossed = sorted({s for n in nodes for s in self.streets_at.get(n, set())})
         line = unary_union([self.lines[p] for p in ids])
-        label = "Crossing of " + " and ".join(crossed) if crossed else "Crossing"
-        near = self._nearest(line.centroid, set(crossed))
-        return f"{label} near {near}" if near else label
+        return crossed, self._nearest(line.centroid, set(crossed))
 
     def length(self, ids: Iterable[str]) -> float:
         return float(sum(self.lines[p].length for p in ids))
@@ -196,7 +201,32 @@ def section_label(name: str, cross_streets: list[str]) -> str:
     """Describe a section by its street and the comfortable streets it meets."""
     street = name or "Unnamed link"
     if len(cross_streets) >= 2:
-        return f"{street}: {cross_streets[0]} to {cross_streets[1]}"
+        return f"{street}: {span_label(cross_streets[0], cross_streets[1])}"
     if cross_streets:
         return f"{street} near {cross_streets[0]}"
     return street
+
+
+def span_label(start: str, end: str) -> str:
+    """The stretch of a street between two cross streets."""
+    return f"{start} to {end}"
+
+
+def junction_label(streets: list[str], near: str) -> str:
+    """Name a junction by the streets meeting there, or the one and the street near it."""
+    if not streets:
+        return f"Junction near {near}" if near else "Junction"
+    if len(streets) == 1:
+        return f"{streets[0]} near {near}" if near else streets[0]
+    return ", ".join(streets[:-1]) + " and " + streets[-1]
+
+
+def crossing_label(crossed: list[str], near: str) -> str:
+    """Name a crossing by the streets it crosses and the street near it."""
+    label = "Crossing of " + " and ".join(crossed) if crossed else "Crossing"
+    return f"{label} near {near}" if near else label
+
+
+def street_label(name: str, sections: int) -> str:
+    """Name a whole street tried at once, by how many sections it joins."""
+    return f"{name} ({sections} sections)"

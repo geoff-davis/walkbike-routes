@@ -244,9 +244,9 @@ def test_walk_and_bike_get_screens_and_cars_do_not(
     # crosswalks and signals are.
     walk = gpd.read_parquet(out / "school" / "walk-broach-2016" / "screen.parquet")
     assert "sidewalk" not in set(walk.treatment)
-    assert set(walk.treatment) == {"marked crosswalk", "signal or crossing beacon"}
+    assert set(walk.treatment) == {"crosswalk", "signal"}  # saved as keys, worded when drawn
     bike = gpd.read_parquet(out / "school" / "bike-broach-2011" / "screen.parquet")
-    assert set(bike.treatment) == {"protected bike lane", "signal or crossing beacon"}
+    assert set(bike.treatment) == {"bike_lane", "signal"}
     assert not (out / "school" / "car-central" / "screen.parquet").exists()
     # The hand-set stress-factor kind (bike/furth) is screened too.
     settings = _study(modes=["bike"], presets={"bike": ["furth"]})
@@ -299,34 +299,34 @@ def test_the_median_within_the_limit_works_out_the_limit_if_routes_lack_the_flag
     row = study_context.summary(context, destination, "walk", "p", routes, None, 20.0)  # type: ignore[arg-type]
     assert row["median_minutes_within_cap"] == 5.0 and row["within_cap_weight"] == 1.0
     assert row["median_minutes"] == 30.0
-    assert row["homes_counted"] == ""  # no area of its own
+    assert "homes_counted" not in row  # worded by the report, from the run's settings
 
 
 def test_each_destination_says_whose_homes_it_counts() -> None:
-    from types import SimpleNamespace
+    from walkbike_routes.report import text
 
-    from walkbike_routes import config, study_context
+    def school(id: str, **kw: object) -> dict[str, object]:
+        return {"id": id, "name": f"{id.title()} School", "outline": None, "serves": None,
+                "nearest": None} | kw  # fmt: skip
 
-    def school(id: str, **kw: object) -> SimpleNamespace:
-        given = {"outline": None, "serves": None, "nearest": None} | kw
-        return SimpleNamespace(id=id, name=f"{id.title()} School", **given)
+    def outline(name: str, limits: bool = True) -> dict[str, object]:
+        return {"file": "d.shp", "name": name, "where": {}, "credit": None, "limits": limits}
 
-    district = config.Outline(file=Path("d.shp"), name="Hill district")
-    drawn = config.Outline(file=Path("d.shp"), name="Hill district", limits=False)
-    a, b = school("a", outline=district, nearest="high"), school("b", nearest="high")
-    c, d = school("c", nearest="high"), school("d", serves=Path("s.geojson"))
-    study = SimpleNamespace(destinations=[a, b, c, d])
-    words: Any = study_context.homes_counted  # takes stand-ins for a study and destinations
+    district, drawn = outline("Hill district"), outline("Hill district", limits=False)
+    study = {"destinations": [
+        school("a", outline=district, nearest="high"), school("b", nearest="high"),
+        school("c", nearest="high"), school("d", serves="s.geojson"),
+        school("e", outline=outline("Attendance area")), school("f", outline=drawn), school("g"),
+    ]}  # fmt: skip
     assert (
-        words(study, a)
+        text.homes_counted(study, "a")
         == "in the Hill district, nearer by street to it than to B School or C School"
     )
-    assert words(study, b) == "nearer by street to it than to A School or C School"
-    assert words(study, d) == "in the area it serves"
-    plain = config.Outline(file=Path("d.shp"), name="Attendance area")
-    assert words(study, school("e", outline=plain)) == "in the attendance area"
-    assert words(study, school("f", outline=drawn)) == ""
-    assert words(study, school("g")) == ""
+    assert text.homes_counted(study, "b") == "nearer by street to it than to A School or C School"
+    assert text.homes_counted(study, "d") == "in the area it serves"
+    assert text.homes_counted(study, "e") == "in the attendance area"
+    assert text.homes_counted(study, "f") == ""
+    assert text.homes_counted(study, "g") == ""
 
 
 def test_a_presets_network_is_built_once_for_all_destinations(
