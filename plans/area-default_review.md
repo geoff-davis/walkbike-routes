@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer reviews round 1
-- Review target: `116a5f7` -> `07c959c`
-- Open findings: none
+- Next action: reviewer verifies the AD1 fix (round 2)
+- Review target: `07c959c` -> `02e4525`
+- Open findings: AD1 fixed, awaiting verification
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `area-default-1`, round 1 of at most 3
+- Loop ID and round: `area-default-1`, round 2 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -67,3 +67,37 @@
   loaded area (cars have no time limit), so car-derived factors depend on
   it; that is pre-existing and unchanged in kind. Retiring
   `place`/`boundary_file` entirely is not part of this change.
+
+## Review, round 1
+
+- Loop: `area-default-1`, round 1, Standard tier.
+- Target: `116a5f7..07c959c` (`07c959cca011e2bb2c6b61f1fc29c973d1ffebca`); handoff read from `d00b127`.
+- Verdict: **changes requested at `07c959c`**. One confirmed blocking regression; no hypotheses reported.
+
+### AD1 — P2, blocking: the new warning crashes network-only place/boundary studies
+
+- Location: `src/walkbike_routes/layers.py:98`–`:101`, called unconditionally by `build` through `_warn_cut`.
+- Trigger: a valid network-flow study with `destinations: []`, an explicit place or boundary-file area, and no explicit `crs` (the normal automatic-CRS path).
+- Violated invariant: existing place/boundary configs remain supported, and the new coverage check only warns when a destination is cut. A network-only study has no destinations to check. Instead `cut_destinations` calls `destination_areas` with an empty list; its UTM lookup receives NaN bounds and raises `ValueError: NaN or None values are not allowed.` The `ConfigError` catch does not handle it, so the new diagnostic aborts the build.
+- Evidence: the same fake-service place-backed network-only build on base and head, using the test Gridville fixture with no destinations and a synthetic jobs-table stub, returned 40 links, 15 homes and zero destinations on `116a5f7`; `07c959c` raised the ValueError in the warning path. A direct parsed network-only config with a synthetic resolved extent reproduces the same failure. No private file or real download was involved. The existing suite's network-only cases use the demo source, which skips this branch.
+- Requested fix: return an empty cut list before destination-area/projection work when the study has no destinations. Add a regression with an explicit place source, network flows only and automatic CRS; boundary-file coverage of the same guard is also appropriate.
+
+### Verification and limits
+
+- Independent detached snapshot at the target. `uv sync --locked --offline` and `make check` passed: lint, format, types; 1,072 tests passed, 22 deselected, 94.69% coverage. Three existing multiprocessing fork warnings. `make validation-check` passed, 58 tests. `git diff --check 116a5f7..07c959c` passed.
+- All five public configs load with `local=False`, omit area, and obtain destinations plus a 1,000 m margin. Apart from area, their parsed settings match base exactly. The three formerly destination-based configs retain equal parsed Area values. Explicit boundary-file configs retain zero default margin; the suite covers explicit place zero margin and omitted-area variants. New cut/reach/outline warning tests passed.
+- Public PNG files were checked as committed artifacts; their image data changed. The private Claremont rerun and numerical comparison were not inspected or repeated. The settled margin, tolerance, warning policy and car-factor dependence were not re-reported.
+- Privacy exclusions: `tests/test_env_file.py` ignored; the 21 earlier companion-private-YAML parameter cases plus `test_a_site_export_leaves_the_crash_layers_out` deselected. No `.env`, `*.local.yaml`, repository data/output, private source files or real records read. Additional probes used made-up geometries, fake public services and temporary outputs only.
+- Implementer tree unchanged apart from this entry. Review snapshot and probe artifacts removed after the verdict.
+
+## Handoff, round 2
+
+- Target: `07c959c` -> `02e4525`.
+- AD1 fixed: `cut_destinations` returns `[]` before any projection when the
+  study has no destinations.
+- Regression: `test_a_study_of_job_flows_alone_has_no_destination_to_cut`,
+  parametrized over an explicit place and an explicit boundary file, with
+  `destinations: []`, `network_flows: {}` and no `crs`. On `07c959c` both
+  cases fail with `ValueError: NaN or None values are not allowed.`; on
+  `02e4525` both pass.
+- Verification: `make check` | `02e4525` | 1098 passed | walkbike-implementer.
