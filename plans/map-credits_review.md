@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer (round 2)
-- Next action: reviewer verifies the MC1 fix
+- Status: complete, accepted at `b6ac11c`
+- Next action: none
 - Review target: `5e91f93` -> `b6ac11c` (round 2)
-- Open findings: MC1 (fixed in `b6ac11c`, to verify)
+- Open findings: none (MC1 fixed in `b6ac11c`)
 - Decisions needed from the user: none
 
 ## Loop
@@ -113,3 +113,34 @@
     `tests/test_site_export.py`); Playwright is not a locked dependency, so
     the browser check is not in the suite.
   - `make check` | `b6ac11c` | 1118 passed.
+
+## Review, round 2
+
+- Loop: `map-credits-1`, round 2, Standard tier.
+- Target: `5e91f93..b6ac11c` (head
+  `b6ac11cda097f23e3326c4513315a1be3ded4933`).
+- Verdict: **accepted at b6ac11c**. MC1 is verified fixed; no new findings.
+- Independently cloned exact base/head snapshots with their own `.git`;
+  handoff read from `43c8c24`. The truncation now applies only to the
+  source-text flex item, leaving All sources outside the clipped content.
+- Identical headless Chrome probes on base and head, with 18 made-up
+  source credits on destination and all-destinations demo maps at 800,
+  1024 and 1440 px. Head passes all six cases: the link lies inside both
+  map and attribution bounds, center hit-testing returns the actual link,
+  clicking that hit target opens all 18 credits, and the URL hash is
+  unchanged. Attribution height is 16.80 px (one line). At 800 px, the link
+  is x=396.31..455 inside attribution x=110..460. Base reproduces MC1 at
+  800 and 1024 px on both maps; it passes at 1440 px.
+- Also verified that Sources stays open across a mode change, print mode
+  hides the panel copy, the print title retains every credit, and map-code
+  remains identical across credit sets. Site-export coverage passes with
+  the shared template.
+- Locked dependency sync and `make check` passed: lint, formatting, type
+  checks and 1,094 tests, 94.71% coverage. The 22 parameterized
+  private-config cases were deselected and `tests/test_env_file.py` was
+  excluded. `make validation-check` passed, including 58 tests.
+- No repository data/output folders, environment files, local YAML or
+  actual count/trip/crash records were read. Probes used only generated
+  demo data in temporary directories. No implementation-tree changes
+  besides this appended verdict. Temporary snapshots are deleted after
+  the verdict. Authorization covers review and reply only.
