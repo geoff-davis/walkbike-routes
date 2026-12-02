@@ -56,6 +56,23 @@ def test_a_map_is_written_for_each_destination(out: Path) -> None:
     assert not re.search(r"/\*[A-Z]+\*/", page)
 
 
+def site_bar_is_first(page: str) -> bool:
+    """Whether the page's body opens with the site's empty slot (docs/site-export.md)."""
+    return page.split("<body>", 1)[1].lstrip().startswith('<div id="site-bar"></div>')
+
+
+def test_every_map_opens_with_the_sites_empty_slot(out: Path) -> None:
+    page = report.build_maps(out)[0].read_text()
+    assert site_bar_is_first(page) and page.count('id="site-bar"') == 1
+    style = page.split("<style>", 1)[1].split("</style>", 1)[0]
+    # Empty, it takes no room; filled, the page's flex column gives the map what is left.
+    assert "#site-bar:empty{display:none}" in style and "flex-direction:column" in style
+    assert "#site-bar,header" in style.split("@media print{", 1)[1]  # never printed
+    # A bar that changes height after load sizes the map again.
+    code = page.split('<script id="map-code">', 1)[1]
+    assert "new ResizeObserver(" in code and "map.invalidateSize(" in code
+
+
 def test_every_run_is_offered_with_the_main_preset_first(out: Path) -> None:
     data = _data(report.build_maps(out)[0].read_text())
     runs = [(r["id"], r["main"]) for r in data["runs"]]

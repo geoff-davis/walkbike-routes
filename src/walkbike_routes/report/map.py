@@ -237,18 +237,29 @@ def _destination_data(out: Path, got: _Inputs, destination_id: str) -> dict[str,
     )  # fmt: skip
 
 
-def site_map(out: Path, *, offline: bool = False, scored: Scored | None = None) -> str:
-    """The map a site export publishes: every destination together, or the only
-    one, with no crash layers (they come from crash records, which stay private)."""
+def site_maps(
+    out: Path, ids: list[str], *, offline: bool = False, scored: Scored | None = None
+) -> tuple[str, dict[str, str]]:
+    """The maps a site export publishes, with no crash layers (they come from
+    crash records, which stay private): every destination together, or the only
+    one; then each destination in ``ids`` that has runs, by id."""
     got = _inputs(out, scored)
+    no_crashes: dict[str, Any] = {"crash": [], "crashYears": None, "crashes": []}
+    run_ids = set(got.summary.destination_id.astype(str))
+    own = {
+        d: page({**_destination_data(out, got, d), **no_crashes}, got.manifest, offline=offline)
+        for d in ids
+        if d in run_ids
+    }
     data = combined_page_data(
         out, got.summary, got.links, got.destinations, got.listed, got.outlines, got.scored
     )
     if data is None:
-        data = _destination_data(out, got, str(got.summary.destination_id.iloc[0]))
-    return page(
-        {**data, "crash": [], "crashYears": None, "crashes": []}, got.manifest, offline=offline
-    )
+        first = str(got.summary.destination_id.iloc[0])
+        if first in own:
+            return own[first], own
+        data = _destination_data(out, got, first)
+    return page({**data, **no_crashes}, got.manifest, offline=offline), own
 
 
 def build_maps(out: Path, *, offline: bool = False, scored: Scored | None = None) -> list[Path]:

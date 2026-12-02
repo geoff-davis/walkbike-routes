@@ -411,7 +411,8 @@ To write the maps and report again from a finished run, use
 `walkbike-routes report --out out/`.
 
 For a public site, `walkbike-routes site-export --out out/` writes a small
-export of the run, without homes, routes or crash layers, once the config
+export of the run (its maps and a `site.json` that names them), without
+homes, routes or crash layers, once the config
 sets `site.publish`: see [`docs/site-export.md`](docs/site-export.md).
 
 The data credits come from the manifest. A map of a real place shows people's

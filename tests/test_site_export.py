@@ -13,16 +13,19 @@ import pytest
 import yaml
 from shapely.geometry import Point
 
+from tests.test_report import _code, _credits, _data, site_bar_is_first
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config
 from walkbike_routes.report import text as words
-from walkbike_routes.report.map import OSM_CREDIT, credit_line, read_summary
+from walkbike_routes.report.map import OSM_CREDIT, build_maps, credit_line, read_summary
 from walkbike_routes.report.scoring import score
 from walkbike_routes.report.site_export import (
     AS_PROVIDED,
+    RESERVED_NAMES,
     VERSION,
     ExportError,
     export_site,
+    page_name,
     priority,
 )
 from walkbike_routes.report.tables import _first
@@ -72,8 +75,17 @@ def test_the_export_names_its_files_and_says_what_it_is(published: Path) -> None
         {"id": "school", "name": "Demo Elementary", "kind": "school"},
         {"id": "downtown", "name": "Downtown", "kind": "downtown"},
     ]
-    assert found["files"] == {"map": "map.html"}
-    assert sorted(p.name for p in published.iterdir()) == ["map.html", "site.json"]
+    # The joint map, then each destination's own, keyed by the ids in "destinations".
+    assert found["files"] == {
+        "map": "map.html",
+        "destinations": {"school": "school.html", "downtown": "downtown.html"},
+    }
+    assert sorted(p.name for p in published.iterdir()) == [
+        "downtown.html",
+        "map.html",
+        "school.html",
+        "site.json",
+    ]
     assert found["credits"][-1] == AS_PROVIDED
     # Data and code in their own blocks, so a site can share the code between maps.
     page = (published / "map.html").read_text()
@@ -89,6 +101,43 @@ def test_the_site_map_credits_like_every_other_map(published: Path) -> None:
     assert credits == manifest["sources"] and line == credit_line(credits)
     assert line == "made-up demo town" and OSM_CREDIT not in line  # made up: no OSM data
     assert '<span class="srcs"' in page and '<details id="sources"' in page
+
+
+def test_each_destinations_page_is_its_own_map_made_like_the_joint_one(published: Path) -> None:
+    out = published.parent
+    build_maps(out)  # the run folder's own maps, to compare with
+    files = json.loads((published / "site.json").read_text())["files"]
+    joint = (published / files["map"]).read_text()
+    for destination_id, name in files["destinations"].items():
+        page = (published / name).read_text()
+        assert _data(page)["id"] == destination_id and _data(page)["name"] != "All destinations"
+        # The same short credit line and full list, and the site's empty slot first.
+        assert _credits(page) == _credits(joint)
+        assert '<a href="#sources" class="allsrc">All sources</a>' in page
+        assert site_bar_is_first(page)
+        # One version's code, whichever map: the site's own and the run folder's.
+        assert _code(page) == _code(joint) == _code((out / destination_id / "map.html").read_text())
+        # The run folder's map of it, less the crash layers.
+        own = _data((out / destination_id / "map.html").read_text())
+        assert {k: v for k, v in _data(page).items() if not k.startswith("crash")} == {
+            k: v for k, v in own.items() if not k.startswith("crash")
+        }
+    assert site_bar_is_first(joint)
+
+
+@pytest.mark.parametrize(
+    ("destination_id", "name"),
+    [
+        ("school", "school.html"),
+        ("map", "destination.map.html"),
+        ("Map", "destination.Map.html"),  # a disk that ignores case
+        ("index", "destination.index.html"),
+        ("destination-map", "destination-map.html"),  # an id has no dots: no clash
+    ],
+)
+def test_a_destination_never_takes_the_joint_maps_file(destination_id: str, name: str) -> None:
+    assert page_name(destination_id) == name
+    assert page_name(destination_id).lower() not in {f"{n}.html" for n in RESERVED_NAMES}
 
 
 def test_each_priority_place_says_where_why_how_many_and_for_which_mode(published: Path) -> None:

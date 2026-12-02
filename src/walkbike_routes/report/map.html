@@ -8,6 +8,8 @@
 --walk:#7a3fb8;--bike:#c8342a;--car:#2563c9;--hi:#ffe066;--first:#111111;--watch:#f0a500}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+/* The site's slot (docs/site-export.md): empty here, filled by a site that copies the page. */
+#site-bar{flex:none}#site-bar:empty{display:none}
 .warn{background:var(--warn-bg);color:var(--warn-fg);padding:6px 16px;font-weight:600;font-size:13px}.warn:empty{display:none}
 header{padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;border-bottom:1px solid var(--line);background:var(--panel)}
 h1{font-size:16px;margin:0 8px 0 0}
@@ -40,18 +42,18 @@ main{flex:1;display:flex;min-height:0}
 .legend{background:var(--panel);padding:8px 10px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.3);font-size:12px;line-height:1.5;max-width:250px}
 .legend b{display:block;margin-top:4px}.legend b:first-child{margin-top:0}
 .legend summary{cursor:pointer;font-weight:700;list-style-position:inside}.legend details[open] summary{margin-bottom:4px}
-.legend .kb{max-height:calc(100vh - 260px);overflow-y:auto}
+.legend .kb{max-height:calc(100vh - 260px - var(--site-bar,0px));overflow-y:auto}
 .sw{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .sq{display:inline-block;width:12px;height:12px;vertical-align:middle;margin-right:6px;border:1px solid rgba(0,0,0,.15)}
 .pop h3{margin:0 0 4px;font-size:14px}.pop table{border-collapse:collapse;margin-top:4px}.pop td{padding:1px 8px 1px 0;font-size:12.5px}.pop .n{text-align:right;font-variant-numeric:tabular-nums}
-@media (max-width:760px){.leaflet-control-attribution>.srcs{white-space:normal}main{flex-direction:column}#map{min-height:60vh}#panel{width:auto;border-left:0;border-top:1px solid var(--line);max-height:40vh}}
+@media (max-width:760px){.leaflet-control-attribution>.srcs{white-space:normal}main{flex-direction:column}#map{min-height:calc(60vh - var(--site-bar,0px))}#panel{width:auto;border-left:0;border-top:1px solid var(--line);max-height:40vh}}
 body.printing main{display:block}
 body.printing #map{width:10.2in;height:5.5in;flex:none;border:1px solid #999}
 body.printing .leaflet-control-attribution,body.printing #sources{display:none}
 @media print{
   @page{size:landscape;margin:.35in}
   html,body{height:auto;display:block;background:#fff}
-  header,.leaflet-control-layers,.leaflet-control-zoom{display:none!important}
+  #site-bar,header,.leaflet-control-layers,.leaflet-control-zoom{display:none!important}
   #ptitle{display:block;margin:0 0 6px;font-size:12px}#ptitle h1{font-size:15px;margin:0 0 2px}
   .warn{padding:4px 8px}
   main{display:block}
@@ -64,6 +66,7 @@ body.printing .leaflet-control-attribution,body.printing #sources{display:none}
   #pkey .sw{width:14px;margin-right:4px}
 }
 </style></head><body>
+<div id="site-bar"></div>
 <div class="warn">/*WARN*/</div>
 <div id="ptitle"><h1>/*TITLE*/</h1><div id="pfilters"></div><div class="note">/*NOTCOUNTS*/ Data: /*CREDITS*/.</div></div>
 <header>
@@ -148,6 +151,10 @@ if(hok)map.setView([hn[0],hn[1]],hn[2]);else map.fitBounds(D.bounds);
 const run=()=>D.runs.find(r=>r.id===runSel.value)||D.runs[0];
 function remember(){const c=map.getCenter();history.replaceState(null,"","#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom()+","+encodeURIComponent(run().id));}
 map.on("moveend",remember);
+// A bar the site puts above the page takes room from the map: size the map again
+// whenever the bar's height changes, and keep the key within the map.
+const bar=$("site-bar");
+if(bar&&window.ResizeObserver)new ResizeObserver(()=>{document.documentElement.style.setProperty("--site-bar",bar.offsetHeight+"px");map.invalidateSize({animate:false});}).observe(bar);
 // The study's own streets as a background.
 const STREETS=D.streets,LABELS=D.labels;
 const SW={P:[.8,"#b9cfa6"],S:[1,"#ffffff"],L:[2.6,"#ffffff"],T:[3.6,"#fff7da"],M:[5,"#fde9a8"]},cv=L_.canvas({padding:.4,tolerance:4});
