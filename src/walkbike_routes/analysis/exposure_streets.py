@@ -10,22 +10,30 @@ import geopandas as gpd
 import pandas as pd
 from shapely.ops import unary_union
 
+from walkbike_routes.analysis.exposure_factors import (
+    BIKE_LTS,
+    DROP_OFF,
+    FAST,
+    NO_SIDEWALK,
+    Factor,
+    factor,
+    factors_json,
+    factors_text,
+    scored,
+)
 from walkbike_routes.analysis.exposure_lists import (
     STREET_COLUMNS,
     by_edge,
-    factors_of,
     has_count,
     number_of,
     ranked,
     shares_text,
     text_of,
-    traffic_words,
 )
 from walkbike_routes.analysis.exposure_rules import (
     FixFirst,
     RiskPoints,
     busiest_edge,
-    percent,
 )
 from walkbike_routes.analysis.places import (
     UnionFind,
@@ -34,13 +42,6 @@ from walkbike_routes.analysis.places import (
     section_label,
 )
 from walkbike_routes.network.broach import traffic_band
-
-STRESS_WORDS = {
-    1: "low-stress street for cycling",
-    2: "some traffic stress for cycling (level 2 of 4)",
-    3: "high traffic stress for cycling (level 3 of 4)",
-    4: "very high traffic stress for cycling (level 4 of 4)",
-}
 
 
 def street_risk(
@@ -51,6 +52,8 @@ def street_risk(
     lts_column: str = "lts_best",
 ) -> pd.DataFrame:
     """Risk points and their factors for travelling along each link.
+
+    Each link's ``factors`` are :class:`Factor` data; ``risk_factors`` is their words.
 
     ``mode`` is ``walk`` or ``bike``; ``edges`` are the prepared streets
     (``network.prepare``), with ``pedestrian_status`` and the stress levels
@@ -72,7 +75,7 @@ def street_risk(
     for record, is_across, dropping in zip(
         edges.drop(columns="geometry").to_dict("records"), across, drop_off, strict=True
     ):
-        parts: list[tuple[str, float]] = []
+        parts: list[Factor] = []
         car = bool(record.get("car_allowed", False))
         if not is_across and car:
             band = max(traffic_band(record.get("highway"), record.get("lanes"),
@@ -80,23 +83,17 @@ def street_risk(
             if mode == "bike":
                 level = number_of(record.get(lts_column))
                 lts = int(level) if math.isfinite(level) and level >= 1 else 1
-                parts.append((STRESS_WORDS.get(lts, f"traffic stress {lts}"),
-                              points.bike_lts.get(lts, 0.0)))  # fmt: skip
+                parts.append(factor(BIKE_LTS, points.bike_lts.get(lts, 0.0), level=lts))
             elif text_of(record.get("pedestrian_status")) != "supported":
-                parts.append(
-                    ("no known sidewalk, on a street with "
-                     + traffic_words(band, has_count(record.get("traffic_aadt"))),
-                     points.walk_no_sidewalk[min(band, 4)])
-                )  # fmt: skip
+                parts.append(factor(NO_SIDEWALK, points.walk_no_sidewalk[min(band, 4)],
+                                    band=min(band, 4),
+                                    counted=has_count(record.get("traffic_aadt"))))  # fmt: skip
                 if number_of(record.get("speed_mph")) >= points.fast_mph:
-                    parts.append((f"{points.fast_mph:.12g} mph or faster", points.fast))
-            if dropping and sum(p for _, p in parts) > 0:
-                parts.append(
-                    (f"among the busiest {percent(points.drop_off_share)} of streets for car "
-                     "trips here (drop-off)", points.drop_off)
-                )  # fmt: skip
-        total, text = factors_of(parts)
-        rows.append({"risk_points": total, "risk_factors": text})
+                    parts.append(factor(FAST, points.fast, mph=points.fast_mph))
+            if dropping and sum(p.points for p in parts) > 0:
+                parts.append(factor(DROP_OFF, points.drop_off, share=points.drop_off_share))
+        total, kept = scored(parts)
+        rows.append({"risk_points": total, "risk_factors": factors_text(kept), "factors": kept})
     return pd.DataFrame(rows, index=ids.to_numpy())
 
 
@@ -133,7 +130,9 @@ def exposed_streets(
     for pid in used:
         union.add(pid)
     # Joined links read as one place, so they must say the same thing.
-    key = {p: (names[p], float(risk.risk_points[p]), str(risk.risk_factors[p])) for p in used}
+    # The key is the name and the factors as data, not their words, so rewording a
+    # factor cannot change which links join.
+    key = {p: (names[p], float(risk.risk_points[p]), tuple(risk.factors[p])) for p in used}
     for pids in by_node.values():
         for i, a in enumerate(pids):
             for b in pids[i + 1 :]:
@@ -149,7 +148,7 @@ def exposed_streets(
             named_at[v].add(names[pid])
     rows = []
     for root, pids in groups.items():
-        name, points, _ = key[pids[0]]
+        name, points, factors = key[pids[0]]
         degree: defaultdict[str, int] = defaultdict(int)
         for pid in pids:
             for node in set(ends[pid]):
@@ -166,7 +165,7 @@ def exposed_streets(
             {
                 "place_id": "E" + root, "label": section_label(name, cross), "people": people,
                 "person_km": person_km, "risk_points": points,
-                "risk_factors": str(risk.risk_factors[pids[0]]),
+                "risk_factors": str(risk.risk_factors[pids[0]]), "factors": factors_json(factors),
                 "exposure": people * points,  # length is shown, not ranked on
                 "people_by_destination": shares_text(
                     {d: f.get(busiest, 0.0) for d, f in sources.items()}

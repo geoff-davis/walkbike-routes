@@ -1,17 +1,19 @@
-"""What the two exposure lists share: their columns, the wording of factors, and ranking."""
+"""What the two exposure lists share: their columns, reading street records, and ranking."""
 
 from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from typing import Any
 
 import geopandas as gpd
 import pandas as pd
 
+# The words for factors are in exposure_factors; these stay importable from here.
+from walkbike_routes.analysis.exposure_factors import TRAFFIC_WORDS as TRAFFIC_WORDS
+from walkbike_routes.analysis.exposure_factors import traffic_words as traffic_words
 from walkbike_routes.analysis.exposure_rules import (
-    BAND_WORDS,
     FixFirst,
     busiest_edge,
     tidy,
@@ -25,30 +27,20 @@ ALL_DESTINATIONS = "all-destinations"
 
 STREET_COLUMNS = [
     "rank", "place_id", "label", "people", "person_km", "risk_points", "risk_factors",
-    "exposure", "tier", "tier_rank", "tier_reason", "people_by_destination", "physical_edge_ids", "geometry",
+    "factors", "exposure", "tier", "tier_rank", "tier_reason", "people_by_destination", "physical_edge_ids", "geometry",
 ]  # fmt: skip
 
 
 CROSSING_COLUMNS = [
     "rank", "place_id", "label", "people", "risk_points", "risk_factors",
-    "exposure", "tier", "tier_rank", "tier_reason", "people_by_destination", "physical_edge_ids", "geometry",
+    "factors", "exposure", "tier", "tier_rank", "tier_reason", "people_by_destination", "physical_edge_ids", "geometry",
 ]  # fmt: skip
-
-
-# Plain words for each factor, so a reader can see why a place has its points.
-TRAFFIC_WORDS = BAND_WORDS
 
 
 def has_count(aadt: object) -> bool:
     """Whether a traffic count is usable, as ``traffic_band`` decides."""
     count = number_of(aadt)
     return math.isfinite(count) and count >= 0
-
-
-def traffic_words(band: int, counted: bool) -> str:
-    """The traffic band in words, saying when it is estimated from the road type."""
-    words = TRAFFIC_WORDS[min(max(band, 0), 4)]
-    return words if counted else f"{words} (estimated from the road type)"
 
 
 def text_of(value: object) -> str:
@@ -63,11 +55,6 @@ def number_of(value: object) -> float:
     except ValueError:
         return math.nan
     return number
-
-
-def factors_of(parts: Iterable[tuple[str, float]]) -> tuple[float, str]:
-    kept = [(name, pts) for name, pts in parts if pts]
-    return tidy(sum(p for _, p in kept)), "; ".join(f"{n} (+{p:.12g})" for n, p in kept)
 
 
 def ranked(
