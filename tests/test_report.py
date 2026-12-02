@@ -199,14 +199,18 @@ def test_the_map_shows_the_short_credit_and_the_panel_lists_every_source(out: Pa
         s in sources for s in ("flex-shrink:1", "min-width:0", "overflow:hidden", "ellipsis")
     )
     # A printed page drops the map's credit and the panel's list for the full list
-    # at the top, so every source is still on paper.
+    # under the map, so every source is still on paper.
     printed = style.split("@media print{", 1)[1]
     assert "#sources{display:none!important}" in printed
     assert (
         "body.printing .leaflet-control-attribution,body.printing #sources{display:none}" in style
     )
-    title = page.split('<div id="ptitle">', 1)[1].split("</div></div>", 1)[0]
-    assert all(html.escape(c) in title for c in MANY_SOURCES)
+    foot = page.split('<div id="pfoot">', 1)[1].split("</div></div>", 1)[0]
+    assert all(html.escape(c) in foot for c in MANY_SOURCES)
+    # No title block on paper: the view heading says what the map shows, and the
+    # site's bar stays off even if the site's own styles show it.
+    assert 'id="ptitle"' not in page and "#pfoot{display:block" in printed
+    assert "html body #site-bar,header," in printed
 
 
 def test_every_map_shares_the_code_whatever_its_credits(out: Path) -> None:
