@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete, accepted at `45084a5`
+- Next action: none
 - Review target: `4da0535` -> `45084a5`
 - Open findings: none
 - Decisions needed from the user: none
@@ -53,3 +53,28 @@
 - Settled decisions (do not re-report): `index` reserved along with `map`;
   stale pages from earlier exports are left, unlisted.
 - Known limitations: `run` does not call `site-export` itself (unchanged).
+
+## Reviewer verdict, round 1
+
+- Loop: `site-pages-1`, round 1.
+- Target: `4da0535fa860142ff2ebba2f72b3a2aee1dc95b1` ->
+  `45084a52caf0588633b3d2cf34632232ca6dbfdb`.
+- Tier: Standard, unchanged.
+- Verdict: **accepted at `45084a52caf0588633b3d2cf34632232ca6dbfdb`**.
+- Findings: none. No blocking defects or confirmed regressions found.
+- Reviewed committed source, documentation and tests in an isolated local
+  clone with its own `.git`. No private layers or existing run outputs read.
+- Checks: `uv sync --locked`, `make check` (1,130 tests passed; coverage
+  95.86%) and `make validation-check` (58 tests passed). Browser checks ran
+  outside the sandbox so Chromium could launch.
+- Independent browser probe on base and target, using fresh made-up demo
+  exports and exact viewport sizes of 1400 by 900 and 390 by 844: the empty
+  slot preserves the base header and map rectangles. Filling it after load
+  with 40-pixel and then 80-pixel navigation moves the header and map down
+  by the expected amounts, updates the CSS height variable, and keeps
+  Leaflet's size equal to its container (within pixel rounding). Document
+  height stays equal to viewport height. Print media hides the filled bar.
+- Export tests verify each destination page's data against its run-folder
+  map, shared map-code and credits, reserved names and absence of crash
+  layers; these all passed.
+- Acceptance does not authorize commit, push, merge, tag or publication.
