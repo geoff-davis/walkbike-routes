@@ -27,19 +27,21 @@ Altos streets, and a correction whose streets are missing stops the run. The
 fields:
 
 - **`study`**: a name for titles.
-- **`area`**: where streets and homes come from.
-  - `source: destinations` takes the area from the destinations themselves:
-    each one's own area (a limiting `outline` or `serves`) and, around one
+- **`area`** (optional): where streets and homes come from.
+  - Left out, or `source: destinations`, takes the area from the
+    destinations themselves: each one's own area (a limiting `outline` or `serves`) and, around one
     with no area, a circle as wide as the farthest a counted walk or ride
     could start (the longer time limit at 3 mph walking or 10 mph cycling: a
     15-minute ride is about 4 km). Readers then never meet a "study area":
     each destination says whose homes it counts.
   - Or `source: place` with `place: "Boulder, Colorado"` (a Census place),
     or `source: boundary_file` with `boundary_file:` an outline of your own.
+    Homes outside it are left out even when they are within a destination's
+    area or time limit; the run warns, naming each destination it cuts.
   - `buffer_m`: how far beyond that to load streets and homes, so routes
-    can leave an area and come back. With `source: destinations` about
-    1,000 m is enough; with a place or boundary file make it at least as far
-    as the longest trip.
+    can leave an area and come back. With the destinations' areas it
+    defaults to 1,000 m, which is enough; with a place or boundary file
+    (default 0) make it at least as far as the longest trip.
   - `osm_file`, `buildings`, `overture_release` and `traffic_counts` are
     optional; see "A study config" in the README, which also covers `crs`,
     `route_choice` and `screen_candidates`.
@@ -103,7 +105,7 @@ Unknown or missing settings stop the run with an error that names them.
 uv run --locked walkbike-routes run --config config/my_town.yaml --out output/my_town
 ```
 
-Start with one destination, one preset per mode and a small `buffer_m`, so
+Start with one destination, one preset per mode and short time limits, so
 the first run takes minutes rather than an hour. Each run writes:
 
 - `output/my_town/<destination>/map.html`, the map;

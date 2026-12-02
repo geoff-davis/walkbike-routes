@@ -32,6 +32,7 @@ from walkbike_routes.config_models import (
     NO_DECAY,
     PURPOSES,
     RESERVED_IDS,
+    ROUTING_MARGIN_M,
     TRAFFIC_SOURCES,
     WEIGHTS,
     Area,
@@ -200,6 +201,8 @@ def _read_yaml(path: Path) -> dict[str, Any]:
 
 def parse(raw: Mapping[str, Any], base: Path = Path("."), source: Path | None = None) -> Study:
     """Check a study config already read from YAML; ``base`` resolves file names."""
+    # Without an ``area``, each destination's own area is loaded.
+    raw = raw if "area" in raw else {**raw, "area": {}}
     # Crash files come from crash records: only the private file may name them.
     top = checks.keys(
         raw,
@@ -277,14 +280,15 @@ def parse(raw: Mapping[str, Any], base: Path = Path("."), source: Path | None = 
 
 def _area(raw: Mapping[str, Any], base: Path) -> Area:
     top = checks.keys(raw, Area, "area")
-    source = checks.choice(top["source"], "area.source", AREA_SOURCES)
+    source = checks.choice(top.get("source", "destinations"), "area.source", AREA_SOURCES)
     place = top.get("place")
     boundary = checks.path(top.get("boundary_file"), base)
     if source == "place" and not place:
         raise ConfigError("area: source 'place' needs a place name")
     if source == "boundary_file" and boundary is None:
         raise ConfigError("area: source 'boundary_file' needs a boundary_file")
-    buffer_m = checks.number(top.get("buffer_m", 0.0), "area.buffer_m")
+    margin = ROUTING_MARGIN_M if source == "destinations" else 0.0
+    buffer_m = checks.number(top.get("buffer_m", margin), "area.buffer_m")
     if buffer_m < 0:
         raise ConfigError("area.buffer_m: must not be negative")
     # A setting that cannot apply is a mistake, not something to pass over.
@@ -715,7 +719,7 @@ def _crs(raw: Any) -> str:
 
 __all__ = [
     "AREA_SOURCES", "BUILDING_SOURCES", "DESTINATION_KINDS", "FACILITY_VALUES", "LAYER_KINDS",
-    "LOCAL_SUFFIX", "MapStart", "NO_DECAY", "PURPOSES", "RESERVED_IDS", "TRAFFIC_SOURCES", "WEIGHTS", "Area",
+    "LOCAL_SUFFIX", "MapStart", "NO_DECAY", "PURPOSES", "RESERVED_IDS", "ROUTING_MARGIN_M", "TRAFFIC_SOURCES", "WEIGHTS", "Area",
     "ConfigError", "Demand", "Destination", "LocalLayer", "LonLat", "Mode", "NetworkFlows",
     "Outline", "Study", "decay_for", "demand_for", "load", "local_file", "missing_files",
     "named_files", "parse",

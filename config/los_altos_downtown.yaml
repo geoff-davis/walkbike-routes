@@ -6,10 +6,6 @@ site:
   # Exported for public sites by `walkbike-routes site-export`.
   publish: true
   city: Los Altos
-area:
-  source: place
-  place: Los Altos, California
-  buffer_m: 4000  # a 15-minute bike ride reaches past the city limits
 destinations:
   - id: downtown
     name: Downtown Los Altos

@@ -139,8 +139,11 @@ The rest of this page is the detail for running your own studies.
 A study is one YAML file, such as [`config/demo.yaml`](config/demo.yaml). It
 names:
 
-- the area;
-- the destinations, with their entrances if needed;
+- the destinations, with their entrances if needed. Streets and homes are
+  loaded for each one's own area (an attendance area, say) or, with none,
+  as far as a trip within the time limit could start, plus 1,000 m so
+  routes can leave an area and come back. An `area` section can change
+  that (see [adapting.md](docs/adapting.md));
 - the modes;
 - the route-choice presets for each mode, the first being the one the map
   shows first. The suggested defaults are `walk: [broach-2016]` and
@@ -210,7 +213,7 @@ of its own, so watch it on a large area.
 
 Unknown or missing settings are errors, and so is a setting that cannot
 apply (a `place` for the demo town, say), a file that is not there, or a
-destination outside the area.
+destination outside the area loaded.
 
 ### Distance decay
 

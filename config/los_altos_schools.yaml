@@ -25,12 +25,6 @@ site:
   # Exported for public sites by `walkbike-routes site-export`.
   publish: true
   city: Los Altos
-area:
-  # Streets and homes for each school's own area (its attendance area, or the
-  # high school district), plus a margin so routes can leave an area and
-  # come back.
-  source: destinations
-  buffer_m: 1000
 destinations:
   - id: almond
     name: Almond Elementary School

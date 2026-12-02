@@ -40,6 +40,7 @@ def build(study: settings.Study, data: Path, fetcher: Fetcher | None = None) -> 
     place = areas.resolve(study.area, fetcher, study.crs, shapes)
     log.info("area: %s (%s), working in %s", place.name, place.source, place.crs)
     _check_inside(study, place)
+    _warn_cut(study, place)
     bbox = place.bbox_4326()
     demands = {settings.demand_for(study, d) for d in study.destinations} | {study.demand}
     # Before the streets, the largest download: a missing Census key stops the run here.
@@ -88,6 +89,36 @@ def build(study: settings.Study, data: Path, fetcher: Fetcher | None = None) -> 
         jobs=jobs,
         sources=sources,
     )
+
+
+def cut_destinations(study: settings.Study, place: areas.StudyArea) -> list[str]:
+    """The destinations whose own area (or, with none, the farthest a counted
+    trip could start) reaches past a place or boundary file's extent, so that
+    some of their homes are left out; [] with ``source: destinations``."""
+    if study.area.source not in ("place", "boundary_file"):
+        return []
+    try:
+        own = destination_areas(study).to_crs(place.crs)
+    except settings.ConfigError:  # a study of cars alone: nothing bounds a destination
+        return []
+    extent = place.extent.union_all()
+    tolerance = 1.0  # metres: a shared edge is not a cut
+    return [
+        d.id
+        for d, shape in zip(study.destinations, own.geometry, strict=True)
+        if not extent.buffer(tolerance).covers(shape)
+    ]
+
+
+def _warn_cut(study: settings.Study, place: areas.StudyArea) -> None:
+    for destination_id in cut_destinations(study, place):
+        log.warning(
+            "destination %r: part of its area, or of the reach of its time limit, lies "
+            "outside area.%s plus buffer_m, and the homes there are left out; leave out "
+            "area to load each destination's own area",
+            destination_id,
+            study.area.source,
+        )
 
 
 def reach_m(study: settings.Study) -> float | None:
