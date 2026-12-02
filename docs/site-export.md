@@ -115,3 +115,10 @@ and `<script id="map-code">` is the same in every map built by one version of
 walkbike-routes. A site may move the code block (and the `<style>` block)
 into shared, cached files. Build with `--offline` to put the map library
 inside the page too; without it, the page loads Leaflet from a CDN.
+
+The map's credits are data too: `CREDITS`, every line from the run's
+manifest, and `CREDIT_LINE`, the one-line form shown on the map
+(OpenStreetMap first when the run used it, as every real study does, then
+the short name of each other source used). The map's "All sources" link opens
+the side panel's "Sources" list, and a printed page shows every line. A site that restyles the map should keep the
+OpenStreetMap credit visible on it.

@@ -221,7 +221,9 @@ your town.
   it. Check that its licence allows sharing, and that it contains nothing
   private.
 - **Credits.** Keep the credits that the map and report print. OpenStreetMap
-  and Overture data are under the ODbL, which requires the credit.
+  and Overture data are under the ODbL, which requires the credit. The map
+  shows a short credit line, with OpenStreetMap on it for any real place, and
+  the full list in its side panel ("Sources") and on the printed page.
 - **The improvement screen** is a list of where to look, not a design or a
   recommendation. The overlap layer is where to look, not a measure of risk.
 - **The demo town** is made up. Never present its figures as a real place.

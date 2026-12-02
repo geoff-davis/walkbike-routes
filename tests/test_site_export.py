@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,7 @@ from shapely.geometry import Point
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config
 from walkbike_routes.report import text as words
-from walkbike_routes.report.map import read_summary
+from walkbike_routes.report.map import OSM_CREDIT, credit_line, read_summary
 from walkbike_routes.report.scoring import score
 from walkbike_routes.report.site_export import (
     AS_PROVIDED,
@@ -77,6 +78,19 @@ def test_the_export_names_its_files_and_says_what_it_is(published: Path) -> None
     # Data and code in their own blocks, so a site can share the code between maps.
     page = (published / "map.html").read_text()
     assert page.count('<script id="map-data">') == 1 and page.count('<script id="map-code">') == 1
+
+
+def test_the_site_map_credits_like_every_other_map(published: Path) -> None:
+    page = (published / "map.html").read_text()
+    found = re.search(r"const CREDITS=(\[.*?\]);const CREDIT_LINE=(\".*?\");", page, re.S)
+    assert found
+    credits, line = json.loads(found.group(1)), json.loads(found.group(2))
+    manifest = json.loads((published.parent / "manifest.json").read_text())
+    assert credits == manifest["sources"] and line == credit_line(credits)
+    assert line == "made-up demo town" and OSM_CREDIT not in line  # made up: no OSM data
+    assert (
+        "addAttribution(`${CREDIT_LINE?esc(CREDIT_LINE)" in page and '<details id="sources"' in page
+    )
 
 
 def test_each_priority_place_says_where_why_how_many_and_for_which_mode(published: Path) -> None:

@@ -114,6 +114,77 @@ def test_a_real_run_credits_its_sources_and_is_not_called_made_up(out: Path) -> 
     assert html.escape(words.DRAFT) in page  # every map says it is a draft
 
 
+MANY_SOURCES = [
+    "Streets: \u00a9 OpenStreetMap contributors (ODbL)",
+    "Population: US Census Bureau, 2020 Census, Demographic and Housing Characteristics",
+    "Home locations: Overture buildings, \u00a9 OpenStreetMap contributors, "
+    "Overture Maps Foundation (ODbL)",
+    "Local sidewalks: Sidewalks (City of Example)",
+    *[f"Attendance area, School {i}: Example School District" for i in range(1, 13)],
+]
+
+
+def _credits(page: str) -> tuple[list[str], str]:
+    found = re.search(r"const CREDITS=(\[.*?\]);const CREDIT_LINE=(\".*?\");", page, re.S)
+    assert found
+    return json.loads(found.group(1)), json.loads(found.group(2))
+
+
+def _code(page: str) -> str:
+    return page.split('<script id="map-code">', 1)[1].split("</script>", 1)[0]
+
+
+def test_the_map_credit_is_one_short_line_and_names_osm() -> None:
+    line = report.credit_line(MANY_SOURCES)
+    assert line == (
+        "\u00a9 OpenStreetMap contributors, U.S. Census Bureau, Overture Maps, local data"
+    )
+    # A source is named only when a credit line uses it, OpenStreetMap included.
+    assert report.credit_line([]) == ""
+    assert report.credit_line(["Elevation: USGS 3D Elevation Program"]) == "USGS"
+    assert report.credit_line(list(words.FALLBACK_SOURCES)) == (
+        f"{report.OSM_CREDIT}, U.S. Census Bureau"
+    )
+
+
+def test_the_map_shows_the_short_credit_and_the_panel_lists_every_source(out: Path) -> None:
+    manifest = {**json.loads((out / "manifest.json").read_text()), "sources": MANY_SOURCES}
+    page = report.page(_data(report.build_maps(out)[0].read_text()), manifest)
+    credits, line = _credits(page)
+    assert credits == MANY_SOURCES and line == report.credit_line(MANY_SOURCES)
+    assert "OpenStreetMap" in line and "School" not in line and len(line) < 100
+    code = _code(page)
+    # The map's credit control gets the short line and a link to the full list ...
+    assert 'addAttribution(`${CREDIT_LINE?esc(CREDIT_LINE)+" \u00b7 ":""}<a href="#sources"' in code
+    assert "All sources" in code and "addAttribution(CREDITS" not in code
+    # ... which the side panel's Sources section holds, every line of it.
+    assert '<details id="sources"' in code and "CREDITS.map(c=>`<li>${esc(c)}</li>`)" in code
+    assert "d.open=true" in code  # the link opens it when it is closed
+    # The credit control stays on one line (wrapping only on a phone-width map).
+    style = page.split("<style>", 1)[1].split("</style>", 1)[0]
+    assert ".leaflet-control-attribution{white-space:nowrap" in style
+    # A printed page drops the map's credit and the panel's list for the full list
+    # at the top, so every source is still on paper.
+    printed = style.split("@media print{", 1)[1]
+    assert "#sources{display:none!important}" in printed
+    assert (
+        "body.printing .leaflet-control-attribution,body.printing #sources{display:none}" in style
+    )
+    title = page.split('<div id="ptitle">', 1)[1].split("</div></div>", 1)[0]
+    assert all(html.escape(c) in title for c in MANY_SOURCES)
+
+
+def test_every_map_shares_the_code_whatever_its_credits(out: Path) -> None:
+    manifest = json.loads((out / "manifest.json").read_text())
+    data = _data(report.build_maps(out)[0].read_text())
+    plain, many = (
+        report.page(data, manifest),
+        report.page(data, {**manifest, "sources": MANY_SOURCES}),
+    )
+    assert _code(plain) == _code(many)
+    assert _credits(plain)[1] == "made-up demo town"  # no OpenStreetMap data in it
+
+
 def test_the_online_page_links_leaflet_and_offers_tiles(out: Path) -> None:
     page = report.build_maps(out)[0].read_text()
     assert report.LEAFLET_JS in page and report.TILES in page
