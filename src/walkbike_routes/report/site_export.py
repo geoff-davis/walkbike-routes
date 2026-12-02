@@ -1,7 +1,7 @@
 """A run's outputs, made safe to publish on a public site.
 
-``export_site`` writes ``site/`` in a run folder: ``site.json`` and the map
-it names.  The format is ``docs/site-export.md``; a site reads only the files
+``export_site`` writes ``site/`` in a run folder: ``site.json`` and the maps
+it names, the joint one and each destination's.  The format is ``docs/site-export.md``; a site reads only the files
 ``site.json`` names.  A study is exported only when its config sets
 ``site.publish``, and the map leaves out the crash layers, which come from
 crash records.
@@ -17,7 +17,7 @@ import pandas as pd
 
 from walkbike_routes.analysis.exposure_lists import ALL_DESTINATIONS
 from walkbike_routes.report import text
-from walkbike_routes.report.map import read_summary, site_map
+from walkbike_routes.report.map import read_summary, site_maps
 from walkbike_routes.report.scoring import Scored, score
 from walkbike_routes.report.tables import _first, _spots
 
@@ -25,6 +25,12 @@ VERSION = 1
 FOLDER = "site"
 PLACE_FILES = (("street", "exposure_streets.parquet"), ("crossing", "exposure_crossings.parquet"))
 AS_PROVIDED = "Data used as provided by each source, without warranty."
+JOINT_MAP = "map.html"
+# Names a destination's own map may not take, compared without case (a site may
+# sit on a disk that ignores it): the joint map's, and the page a web server
+# shows for a folder.  Such a destination's map is ``destination.<id>.html``,
+# which no id can collide with, as an id has no dots.
+RESERVED_NAMES = ("map", "index")
 
 
 class ExportError(ValueError):
@@ -32,7 +38,8 @@ class ExportError(ValueError):
 
 
 def export_site(out: Path, *, offline: bool = False) -> Path:
-    """Write ``site/site.json`` and ``site/map.html`` for a finished run; return the JSON path."""
+    """Write ``site/site.json``, ``site/map.html`` and each destination's map for a
+    finished run; return the JSON path."""
     manifest = json.loads((out / "manifest.json").read_text())
     settings = manifest.get("settings") or {}
     site = settings.get("site") or {}
@@ -46,9 +53,17 @@ def export_site(out: Path, *, offline: bool = False) -> Path:
         raise ExportError("the run has no destinations to export")
     # Worked out from this run's own files, not read from any left in the folder.
     scored = score(out, manifest)
+    destinations = [
+        {"id": str(d["id"]), "name": str(d["name"]), "kind": d.get("category")}
+        for d in settings.get("destinations", [])
+    ]
+    joint, own = site_maps(out, [d["id"] for d in destinations], offline=offline, scored=scored)
     folder = out / FOLDER
     folder.mkdir(exist_ok=True)
-    (folder / "map.html").write_text(site_map(out, offline=offline, scored=scored))
+    (folder / JOINT_MAP).write_text(joint)
+    names = {d: page_name(d) for d in own}
+    for destination_id, page in own.items():
+        (folder / names[destination_id]).write_text(page)
     found = {
         "version": VERSION,
         "study": manifest.get("study"),
@@ -56,17 +71,21 @@ def export_site(out: Path, *, offline: bool = False) -> Path:
         "built": str(manifest.get("written", ""))[:10],
         "draft": True,
         "synthetic": bool(manifest.get("synthetic")),
-        "destinations": [
-            {"id": str(d["id"]), "name": str(d["name"]), "kind": d.get("category")}
-            for d in settings.get("destinations", [])
-        ],
+        "destinations": destinations,
         "priority": priority(out, summary, scored),
         "credits": [*manifest.get("sources", []), AS_PROVIDED],
-        "files": {"map": "map.html"},
+        "files": {"map": JOINT_MAP, "destinations": names},
     }
     path = folder / "site.json"
     path.write_text(json.dumps(found, indent=2, ensure_ascii=False) + "\n")
     return path
+
+
+def page_name(destination_id: str) -> str:
+    """The file name of a destination's own map in ``site/``."""
+    if destination_id.lower() in RESERVED_NAMES:
+        return f"destination.{destination_id}.html"
+    return f"{destination_id}.html"
 
 
 def priority(out: Path, summary: pd.DataFrame, scored: Scored) -> list[dict[str, Any]]:

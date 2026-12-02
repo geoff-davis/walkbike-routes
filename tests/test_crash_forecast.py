@@ -179,6 +179,9 @@ def test_a_site_export_leaves_the_crash_layers_out(tmp_path: Path) -> None:
     report.build_maps(out)
     assert _crash((out / "school" / "map.html").read_text())  # the private map draws it
     export_site(out)
-    published = (out / "site" / "map.html").read_text()
-    assert _crash(published) == []
-    assert '"crashes":[]' in published and '"crashYears":null' in published
+    pages = sorted((out / "site").glob("*.html"))
+    assert "school.html" in [p.name for p in pages]
+    for page in pages:  # the joint map and each destination's
+        published = page.read_text()
+        assert _crash(published) == []
+        assert '"crashes":[]' in published and '"crashYears":null' in published

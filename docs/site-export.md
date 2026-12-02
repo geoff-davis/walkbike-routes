@@ -13,9 +13,17 @@ The command writes `site/` inside the run's folder:
 
 ```text
 output/<study>/site/
-  site.json   what the study is, its priority places, its credits, and its files
-  map.html    every destination on one map (or the only one)
+  site.json       what the study is, its priority places, its credits, and its files
+  map.html        every destination on one map (or the only one)
+  <id>.html       each destination's own map, by its id in the config
 ```
+
+A destination's own map is the run folder's `<id>/map.html` with the crash
+layers left out. Its file is `<id>.html`, except for an id that, ignoring
+case, is `map` or `index`: its map is `destination.<id>.html` instead, so it
+can never replace the joint map or a folder's index page. (An id has no dots,
+so no other id can take that name.) Read the names from `files` rather than
+building them from ids.
 
 ## Publishing is opt-in
 
@@ -42,7 +50,7 @@ local_layers:
 ## What is left out
 
 - **Crash layers.** The crash forecast and recorded crashes that the run's
-  own maps can draw come from crash records. The exported map leaves them out.
+  own maps can draw come from crash records. The exported maps leave them out.
   A site can link its own crash map instead.
 - **Homes and routes.** Every home point is in `homes.parquet` and
   `routes.parquet`; neither is exported. The map shows homes only as 150 m
@@ -74,7 +82,10 @@ local_layers:
     }
   ],
   "credits": ["Streets: © OpenStreetMap contributors (ODbL)", "..."],
-  "files": {"map": "map.html"}
+  "files": {
+    "map": "map.html",
+    "destinations": {"high": "high.html"}
+  }
 }
 ```
 
@@ -105,11 +116,16 @@ local_layers:
   the data is used as provided, without warranty. Show all of them with
   anything taken from the export.
 - `files`: the files the site may copy, by role, relative to `site/`. A
-  site copies only these.
+  site copies only these; an earlier export's files may still be in the
+  folder.
+  - `map`: the joint map, every destination on one page (or the only one).
+  - `destinations`: each destination's own map, keyed by its `id` in
+    `destinations`. Added within version 1, so an export written before it
+    has only `map`; a reader should treat a missing key as no pages.
 
-## `map.html`
+## The maps
 
-A single page that works on its own. Its data and its code are in separate
+`map.html` and each destination's map are built the same way. Each is a single page that works on its own. Its data and its code are in separate
 blocks: `<script id="map-data">` holds everything that differs between maps,
 and `<script id="map-code">` is the same in every map built by one version of
 walkbike-routes. A site may move the code block (and the `<style>` block)
@@ -122,3 +138,28 @@ manifest, and `CREDIT_LINE`, the one-line form shown on the map
 the short name of each other source used). The map's "All sources" link opens
 the side panel's "Sources" list, and a printed page shows every line. A site that restyles the map should keep the
 OpenStreetMap credit visible on it.
+
+### The site bar
+
+Every map, in the run's folder and in `site/`, opens its `<body>` with an
+empty slot for a site's own navigation, such as a breadcrumb:
+
+```html
+<body>
+<div id="site-bar"></div>
+```
+
+- Empty, as walkbike-routes writes it, it is hidden and takes no room
+  (`#site-bar:empty{display:none}`). Even a space or a line break between
+  the tags makes it not empty, so leave nothing there when it should stay
+  empty.
+- A site fills it when it copies the page, by inserting its own HTML between
+  the tags. The map gives the bar no style beyond a full-width block, so the
+  site styles what it puts there.
+- The page is a column: the bar, then the warning, the header and the map,
+  which takes whatever height is left. A bar of any height, one line or
+  several on a phone, pushes the header and the map down and shrinks the map;
+  nothing is covered and the page does not scroll.
+- If the bar's height changes after the page loads (a script fills it, or it
+  wraps when the window narrows), the map sizes itself again.
+- A printed page leaves the bar out.
