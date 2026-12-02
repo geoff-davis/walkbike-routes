@@ -22,6 +22,10 @@
 #   curl -O https://www2.census.gov/geo/tiger/TIGER2025/UNSD/tl_2025_06_unsd.zip
 #   unzip tl_2025_06_unsd.zip
 study: Palo Alto schools
+site:
+  # Exported for public sites by `walkbike-routes site-export`.
+  publish: true
+  city: Palo Alto
 area:
   # Streets and homes for each school's own area, plus a margin so routes
   # can leave an area and come back.

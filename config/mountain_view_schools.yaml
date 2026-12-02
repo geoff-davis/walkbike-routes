@@ -31,6 +31,10 @@
 #   curl -O https://www2.census.gov/geo/tiger/TIGER2025/ELSD/tl_2025_06_elsd.zip
 #   unzip tl_2025_06_elsd.zip
 study: Mountain View schools
+site:
+  # Exported for public sites by `walkbike-routes site-export`.
+  publish: true
+  city: Mountain View
 area:
   # Streets and homes for each school's own area, plus a margin so routes
   # can leave an area and come back.
