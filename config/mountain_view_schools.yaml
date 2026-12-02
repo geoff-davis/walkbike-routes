@@ -1,0 +1,254 @@
+# Mountain View schools, from public data only (OpenStreetMap, Census, Overture,
+# USGS): every Mountain View Whisman School District elementary and middle
+# school, and Mountain View High. Each school has the age group that attends
+# it. Alta Vista High, a continuation school, is left out. Los Altos High is in
+# los_altos_schools.yaml.
+#
+# Entrances were read from Esri World Imagery (gates, walkways, driveways and
+# paths meeting the street) with OpenStreetMap paths as a guide. They are
+# drafts and still need checking on the ground.
+# Better entrance data is wanted: from the schools themselves, the city's
+# Safe Routes to School programme, or a visit to each campus. Jose Antonio Vargas is placed
+# on its new 2019 campus, south of the shared field; OpenStreetMap has it on
+# the older campus to the north. Castro and Mistral share a campus: Castro is
+# taken as the west side and Mistral the east (Toft Street), which is assumed.
+#
+# Attendance areas are local files (mountain_view_schools.local.yaml, under
+# `outlines:`) and are not distributed here:
+#   - Elementary areas were traced from the district's scanned boundary map
+#     (January 2024, in effect since 2019-20), to within about 10 to 20 m.
+#     Better boundaries are needed: ask the district for its boundary file.
+#   - Middle school areas split the district at Central Expressway
+#     (Crittenden north, Graham south), following district regulation
+#     AR 5116 as quoted in a search result; the regulation itself is no
+#     longer online, so this is unverified.
+#   - Mountain View High's area is the NCES School Attendance Boundary Survey's
+#     2015-16 polygon, the newest published.
+# Mistral and Stevenson are choice schools and count the whole district, the
+# Census Bureau's TIGER/Line 2025 elementary school districts (public domain):
+#
+#   mkdir -p data/raw/tiger/elsd_2025 && cd data/raw/tiger/elsd_2025
+#   curl -O https://www2.census.gov/geo/tiger/TIGER2025/ELSD/tl_2025_06_elsd.zip
+#   unzip tl_2025_06_elsd.zip
+study: Mountain View schools
+site:
+  # Exported for public sites by `walkbike-routes site-export`.
+  publish: true
+  city: Mountain View
+area:
+  # Streets and homes for each school's own area, plus a margin so routes
+  # can leave an area and come back.
+  source: destinations
+  buffer_m: 1000
+destinations:
+  - id: imai
+    name: Amy Imai Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.075060, 37.374490]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.075143, 37.375586]  # Martens Ave at Carmelita Dr: west end of front lot, walk to office
+      - [-122.074212, 37.375070]  # Martens Ave: east end of front lot, sidewalk to classroom wing
+      - [-122.073855, 37.374911]  # Martens Ave: side path to east portables
+      - [-122.074861, 37.373376]  # Carol Ave cul-de-sac: rear gate (OSM gate) onto field path
+      - [-122.075876, 37.373250]  # Woodleaf Way: walkway between houses to the field (campus end)
+    car_access_points:
+      - [-122.075089, 37.375529]  # Martens Ave: drop-off lane entrance (west end; exits east end)
+  - id: bubb
+    name: Benjamin Bubb Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.081830, 37.378190]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.081956, 37.379124]  # Hans Ave: front drop-off circle, walkway to office
+      - [-122.082680, 37.379118]  # Hans Ave: walkway west of the round building
+      - [-122.082755, 37.377302]  # Barbara Ave: rear footway into the field and west lot
+    car_access_points:
+      - [-122.082117, 37.379124]  # Hans Ave: drop-off circle entrance (west leg, direction assumed)
+  - id: castro
+    name: Mariano Castro Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.094300, 37.395000]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.094836, 37.395323]  # Escuela Ave: main walkway to front office between the two lots
+      - [-122.094674, 37.394832]  # Escuela Ave lot: side gate at south of the parking loop (OSM gate)
+      - [-122.094809, 37.393949]  # Latham St at Escuela: park path along the south strip to the field
+    car_access_points:
+      - [-122.095154, 37.395109]  # Escuela Ave: parking/drop-off loop entrance
+  - id: landels
+    name: Edith Landels Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.071300, 37.388000]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.071640, 37.389075]  # W Dana St at Lavender Dr: front lot entry, walkway to office
+      - [-122.070674, 37.388692]  # W Dana St: path at east end of front lot
+      - [-122.070004, 37.388404]  # W Dana St / Stevens Creek Trail connector: NE corner path
+      - [-122.069964, 37.387903]  # Trail-side path on east fence: playground gate
+      - [-122.071820, 37.386923]  # Frances Way: south driveway through trees to the blacktop
+    car_access_points:
+      - [-122.071594, 37.389039]  # W Dana St: front lot entrance opposite Lavender Dr
+  - id: monta-loma
+    name: Monta Loma Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.099020, 37.408900]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.097604, 37.408824]  # Thompson Ave: front plaza by solar lot, main entrance
+      - [-122.098471, 37.407802]  # Thompson Ave: south footway along field edge
+      - [-122.100053, 37.409945]  # Elka Ave / Anna Ave: Monta Loma Park path, NW
+      - [-122.100576, 37.408192]  # Laura Ln: Monta Loma Park path, SW
+    car_access_points:
+      - [-122.097263, 37.409049]  # Thompson Ave: drop-off lane entrance (exits at Craig Ct)
+  - id: theuerkauf
+    name: Theuerkauf Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.084210, 37.405280]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.084407, 37.405719]  # San Luis Ave: front garden walkway from drop-off lane
+      - [-122.083825, 37.405613]  # San Luis Ave: walkway between main wing and east building
+      - [-122.083200, 37.405591]  # San Luis Ave: east parking lot entrance
+      - [-122.083256, 37.404684]  # Path to San Pierre Way/Ormonde Way: SE gate (OSM gate)
+    car_access_points:
+      - [-122.085292, 37.405975]  # San Luis Ave: drop-off lane entrance (west end)
+  - id: vargas
+    name: Jose Antonio Vargas Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.061900, 37.393300]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.061171, 37.393301]  # N Whisman Rd at the signal crosswalk: main walkway to front entry
+      - [-122.061509, 37.392581]  # N Whisman Rd: south end of front lot, sidewalk
+    car_access_points:
+      - [-122.061198, 37.393322]  # N Whisman Rd: drop-off lot entrance (north end, one-way south)
+  - id: mistral
+    # Choice school, no attendance area: it counts every child in the district.
+    name: Gabriela Mistral Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.093000, 37.394600]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.092690, 37.394332]  # Toft St: south end of drop-off lane, walkway to plaza
+      - [-122.092856, 37.393981]  # Toft St: south park path to the plaza
+      - [-122.093521, 37.393629]  # Latham St: path north into the plaza
+    car_access_points:
+      - [-122.092435, 37.394940]  # Toft St (north end): drop-off lane entrance
+    outline:
+      file: ../data/raw/tiger/elsd_2025/tl_2025_06_elsd.shp
+      where: {NAME: [Mountain View Whisman Elementary School District]}
+      name: Mountain View Whisman School District
+      credit: U.S. Census Bureau, TIGER/Line 2025 school districts
+  - id: stevenson
+    # Choice school, no attendance area: it counts every child in the district.
+    name: Stevenson Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.084060, 37.403520]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.083962, 37.402805]  # Montecito Ave: walkway to building entrance (OSM entrance)
+      - [-122.082916, 37.404403]  # San Pierre Way at Ormonde Way: walkway along east lot
+      - [-122.083265, 37.403135]  # San Pierre Way: south end of east lot
+    car_access_points:
+      - [-122.084633, 37.402943]  # Montecito Ave at Granada Dr: drop-off loop entrance (SW lot)
+      - [-122.082827, 37.404338]  # San Pierre Way: east lot entrance (north end)
+    outline:
+      file: ../data/raw/tiger/elsd_2025/tl_2025_06_elsd.shp
+      where: {NAME: [Mountain View Whisman Elementary School District]}
+      name: Mountain View Whisman School District
+      credit: U.S. Census Bureau, TIGER/Line 2025 school districts
+  - id: crittenden
+    name: Crittenden Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.085610, 37.410680]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    access_points:
+      - [-122.085915, 37.412111]  # Rock St: main entrance passage to central quad
+      - [-122.084863, 37.412113]  # Rock St: walkway beside front lot
+      - [-122.083978, 37.412102]  # Rock St at Camp Ave: east drive and sidewalk to rear lot
+      - [-122.086894, 37.410918]  # Permanente Creek Trail: west path into campus (cycle barrier)
+      - [-122.085781, 37.409746]  # W Middlefield Rd: south swing gate by the track
+    car_access_points:
+      - [-122.086070, 37.412113]  # Rock St: front drop-off lane entrance (west end)
+      - [-122.083978, 37.412102]  # Rock St at Camp Ave: east drive to rear drop-off loop
+  - id: graham
+    name: Graham Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.084680, 37.381750]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    access_points:
+      - [-122.085856, 37.382091]  # Castro St: front walkway to office, at the crosswalk
+      - [-122.085319, 37.383189]  # Castro St: NW gates by the gym
+      - [-122.083634, 37.382462]  # Lane Ave dead end: NE gate (OSM gate)
+      - [-122.086221, 37.381341]  # Castro St: south lot driveway toward the field
+    car_access_points:
+      - [-122.085964, 37.381782]  # Castro St: frontage drop-off lane (south end; direction assumed)
+  - id: mvhs
+    name: Mountain View High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.066444, 37.359053]
+    min_age: 14  # grades 9 to 12
+    max_age: 17
+    access_points:
+      - [-122.068650, 37.361070]  # Truman Ave: north parking-lot driveway (OSM gate)
+      - [-122.068650, 37.360250]  # Truman Ave: walkway between west lot and front/office buildings
+      - [-122.068650, 37.359160]  # Truman Ave: service drive/walk along south side of classroom blocks
+      - [-122.068650, 37.358480]  # Truman Ave at Blue Lake Square: path to stadium and fields
+      - [-122.066950, 37.361220]  # Bryant Ave: front lawn walkway between the two north buildings
+      - [-122.066240, 37.361220]  # Bryant Ave: walkway east of north building + west solar-lot driveway
+      - [-122.065680, 37.359130]  # Joel Way (dead end): walkway gate on east fence
+    car_access_points:
+      - [-122.068650, 37.361070]  # Truman Ave: west parking lot entrance
+      - [-122.066220, 37.361220]  # Bryant Ave: solar parking lot, west driveway
+      - [-122.065555, 37.361220]  # Bryant Ave: solar parking lot, east driveway
+modes: [walk, bike, car]
+presets:
+  walk: [broach-2016-child, broach-2016, broach-2016-sidewalks, shortest]
+  bike: [broach-2011-child, broach-2011, shortest]
+  car: [central]
+time_caps_min:
+  walk: 20
+  bike: 20
+time_bands_min: [5, 10, 15, 20]
+shorter_limits_min: [10, 15]  # the map can switch to 10- or 15-minute trips
+map:  # the view each map opens on
+  mode: bike
+  limit_min: 10
+demand:
+  weight: residents

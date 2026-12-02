@@ -1,0 +1,338 @@
+# Palo Alto schools, from public data only (OpenStreetMap, Census, Overture,
+# USGS): every Palo Alto Unified School District elementary, middle and high
+# school. Each school has the age group that attends it.
+#
+# Entrances were read from Esri World Imagery (gates, walkways, driveways and
+# paths meeting the street) with OpenStreetMap paths as a guide; the middle
+# and high schools' were also checked against the City of Palo Alto's Walk and
+# Roll route maps. They are drafts and still need checking on the ground.
+# Better entrance data is wanted: from the schools themselves, the city's
+# Safe Routes to School programme, or a visit to each campus.
+# Hoover was being rebuilt in the imagery, and JL Stanford's drop-off follows
+# its construction-period layout.
+#
+# Attendance areas are local files (palo_alto_schools.local.yaml, under
+# `outlines:`) and are not distributed here: the district's elementary, middle
+# and high school attendance-area layers, published on ArcGIS by its planning
+# consultant (February 2026). Ohlone and Hoover are choice schools and count
+# the whole district, the Census Bureau's TIGER/Line 2025 unified school
+# districts (public domain):
+#
+#   mkdir -p data/raw/tiger/unsd_2025 && cd data/raw/tiger/unsd_2025
+#   curl -O https://www2.census.gov/geo/tiger/TIGER2025/UNSD/tl_2025_06_unsd.zip
+#   unzip tl_2025_06_unsd.zip
+study: Palo Alto schools
+site:
+  # Exported for public sites by `walkbike-routes site-export`.
+  publish: true
+  city: Palo Alto
+area:
+  # Streets and homes for each school's own area, plus a margin so routes
+  # can leave an area and come back.
+  source: destinations
+  buffer_m: 1000
+destinations:
+  - id: addison
+    name: Addison Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.150580, 37.445810]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.151183, 37.446082]  # Addison Ave: front walk to the courtyard plaza between the west and middle wings
+      - [-122.150070, 37.446384]  # Middlefield Rd: path from the sidewalk to the blacktop and garden by the field
+      - [-122.151264, 37.445379]  # Webster St: plaza in front of the multipurpose building, off the drop-off loop
+      - [-122.149990, 37.445475]  # Lincoln Ave at Byron St: field edge where Lincoln meets the campus
+    car_access_points:
+      - [-122.151331, 37.445304]  # Webster St: drop-off loop, north driveway
+      - [-122.150947, 37.445070]  # Webster St: drop-off loop, south driveway
+  - id: barron-park
+    name: Barron Park Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.137280, 37.412930]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.136514, 37.412684]  # Barron Ave: crosswalk and walk from the street to the office building
+      - [-122.136166, 37.413036]  # Barron Ave at El Centro St: east corner by the kindergarten yard and rear service drive
+      - [-122.137011, 37.411977]  # Barron Ave: south corner, service path past the portables
+    car_access_points:
+      - [-122.136533, 37.412658]  # Barron Ave: parking lot / drop-off lane entrance (north end)
+      - [-122.136984, 37.412087]  # Barron Ave: parking lot / drop-off lane exit (south end)
+  - id: duveneck
+    name: Duveneck Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.134190, 37.449730]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.134522, 37.450149]  # Alester Ave: crosswalk from the drop-off loop to the front entrance
+      - [-122.134691, 37.450200]  # Alester Ave at Dana Ave: corner sidewalk into the front plaza
+      - [-122.134074, 37.448886]  # Channing Ave: walk between the portables toward the field
+      - [-122.133323, 37.448875]  # Channing Ave: east service driveway along the gym
+    car_access_points:
+      - [-122.134610, 37.450191]  # Alester Ave: drop-off loop entrance (north end)
+      - [-122.134771, 37.449898]  # Alester Ave: drop-off loop exit (south end)
+      - [-122.134409, 37.450477]  # Dana Ave / Alester Ave: staff parking lot driveway
+  - id: el-carmelo
+    name: El Carmelo Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.130010, 37.425070]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.130423, 37.425794]  # Bryant St: front entrance plaza by the office
+      - [-122.130396, 37.424820]  # Ramona St: walkway between the classroom wing and the newer building
+      - [-122.130061, 37.424628]  # Ramona St: path at the field corner beside the newer building
+      - [-122.128800, 37.424767]  # Bryant St at Loma Verde Ave: east corner by the kindergarten yard
+    car_access_points:
+      - [-122.130758, 37.425928]  # El Carmelo Ave: parking lot driveway
+      - [-122.130471, 37.425806]  # Bryant St: parking lot driveway
+  - id: escondido
+    name: Escondido Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.156100, 37.421290]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.154759, 37.421738]  # Escondido Rd: crosswalk plaza at the east end of the front lot
+      - [-122.155496, 37.422089]  # Escondido Rd: sidewalk at the west end of the front lot
+      - [-122.155242, 37.420698]  # Stanford Ave: walkway from the sidewalk between the east buildings
+      - [-122.155564, 37.420304]  # Stanford Ave: south service drive along the tennis courts
+    car_access_points:
+      - [-122.155483, 37.422079]  # Escondido Rd: front lot entrance (west end)
+      - [-122.154732, 37.421734]  # Escondido Rd: front lot exit (east end)
+  - id: fairmeadow
+    name: Fairmeadow Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.117260, 37.422110]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.117380, 37.422679]  # E Meadow Dr: front entrance by the office building
+      - [-122.118498, 37.422079]  # E Meadow Dr: west driveway to the side lot and gate
+      - [-122.116527, 37.422449]  # Mitchell Park path: connection from the park to the east drive
+    car_access_points:
+      - [-122.116996, 37.422914]  # E Meadow Dr: east drive and drop-off lane along the park side
+      - [-122.118498, 37.422079]  # E Meadow Dr: west side lot driveway
+  - id: walter-hays
+    name: Walter Hays Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.143130, 37.442970]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.143180, 37.442259]  # Middlefield Rd at Embarcadero Rd: corner path into campus
+      - [-122.144180, 37.442866]  # Middlefield Rd: sidewalk at the parking lot, walk to the front
+      - [-122.141686, 37.442679]  # Embarcadero Rd: east drive along the field
+      - [-122.142853, 37.443729]  # Rinconada Park path: north edge by the portables
+    car_access_points:
+      - [-122.144422, 37.442983]  # Middlefield Rd: parking lot north driveway
+      - [-122.144194, 37.442792]  # Middlefield Rd: parking lot south driveway
+  - id: juana-briones
+    name: Juana Briones Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.129730, 37.407340]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.130396, 37.407816]  # Orme St: crosswalk to the front office
+      - [-122.130115, 37.408082]  # Georgia Ave / Orme St: sidewalk at the north drop-off lot
+      - [-122.130954, 37.406616]  # Footpath from the south-west cul-de-sac to the campus corner
+      - [-122.128492, 37.406697]  # Maybell Ave: sidewalk by the gym and lot
+      - [-122.128184, 37.407134]  # Maybell Ave: rear service drive along the north-east side
+    car_access_points:
+      - [-122.130128, 37.408072]  # Georgia Ave / Orme St: north drop-off lot entrance
+      - [-122.128492, 37.406687]  # Maybell Ave: south-east lot driveway
+  - id: nixon
+    name: Lucille M. Nixon Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.156190, 37.414470]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.156851, 37.413905]  # Drop-off circle: front plaza (circle is off the south campus road)
+      - [-122.157227, 37.414650]  # Stanford Ave / Perimeter Trail: path onto the west blacktop
+      - [-122.156985, 37.413660]  # South campus road: path north along the west side
+      - [-122.154759, 37.414363]  # Path behind the east side toward Tolman Dr / Peter Coutts Rd
+    car_access_points:
+      - [-122.156744, 37.413628]  # South campus road: drop-off circle driveway
+      - [-122.157159, 37.413670]  # South campus road: west parking lot driveway
+  - id: palo-verde
+    name: Palo Verde Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.114260, 37.430870]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.113933, 37.431372]  # Louis Rd: covered front walk by the office
+      - [-122.113195, 37.430946]  # Louis Rd: east-corner service drive
+      - [-122.115247, 37.430488]  # Rorke Way: west-corner lot and gate
+      - [-122.114268, 37.429870]  # Rorke Way: south corner
+    car_access_points:
+      - [-122.114134, 37.431570]  # Louis Rd: front lot entrance
+      - [-122.113705, 37.431366]  # Louis Rd: drop-off pull-out exit
+  - id: ohlone
+    # Choice school, no attendance area: it counts every child in the district.
+    name: Ohlone Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.122810, 37.439230]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.123584, 37.439795]  # Amarillo Ave: front walk by the office at the north corner
+      - [-122.124107, 37.439241]  # Amarillo Ave: walk from the south end of the west lot
+    car_access_points:
+      - [-122.123651, 37.439778]  # Amarillo Ave: west lot / drop-off curb entrance
+      - [-122.124174, 37.439284]  # Amarillo Ave: west lot exit
+      - [-122.123369, 37.439976]  # Amarillo Ave: north-east drive to the staff lot and loop
+    outline:
+      file: ../data/raw/tiger/unsd_2025/tl_2025_06_unsd.shp
+      where: {NAME: [Palo Alto Unified School District]}
+      name: Palo Alto Unified School District
+      credit: U.S. Census Bureau, TIGER/Line 2025 school districts
+  - id: hoover
+    # Choice school, no attendance area: it counts every child in the district.
+    name: Hoover Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.114460, 37.418550]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.114311, 37.417972]  # E Charleston Rd: plaza between the two new buildings
+      - [-122.114472, 37.417733]  # E Charleston Rd: path along the west side toward Fairmeadow / JLS
+      - [-122.113413, 37.418329]  # E Charleston Rd: sidewalk along the east drive
+    car_access_points:
+      - [-122.113413, 37.418329]  # E Charleston Rd: east drive to the north drop-off loop
+    outline:
+      file: ../data/raw/tiger/unsd_2025/tl_2025_06_unsd.shp
+      where: {NAME: [Palo Alto Unified School District]}
+      name: Palo Alto Unified School District
+      credit: U.S. Census Bureau, TIGER/Line 2025 school districts
+  - id: greene
+    name: Frank S. Greene Jr. Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.134700, 37.438600]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    access_points:
+      - [-122.135530, 37.438580]  # N California Ave: drop-off loop south end, front walk to office
+      - [-122.134990, 37.439120]  # N California Ave: drop-off loop north end
+      - [-122.134369, 37.439748]  # N California Ave at Newell Rd crosswalk: service drive by blacktop
+      - [-122.134028, 37.439889]  # N California Ave: field corner (running path)
+      - [-122.133014, 37.440894]  # N California Ave: north field corner (running path)
+    car_access_points:
+      - [-122.135541, 37.438574]  # N California Ave: drop-off loop entrance
+      - [-122.134997, 37.439122]  # N California Ave: drop-off loop exit
+  - id: jls
+    name: Jane Lathrop Stanford Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.117960, 37.420596]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    access_points:
+      - [-122.119920, 37.421360]  # E Meadow Dr at Waverley Path: front lawn walkway (NW corner)
+      - [-122.118638, 37.421964]  # E Meadow Dr: shared JLS/Fairmeadow driveway, bike/ped only during construction
+      - [-122.118650, 37.420410]  # Waverley Path: crosswalk to front plaza, bike parking
+      - [-122.116132, 37.419507]  # Mitchell Park path: bike-rack yard gate (SE)
+    car_access_points:
+      - [-122.119335, 37.421538]  # E Meadow Dr: curbside drop-off (driveways closed to cars during construction)
+      - [-122.118318, 37.420285]  # Waverley Path side: parking-lot entrance (normal operation)
+  - id: fletcher
+    name: Ellen Fletcher Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.126460, 37.403087]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    access_points:
+      - [-122.127757, 37.403761]  # Arastradero Rd/Donald Dr signal corner: ped+bike access, bike parking
+      - [-122.127591, 37.404187]  # Arastradero Rd: parking-lot driveway
+      - [-122.127690, 37.403271]  # Terman Dr: pedestrian-only access by first classroom wing
+      - [-122.125185, 37.402981]  # Terman Park path: NE corner by tennis courts, ped+bike access
+    car_access_points:
+      - [-122.127591, 37.404187]  # Arastradero Rd: drop-off loop / lot entrance
+      - [-122.127542, 37.403510]  # Terman Dr: lot connection by the office
+  - id: gunn
+    name: Henry M. Gunn High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.134217, 37.402694]
+    min_age: 14  # grades 9 to 12
+    max_age: 17
+    access_points:
+      - [-122.131900, 37.400000]  # Arastradero Rd: main driveway at the signal (sidewalks)
+      - [-122.133958, 37.399563]  # Miranda Ave/Arastradero corner: south entrance off Miranda Drop-Off sidewalk (OSM entrance)
+      - [-122.134362, 37.400634]  # Miranda Drop-Off: west walkway entrance (OSM entrance)
+      - [-122.135420, 37.401270]  # Bol Park Bike Path: link into west campus
+      - [-122.136230, 37.403180]  # Bol Park Bike Path: link by the stadium
+      - [-122.132320, 37.404260]  # Georgia Ave: Gunn HS Path to NE corner (bollard, bike parking)
+      - [-122.133600, 37.405330]  # Los Robles Ave end: path to north fields
+    car_access_points:
+      - [-122.131900, 37.400000]  # Arastradero Rd: main driveway / parking
+      - [-122.134250, 37.399360]  # Miranda Ave: Miranda Drop-Off lane entrance
+  - id: paly
+    name: Palo Alto High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.155769, 37.435811]
+    min_age: 14  # grades 9 to 12
+    max_age: 17
+    access_points:
+      - [-122.158493, 37.437638]  # Embarcadero Rd: main driveway at signal (pedestrian-only access on city map)
+      - [-122.157741, 37.437861]  # Embarcadero Rd: footway to Performing Arts Center / front quad
+      - [-122.156050, 37.438100]  # Embarcadero Rd at Alma: bike ramp from Embarcadero underpass (bollard)
+      - [-122.152208, 37.435135]  # Churchill Ave at Alma: path to stadium / Alma-side path
+      - [-122.152650, 37.434600]  # Churchill Ave: driveway to Churchill lot and stadium
+      - [-122.157983, 37.435577]  # El Camino Real: parking-lot driveway
+      - [-122.156341, 37.434143]  # El Camino Real: footway along tennis courts
+    car_access_points:
+      - [-122.158493, 37.437638]  # Embarcadero Rd: main driveway at signal
+      - [-122.157983, 37.435577]  # El Camino Real: parking-lot driveway
+      - [-122.152650, 37.434600]  # Churchill Ave: Churchill lot driveway
+modes: [walk, bike, car]
+presets:
+  walk: [broach-2016-child, broach-2016, broach-2016-sidewalks, shortest]
+  bike: [broach-2011-child, broach-2011, shortest]
+  car: [central]
+time_caps_min:
+  walk: 20
+  bike: 20
+time_bands_min: [5, 10, 15, 20]
+shorter_limits_min: [10, 15]  # the map can switch to 10- or 15-minute trips
+map:  # the view each map opens on
+  mode: bike
+  limit_min: 10
+demand:
+  weight: residents
