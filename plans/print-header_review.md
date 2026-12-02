@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete, accepted at `1fe28ca`
+- Next action: none
 - Review target: `24dcb35` -> `1fe28ca`
 - Open findings: none
 - Decisions needed from the user: none
@@ -42,3 +42,27 @@
 - Known limitations: a site inline style with `!important` on the bar
   element itself would still win; the site fills the bar with content, not
   inline styles on it (docs/site-export.md).
+
+## Reviewer verdict, round 1
+
+- Loop: `print-header-1`, round 1.
+- Target: `24dcb358737bd52290e51703206bfcfd3a429224` ->
+  `1fe28ca292888e9d92c49624919ab890f5612cb5`.
+- Tier: Small, unchanged.
+- Verdict: **accepted at `1fe28ca292888e9d92c49624919ab890f5612cb5`**.
+- Findings: none. No blocking defects or confirmed regressions found.
+- Reviewed committed changes in isolated local clones with their own `.git`;
+  no private layers or existing run outputs were read.
+- Checks: `uv sync --locked`, `make check` (1,130 passed; coverage 95.86%),
+  and `git diff --check` passed. Browser tests ran outside the sandbox.
+- Independent identical Chromium print/PDF probes on base and target used
+  fresh made-up demo maps with three synthetic source credits and an
+  injected breadcrumb plus `#site-bar{display:flex!important}`. On the
+  base, print media showed both the breadcrumb and title block, and the
+  breadcrumb appeared in the PDF. On the target the bar computed to
+  `display:none`, `#ptitle` was absent and `#pfoot` computed to `block`.
+  The footer stayed hidden on screen. PDF text extraction confirmed that
+  page 1 keeps the view heading, draft warning, filters, flow note and all
+  three source credits under the map, with no breadcrumb text.
+- Existing shared-code and browser print-transition checks passed.
+- Acceptance does not authorize commit, push, merge, tag or publication.
