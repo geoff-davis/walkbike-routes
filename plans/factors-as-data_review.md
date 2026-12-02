@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete, accepted at `c7176d9`
+- Next action: none
 - Review target: `5c18a29` -> `c7176d9`
 - Open findings: none
 - Decisions needed from the user: none
@@ -60,3 +60,31 @@
   (thresholds, stress level, band), not each place's actual speed or lanes.
 - Known limitations and out of scope: nothing reads `factors` yet (slice
   2); moving scoring to `report` is slice 2.
+
+## Review, round 1
+
+- Loop: `factors-as-data-1`, round 1, Standard tier.
+- Target: `5c18a29..c7176d9` (head
+  `c7176d9f3db57b62e9f5df7b9d339e2bc1e5e8ae`).
+- Verdict: **accepted at c7176d9**. No blocking or non-blocking findings.
+- Reviewed the committed target in an independent local clone with its own
+  `.git`; handoff read from `5eca582`. The scoring branches, factor ordering,
+  zero-point omission, signal adjustment, structural grouping and persisted
+  columns satisfy this slice's acceptance criteria.
+- Independent base/head demo runs: all 12 exposure tables, 304 rows, are
+  equal in every pre-existing column, including geometry and column order.
+  Every new JSON factor list reconstructs its saved `risk_factors` sentence;
+  `report.html` is byte-identical.
+- Independent identical street-scoring probe on base and head: 13,824
+  synthetic combinations of road class, lanes, count, speed, stress,
+  sidewalk status, car access and movement type, evaluated in both modes
+  with three point settings (82,944 results). Points and wording match.
+- Snapshot checks: locked dependency sync; `make check` passed lint,
+  formatting, type checks and 1,090 tests (94.70% coverage).
+  `make validation-check` passed, including 58 tests. The 22 parameterized
+  cases that load private-layer configs were deselected, and
+  `tests/test_env_file.py` was excluded; no private-file behavior is certified
+  by this verdict. No repository data, output, local YAML, environment files
+  or actual count/trip/crash records were read. Demo outputs were generated
+  solely from the made-up town in temporary directories.
+- Review authorization covers this verdict and its reply only.
