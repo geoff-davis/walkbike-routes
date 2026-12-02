@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer verifies the AD1 fix (round 2)
+- Status: complete, accepted at `02e4525`
+- Next action: none
 - Review target: `07c959c` -> `02e4525`
-- Open findings: AD1 fixed, awaiting verification
+- Open findings: none (AD1 fixed in `02e4525`)
 - Decisions needed from the user: none
 
 ## Loop
@@ -101,3 +101,15 @@
   cases fail with `ValueError: NaN or None values are not allowed.`; on
   `02e4525` both pass.
 - Verification: `make check` | `02e4525` | 1098 passed | walkbike-implementer.
+
+## Review, round 2
+
+- Loop: `area-default-1`, round 2, Standard tier.
+- Target: `07c959c..02e4525` (`02e4525edf488be5208f14f00889e4e5eac7926e`); handoff read from `382ad4f`.
+- Verdict: **accepted at `02e4525`**. AD1 resolved; no new findings.
+- `cut_destinations` now returns before geometry/projection work when no destinations exist. The rest of the coverage/warning behavior is unchanged.
+- Same synthetic automatic-CRS probes on base/head: explicit place and boundary-file network-only configs both reproduced the NaN ValueError at `07c959c`; head returned an empty cut list. Instrumenting `destination_areas` to fail if reached confirmed both `cut_destinations` and `_warn_cut` bypass projection entirely in these cases.
+- The fake-service network-only place build now succeeds again with 40 links, 15 homes and zero destinations, using the same made-up jobs-table stub as round 1. New parameterized regressions for both area sources passed in the suite. No real services or private inputs were used.
+- Independent detached snapshot checks: `uv sync --locked --offline` and `make check` passed (lint, format, types; 1,074 tests passed, 22 deselected, 94.69% coverage). Three existing multiprocessing fork warnings. `make validation-check` passed, 58 tests. `git diff --check 07c959c..02e4525` passed.
+- Privacy exclusions applied from the start: `tests/test_env_file.py` ignored; the 21 earlier companion-private-YAML parameter cases plus `test_a_site_export_leaves_the_crash_layers_out` deselected. No `.env`, `*.local.yaml`, repository data/output, private source files or real records read. Additional probes used synthetic geometry, fake public services and temporary outputs only.
+- Round-1 conclusions for the defaults, shipped config changes and settled limitations remain valid; their implementation is unchanged. Implementer tree unchanged apart from this entry. Review snapshot removed after the verdict. Acceptance authorizes no commit, push, merge or publication.
