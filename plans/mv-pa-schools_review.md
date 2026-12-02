@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 2
+- Status: complete
+- Next action: push to PR #54; merge when the user says so
 - Review target: `482bbc8` -> `9964c15`
-- Open findings: none
+- Open findings: none (accepted at 9964c15)
 - Decisions needed from the user: none
 
 ## Loop
@@ -116,3 +116,14 @@
 
 - Settled decisions: as in round 1. The entrances stay as drafted for now.
 - Known limitations: as in round 1.
+
+## Review, round 2
+
+- Loop: `mv-pa-schools-1`, round 2, Small tier.
+- Target: `482bbc8..9964c15` (`9964c153cab7e39841bd51130c8c2bd7e1fa97a9`); handoff read from `c2ea496`.
+- Verdict: **accepted at `9964c15`**. No findings.
+- Both config headers now explicitly request better entrance data and identify the schools, the city's Safe Routes to School programme and campus visits as sources. The draft-status and existing assumptions remain stated.
+- Both committed configs load with `local=False`. Their parsed YAML is exactly equal to base, and their parsed Study objects equal the base objects using the same source path. This confirms the change is comments only: no setting, location, entrance, age range or publishing choice changed.
+- Independent detached snapshot checks: `uv sync --locked --offline` and `make check` passed (lint, format, types; 1,070 tests passed, 22 deselected, 94.68% coverage). Three existing multiprocessing fork warnings. `git diff --check 482bbc8..9964c15` passed. Validation checks not repeated for this comment-only change.
+- Privacy exclusions: `tests/test_env_file.py` ignored; the 21 earlier companion-private-YAML parameter cases plus `test_a_site_export_leaves_the_crash_layers_out` deselected. No `.env`, `*.local.yaml`, repository data/output, private source files or real records read. Private attendance-area checks and full runs were not repeated; this round does not change their inputs.
+- Implementer tree unchanged apart from this entry. Review snapshot removed after the verdict. Acceptance authorizes no commit, push, merge or publication.
