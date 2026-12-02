@@ -89,7 +89,11 @@ local_layers:
 - `priority`: the places where routes meet risk that are marked priority,
   under each mode's first route model, walking first, then cycling, each
   worst first. With several destinations these are the joint lists, every
-  destination's routes added up. Each has:
+  destination's routes added up. To show the worst places, split the list
+  by `mode` and take the first few of each. Taking the first entries of the
+  whole list shows only walking. Don't merge the two modes into one
+  ranking either: their numbers are on different scales, and cycling's are
+  usually larger. Each has:
   - `mode`: `walk` or `bike`.
   - `tag`: its label on the map, `S` for a street or `C` for a crossing.
   - `where`: the street or crossing.
