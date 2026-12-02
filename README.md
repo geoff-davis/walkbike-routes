@@ -364,8 +364,12 @@ place's popup says how many come from each destination.
 A side panel opens with the run's headline figures: how many can get there,
 the median trip, and how many priority places. Below are the lists; click
 a row to see its place on the map. "How this map is made" at the foot holds
-the method and the preset's source. "Print this view" prints the map at its
-current zoom with the key and the figures.
+the method and the preset's source, and "Sources" lists every data credit.
+The map itself carries a one-line credit: OpenStreetMap first (every real
+study uses its streets), then the short name of each other source the run
+used (U.S. Census Bureau, Overture Maps, FHWA, USGS, "local data" for local
+layers and outlines), and an "All sources" link that opens the full list. "Print this view" prints the map at its
+current zoom with the key, the figures and every credit.
 
 The page loads Leaflet from cdnjs. With `--offline`, the page has Leaflet
 built in (Leaflet 1.9.4, BSD 2-Clause; see `src/walkbike_routes/report/vendor/`)

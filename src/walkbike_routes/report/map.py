@@ -77,6 +77,19 @@ LEAFLET_JS = (
 # The OpenStreetMap tile layer, offered only on the online page.
 TILES = 'const TILES="https://tile.openstreetmap.org/{z}/{x}/{y}.png";'
 NO_TILES = "const TILES=null;"
+# The map's one-line credit: OpenStreetMap first whenever a credit line names it
+# (a real study's streets are its data, and the ODbL asks for the credit on the
+# map), then the short name of each other source a credit line names.  Every
+# full line is in the side panel.
+OSM_CREDIT = "\u00a9 OpenStreetMap contributors"
+SHORT_CREDITS = (  # (text a full credit line contains, its short name)
+    ("Made-up demo town", "made-up demo town"),
+    ("Census Bureau", "U.S. Census Bureau"),
+    ("Overture", "Overture Maps"),
+    ("FHWA", "FHWA"),
+    ("USGS", "USGS"),
+)
+LOCAL_CREDIT = "local data"  # for any line naming none of the sources above
 
 
 @dataclass(frozen=True)
@@ -782,11 +795,25 @@ def page(data: dict[str, Any], manifest: dict[str, Any], *, offline: bool = Fals
             }
         ),
         "/*CREDITLIST*/": compact(credits),
+        "/*CREDITLINE*/": compact(credit_line(credits)),
         "/*TILES*/": NO_TILES if offline else TILES,
     }
     # One pass, so a mark inside a street name is not filled in turn.
     filled = re.sub("|".join(map(re.escape, fills)), lambda m: fills[m.group(0)], template)
     return inline_leaflet(filled) if offline else filled
+
+
+def credit_line(credits: list[str]) -> str:
+    """The short credit the map shows on one line, from its full credit lines."""
+    named = [OSM_CREDIT] if any("OpenStreetMap" in line for line in credits) else []
+    for line in credits:
+        found = [short for mark, short in SHORT_CREDITS if mark in line]
+        if not found and "OpenStreetMap" not in line:
+            found = [LOCAL_CREDIT]
+        named += [short for short in found if short not in named]
+    # Local data last, after the named sources.
+    named.sort(key=lambda short: short == LOCAL_CREDIT)
+    return ", ".join(named)
 
 
 def compact(value: Any) -> str:
