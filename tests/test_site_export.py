@@ -88,9 +88,7 @@ def test_the_site_map_credits_like_every_other_map(published: Path) -> None:
     manifest = json.loads((published.parent / "manifest.json").read_text())
     assert credits == manifest["sources"] and line == credit_line(credits)
     assert line == "made-up demo town" and OSM_CREDIT not in line  # made up: no OSM data
-    assert (
-        "addAttribution(`${CREDIT_LINE?esc(CREDIT_LINE)" in page and '<details id="sources"' in page
-    )
+    assert '<span class="srcs"' in page and '<details id="sources"' in page
 
 
 def test_each_priority_place_says_where_why_how_many_and_for_which_mode(published: Path) -> None:

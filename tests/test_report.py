@@ -155,14 +155,29 @@ def test_the_map_shows_the_short_credit_and_the_panel_lists_every_source(out: Pa
     assert "OpenStreetMap" in line and "School" not in line and len(line) < 100
     code = _code(page)
     # The map's credit control gets the short line and a link to the full list ...
-    assert 'addAttribution(`${CREDIT_LINE?esc(CREDIT_LINE)+" \u00b7 ":""}<a href="#sources"' in code
+    attribution = code.split("map.attributionControl.addAttribution(", 1)[1].split(");", 1)[0]
+    assert '<span class="srcs"' in attribution and "${esc(CREDIT_LINE)}</span>" in attribution
+    assert attribution.endswith('<a href="#sources" class="allsrc">All sources</a>`')
     assert "All sources" in code and "addAttribution(CREDITS" not in code
     # ... which the side panel's Sources section holds, every line of it.
     assert '<details id="sources"' in code and "CREDITS.map(c=>`<li>${esc(c)}</li>`)" in code
     assert "d.open=true" in code  # the link opens it when it is closed
-    # The credit control stays on one line (wrapping only on a phone-width map).
+    # The credit control stays on one line (wrapping only on a phone-width map),
+    # within the map's own width: only the sources shorten, so the link always shows.
     style = page.split("<style>", 1)[1].split("</style>", 1)[0]
-    assert ".leaflet-control-attribution{white-space:nowrap" in style
+    assert ".leaflet-bottom.leaflet-right{left:0}" in style
+    rules = {
+        sel.strip(): body
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", style.split("@media", 1)[0])
+    }
+    control = rules[".leaflet-control-attribution"]
+    assert "display:flex" in control and "white-space:nowrap" in control
+    assert "max-width:calc(100% - 110px)" in control and "overflow" not in control
+    assert rules[".leaflet-control-attribution>*"] == "flex-shrink:0"
+    sources = rules[".leaflet-control-attribution>.srcs"]
+    assert all(
+        s in sources for s in ("flex-shrink:1", "min-width:0", "overflow:hidden", "ellipsis")
+    )
     # A printed page drops the map's credit and the panel's list for the full list
     # at the top, so every source is still on paper.
     printed = style.split("@media print{", 1)[1]

@@ -34,7 +34,7 @@ main{flex:1;display:flex;min-height:0}
 #ptitle,#pkey{display:none}
 .leaflet-control-layers{font-size:12px}
 .leaflet-bottom.leaflet-right{left:0}
-.leaflet-control-attribution{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 110px)}
+.leaflet-control-attribution{display:flex;align-items:baseline;column-gap:.3em;white-space:nowrap;max-width:calc(100% - 110px)}.leaflet-control-attribution>*{flex-shrink:0}.leaflet-control-attribution>.srcs{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 #sources ul{margin:4px 0 0;padding-left:18px}#sources li{margin:2px 0}
 .leaflet-tile-pane{filter:grayscale(1) contrast(.85) brightness(1.08)}
 .legend{background:var(--panel);padding:8px 10px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.3);font-size:12px;line-height:1.5;max-width:250px}
@@ -44,7 +44,7 @@ main{flex:1;display:flex;min-height:0}
 .sw{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .sq{display:inline-block;width:12px;height:12px;vertical-align:middle;margin-right:6px;border:1px solid rgba(0,0,0,.15)}
 .pop h3{margin:0 0 4px;font-size:14px}.pop table{border-collapse:collapse;margin-top:4px}.pop td{padding:1px 8px 1px 0;font-size:12.5px}.pop .n{text-align:right;font-variant-numeric:tabular-nums}
-@media (max-width:760px){.leaflet-control-attribution{white-space:normal}main{flex-direction:column}#map{min-height:60vh}#panel{width:auto;border-left:0;border-top:1px solid var(--line);max-height:40vh}}
+@media (max-width:760px){.leaflet-control-attribution>.srcs{white-space:normal}main{flex-direction:column}#map{min-height:60vh}#panel{width:auto;border-left:0;border-top:1px solid var(--line);max-height:40vh}}
 body.printing main{display:block}
 body.printing #map{width:10.2in;height:5.5in;flex:none;border:1px solid #999}
 body.printing .leaflet-control-attribution,body.printing #sources{display:none}
@@ -154,7 +154,7 @@ const SW={P:[.8,"#b9cfa6"],S:[1,"#ffffff"],L:[2.6,"#ffffff"],T:[3.6,"#fff7da"],M
 const lines=Object.keys(SW).map(k=>[k,L_.polyline(STREETS[k],{renderer:cv,color:SW[k][1],interactive:false,lineCap:"round",dashArray:k==="P"?"3 4":null})]);
 const labs=L_.layerGroup(),builtin=L_.layerGroup([...lines.map(x=>x[1]),labs]).addTo(map);
 // One line on the map; the full list is the panel's Sources (and the printed page's title).
-map.attributionControl.addAttribution(`${CREDIT_LINE?esc(CREDIT_LINE)+" · ":""}<a href="#sources" class="allsrc">All sources</a>`);
+map.attributionControl.addAttribution(`${CREDIT_LINE?`<span class="srcs" title="${esc(CREDIT_LINE)}">${esc(CREDIT_LINE)}</span><span aria-hidden="true">·</span>`:""}<a href="#sources" class="allsrc">All sources</a>`);
 map.attributionControl.getContainer().addEventListener("click",e=>{if(!e.target.closest("a.allsrc"))return;e.preventDefault();
   SOURCES_OPEN=true;const d=$("sources");if(!d)return;d.open=true;d.scrollIntoView({block:"start"});d.querySelector("summary").focus({preventScroll:true});});
 const osm=TILES?L_.tileLayer(TILES,{maxZoom:19,attribution:""}):null;
