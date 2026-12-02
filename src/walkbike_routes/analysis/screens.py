@@ -31,6 +31,12 @@ busiest sections is given beside it.  Savings are route-cost minutes
 (generalized cost: time plus the preset's stress and crossing costs), not
 clock minutes.
 This is a screen for where to look, not a design or cost estimate.
+
+The table ``run`` saves holds data, not words: each place's kind and the
+street names that identify it, the treatment's key, and the same for each
+row's best part.  :func:`label`, :func:`best_part_label` and
+:func:`treatment_label` word them when the report is drawn, so rewording
+needs no new run.
 """
 
 from __future__ import annotations
@@ -53,9 +59,14 @@ from walkbike_routes.analysis.interventions import generalized_cost_reduction_sc
 from walkbike_routes.analysis.places import (
     JUNCTION,
     Places,
+    crossing_label,
     crossing_ways,
     edge_names,
     junction_groups,
+    junction_label,
+    section_label,
+    span_label,
+    street_label,
     way_of,
 )
 from walkbike_routes.models import Mode
@@ -72,19 +83,25 @@ from walkbike_routes.routing.turns import SINK, STATE, Transition, sink, turn_gr
 
 @dataclass(frozen=True)
 class Treatment:
-    """One change the screen tries: its name, its mode, and where it goes."""
+    """One change the screen tries: its key, its mode, and where it goes."""
 
     key: str
-    label: str
     mode: Mode
     at_crossings: bool  # tried at crossings and junctions, not along street sections
 
 
-BIKE_LANE = Treatment("bike_lane", "protected bike lane", Mode.BICYCLE, False)
-BIKE_SIGNAL = Treatment("signal", "signal or crossing beacon", Mode.BICYCLE, True)
-SIDEWALK = Treatment("sidewalk", "sidewalk", Mode.PEDESTRIAN, False)
-CROSSWALK = Treatment("crosswalk", "marked crosswalk", Mode.PEDESTRIAN, True)
-WALK_SIGNAL = Treatment("signal", "signal or crossing beacon", Mode.PEDESTRIAN, True)
+BIKE_LANE = Treatment("bike_lane", Mode.BICYCLE, False)
+BIKE_SIGNAL = Treatment("signal", Mode.BICYCLE, True)
+SIDEWALK = Treatment("sidewalk", Mode.PEDESTRIAN, False)
+CROSSWALK = Treatment("crosswalk", Mode.PEDESTRIAN, True)
+WALK_SIGNAL = Treatment("signal", Mode.PEDESTRIAN, True)
+# Each treatment in words, as reports name it; the saved screen holds the key.
+TREATMENT_WORDS = {
+    "bike_lane": "protected bike lane",
+    "signal": "signal or crossing beacon",
+    "sidewalk": "sidewalk",
+    "crosswalk": "marked crosswalk",
+}
 TREATMENTS: dict[Mode, tuple[Treatment, ...]] = {
     Mode.BICYCLE: (BIKE_LANE, BIKE_SIGNAL),
     Mode.PEDESTRIAN: (SIDEWALK, CROSSWALK, WALK_SIGNAL),
@@ -93,7 +110,19 @@ TREATMENTS: dict[Mode, tuple[Treatment, ...]] = {
 JunctionCost = Callable[[str, str, str], float | None]
 STRESSFUL_LTS = 3
 ORDER, ASCENDING = ["treated_flow", "length_m", "section_id"], [False, True, True]
-SECTION_COLUMNS = ["section_id", "name", "label", "physical_edge_ids", "edge_count", "length_m"]
+# What a place is, as data: its kind (one of PLACE_KINDS), the street names
+# that identify it (a section's street then its cross streets; a whole
+# street's name; the streets a crossing crosses or that meet at a junction),
+# the street near it ("" if none or not needed), and a whole street's
+# number of sections (0 for any other kind).  :func:`place_label` words it.
+SECTION, STREET, CROSSING, JUNCTION_PLACE = "section", "street", "crossing", "junction"
+PLACE_KINDS = (SECTION, STREET, CROSSING, JUNCTION_PLACE)
+PLACE_COLUMNS = ["place_kind", "place_streets", "place_near", "section_count"]
+PART_COLUMNS = ["best_part_" + c.removeprefix("place_") for c in PLACE_COLUMNS]
+NO_PART: tuple[Any, ...] = ("", [], "", 0)
+SECTION_COLUMNS = [
+    "section_id", "name", *PLACE_COLUMNS, "physical_edge_ids", "edge_count", "length_m"
+]  # fmt: skip
 PARTS_PER_STREET = 3  # a whole street's busiest sections, scored to name its best part
 BUSY_BAND = 2  # Broach's traffic bands: 2 is 10,000-20,000 vehicles a day
 # Places saving less than this (0.0 to one decimal) are not listed.
@@ -105,10 +134,11 @@ PRIORITY_SHARE = 0.10
 SHARE_TOLERANCE = 1e-9  # relative
 
 SCREEN_COLUMNS = [
-    "rank", "section_id", "label", "treatment", "length_m", "treated_flow",
+    "rank", "section_id", *PLACE_COLUMNS, "treatment", "length_m", "treated_flow",
     "benefiting_weight", "weighted_generalized_minutes_saved",
     "mean_generalized_minutes_saved_benefiting", "maximum_generalized_minutes_saved",
-    "analyzed_weight", "best_part", "best_part_minutes_saved", "physical_edge_ids", "geometry",
+    "analyzed_weight", "best_part_id", *PART_COLUMNS, "best_part_minutes_saved",
+    "physical_edge_ids", "geometry",
 ]  # fmt: skip
 
 
@@ -453,7 +483,10 @@ def whole_streets(sections: pd.DataFrame) -> pd.DataFrame:
             {
                 "section_id": "W" + "+".join(group.section_id.astype(str)),
                 "name": name,
-                "label": f"{name} ({len(group)} sections)",
+                "place_kind": STREET,
+                "place_streets": [name],
+                "place_near": "",
+                "section_count": len(group),
                 "physical_edge_ids": ";".join(ids),
                 "edge_count": len(ids),
                 "length_m": float(group.length_m.sum()),
@@ -467,15 +500,15 @@ def fold_overlaps(table: pd.DataFrame) -> pd.DataFrame:
 
     ``table`` is in order, best first.  A folded candidate (a section of a
     whole street listed above it) is dropped, and the best one folded into
-    each kept row that saves anything is named in ``best_part``, with its
-    ``best_part_minutes_saved``.
+    each kept row that saves anything is given in ``best_part_id`` and the
+    ``best_part_`` place columns, with its ``best_part_minutes_saved``.
     """
     kept: list[Any] = []
     links: list[set[str]] = []
-    part: dict[Any, tuple[str, float]] = {}
-    for index, ids, label, saved in zip(
-        table.index, table.physical_edge_ids, table.label,
-        table.weighted_generalized_minutes_saved, strict=True,
+    part: dict[Any, Any] = {}
+    for index, ids, saved in zip(
+        table.index, table.physical_edge_ids, table.weighted_generalized_minutes_saved,
+        strict=True,
     ):  # fmt: skip
         own = set(str(ids).split(";"))
         owner = next((k for k, taken in zip(kept, links, strict=True) if own & taken), None)
@@ -483,11 +516,22 @@ def fold_overlaps(table: pd.DataFrame) -> pd.DataFrame:
             kept.append(index)
             links.append(own)
         elif owner not in part and float(saved) > 0:  # the first folded in is the best
-            part[owner] = (str(label), float(saved))
+            part[owner] = index
     folded = table.loc[kept].copy()
-    folded["best_part"] = [part.get(k, ("", math.nan))[0] for k in kept]
-    folded["best_part_minutes_saved"] = [part.get(k, ("", math.nan))[1] for k in kept]
+    folded["best_part_id"] = [str(table.section_id[part[k]]) if k in part else "" for k in kept]
+    for column, place in zip(PART_COLUMNS, PLACE_COLUMNS, strict=True):
+        folded[column] = [table[place][part[k]] if k in part else _no_part(column) for k in kept]
+    folded["best_part_minutes_saved"] = [
+        float(table.weighted_generalized_minutes_saved[part[k]]) if k in part else math.nan
+        for k in kept
+    ]
     return folded
+
+
+def _no_part(column: str) -> Any:
+    """The value of a ``best_part_`` place column for a row with no best part."""
+    value = NO_PART[PART_COLUMNS.index(column)]
+    return list(value) if isinstance(value, list) else value
 
 
 def _street_places(
@@ -503,9 +547,13 @@ def _street_places(
     def is_barrier(attrs: Mapping[str, Any]) -> bool:
         return str(attrs.get("routable_link_id")) in improved
 
-    _, sections = barrier_sections(graph, is_barrier, name_of=lambda pid, _a: names.get(pid, ""))
-    if sections.empty:
-        return sections
+    _, found = barrier_sections(graph, is_barrier, name_of=lambda pid, _a: names.get(pid, ""))
+    if found.empty:
+        return pd.DataFrame(columns=SECTION_COLUMNS)
+    names_of = [[n, *c] for n, c in zip(found.name, found.cross_streets, strict=True)]
+    sections = found.assign(place_kind=SECTION, place_near="", section_count=0)
+    sections["place_streets"] = pd.Series(names_of, index=found.index, dtype=object)
+    sections = sections[SECTION_COLUMNS]
     sections["treated_flow"] = [
         max(flow.get(p, 0.0) for p in ids.split(";")) for ids in sections.physical_edge_ids
     ]
@@ -543,21 +591,28 @@ def _crossing_places(
         {
             "section_id": f"X:{way}",
             "name": "",
-            "label": places.crossing(ids),
+            "place_kind": CROSSING,
+            "place_streets": crossed,
+            "place_near": near,
+            "section_count": 0,
             "physical_edge_ids": ";".join(sorted(ids)),
             "edge_count": len(ids),
             "length_m": places.length(ids),
             "treated_flow": max(flow.get(p, 0.0) for p in ids),
         }
         for way, ids in pieces.items()
+        for crossed, near in [places.crossing_names(ids)]
     ]
     rows += [
         {
-            "section_id": keys[0], "name": "", "label": label,
+            "section_id": keys[0], "name": "", "place_kind": JUNCTION_PLACE,
+            "place_streets": streets, "place_near": near, "section_count": 0,
             "physical_edge_ids": ";".join(keys), "edge_count": len(keys), "length_m": 0.0,
             "treated_flow": max(flow[k] for k in keys),
         }
-        for label, keys in junction_groups(places, flow)
+        for _, keys in junction_groups(places, flow)
+        # Named by its busiest node, as junction_groups labels it.
+        for streets, near in [places.junction_names(keys[0][len(JUNCTION) :])]
     ]  # fmt: skip
     table = pd.DataFrame(rows, columns=[*SECTION_COLUMNS, "treated_flow"])
     table = table[table.treated_flow.gt(0)]
@@ -671,10 +726,14 @@ def improvement_screen(
         return empty
     # Nor is a best section that saves nothing on its own.
     weak = table.best_part_minutes_saved.astype(float) < MIN_MINUTES_SAVED
-    table.loc[weak, "best_part"] = ""
+    table["best_part_id"] = table.best_part_id.where(~weak, "")
+    for column in PART_COLUMNS:
+        table[column] = [
+            _no_part(column) if w else v for v, w in zip(table[column], weak, strict=True)
+        ]
     table.loc[weak, "best_part_minutes_saved"] = math.nan
     table["rank"] = range(1, len(table) + 1)
-    table["treatment"] = treatment.label
+    table["treatment"] = treatment.key
     table["geometry"] = gpd.GeoSeries(
         [
             unary_union(
@@ -712,3 +771,42 @@ def priorities(
         floor = share * saved.max() * (1 - SHARE_TOLERANCE)
         kept.append(ranked[saved >= floor].head(rows))
     return pd.concat(kept)
+
+
+def place_label(kind: str, streets: Iterable[str], near: str, sections: int) -> str:
+    """A place in words, from its saved data (see :data:`PLACE_COLUMNS`)."""
+    names = [str(s) for s in streets]
+    if kind == SECTION:
+        return section_label(names[0], names[1:])
+    if kind == STREET:
+        return street_label(names[0], int(sections))
+    if kind == CROSSING:
+        return crossing_label(names, str(near))
+    if kind == JUNCTION_PLACE:
+        return junction_label(names, str(near))
+    raise ValueError(f"unknown kind of place {kind!r}")
+
+
+def label(row: Mapping[Any, Any] | pd.Series) -> str:
+    """A saved screen row's place in words."""
+    return place_label(*(row[c] for c in PLACE_COLUMNS))
+
+
+def best_part_label(row: Mapping[Any, Any] | pd.Series) -> str:
+    """A saved screen row's best part in words, as part of the row's place; "" when it has none.
+
+    A section between two cross streets is given by them alone ("1st to 2nd"),
+    since its street is the row's.
+    """
+    kind, streets, near, sections = (row.get(c) for c in PART_COLUMNS)
+    if not isinstance(kind, str) or not kind:
+        return ""
+    names = [str(s) for s in streets] if streets is not None else []
+    if kind == SECTION and len(names) >= 3:
+        return span_label(names[1], names[2])
+    return place_label(kind, names, str(near), int(sections or 0))
+
+
+def treatment_label(key: object) -> str:
+    """A saved screen row's treatment in words."""
+    return TREATMENT_WORDS[str(key)]

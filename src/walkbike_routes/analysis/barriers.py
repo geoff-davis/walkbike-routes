@@ -45,7 +45,8 @@ def barrier_sections(
     A section is a maximal run of barrier links that share a street name and
     meet only at nodes with no comfortable link. Any node touched by a
     comfortable link splits the run. Returns a map from raw link id to section
-    id and a section table.
+    id and a section table.  Its ``cross_streets`` are lists of names, so a
+    name holding ";" is kept whole.
 
     A link's raw id is its ``routable_link_id`` (``edge_id`` in older graphs).
     Links are grouped by ``physical_id(raw_id)`` when given, otherwise by
@@ -125,7 +126,7 @@ def barrier_sections(
                 "edge_count": len(pids),
                 "length_m": float(sum(links[pid]["length"] for pid in pids)),
                 "endpoint_nodes": ";".join(endpoints),
-                "cross_streets": ";".join(cross_streets),
+                "cross_streets": cross_streets,
             }
         )
     columns = [

@@ -38,7 +38,9 @@ log = logging.getLogger(__name__)
 
 # What a run folder holds; ``report`` and ``site-export`` read only this one.
 # 2: no exposure or overlap tables, which are worked out when drawn.
-RUN_FORMAT = 2
+# 3: the screen saves its places and treatments as data, and summary.csv no
+# longer holds the homes-counted words; both are worded when drawn.
+RUN_FORMAT = 3
 OLD_RUN = "made by an older version; run it again once with `walkbike-routes run`"
 STREETS, CROSSINGS, OVERLAP = (
     "exposure_streets.parquet", "exposure_crossings.parquet", "overlap.parquet",

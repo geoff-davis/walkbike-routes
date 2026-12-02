@@ -24,6 +24,7 @@ from urllib.parse import quote
 import geopandas as gpd
 import pandas as pd
 
+from walkbike_routes.analysis import screens
 from walkbike_routes.analysis.exposure import ALL_DESTINATIONS
 from walkbike_routes.analysis.exposure_rules import ExposureRules, points_rows
 from walkbike_routes.analysis.screens import (
@@ -36,7 +37,7 @@ from walkbike_routes.costs import presets
 from walkbike_routes.demand import decay
 from walkbike_routes.network.sidewalks import match_sidewalks
 from walkbike_routes.report import text
-from walkbike_routes.report.map import in_order
+from walkbike_routes.report.map import in_order, with_homes_counted
 from walkbike_routes.report.scoring import Scored, run_rules, score
 from walkbike_routes.report.text import (
     DRAFT,
@@ -188,13 +189,15 @@ def build_report(out: Path, *, scored: Scored | None = None) -> list[Path]:
 
 
 def read_summary(out: Path) -> pd.DataFrame:
-    """``summary.csv`` with its identifiers and wording kept as text ("001", "NA", "")."""
+    """``summary.csv`` with its identifiers kept as text ("001", "NA"), and whose homes
+    each destination counts in words ("" with no area of its own)."""
     summary = pd.read_csv(out / "summary.csv")
-    ids = ["destination_id", "mode", "preset", "homes_counted"]
+    ids = ["destination_id", "mode", "preset"]
     summary[ids] = pd.read_csv(out / "summary.csv", usecols=ids, dtype=str, keep_default_na=False)[
         ids
     ]
-    return summary
+    study = json.loads((out / "manifest.json").read_text())["settings"]
+    return with_homes_counted(summary, study, none="")
 
 
 def main_rows(rows: pd.DataFrame) -> pd.DataFrame:
@@ -541,8 +544,7 @@ FIRST_ROWS = 5  # of each destination's own priority places, beside the lists fo
 MORE_SLACK = 2  # a list this much longer than FIRST_ROWS is shown whole
 WATCH_NOTE = (
     f"The {WATCH_ROWS} highest-ranked places that are not priority, and what each is short "
-    "of. The maps show more, with the factors behind their points; the full lists are in "
-    "each run's exposure_streets.parquet and exposure_crossings.parquet."
+    "of. The maps show more, with the factors behind their points."
 )
 PEAK_FLOW = "Peak flow is the street's busiest link."
 
@@ -1013,9 +1015,9 @@ def screen_table(
             share = text.percent(helped / counted) if counted else "–"
             rows.append(
                 (
-                    str(r["treatment"]),
+                    screens.treatment_label(r["treatment"]),
                     str(int(r["rank"])),
-                    _place(str(r["label"]) + _best_part(r), spot),
+                    _place(screens.label(r) + _best_part(r), spot),
                     text.people(helped),
                     share,
                     text.minutes(float(r["weighted_generalized_minutes_saved"])),
@@ -1054,12 +1056,12 @@ SCREEN_NOTE = (
 
 def _best_part(row: Mapping[Any, Any]) -> str:
     """The best of a whole street's busiest sections, for its row; "" if none."""
-    part, saved = row.get("best_part"), row.get("best_part_minutes_saved")
-    if not isinstance(part, str) or not part or saved is None or pd.isna(saved):
+    part, saved = screens.best_part_label(row), row.get("best_part_minutes_saved")
+    if not part or saved is None or pd.isna(saved):
         return ""
     return (
         f"; best of its {PARTS_PER_STREET} busiest sections: "
-        f"{part.split(': ', 1)[-1]}, {_num(float(saved), 1)} min alone"
+        f"{part}, {_num(float(saved), 1)} min alone"
     )
 
 

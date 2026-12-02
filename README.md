@@ -290,25 +290,30 @@ destination, mode and preset a folder `out/<destination>/<mode>-<preset>/`:
   each treatment: for cycling a protected bike lane, or a signal or
   crossing beacon (Broach presets); for walking a sidewalk (not for
   `walk/broach-2016`, which has no sidewalk term), a marked crosswalk, or a
-  signal or crossing beacon. A screen of where to look, not a design.
+  signal or crossing beacon. A screen of where to look, not a design. Each
+  place is saved as data (its kind and the street names that identify it,
+  the treatment's key, the same for its best part); the report words them.
 
 Plus `out/summary.csv` with
-time bands for each destination, mode and preset (and `homes_counted`, whose
-homes it counts, empty for a destination with no area of its own), and `out/manifest.json`
-with a hash of every file and the data sources used.
+time bands for each destination, mode and preset, and `out/manifest.json`
+with the study's settings, a hash of every file and the data sources used.
+The report says whose homes each destination counts from those settings.
 
 Where routes meet risk, and where car flow meets walking or cycling flow, are
 not saved: the report and the site export work them out from these files
 each time they are written, so `walkbike-routes report --out out/` shows a
-change to how the code scores or words them without routing again (the
-`exposure` rules are those the run recorded in `manifest.json`). For walking and
+change to how the code scores or words them without routing again. The
+rules are the code's current defaults with the config's own
+`exposure_overrides`, as recorded in `manifest.json`; the full rules the run
+worked out are saved beside them as a record and not read. For walking and
 cycling (first preset), streets and crossings are ranked separately, by
 flow × hand-set risk points (see "Where routes meet risk" in
 `docs/assumptions.md`); with two or more destinations there are also lists
 with every destination's routes added up, each place saying how many of its
 people come from each. The car overlap is where to look, not a risk measure.
-A folder written by an older version is refused: run it again once with
-`walkbike-routes run`.
+Likewise the screen's places and treatments and whose homes are counted are
+worded when the report is written. A folder written by an older version is
+refused: run it again once with `walkbike-routes run`.
 
 With `network_flows`, also `out/jobs.parquet` (jobs by block) and
 `out/network/`: `destinations.parquet` (the job clusters),

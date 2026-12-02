@@ -7,14 +7,15 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+import pandas as pd
 import pytest
 import yaml
 
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config, study
-from walkbike_routes.analysis import exposure_factors, exposure_rules
+from walkbike_routes.analysis import exposure_factors, exposure_rules, screens
 from walkbike_routes.report import map as report
-from walkbike_routes.report import scoring
+from walkbike_routes.report import scoring, text
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 
@@ -89,6 +90,52 @@ def test_report_alone_shows_new_words_and_a_new_default_rule(
     # The routes are as the run left them, and no lists were saved beside them.
     assert _hashes(out) == saved
     assert not list(out.rglob("exposure_*.parquet")) and not list(out.rglob("overlap.parquet"))
+
+
+def test_report_alone_rewords_the_screen_and_whose_homes_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    town = [d | {"nearest": "town"} for d in yaml.safe_load(DEMO.read_text())["destinations"]]
+    out = _build(tmp_path, destinations=town)
+    # The run saves the screen and the summary as data: keys and names, no words.
+    summary = (out / "summary.csv").read_text()
+    assert "homes_counted" not in summary and "nearer by street" not in summary
+    saved = [pd.read_parquet(p) for p in sorted(out.rglob("screen.parquet"))]
+    assert saved and sum(len(t) for t in saved) > 0
+    for table in saved:
+        assert not {"label", "best_part"} & set(table.columns)
+        assert set(table.treatment) <= set(screens.TREATMENT_WORDS)
+    words = set(screens.TREATMENT_WORDS.values())
+    kinds = {k for t in saved for k in t.place_kind} | {k for t in saved for k in t.best_part_kind}
+    assert {"street", "junction", "section"} <= kinds  # a street with a best part, and a junction
+    assert not any(isinstance(v, str) and v in words for t in saved for v in t.to_numpy().ravel())
+    cli.main(["report", "--out", str(out)])
+    before = (out / "report.md").read_text()
+    assert "nearer by street to it than to Downtown" in before
+    hashes = _hashes(out)
+    # Nothing routes from here on.
+    monkeypatch.setattr(study, "analyze", _no_routing)
+    monkeypatch.setattr(study, "active_run", _no_routing)
+    monkeypatch.setattr(cli, "build", _no_routing)
+    # New words for a treatment, for each kind of place, and for whose homes count.
+    monkeypatch.setitem(screens.TREATMENT_WORDS, "signal", "made-up beacon")
+    for kind in ("junction", "street", "span"):
+        old = getattr(screens, f"{kind}_label")
+        monkeypatch.setattr(screens, f"{kind}_label", lambda *a, o=old, k=kind: f"New{k} {o(*a)}")
+    counted = text.homes_counted
+    monkeypatch.setattr(text, "homes_counted", lambda s, d: f"made-up {counted(s, d)}")
+    cli.main(["report", "--out", str(out)])
+    cli.main(["site-export", "--out", str(out)])
+    after = (out / "report.md").read_text()
+    page = (out / "school" / "map.html").read_text()
+    for found in (after, page):
+        assert "made-up beacon" in found and "signal or crossing beacon" not in found
+        assert "Newjunction " in found and "Newstreet " in found
+        assert "Newspan " in found  # a whole street's best part
+    assert "made-up nearer by street to it than to Downtown" in after
+    assert "made-up nearer by street to it than to Downtown" in page
+    assert "made-up" not in before
+    assert _hashes(out) == hashes  # the run's files are as it left them
 
 
 def test_the_configs_own_setting_still_wins_over_a_new_default(

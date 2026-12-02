@@ -35,6 +35,34 @@ NO_DECAY = "none"
 FIX_FIRST, WATCH = "priority", "watch"
 
 
+def homes_counted(study: Mapping[str, Any], destination_id: str) -> str:
+    """Whose homes count for a destination, in words; "" when it has no area of its own.
+
+    "in the Blach attendance area", "nearer by street to it than to Hill High
+    School", or both. With neither, every home within reach counts, and there
+    is no area to take a share of.  ``study`` is the run's settings as its
+    manifest records them, so the words are made when the report is drawn.
+    """
+    destinations = list(study.get("destinations") or ())
+    found = [d for d in destinations if str(d["id"]) == destination_id]
+    if not found:
+        return ""
+    destination = found[0]
+    parts = []
+    outline = destination.get("outline")
+    if outline is not None and outline["limits"]:
+        name = str(outline["name"])
+        parts.append(f"in the {name[0].lower() + name[1:] if name == 'Attendance area' else name}")
+    elif destination.get("serves") is not None:
+        parts.append("in the area it serves")
+    if nearest := destination.get("nearest"):
+        others = [str(d["name"]) for d in destinations
+                  if d.get("nearest") == nearest and d["id"] != destination["id"]]  # fmt: skip
+        listed = others[0] if len(others) == 1 else ", ".join(others[:-1]) + " or " + others[-1]
+        parts.append(f"nearer by street to it than to {listed}")
+    return ", ".join(parts)
+
+
 def mode_rank(mode: str) -> int:
     """Where a mode sorts: walking, cycling, driving, then any other."""
     return MODES.index(mode) if mode in MODES else len(MODES)

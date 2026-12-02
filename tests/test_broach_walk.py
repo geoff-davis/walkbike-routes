@@ -459,7 +459,7 @@ def test_the_child_preset_gets_a_sidewalk_screen(tmp_path: Path) -> None:
     raw["time_caps_min"] = {"walk": 20}
     study.analyze(config.parse(raw, base=DEMO.parent), demo.build(), tmp_path)
     screen = gpd.read_parquet(tmp_path / "school" / "walk-broach-2016-child" / "screen.parquet")
-    assert set(screen.treatment) == {"sidewalk", "marked crosswalk", "signal or crossing beacon"}
+    assert set(screen.treatment) == {"sidewalk", "crosswalk", "signal"}
 
 
 def test_a_crossing_link_naming_only_its_road_is_charged() -> None:
