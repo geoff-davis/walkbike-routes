@@ -36,18 +36,14 @@ from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
 from walkbike_routes.analysis.exposure import ALL_DESTINATIONS
-from walkbike_routes.analysis.exposure_rules import (
-    ExposureRules,
-    rules_from,
-)
 from walkbike_routes.analysis.overlap import mode_tiers
 from walkbike_routes.analysis.screens import PARTS_PER_STREET, priorities
 from walkbike_routes.costs import presets
 from walkbike_routes.demand import decay
 from walkbike_routes.report import text
+from walkbike_routes.report.scoring import Scored, run_rules, score
 from walkbike_routes.report.text import (
     DRAFT,
-    FALLBACK_SOURCES,
     NOT_COUNTS,
     SYNTHETIC,
     from_each,
@@ -159,9 +155,10 @@ class _Inputs:
     listed: set[Path]
     outlines: gpd.GeoDataFrame | None
     to_degrees: Transformer
+    scored: Scored  # the risk lists and overlap, by the path each would have in the run
 
 
-def _inputs(out: Path) -> _Inputs:
+def _inputs(out: Path, scored: Scored | None = None) -> _Inputs:
     manifest = json.loads((out / "manifest.json").read_text())
     summary = read_summary(out)
     links = gpd.read_parquet(out / "links.parquet")
@@ -173,7 +170,11 @@ def _inputs(out: Path) -> _Inputs:
         gpd.read_parquet(out / "outlines.parquet") if out / "outlines.parquet" in listed else None
     )
     to_degrees = Transformer.from_crs(links.crs, 4326, always_xy=True)
-    return _Inputs(manifest, summary, links, homes, destinations, listed, outlines, to_degrees)
+    if scored is None:
+        scored = score(out, manifest)
+    return _Inputs(
+        manifest, summary, links, homes, destinations, listed, outlines, to_degrees, scored
+    )
 
 
 def _destination_data(out: Path, got: _Inputs, destination_id: str) -> dict[str, Any]:
@@ -197,16 +198,17 @@ def _destination_data(out: Path, got: _Inputs, destination_id: str) -> dict[str,
         else outlines[outlines.destination_id.astype(str).eq(destination_id)]
     )
     return page_data(
-        destination_id, runs, got.links, got.homes, target, out / destination_id, listed, drawn
-    )
+        destination_id, runs, got.links, got.homes, target, out / destination_id, listed, drawn,
+        scored=got.scored,
+    )  # fmt: skip
 
 
-def site_map(out: Path, *, offline: bool = False) -> str:
+def site_map(out: Path, *, offline: bool = False, scored: Scored | None = None) -> str:
     """The map a site export publishes: every destination together, or the only
     one, with no crash layers (they come from crash records, which stay private)."""
-    got = _inputs(out)
+    got = _inputs(out, scored)
     data = combined_page_data(
-        out, got.summary, got.links, got.destinations, got.listed, got.outlines
+        out, got.summary, got.links, got.destinations, got.listed, got.outlines, got.scored
     )
     if data is None:
         data = _destination_data(out, got, str(got.summary.destination_id.iloc[0]))
@@ -215,9 +217,13 @@ def site_map(out: Path, *, offline: bool = False) -> str:
     )
 
 
-def build_maps(out: Path, *, offline: bool = False) -> list[Path]:
-    """Write ``map.html`` for each destination in a run folder; return the paths."""
-    got = _inputs(out)
+def build_maps(out: Path, *, offline: bool = False, scored: Scored | None = None) -> list[Path]:
+    """Write ``map.html`` for each destination in a run folder; return the paths.
+
+    ``scored`` is the run's :func:`~walkbike_routes.report.scoring.score`, when
+    the caller has it already.
+    """
+    got = _inputs(out, scored)
     manifest, summary, listed, to_degrees = got.manifest, got.summary, got.listed, got.to_degrees
     crash = crash_points(out, listed, to_degrees)
     crash_years = forecast_years(out, listed)
@@ -233,9 +239,12 @@ def build_maps(out: Path, *, offline: bool = False) -> list[Path]:
         path = out / destination_id / "map.html"
         path.write_text(text)
         written.append(path)
-    together = combined_page_data(out, summary, got.links, got.destinations, listed, got.outlines)
+    together = combined_page_data(
+        out, summary, got.links, got.destinations, listed, got.outlines, got.scored
+    )
     if together is not None:
         path = out / ALL_DESTINATIONS / "map.html"
+        path.parent.mkdir(exist_ok=True)  # the run writes nothing there
         path.write_text(
             page(
                 {**together, "crash": crash, "crashYears": crash_years, "crashes": crashes},
@@ -328,6 +337,7 @@ def combined_page_data(
     destinations: gpd.GeoDataFrame,
     listed: set[Path],
     outlines: gpd.GeoDataFrame | None = None,
+    scored: Scored | None = None,
 ) -> dict[str, Any] | None:
     """The page for every destination together, or None when the run has no such lists.
 
@@ -335,12 +345,14 @@ def combined_page_data(
     places are the all-destinations exposure lists, each saying how many of
     its people come from each destination.
     """
+    scored = scored or {}
     folder = out / ALL_DESTINATIONS
+    lists = set(scored)
     folders = sorted(
-        {p.parent for p in listed if p.parent.parent == folder},
+        {p.parent for p in lists if p.parent.parent == folder},
         key=lambda run: (text.mode_rank(run.name.partition("-")[0]), run.name),
     )
-    # A destination of that name holds its own runs there, and the run writes no lists.
+    # A destination of that name holds its own runs there, and no lists are made.
     if not folders or summary.destination_id.astype(str).eq(ALL_DESTINATIONS).any():
         return None
     to_degrees = Transformer.from_crs(links.crs, WGS84, always_xy=True)
@@ -353,7 +365,7 @@ def combined_page_data(
     views: list[tuple[str, Path, float | None, Path]] = []
     for run in folders:
         views.append((run.name, run, None, run))
-        for sub in limit_folders(run, listed):
+        for sub in limit_folders(run, lists):
             minutes = float(sub.name.removeprefix("limit-"))
             views.append((f"{run.name}{_at(minutes)}", run, minutes, sub))
     for name, run, limit, _ in views:
@@ -376,7 +388,7 @@ def combined_page_data(
         zip(links.link_id.astype(str), links.name.fillna("").astype(str), strict=True)
     )
     run_data = []
-    for name, run, limit, lists in views:
+    for name, run, limit, where in views:
         mode, _, preset = run.name.partition("-")
         rows = summary[summary["mode"].astype(str).eq(mode) & summary.preset.astype(str).eq(preset)]
         units = set(rows.weight_unit.astype(str)) if "weight_unit" in rows else set()
@@ -391,7 +403,7 @@ def combined_page_data(
                 "summary": {"weight_unit": words["unit"], "time_cap_min": limit}, **words,
                 "flow": [[position[e], round(f, 2)] for e, f in sorted(totals[name].items())],
                 "cells": [], "screen": [],
-                **_exposure(lists, to_degrees, lambda path: path in listed, labels),
+                **_exposure(where, to_degrees, scored, labels),
             }
         )  # fmt: skip
     shown = destinations[destinations.destination_id.astype(str).isin(ids)]
@@ -458,11 +470,15 @@ def page_data(
     folder: Path,
     listed: set[Path] | None = None,
     shown: gpd.GeoDataFrame | None = None,
+    *,
+    scored: Scored | None = None,
 ) -> dict[str, Any]:
     """Everything the page draws, in latitude and longitude.
 
-    ``shown`` holds the destination's outlines, such as its attendance area.
+    ``shown`` holds the destination's outlines, such as its attendance area,
+    and ``scored`` the run's risk lists and overlap.
     """
+    scored = scored or {}
     to_degrees = Transformer.from_crs(links.crs, WGS84, always_xy=True)
 
     def found(path: Path) -> bool:
@@ -475,8 +491,8 @@ def page_data(
         (f"{m:g}", folder / f"limit-{m:g}")
         for m in sorted({r.limit for r in runs if r.limit is not None})
     ]:
-        if found(where / "overlap.parquet"):
-            overlaps[key] = gpd.read_parquet(where / "overlap.parquet")
+        if where / "overlap.parquet" in scored:
+            overlaps[key] = scored[where / "overlap.parquet"]
 
     # Streets drawn: any with flow in a run, or in an overlap tier.  Each is stored
     # once and runs refer to it by position.
@@ -539,7 +555,7 @@ def page_data(
                 ],
                 "cells": catchment(routes[run.id], cell_index),
                 "screen": _screen(run.folder / "screen.parquet", to_degrees, found, flows[run.id]),
-                **_exposure(run.folder, to_degrees, found),
+                **_exposure(run.folder, to_degrees, scored),
             }
         )
     agreement = {
@@ -746,7 +762,7 @@ def _curves(data: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
 def page(data: dict[str, Any], manifest: dict[str, Any], *, offline: bool = False) -> str:
     """Fill the page template with one destination's data."""
     template = resources.files("walkbike_routes.report").joinpath("map.html").read_text()
-    credits = [str(s) for s in manifest.get("sources", FALLBACK_SOURCES)]
+    credits = [str(s) for s in manifest["sources"]]
     warn = " ".join([SYNTHETIC, DRAFT] if manifest.get("synthetic") else [DRAFT])
     rules = run_rules(manifest)
     fills = {
@@ -771,11 +787,6 @@ def page(data: dict[str, Any], manifest: dict[str, Any], *, offline: bool = Fals
     # One pass, so a mark inside a street name is not filled in turn.
     filled = re.sub("|".join(map(re.escape, fills)), lambda m: fills[m.group(0)], template)
     return inline_leaflet(filled) if offline else filled
-
-
-def run_rules(manifest: Mapping[str, Any]) -> ExposureRules:
-    """The exposure rules a run used; a run from before they were recorded used the defaults."""
-    return rules_from(manifest.get("exposure"))
 
 
 def compact(value: Any) -> str:
@@ -923,7 +934,7 @@ def _today(row: Mapping[Any, Any], flows: gpd.GeoDataFrame | None) -> str | None
 def _exposure(
     folder: Path,
     to_degrees: Transformer,
-    found: Callable[[Path], bool],
+    scored: Scored,
     labels: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """A run's streets and crossings for the page, and how many are priority.
@@ -937,9 +948,9 @@ def _exposure(
     first = {"street": 0, "crossing": 0}
     for kind in ("street", "crossing"):
         path = folder / f"exposure_{kind}s.parquet"
-        if not found(path):
+        if path not in scored:
             continue
-        read = gpd.read_parquet(path).sort_values("rank")
+        read = scored[path].sort_values("rank")
         is_first = read.tier.astype(str).eq(text.FIX_FIRST)
         first[kind] = int(is_first.sum())
         for row in read.to_dict("records"):
@@ -958,7 +969,7 @@ def _exposure(
                     "length": text.length(float(geometry.length)) if kind == "street" else "",
                     "factors": str(row["risk_factors"]),
                     "tier": str(row["tier"]),
-                    "reason": str(row.get("tier_reason") or row["tier"]),
+                    "reason": str(row["tier_reason"]),
                     "from": from_each(row.get("people_by_destination"), labels or {}),
                     "lines": [_line(p, to_degrees) for p in parts if p.geom_type != "Point"],
                     "spots": [_line(p, to_degrees)[0] for p in parts if p.geom_type == "Point"],

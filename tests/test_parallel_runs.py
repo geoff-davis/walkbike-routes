@@ -28,7 +28,7 @@ def test_parallel_workers_write_the_same_outputs(tmp_path: Path) -> None:
     cli.build(_study(), together, workers=2)
     found = sorted(p.relative_to(alone) for p in alone.rglob("*.parquet"))
     assert found == sorted(p.relative_to(together) for p in together.rglob("*.parquet"))
-    assert {p.parts[0] for p in found} >= {"school", "downtown", "all-destinations"}
+    assert {p.parts[0] for p in found} >= {"school", "downtown"}
     for path in found:
         pd.testing.assert_frame_equal(
             pd.read_parquet(alone / path), pd.read_parquet(together / path), obj=str(path)

@@ -18,7 +18,8 @@ import pandas as pd
 from walkbike_routes.analysis.exposure_lists import ALL_DESTINATIONS
 from walkbike_routes.report import text
 from walkbike_routes.report.map import read_summary, site_map
-from walkbike_routes.report.tables import _first, _read_places, _spots
+from walkbike_routes.report.scoring import Scored, score
+from walkbike_routes.report.tables import _first, _spots
 
 VERSION = 1
 FOLDER = "site"
@@ -41,14 +42,13 @@ def export_site(out: Path, *, offline: bool = False) -> Path:
             "site only once its author sets it (see docs/site-export.md)"
         )
     summary = read_summary(out)
-    # Only files this run wrote: an earlier run into the same folder, perhaps
-    # one not meant to be published, can leave others behind.
-    listed = {out / name for name in manifest["files"]}
     if summary.empty:
         raise ExportError("the run has no destinations to export")
+    # Worked out from this run's own files, not read from any left in the folder.
+    scored = score(out, manifest)
     folder = out / FOLDER
     folder.mkdir(exist_ok=True)
-    (folder / "map.html").write_text(site_map(out, offline=offline))
+    (folder / "map.html").write_text(site_map(out, offline=offline, scored=scored))
     found = {
         "version": VERSION,
         "study": manifest.get("study"),
@@ -60,7 +60,7 @@ def export_site(out: Path, *, offline: bool = False) -> Path:
             {"id": str(d["id"]), "name": str(d["name"]), "kind": d.get("category")}
             for d in settings.get("destinations", [])
         ],
-        "priority": priority(out, summary, listed),
+        "priority": priority(out, summary, scored),
         "credits": [*manifest.get("sources", []), AS_PROVIDED],
         "files": {"map": "map.html"},
     }
@@ -69,12 +69,12 @@ def export_site(out: Path, *, offline: bool = False) -> Path:
     return path
 
 
-def priority(out: Path, summary: pd.DataFrame, listed: set[Path]) -> list[dict[str, Any]]:
+def priority(out: Path, summary: pd.DataFrame, scored: Scored) -> list[dict[str, Any]]:
     """The priority places of each mode's main route model, worst first.
 
     With several destinations these are the joint lists, every destination's
-    routes added up; with one, that destination's own.  Only ``listed`` files,
-    the ones the current run wrote, are read.
+    routes added up; with one, that destination's own.  The lists are the
+    run's :func:`~walkbike_routes.report.scoring.score`.
     """
     together = out / ALL_DESTINATIONS
     first = str(summary.destination_id.iloc[0])
@@ -84,14 +84,14 @@ def priority(out: Path, summary: pd.DataFrame, listed: set[Path]) -> list[dict[s
         if rows.empty:
             continue
         run = f"{mode}-{rows.preset.iloc[0]}"
-        joint = any(together / run / name in listed for _, name in PLACE_FILES)
+        joint = any(together / run / name in scored for _, name in PLACE_FILES)
         base = together if joint else out / first
         places: list[tuple[float, dict[str, Any]]] = []
         for kind, name in PLACE_FILES:
             path = base / run / name
-            if path not in listed:
+            if path not in scored:
                 continue
-            table = _first(_read_places(path))
+            table = _first(scored[path])
             for row, spot in zip(table.to_dict("records"), _spots(table), strict=True):
                 places.append(
                     (

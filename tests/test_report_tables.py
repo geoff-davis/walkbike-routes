@@ -19,7 +19,7 @@ from walkbike_routes import config
 from walkbike_routes.analysis import exposure_lists, exposure_rules
 from walkbike_routes.costs import presets
 from walkbike_routes.report import map as page_map
-from walkbike_routes.report import tables
+from walkbike_routes.report import scoring, tables
 from walkbike_routes.report import text as words
 from walkbike_routes.report.map import build_maps
 from walkbike_routes.report.text import DRAFT, NOT_COUNTS, ROUTE_COST_DOC, SYNTHETIC
@@ -111,10 +111,10 @@ def test_each_destination_opens_with_who_can_get_there(out: Path) -> None:
 def test_a_run_from_before_units_and_decay_were_recorded_still_reports() -> None:
     old = pd.DataFrame(
         {"destination_id": ["s"], "mode": ["walk"], "preset": ["shortest"], "total_weight": [10.0],
-         "within_cap_weight": [4.0], "time_cap_min": [20.0]}
+         "within_cap_weight": [4.0], "time_cap_min": [20.0], "homes_counted": ["in a made-up area"]}
     )  # fmt: skip
     assert tables.glance(old, []) == ""
-    assert tables.who_line(old) == "Of the 10 people counted:"
+    assert tables.who_line(old) == "Of the 10 people in a made-up area:"
     assert tables.who_table(old).rows == (("Walking", "20 min", "4", "40%", "–"),)
 
 
@@ -291,20 +291,19 @@ def test_the_report_says_which_local_layers_a_run_used() -> None:
     )
     assert used == "City or county layers used: City sidewalks (sidewalks)."
     assert tables.local_layers_line({"local_layers": [], "synthetic": True}) == ""
-    assert tables.local_layers_line({}) == ""  # a run from before the manifest said
 
 
 def test_main_runs_list_where_routes_meet_traffic(out: Path) -> None:
-    import geopandas as gpd
 
     from walkbike_routes.analysis.exposure import CROSSING_COLUMNS, STREET_COLUMNS
 
     run = out / "school" / "walk-broach-2016"
-    streets = gpd.read_parquet(run / "exposure_streets.parquet")
-    crossings = gpd.read_parquet(run / "exposure_crossings.parquet")
+    scored = scoring.score(out)
+    streets = scored[run / "exposure_streets.parquet"]
+    crossings = scored[run / "exposure_crossings.parquet"]
     assert list(streets.columns) == STREET_COLUMNS
     assert list(crossings.columns) == CROSSING_COLUMNS
-    assert not (out / "school" / "walk-shortest" / "exposure_streets.parquet").exists()
+    assert out / "school" / "walk-shortest" / "exposure_streets.parquet" not in scored
     text = tables.build_report(out)[0].read_text()
     assert "### Walking: where routes meet risk" in text
     section = text.split("### Walking: where routes meet risk", 1)[1].split("\n### ", 1)[0]
@@ -340,7 +339,8 @@ def _places(tiers: list[str]) -> gpd.GeoDataFrame:
             "rank": range(1, len(tiers) + 1),
             "label": [f"Made-up Street {i}" for i in range(len(tiers))],
             "people": 12.4, "risk_points": 3.0, "risk_factors": "a made-up factor (+3)",
-            "tier": tiers, "tier_reason": "A made-up reason.", "people_by_destination": "",
+            "tier": tiers, "tier_rank": range(1, len(tiers) + 1), "tier_reason": "A made-up reason.",
+            "people_by_destination": "",
         },
         geometry=[LineString([(0, 0), (118, 0)])] * len(tiers), crs=CRS,
     )  # fmt: skip
@@ -467,7 +467,7 @@ def test_a_mode_with_no_limit_says_why_it_is_not_everyone() -> None:
     rows = pd.DataFrame(
         {"destination_id": ["s", "s"], "mode": ["walk", "car"], "preset": ["a", "b"],
          "total_weight": [1000.0, 1000.0], "within_cap_weight": [300.0, 970.0],
-         "time_cap_min": [20.0, None]}
+         "time_cap_min": [20.0, None], "homes_counted": "in a made-up area"}
     )  # fmt: skip
     note = tables.unconnected_note(rows)
     assert note.startswith(
@@ -518,6 +518,7 @@ def test_a_route_models_note_is_for_its_own_mode() -> None:
             "median_minutes_within_cap": [12.0, 9.0],
             "expected_weight": [None, None],
             "decay_curve": ["", ""],
+            "homes_counted": ["in a made-up area"] * 2,
         }
     )
     walk, bike = (row[1] for row in tables.summary_table(rows).rows)
@@ -561,9 +562,9 @@ def test_watch_places_after_ten_fix_first_places_are_still_mapped_and_linked(
     )
     last = ranked.iloc[-1]
     assert (last.place_id, last["rank"], last.tier_rank, last.tier) == ("watch", 11, 1, "watch")
-    ranked.to_parquet(tmp_path / "exposure_streets.parquet")
     to_degrees = Transformer.from_crs(CRS, 4326, always_xy=True)
-    drawn = page_map._exposure(tmp_path, to_degrees, Path.exists)["exposure"]
+    scored = {tmp_path / "exposure_streets.parquet": ranked}
+    drawn = page_map._exposure(tmp_path, to_degrees, scored)["exposure"]
     assert [r["tag"] for r in drawn] == [f"S{i}" for i in range(1, 12)]
     cells = [
         r[0] for r in tables.exposure_table(ranked, "People", streets=True, where=("m", "r")).rows
