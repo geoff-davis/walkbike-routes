@@ -95,8 +95,8 @@ def cut_destinations(study: settings.Study, place: areas.StudyArea) -> list[str]
     """The destinations whose own area (or, with none, the farthest a counted
     trip could start) reaches past a place or boundary file's extent, so that
     some of their homes are left out; [] with ``source: destinations``."""
-    if study.area.source not in ("place", "boundary_file"):
-        return []
+    if study.area.source not in ("place", "boundary_file") or not study.destinations:
+        return []  # a study of job flows alone has no destination to cut
     try:
         own = destination_areas(study).to_crs(place.crs)
     except settings.ConfigError:  # a study of cars alone: nothing bounds a destination

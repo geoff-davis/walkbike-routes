@@ -872,3 +872,27 @@ def test_a_place_that_cuts_a_destinations_reach_is_named(
         layers._warn_cut(study, _extent_around(study, reach / 2))
     assert "destination 'school': part of its area" in caplog.text
     assert "leave out area to load each destination's own area" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "area",
+    [
+        {"source": "place", "place": "Gridville, Nebraska", "buffer_m": 100},
+        {"source": "boundary_file", "boundary_file": "centre.geojson"},
+    ],
+)
+def test_a_study_of_job_flows_alone_has_no_destination_to_cut(
+    tmp_path: Path, area: dict[str, Any]
+) -> None:
+    _study(tmp_path)  # writes centre.geojson
+    raw: dict[str, Any] = {
+        "study": "Gridville jobs", "area": area, "destinations": [], "network_flows": {},
+        "modes": ["walk", "bike"], "presets": {"walk": ["shortest"], "bike": ["shortest"]},
+        "time_caps_min": {"walk": 20, "bike": 15}, "demand": {"weight": "residents"},
+    }  # fmt: skip
+    study = config.parse(raw, base=tmp_path)
+    assert study.crs is None and not study.destinations  # the automatic projection
+    crs = "EPSG:26914"
+    square = gpd.GeoDataFrame(geometry=[box(0, 0, 1000, 1000)], crs=crs)
+    extent = area_source.StudyArea("Gridville", square, square, crs, "incorporated place")
+    assert layers.cut_destinations(study, extent) == []
