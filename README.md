@@ -38,9 +38,9 @@ factors: traffic volume, speed, lanes to cross, missing sidewalks and
 drop-off traffic. Where many people meet high risk, the place is marked
 **priority** (black, marked "!"); the rest with points are **watch**
 (amber). Every place says why in plain words. In the picture, the top
-street has 4 risk points for heavy traffic and drop-off cars, and about 114
-riders' routes use it: 62% heading to the high school and 38% to the
-intermediate school. With several destinations, their routes are added up, and
+street has 6 risk points for very heavy traffic and drop-off cars, and about
+189 riders' routes use it: 88% heading to the intermediate school and 12% to
+the high school. With several destinations, their routes are added up, and
 each place shows how much comes from each.
 
 ### Where a change would open new routes
