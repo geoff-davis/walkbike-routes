@@ -1,0 +1,124 @@
+"""Risk factors as data, and the one place they are put into words.
+
+Scoring (``exposure_streets``, ``exposure_crossings``) gives each place its
+factors: a code, the points it adds, and the settings or names its wording
+needs.  :func:`factors_text` turns them into the sentence the lists print,
+and :func:`factors_json` into the ``factors`` column saved beside it, so the
+words can be made again later without scoring again.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from walkbike_routes.analysis.exposure_rules import BAND_WORDS, percent, signal_words, tidy
+
+# The factor codes.  A street walked or cycled along:
+BIKE_LTS = "bike_lts"  # level: its traffic stress, 1 to 4
+NO_SIDEWALK = "no_sidewalk"  # band, counted: its traffic, and whether from a count
+FAST = "fast"  # mph: the speed limit at or over which a street or road is fast
+DROP_OFF = "drop_off"  # share: the busiest share of streets for car trips here
+# A road crossed:
+CROSSING_ROAD = "crossing_road"  # road: the road's name, at a junction; no points
+CROSSING_BAND = "crossing_band"  # band, counted
+WIDE = "wide"  # lanes: the lanes at or over which a crossing is wide
+UNMARKED = "unmarked"
+SIGNAL = "signal"  # factor: what a signal multiplies the points by; no points of its own
+
+# Plain words for each factor, so a reader can see why a place has its points.
+TRAFFIC_WORDS = BAND_WORDS
+STRESS_WORDS = {
+    1: "low-stress street for cycling",
+    2: "some traffic stress for cycling (level 2 of 4)",
+    3: "high traffic stress for cycling (level 3 of 4)",
+    4: "very high traffic stress for cycling (level 4 of 4)",
+}
+
+
+@dataclass(frozen=True)
+class Factor:
+    """One reason a place has points: its code, the points it adds, and what its words need.
+
+    ``params`` are (name, value) pairs, so a factor can be hashed and compared:
+    two places with equal factors read alike.
+    """
+
+    code: str
+    points: float = 0.0
+    params: tuple[tuple[str, Any], ...] = ()
+
+    def get(self, name: str) -> Any:
+        return dict(self.params)[name]
+
+
+def factor(code: str, points: float = 0.0, **params: Any) -> Factor:
+    return Factor(code, float(points), tuple(sorted(params.items())))
+
+
+def scored(factors: Iterable[Factor]) -> tuple[float, tuple[Factor, ...]]:
+    """The total of ``factors`` and those that add points; a factor adding none is not a reason."""
+    kept = tuple(f for f in factors if f.points)
+    return tidy(sum(f.points for f in kept)), kept
+
+
+def traffic_words(band: int, counted: bool) -> str:
+    """The traffic band in words, saying when it is estimated from the road type."""
+    words = TRAFFIC_WORDS[min(max(band, 0), 4)]
+    return words if counted else f"{words} (estimated from the road type)"
+
+
+def factor_words(item: Factor) -> str:
+    """One factor's words, without its points."""
+    code = item.code
+    if code == BIKE_LTS:
+        level = item.get("level")
+        return STRESS_WORDS.get(level, f"traffic stress {level}")
+    if code == NO_SIDEWALK:
+        return "no known sidewalk, on a street with " + traffic_words(
+            item.get("band"), item.get("counted")
+        )
+    if code == FAST:
+        return f"{item.get('mph'):.12g} mph or faster"
+    if code == DROP_OFF:
+        return f"among the busiest {percent(item.get('share'))} of streets for car trips here (drop-off)"
+    if code == CROSSING_BAND:
+        return traffic_words(item.get("band"), item.get("counted"))
+    if code == WIDE:
+        return f"{item.get('lanes'):.12g} or more lanes to cross"
+    if code == UNMARKED:
+        return "no marked crosswalk on the map"
+    if code == SIGNAL:
+        return f"has a signal ({signal_words(item.get('factor'))})"
+    raise ValueError(f"no words for risk factor {code!r}")
+
+
+def factors_text(factors: Iterable[Factor]) -> str:
+    """A place's factors as the sentence its list prints.
+
+    Each factor with points reads "words (+points)"; a signal adds what it does
+    to them, and a junction's road leads: "crossing Main Street: ...".
+    """
+    items = list(factors)
+    lead = "".join(f"crossing {f.get('road')}: " for f in items if f.code == CROSSING_ROAD)
+    parts = [f"{factor_words(f)} (+{f.points:.12g})" for f in items
+             if f.code not in {CROSSING_ROAD, SIGNAL} and f.points]  # fmt: skip
+    parts += [factor_words(f) for f in items if f.code == SIGNAL]
+    return lead + "; ".join(parts)
+
+
+def factors_json(factors: Iterable[Factor]) -> str:
+    """A place's factors for the ``factors`` column: a JSON list of
+    ``{"code", "points", "params"}``, in the order they read; "[]" for none."""
+    return json.dumps(
+        [{"code": f.code, "points": f.points, "params": dict(f.params)} for f in factors],
+        sort_keys=True,
+    )
+
+
+def factors_from_json(text: str) -> tuple[Factor, ...]:
+    """The factors :func:`factors_json` wrote."""
+    rows: list[Mapping[str, Any]] = json.loads(text) if text else []
+    return tuple(factor(r["code"], r["points"], **r.get("params", {})) for r in rows)

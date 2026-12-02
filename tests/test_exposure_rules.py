@@ -12,6 +12,7 @@ from tests.test_config import changed
 from tests.test_exposure import _edges, _nodes, _shares
 from walkbike_routes import config
 from walkbike_routes.analysis import exposure, exposure_crossings, exposure_lists, exposure_rules
+from walkbike_routes.analysis.exposure_factors import factors_text
 from walkbike_routes.analysis.exposure_rules import (
     ExposureRules,
     FixFirst,
@@ -67,9 +68,10 @@ def test_changed_points_change_the_scores_and_their_words() -> None:
     points = RiskPoints(bike_lts={1: 0, 2: 1, 3: 4, 4: 5}, fast_mph=30, signal_factor=0.5)
     risk = exposure.street_risk(_edges(), "bike", points=points)
     assert risk.risk_points["mw"] == 4
-    score, text = exposure_crossings._crossing_points(
+    score, factors = exposure_crossings._crossing_points(
         2, 30, 2, mode="bike", unmarked=False, signal=True, points=points
     )
+    text = factors_text(factors)
     assert score == 1.5  # (2 + 1) × 0.5
     assert "30 mph or faster (+1)" in text and "points cut in half" in text
 
@@ -150,9 +152,10 @@ def test_a_busy_place_under_the_people_bar_is_told_so() -> None:
 
 def test_decimal_settings_add_up_and_print_as_written() -> None:
     points = RiskPoints(crossing_band={0: 0, 1: 0.1, 2: 2, 3: 3, 4: 4}, fast=0.7)
-    score, text = exposure_crossings._crossing_points(
+    score, factors = exposure_crossings._crossing_points(
         1, 35, 2, mode="bike", unmarked=False, signal=False, points=points
     )
+    text = factors_text(factors)
     assert score == 0.8 and "(+0.1)" in text and "(+0.7)" in text
     rule = FixFirst(min_points=0.8, min_people=10.00001)
     assert exposure_rules.tier_of(score, 20, 1000, rule) == "priority"

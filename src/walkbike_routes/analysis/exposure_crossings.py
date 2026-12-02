@@ -13,20 +13,30 @@ import pandas as pd
 from shapely.geometry import Point
 from shapely.ops import linemerge, unary_union
 
+from walkbike_routes.analysis.exposure_factors import (
+    CROSSING_BAND,
+    CROSSING_ROAD,
+    FAST,
+    SIGNAL,
+    UNMARKED,
+    WIDE,
+    Factor,
+    factor,
+    factors_json,
+    factors_text,
+    scored,
+)
 from walkbike_routes.analysis.exposure_lists import (
     CROSSING_COLUMNS,
     by_source,
-    factors_of,
     has_count,
     number_of,
     ranked,
     text_of,
-    traffic_words,
 )
 from walkbike_routes.analysis.exposure_rules import (
     ExposureRules,
     RiskPoints,
-    signal_words,
     tidy,
 )
 from walkbike_routes.analysis.places import (
@@ -419,21 +429,22 @@ def _crossing_points(
     signal: bool,
     counted: bool = True,
     points: RiskPoints | None = None,
-) -> tuple[float, str]:
+) -> tuple[float, tuple[Factor, ...]]:
+    """A crossing's points and the factors behind them (``factors_text`` words them)."""
     points = points or RiskPoints()
     band = min(max(band, 0), 4)
-    parts = [(traffic_words(band, counted), float(points.crossing_band[band]))]
+    parts = [factor(CROSSING_BAND, points.crossing_band[band], band=band, counted=counted)]
     if speed >= points.fast_mph:
-        parts.append((f"{points.fast_mph:.12g} mph or faster", points.fast))
+        parts.append(factor(FAST, points.fast, mph=points.fast_mph))
     if lanes >= points.wide_lanes:
-        parts.append((f"{points.wide_lanes:.12g} or more lanes to cross", points.wide))
+        parts.append(factor(WIDE, points.wide, lanes=points.wide_lanes))
     if mode == "walk" and unmarked and band >= 1:
-        parts.append(("no marked crosswalk on the map", points.unmarked))
-    total, text = factors_of(parts)
+        parts.append(factor(UNMARKED, points.unmarked))
+    total, kept = scored(parts)
     if signal and total:
         total = tidy(total * points.signal_factor)
-        text += f"; has a signal ({signal_words(points.signal_factor)})"
-    return total, text
+        kept += (factor(SIGNAL, factor=points.signal_factor),)
+    return total, kept
 
 
 def exposed_crossings(
@@ -469,19 +480,19 @@ def exposed_crossings(
         # One signal controls the whole junction, even when it is mapped at one node.
         signal = any(_signalled(net, places, k[len(JUNCTION) :], signals) for k in keys)
         divided = _carriageway_lanes(net, keys, events)
-        scored = [
+        options = [
             _junction_points(net, k[len(JUNCTION) :], events, mode, signal, divided, rules.points)
             for k in keys
         ]
-        points, text = max(scored, key=lambda s: s[0])
+        points, factors = max(options, key=lambda s: s[0])
         # A route through both nodes of one junction (a divided road) counts once.
         once = events[events.place.isin(keys)].drop_duplicates("route")
         crossing = float(once.weight.sum())
         rows.append(
             {
                 "place_id": keys[0], "label": label, "people": crossing, "risk_points": points,
-                "risk_factors": text, "exposure": crossing * points,
-                "people_by_destination": by_source(once), "physical_edge_ids": ";".join(keys),
+                "risk_factors": factors_text(factors), "factors": factors_json(factors),
+                "exposure": crossing * points, "people_by_destination": by_source(once), "physical_edge_ids": ";".join(keys),
                 "geometry": net.points.get(keys[0][len(JUNCTION) :])
                 or places.point(keys[0]),
             }
@@ -511,14 +522,15 @@ def exposed_crossings(
             "no",
         }
         signal = any(signalised_crossing(records[p], signal_legs) for p in pids)
-        points, text = _crossing_points(band, speed, lanes, mode=mode, unmarked=unmarked,
+        points, factors = _crossing_points(band, speed, lanes, mode=mode, unmarked=unmarked,
                                         signal=signal, counted=counted_road,
                                         points=rules.points)  # fmt: skip
         crossing = float(group.weight.sum())
         rows.append(
             {
                 "place_id": f"X:{place}", "label": places.crossing(pids), "people": crossing,
-                "risk_points": points, "risk_factors": text, "exposure": crossing * points,
+                "risk_points": points, "risk_factors": factors_text(factors),
+                "factors": factors_json(factors), "exposure": crossing * points,
                 "people_by_destination": by_source(group), "physical_edge_ids": ";".join(pids),
                 "geometry": line.centroid,
             }
@@ -585,9 +597,9 @@ def _junction_points(
     signal: bool,
     road_lanes: dict[str, float] | None = None,
     points: RiskPoints | None = None,
-) -> tuple[float, str]:
+) -> tuple[float, tuple[Factor, ...]]:
     crossed = events[events.place.eq(JUNCTION + node)].detail.astype(str)
-    best = (0.0, "")
+    best: tuple[float, tuple[Factor, ...]] = (0.0, ())
     for road in sorted(set(crossed)):
         legs = [p for name, pids in net.roads_through(node) if name == road for p in pids]
         if not legs:
@@ -598,7 +610,7 @@ def _junction_points(
         lanes = (road_lanes or {}).get(road, lanes)
         unmarked = str(net.marking.get(node, "")) != "marked"
         counted = any(net.edges[p].counted for p in legs if net.edges[p].band == band)
-        scored = _crossing_points(
+        found = _crossing_points(
             band,
             speed,
             lanes,
@@ -608,6 +620,6 @@ def _junction_points(
             counted=counted,
             points=points,
         )
-        if scored[0] > best[0]:
-            best = (scored[0], f"crossing {road}: {scored[1]}")
+        if found[0] > best[0]:
+            best = (found[0], (factor(CROSSING_ROAD, road=road), *found[1]))
     return best
