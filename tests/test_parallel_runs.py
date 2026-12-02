@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import os
 import types
 from pathlib import Path
 
@@ -57,3 +58,15 @@ def test_each_preset_builds_on_the_smallest_destination_then_routes_the_largest_
     assert [d.id for _, d in first] == ["c"]
     assert [d.id for _, d in rest] == ["b", "d", "e", "a"]  # ties keep the study's order
     assert study_module._order([]) == ([], [])
+
+
+def test_runs_route_three_destinations_at_once_by_default(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    seen: dict[str, int] = {}
+    monkeypatch.setattr(
+        cli, "build", lambda *args, workers, **kw: seen.update(workers=workers) or []
+    )
+    monkeypatch.setattr(cli, "_write_reports", lambda *args, **kw: [], raising=False)
+    cli.main(["run", "--config", str(DEMO), "--out", str(tmp_path), "--no-map"])
+    assert seen["workers"] == cli.DEFAULT_JOBS == min(3, os.cpu_count() or 1)

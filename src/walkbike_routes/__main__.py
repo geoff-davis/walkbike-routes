@@ -43,6 +43,8 @@ from walkbike_routes.report.site_export import ExportError, export_site
 from walkbike_routes.report.tables import build_report
 
 LAYERS = ("nodes", "links", "homes", "destinations", "access_points")
+# Destinations routed at once by default: three, or fewer on a machine with fewer cores.
+DEFAULT_JOBS = min(3, os.cpu_count() or 1)
 
 
 def load_env_file(path: Path = Path(".env")) -> list[str]:
@@ -93,8 +95,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     run.add_argument(
         "--jobs",
         type=int,
-        default=1,
-        help="destinations routed at once, in separate processes (each needs its own memory)",
+        default=DEFAULT_JOBS,
+        help="destinations routed at once, in separate processes (each needs its own memory);"
+        f" {DEFAULT_JOBS} by default",
     )
     report = commands.add_parser("report", help="write the maps and report from a finished run")
     report.add_argument("--out", type=Path, required=True, help="the run's output folder")
