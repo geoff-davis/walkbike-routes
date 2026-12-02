@@ -66,7 +66,7 @@ def analyze(study: settings.Study, town: Town, out: Path) -> list[Path]:
     if flows_settings is None:
         return []
     if town.jobs is None or town.jobs.empty:
-        raise settings.ConfigError("network_flows: the study area has no jobs")
+        raise settings.ConfigError("network_flows: the config's area has no jobs")
     folder = out / FOLDER
     folder.mkdir(parents=True, exist_ok=True)
     jobs = town.jobs.to_crs(str(town.links.crs)).reset_index(drop=True)

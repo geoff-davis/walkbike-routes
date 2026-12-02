@@ -1,4 +1,4 @@
-"""OpenStreetMap extracts from Geofabrik, cut down to the study area.
+"""OpenStreetMap extracts from Geofabrik, cut down to the config's area.
 
 Geofabrik publishes daily OpenStreetMap extracts for each US state (California
 in two halves) for bulk download.  The smallest extract covering the study
@@ -37,7 +37,7 @@ def choose_region(bbox: Box, index: dict[str, Any]) -> tuple[str, str]:
         if outline.covers(wanted) and (best is None or outline.area < best[0]):
             best = (outline.area, str(properties["id"]), str(url))
     if best is None:
-        raise DownloadError("no Geofabrik extract covers the study area")
+        raise DownloadError("no Geofabrik extract covers the config's area")
     return best[1], best[2]
 
 
@@ -92,7 +92,7 @@ def _crosses(refs: list[tuple[int, float, float]], bbox: Box, area: Any) -> bool
 
 
 def area_elements(bbox: Box, fetcher: Fetcher) -> dict[str, Any]:
-    """The study area's elements, from the cache or a (cached) Geofabrik extract."""
+    """The elements inside a bounding box, from the cache or a (cached) Geofabrik extract."""
     key = hashlib.sha256(json.dumps([float(v) for v in bbox]).encode()).hexdigest()[:16]
     saved = fetcher.cache / f"osm-area-{key}.json"
     if saved.exists():

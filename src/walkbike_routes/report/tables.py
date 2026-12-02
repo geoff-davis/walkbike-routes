@@ -433,7 +433,7 @@ def _lines(items: str) -> Cell:
 def counted_words(rows: pd.DataFrame) -> str | None:
     """Whose homes a destination counts ("in the Blach attendance area"); "" when it
     has no area of its own, so every home within reach counts; None for a run
-    written before the column, which counted everyone in the study area."""
+    written before the column, which counted every home it loaded."""
     if "homes_counted" not in rows or rows.empty:
         return None
     value = rows.homes_counted.iloc[0]
@@ -453,7 +453,7 @@ def who_line(main: pd.DataFrame) -> str:
     totals = {_float(r.get("total_weight")) for r in records}
     if len(totals) != 1 or not (total := totals.pop()):
         return ""
-    return f"Of the {_num(total)} {unit} {where or 'in the study area'}:"
+    return f"Of the {_num(total)} {unit} {where or 'counted'}:"
 
 
 def unconnected_note(main: pd.DataFrame) -> str:

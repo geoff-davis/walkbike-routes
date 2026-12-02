@@ -146,7 +146,7 @@ def _check_inside(study: settings.Study, place: areas.StudyArea) -> None:
             if not extent.covers(Point(lonlat)):
                 raise settings.ConfigError(
                     f"destination {destination.id!r}: {what} [{lonlat[0]}, {lonlat[1]}] is outside "
-                    "the study area; it is [longitude, latitude], and area.buffer_m widens the area"
+                    "the config's area; it is [longitude, latitude], and area.buffer_m widens the area"
                 )
 
 

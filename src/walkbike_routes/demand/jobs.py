@@ -59,7 +59,7 @@ def cluster_jobs(
     kept = kept[pd.to_numeric(kept.jobs, errors="coerce").fillna(0).gt(0)]
     kept = kept.sort_values("block_id").reset_index(drop=True)
     if kept.empty:
-        raise AccessibilityError("job clusters: no jobs in the study area")
+        raise AccessibilityError("job clusters: no jobs in the config's area")
     xy = np.column_stack([kept.geometry.x.to_numpy(), kept.geometry.y.to_numpy()])
     weight = kept.jobs.to_numpy(dtype=float)
     ok = kept._placeable.to_numpy(dtype=bool)

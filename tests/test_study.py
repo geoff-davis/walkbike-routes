@@ -218,7 +218,7 @@ def test_a_study_with_no_street_open_to_cars_is_refused(town: demo.Town, tmp_pat
     settings = _study(modes=["car"], destinations=[
         {"id": "school", "name": "S", "kind": "point"}])  # fmt: skip
     no_cars = demo.Town(town.nodes, paths, town.homes, town.destinations, town.access_points)
-    with pytest.raises(config.ConfigError, match="no street in the study area is open to cars"):
+    with pytest.raises(config.ConfigError, match="no street in the config's area is open to cars"):
         study.analyze(settings, no_cars, tmp_path)
 
 

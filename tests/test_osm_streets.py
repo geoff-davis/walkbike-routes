@@ -692,7 +692,9 @@ def test_a_destination_outside_the_area_is_refused_before_the_downloads(
     study = _study(tmp_path)
     swapped = replace(study.destinations[0], location=(40.004, -99.996))  # latitude first
     calls: list[str] = []
-    with pytest.raises(config.ConfigError, match=r"'school': location .* outside the study area"):
+    with pytest.raises(
+        config.ConfigError, match=r"'school': location .* outside the config's area"
+    ):
         layers.build(
             replace(study, destinations=(swapped, study.destinations[1])),
             tmp_path / "data",
