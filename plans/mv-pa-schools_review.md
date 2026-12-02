@@ -2,19 +2,19 @@
 
 ## Current state
 
-- Status: complete
-- Next action: push to PR #54; merge when the user says so
-- Review target: `482bbc8` -> `9964c15`
-- Open findings: none (accepted at 9964c15)
+- Status: ready for reviewer
+- Next action: reviewer reviews round 3
+- Review target: `732d77e` -> `59f69c6`
+- Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `mv-pa-schools-1`, round 2 of at most 3
+- Loop ID and round: `mv-pa-schools-1`, round 3 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-02T02:35Z`
+- Expires (UTC): `2026-12-02T04:49Z`
 
 ## Handoff, round 1
 
@@ -127,3 +127,29 @@
 - Independent detached snapshot checks: `uv sync --locked --offline` and `make check` passed (lint, format, types; 1,070 tests passed, 22 deselected, 94.68% coverage). Three existing multiprocessing fork warnings. `git diff --check 482bbc8..9964c15` passed. Validation checks not repeated for this comment-only change.
 - Privacy exclusions: `tests/test_env_file.py` ignored; the 21 earlier companion-private-YAML parameter cases plus `test_a_site_export_leaves_the_crash_layers_out` deselected. No `.env`, `*.local.yaml`, repository data/output, private source files or real records read. Private attendance-area checks and full runs were not repeated; this round does not change their inputs.
 - Implementer tree unchanged apart from this entry. Review snapshot removed after the verdict. Acceptance authorizes no commit, push, merge or publication.
+
+## Handoff, round 3
+
+- Tier: Small. Config only.
+- Intended behavior and acceptance criteria: the user asked to publish both
+  studies with the entrances as drafted. This supersedes the round 1
+  settled decision of no `site:` block. Each config now has
+  `site: {publish: true, city: ...}` after `study:`, the same block as
+  `los_altos_schools.yaml`: Mountain View for one, Palo Alto for the other.
+  Every school already has `category: school`. Credits:
+  - the local bikeways layer credits VTA, as in Los Altos;
+  - each attendance area credits its source, with "approximate" and
+    "unverified" where they apply;
+  - the choice-school outlines credit Census TIGER/Line.
+- Verification:
+
+  | Command | Revision | Result | Skips | Run by |
+  | --- | --- | --- | --- | --- |
+  | `config.load` both configs, `study.site` | 59f69c6 | `Site(publish=True, city=...)` for each | none | implementer |
+  | pre-commit hooks | 59f69c6 | passed | none | implementer |
+  | `run` + `site-export` both studies | 59f69c6 | running | none | implementer |
+
+- Settled decisions: as in round 1, except that publishing is now asked
+  for.
+- Known limitations: as in round 1. Exports use the draft entrances and the
+  approximate Mountain View Whisman areas. The configs' headers say so.
