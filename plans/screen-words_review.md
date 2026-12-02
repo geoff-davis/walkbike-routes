@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete, accepted at `2a3ff8f`
+- Next action: none
 - Review target: `5bae664` -> `2a3ff8f`
 - Open findings: none
 - Decisions needed from the user: none
@@ -64,3 +64,29 @@
   `weight_unit`) stay.
 - Known limitations: `barrier_sections` now returns `cross_streets` as a
   list, so a name containing ";" stays whole.
+
+## Reviewer verdict, round 1
+
+- Loop: `screen-words-1`, round 1.
+- Target: `5bae66405e1af04ac7c015992555bc7f6050c340` ->
+  `2a3ff8ff88ec9f2049b84298472a819b5d439198`.
+- Tier: Standard, unchanged.
+- Verdict: **accepted at `2a3ff8ff88ec9f2049b84298472a819b5d439198`**.
+- Findings: none. No blocking defects or confirmed regressions found.
+- Reviewed committed source and tests in an isolated local clone with its
+  own `.git`; no private layers or existing run outputs were read.
+- Checks: `uv sync --locked` passed with a temporary uv cache. `make check`
+  passed lint, formatting and type checks; its test run had 1,110 passes and
+  13 browser failures because Chromium could not run in the sandbox. The
+  same browser smoke probe failed identically on the base commit. Re-running
+  `uv run --locked pytest -q tests/test_map_page.py` outside the sandbox passed
+  all 13 tests, including every mode/layer and shorter-limit rendering.
+  `make validation-check` passed, including all 58 validation tests.
+- Independent base/head probe: built the made-up demo with a nearest group,
+  a shorter limit of 10 minutes and site publishing enabled. Both builds,
+  reports and site exports succeeded. `site.json` was byte-identical; all
+  four maps had identical embedded data after removing the added treatment
+  keys. `report.md` differed only in the intended watch-note correction.
+  Both had 37 screen rows. The base saved screen wording and
+  `homes_counted`; the target saved neither, as required.
+- Acceptance does not authorize commit, push, merge, tag or publication.
