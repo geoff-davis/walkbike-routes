@@ -142,8 +142,11 @@ def test_the_map_credit_is_one_short_line_and_names_osm() -> None:
     # A source is named only when a credit line uses it, OpenStreetMap included.
     assert report.credit_line([]) == ""
     assert report.credit_line(["Elevation: USGS 3D Elevation Program"]) == "USGS"
-    assert report.credit_line(list(words.FALLBACK_SOURCES)) == (
-        f"{report.OSM_CREDIT}, U.S. Census Bureau"
+    assert (
+        report.credit_line(
+            ["Streets: \u00a9 OpenStreetMap contributors (ODbL)", "Population: US Census Bureau"]
+        )
+        == f"{report.OSM_CREDIT}, U.S. Census Bureau"
     )
 
 
