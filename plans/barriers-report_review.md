@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete, accepted at `9302485`
+- Next action: none
 - Review target: `12eab4a` -> `9302485`
 - Open findings: none
 - Decisions needed from the user: none
@@ -63,3 +63,29 @@
 - Known limitations and out of scope: the combined table is in the main
   report only where the all-destinations section already appears (it needs
   that section's exposure lists to exist).
+
+## Reviewer verdict, round 1
+
+- Loop: `barriers-report-1`, round 1.
+- Target: `12eab4a4a0adf86e61766dc7c21945e60f49f94f` ->
+  `9302485a2f663d9f5c5abf099dba2ed7349dafb6`.
+- Tier: Standard, unchanged.
+- Verdict: **accepted at `9302485a2f663d9f5c5abf099dba2ed7349dafb6`**.
+- Findings: none. No blocking defects or confirmed regressions found.
+- Checks: `uv sync --locked`, `make check` (1,162 passed; coverage 95.91%),
+  `make validation-check` (58 passed), and `git diff --check` passed.
+  Browser checks ran outside the sandbox so Chromium could launch.
+- Independent base/head probes built fresh made-up demo reports using
+  default presets and a shortest-route variant. The target default report
+  added two combined barrier folds: walking (10 rows) and cycling (6 rows),
+  with destination savings, numeric totals and helped values. The base had
+  no combined barrier folds. Both shortest-route reports had no such folds.
+- Probes verified the combined fifth-column header, left alignment,
+  nonempty hover note and destination breakdowns. Everything after the
+  all-destinations section, including per-destination screen tables, was
+  byte-identical in the base/head Markdown reports for both variants.
+- Existing and new tests passed for aggregation values, combined report
+  placement and wording, and the unchanged per-destination table mode.
+- Review used isolated local clones with their own `.git`; no private
+  layers or existing run outputs were read.
+- Acceptance does not authorize commit, push, merge, tag or publication.
