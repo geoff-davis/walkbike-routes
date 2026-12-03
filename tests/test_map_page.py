@@ -478,3 +478,33 @@ rows.forEach((row, i) => {
 def test_a_destination_in_the_key_opens_its_name_on_the_map(pages: list[Path]) -> None:
     for page in pages:
         assert _result(page, DEST_KEY) == ['data-ok="ok"'], page.parent.name
+
+
+# At the shorter limit the map opens on, the full limit's barriers are offered,
+# said to be from the full limit, and a listed one opens on the map when clicked.
+SHORT_BARRIERS = """
+const r = run(), full = D.runs.find(x => x.mode === r.mode && x.preset === r.preset && limitKey(x) === ""), S = full ? full.screen : [];
+if (limitKey(r) === "") throw new Error("the map should open on a shorter limit");
+if (!S.length) throw new Error("none");
+{
+  if (r.screen.length) throw new Error("a shorter limit has no barriers of its own");
+  if ($("screenwrap").style.display === "none") throw new Error("the Barriers checkbox is hidden");
+  $("showscreen").checked = true; draw();
+  const panel = $("panel").textContent;
+  if (!panel.includes("Worked out at the full")) throw new Error("no note that barriers are from the full limit");
+  const rows = [...document.querySelectorAll('#panel tr[data-go^="b:"]')];
+  if (rows.length !== S.length) throw new Error(rows.length + " rows for " + S.length + " barriers");
+  rows[0].click();
+  if (!document.querySelector(".leaflet-popup")) throw new Error("clicking a barrier opened nothing");
+}
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_shorter_limit_offers_the_full_limits_barriers(pages: list[Path]) -> None:
+    with_barriers = 0
+    for page in pages:
+        found = _result(page, SHORT_BARRIERS)
+        assert found in (['data-ok="ok"'], ['data-err="none"']), (page.parent.name, found)
+        with_barriers += found == ['data-ok="ok"']
+    assert with_barriers, "no demo map has barriers to check"
