@@ -285,7 +285,12 @@ def test_the_barriers_pages_worked_example() -> None:
     expected = CHILDREN * factor
     assert f"The trip is {trip:.0f} m, {trip / 1609.344:.2f} miles. About {_pct(factor)}" in page
     assert f"{CHILDREN} × {factor:.2f} = {_one(expected)} expected trips" in page
-    assert f"Saved: {_one(expected)} × {_one(saved)} = {_one(expected * saved)}" in page
+    said = (
+        f"Saved: {_one(expected)} expected trips × {_one(saved)} minutes, about "
+        f"{_one(expected * saved)} route-cost minutes ({_one(float(_one(expected)) * float(_one(saved)))} "
+        "from the rounded figures)."
+    )
+    assert said in page
     # A sidewalk on the routes page's road without one.
     sidewalk = dict(EDGES["c"], pedestrian_status="supported")
     fixed = _minutes(
