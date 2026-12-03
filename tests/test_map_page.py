@@ -459,3 +459,22 @@ if (!box.hidden) throw new Error("tip stayed open after the pointer left");
 def test_a_map_opens_on_the_studys_view_and_explains_expected_trips(pages: list[Path]) -> None:
     school = next(p for p in pages if p.parent.name == "school")
     assert _result(school, OPENS) == ['data-ok="ok"']
+
+
+# A click on a destination's name in the key opens that destination's name on the map.
+DEST_KEY = """
+const rows = [...lg.getContainer().querySelectorAll("[data-dest]")];
+if (rows.length !== DEST.length || !rows.length) throw new Error(rows.length + " key rows for " + DEST.length + " marks");
+rows.forEach((row, i) => {
+  const name = row.textContent;
+  row.click();
+  const open = [...document.querySelectorAll(".leaflet-tooltip")].map(t => t.textContent);
+  if (!DEST[i].isTooltipOpen() || !open.includes(name)) throw new Error("clicked " + name + ", open: " + open);
+});
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_destination_in_the_key_opens_its_name_on_the_map(pages: list[Path]) -> None:
+    for page in pages:
+        assert _result(page, DEST_KEY) == ['data-ok="ok"'], page.parent.name
