@@ -773,6 +773,59 @@ def priorities(
     return pd.concat(kept)
 
 
+def combined(screens_by_destination: Mapping[str, pd.DataFrame]) -> pd.DataFrame:
+    """Several destinations' saved screens as one: each change at each place once.
+
+    A change (``treatment``) at a place (``section_id``) listed for several
+    destinations gets their minutes saved and people helped added up, so a
+    crossing that helps three schools ranks on all three.  ``by_destination``
+    holds ``(destination, minutes)`` pairs, most first.  Each place's words and
+    shape are those of its first listing.  There is no single "counted" total
+    or best part across destinations, so those are left empty.  Ranks run
+    within each treatment, most minutes first.
+
+    Each destination's screen holds only its own top places, so a change that
+    one destination ranked too low to save adds nothing from that destination:
+    the sums are at least what is shown, never more.
+    """
+    frames = [
+        frame.assign(_destination=str(name))
+        for name, frame in screens_by_destination.items()
+        if not frame.empty
+    ]
+    if not frames:
+        return pd.DataFrame()
+    every = pd.concat(frames, ignore_index=True)
+    rows = []
+    keys = [every.treatment.astype(str), every.section_id.astype(str)]
+    for _, group in every.groupby(keys, sort=False):
+        saved = group.weighted_generalized_minutes_saved.astype(float)
+        first = group.iloc[0].to_dict()
+        pairs = sorted(zip(group._destination, saved, strict=True), key=lambda p: (-p[1], p[0]))
+        first.update(
+            weighted_generalized_minutes_saved=float(saved.sum()),
+            benefiting_weight=float(group.benefiting_weight.astype(float).sum()),
+            analyzed_weight=float("nan"),
+            best_part_minutes_saved=float("nan"),
+            by_destination=pairs,
+        )
+        for column, empty in zip(PART_COLUMNS, NO_PART, strict=True):
+            first[column] = empty
+        first["best_part_id"] = ""  # review BC-2: no destination's best part is the sum's
+        rows.append(first)
+    out = pd.DataFrame(rows).drop(columns="_destination")
+    out = out.sort_values(
+        ["treatment", "weighted_generalized_minutes_saved", "section_id"],
+        ascending=[True, False, True],
+        kind="stable",
+    )
+    out["rank"] = out.groupby("treatment").cumcount() + 1
+    if "geometry" in out:
+        crs = next((f.crs for f in frames if isinstance(f, gpd.GeoDataFrame)), None)
+        out = gpd.GeoDataFrame(out, geometry="geometry", crs=crs)
+    return out.reset_index(drop=True)
+
+
 def place_label(kind: str, streets: Iterable[str], near: str, sections: int) -> str:
     """A place in words, from its saved data (see :data:`PLACE_COLUMNS`)."""
     names = [str(s) for s in streets]

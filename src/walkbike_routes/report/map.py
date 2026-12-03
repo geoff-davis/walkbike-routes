@@ -441,13 +441,20 @@ def combined_page_data(
         every_decayed = bool(len(curves)) and bool(curves.map(text.decayed).all())
         words = _flow_words(units.pop() if len(units) == 1 else "", "all" if every_decayed else "")
         title, source = _preset(mode, preset)
+        # A full view's cap is the destinations' own, as each destination's page has
+        # it, so a shorter view showing its barriers can say which limit they are from.
+        caps = pd.to_numeric(rows.get("time_cap_min", pd.Series(dtype=float)), errors="coerce")
+        cap = limit if limit is not None else (float(caps.max()) if caps.notna().any() else None)
         run_data.append(
             {
                 "id": name, "mode": mode, "preset": preset, "main": True, "title": title,
                 "source": source, "doc": text.model_doc(mode, preset), "limit": limit, "agree": f"{mode}{_at(limit)}",
-                "summary": {"weight_unit": words["unit"], "time_cap_min": limit}, **words,
+                "summary": {"weight_unit": words["unit"], "time_cap_min": cap}, **words,
                 "flow": [[position[e], round(f, 2)] for e, f in sorted(totals[name].items())],
-                "cells": [], "screen": [],
+                "cells": [],
+                # The full limit's, added up over the destinations; a shorter limit shows these.
+                "screen": _combined_screen(out, run.name, ids, listed, to_degrees, labels)
+                if limit is None else [],
                 **_exposure(where, to_degrees, scored, labels),
             }
         )  # fmt: skip
@@ -959,7 +966,29 @@ def _screen(
 ) -> list[dict[str, Any]]:
     if not found(path):
         return []
-    read = gpd.read_parquet(path)
+    return _screen_rows(gpd.read_parquet(path), to_degrees, flows)
+
+
+def _combined_screen(
+    out: Path, run: str, ids: list[str], listed: set[Path], to_degrees: Transformer,
+    labels: Mapping[str, str],
+) -> list[dict[str, Any]]:  # fmt: skip
+    """The barriers of every destination's ``run`` at its full limit, as one list."""
+    paths = {d: out / d / run / "screen.parquet" for d in ids}
+    frames = {d: gpd.read_parquet(p) for d, p in paths.items() if p in listed}
+    return _screen_rows(screens.combined(frames), to_degrees, None, labels)
+
+
+def _screen_rows(
+    read: pd.DataFrame,
+    to_degrees: Transformer,
+    flows: gpd.GeoDataFrame | None = None,
+    labels: Mapping[str, str] | None = None,
+) -> list[dict[str, Any]]:
+    """A screen's listed places for the page; with ``labels``, a combined screen's
+    rows also say how many minutes each destination saves."""
+    if read.empty:
+        return []
     top = priorities(read)
     rows = []
     for row in top.to_dict("records"):
@@ -981,11 +1010,20 @@ def _screen(
                 "share": _share(row["benefiting_weight"], row["analyzed_weight"]),
                 "part": _part_note(row),
                 "today_text": _today(row, flows),
+                "from": _from_each(row, labels),
                 "lines": [_line(p, to_degrees) for p in parts if p.geom_type != "Point"],
                 "points": [_line(p, to_degrees)[0] for p in points],
             }
         )
     return rows
+
+
+def _from_each(row: Mapping[Any, Any], labels: Mapping[str, str] | None) -> str:
+    """Each destination's minutes saved, most first, for a combined screen's row."""
+    pairs = row.get("by_destination") if labels is not None else None
+    if not isinstance(pairs, list) or not pairs:
+        return ""
+    return ", ".join(f"{labels.get(d, d)} {m:,.1f} min" for d, m in pairs)  # type: ignore[union-attr]
 
 
 def _today(row: Mapping[Any, Any], flows: gpd.GeoDataFrame | None) -> str | None:
