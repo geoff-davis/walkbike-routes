@@ -39,7 +39,7 @@ something other than homes are left out.
 
 **Who counts for a destination.** A destination can have an area of its own,
 such as a school's attendance area; then only homes inside it count. Without
-one, every home in the study area within the time limit counts (step 2).
+one, every home within the time limit counts (step 2).
 
 **Reaching the street.** Each home joins the nearest street or path, then
 follows it to whichever end makes the trip cheaper.
@@ -56,6 +56,11 @@ a list of signals or traffic counts, it replaces or fills in the map. Errors
 found while checking the maps are fixed in a reviewed list of corrections,
 kept with the study. Elevations come from the US Geological Survey, so
 climbs are known.
+
+The streets loaded cover each destination's area plus 1 km, so a route can
+leave the area and come back. For a destination with no area, they cover
+everything in reach within its longer time limit (walking or cycling), plus
+the same 1 km.
 
 ### Route models
 
