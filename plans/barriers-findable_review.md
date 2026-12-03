@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete, accepted at `d515447`
+- Next action: none
 - Review target: `5e1602c` -> `d515447`
 - Open findings: none
 - Decisions needed from the user: none
@@ -63,3 +63,29 @@
   default.
 - Known limitations and out of scope: the all-destinations barrier list
   (adding up savings across destinations) is the next slice of #73.
+
+## Reviewer verdict, round 1
+
+- Loop: `barriers-findable-1`, round 1.
+- Target: `5e1602cbfe33f046f1c373e262b1e2159197a616` ->
+  `d515447b95f4dd7d06ac03b494c76c743d490ab6`.
+- Tier: Standard, unchanged.
+- Verdict: **accepted at `d515447b95f4dd7d06ac03b494c76c743d490ab6`**.
+- Findings: none. No blocking defects or confirmed regressions found.
+- Reviewed committed changes in isolated local clones with their own `.git`;
+  no private layers or existing run outputs were read.
+- Checks: `uv sync --locked`, `make check` (1,157 passed; coverage 95.87%)
+  and `git diff --check` passed. Browser checks ran outside the sandbox so
+  Chromium could launch.
+- Independent browser probes used fresh made-up demo maps with 5- and
+  10-minute limits and both adult and child walking presets. The target
+  passed for school, downtown and all destinations. The base probe failed
+  because barrier rows were not clickable. The target probe checked every
+  run and every barrier row, including matching each active popup's place
+  and treatment, unique treatment/rank tags, the full-limit note once per
+  treatment only when borrowing, key contents, checkbox visibility with
+  and without barriers, and removal of barrier targets after toggling off.
+- A preliminary rapid-click probe read a closed popup still fading out;
+  checking each selected layer's active popup resolved that probe artifact.
+  No product defect was found.
+- Acceptance does not authorize commit, push, merge, tag or publication.
