@@ -508,3 +508,25 @@ def test_a_shorter_limit_offers_the_full_limits_barriers(pages: list[Path]) -> N
         assert found in (['data-ok="ok"'], ['data-err="none"']), (page.parent.name, found)
         with_barriers += found == ['data-ok="ok"']
     assert with_barriers, "no demo map has barriers to check"
+
+
+# The all-destinations page lists barriers too: each change once, its minutes
+# added up over the destinations, each saying what it saves for which.
+COMBINED_BARRIERS = """
+if (!ALL) throw new Error("none");
+const full = D.runs.filter(x => limitKey(x) === "" && x.screen.length);
+if (!full.length) throw new Error("the all-destinations page lists no barriers");
+for (const r of full) for (const s of r.screen) {
+  if (!s.from) throw new Error("no destinations named for " + s.label);
+  const parts = s.from.split(", ").map(p => parseFloat(p.match(/([\\d,.]+) min$/)[1].replace(/,/g, "")));
+  const sum = parts.reduce((a, b) => a + b, 0);
+  if (Math.abs(sum - s.minutes) > 0.05 * parts.length + 0.05) throw new Error(s.label + ": " + s.from + " is not " + s.minutes);
+}
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_all_destinations_page_adds_up_each_barrier(pages: list[Path]) -> None:
+    found = {page.parent.name: _result(page, COMBINED_BARRIERS) for page in pages}
+    assert found.pop("all-destinations") == ['data-ok="ok"']
+    assert all(v == ['data-err="none"'] for v in found.values()), found

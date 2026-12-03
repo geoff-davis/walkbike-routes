@@ -574,3 +574,47 @@ def test_each_kind_of_saved_place_is_worded_from_its_data() -> None:
         screens.place_label("bridge", ["Oak"], "", 0)
     assert {screens.treatment_label(t.key) for m in Mode if m in screens.TREATMENTS
             for t in screens.treatments(m)} == set(screens.TREATMENT_WORDS.values())  # fmt: skip
+
+
+def _listing(rows: list[tuple[str, str, float, float]]) -> pd.DataFrame:
+    """A saved screen: (treatment, section, minutes saved, people helped) rows."""
+    return pd.DataFrame(
+        [
+            {"treatment": t, "section_id": s, "rank": i + 1, "place_kind": "crossing",
+             "place_streets": [s], "place_near": "", "section_count": 1,
+             "weighted_generalized_minutes_saved": m, "benefiting_weight": w,
+             "analyzed_weight": 100.0, "best_part_minutes_saved": 1.0,
+             "best_part_kind": "street", "best_part_streets": ["A"], "best_part_near": "",
+             "best_part_section_count": 1}
+            for i, (t, s, m, w) in enumerate(rows)
+        ]
+    )  # fmt: skip
+
+
+def test_a_change_listed_for_several_destinations_adds_up() -> None:
+    from walkbike_routes.analysis.screens import combined
+
+    both = combined({
+        "north": _listing([("signal", "N1", 10.0, 4.0), ("signal", "N2", 6.0, 2.0)]),
+        "south": _listing([("signal", "N1", 5.0, 3.0), ("sidewalk", "S9", 7.0, 1.0)]),
+        "empty": _listing([]),
+    })  # fmt: skip
+    signals = both[both.treatment.eq("signal")]
+    # N1 helps both: 10 + 5 minutes, 4 + 3 people, ranked first; N2 only the north.
+    assert signals.section_id.tolist() == ["N1", "N2"]
+    assert signals["rank"].tolist() == [1, 2]
+    first = signals.iloc[0]
+    assert first.weighted_generalized_minutes_saved == 15.0
+    assert first.benefiting_weight == 7.0
+    assert first.by_destination == [("north", 10.0), ("south", 5.0)]
+    # No single "counted" total or best part spans destinations.
+    assert pd.isna(first.analyzed_weight) and first.best_part_kind == ""
+    # Ranks run within each treatment.
+    assert both[both.treatment.eq("sidewalk")]["rank"].tolist() == [1]
+
+
+def test_combining_no_screens_gives_an_empty_table() -> None:
+    from walkbike_routes.analysis.screens import combined
+
+    assert combined({}).empty
+    assert combined({"a": _listing([])}).empty
