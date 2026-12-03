@@ -95,6 +95,8 @@ to look, then go and look.
   trips; see [`validation/RESULTS.md`](validation/RESULTS.md). Walking has
   not yet been checked against observed routes.
 
+[How the route maps are made](docs/methods/index.md) explains the method in
+plain words, with worked examples, for readers of the maps.
 [`docs/assumptions.md`](docs/assumptions.md) lists every assumption and its
 source. [`docs/routing-methods.md`](docs/routing-methods.md) describes each
 route-choice method, what was changed from its paper and how far it has been
