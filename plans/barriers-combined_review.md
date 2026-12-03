@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer (round 2)
-- Next action: reviewer verifies the BC-1 and BC-2 fixes
+- Status: complete, accepted at `77a9b0e`
+- Next action: none
 - Review target: `6eac42f` -> `77a9b0e` (round 2)
-- Open findings: BC-1, BC-2 (fixed in `77a9b0e`, to verify)
+- Open findings: none (BC-1 and BC-2 fixed in `77a9b0e`)
 - Decisions needed from the user: none
 
 ## Loop
@@ -169,3 +169,29 @@ No commit, push, merge, tag or publication is authorized by this verdict.
   | --- | --- | --- | --- | --- | --- |
   | BC-1 | P2 | yes | `report/map.py` `combined_page_data` | fixed | `77a9b0e`; `test_the_all_destinations_page_adds_up_each_barrier` |
   | BC-2 | P2 | yes | `analysis/screens.py` `combined` | fixed | `77a9b0e`; `test_a_change_listed_for_several_destinations_adds_up` |
+
+## Reviewer verdict, round 2
+
+- Loop: `barriers-combined-1`, round 2.
+- Target: `6eac42f60658065c02b034d1f862593656adda80` ->
+  `77a9b0e95e46ad17b4e2e2ffa7c86ec89f965d2c`.
+- Tier: Standard, unchanged.
+- Verdict: **accepted at `77a9b0e95e46ad17b4e2e2ffa7c86ec89f965d2c`**.
+- Finding ledger: **BC-1 verified fixed; BC-2 verified fixed**.
+  No new blocking defects or confirmed regressions found in the fixes.
+- Checks: `uv sync --locked`, `make check` (1,160 passed; coverage 95.90%),
+  `make validation-check` (58 passed), and `git diff --check` passed.
+  Browser checks ran outside the sandbox so Chromium could launch.
+- Identical independent probes on round 1 and round 2 used fresh made-up
+  demo runs with 5- and 10-minute shorter views. On round 1, three combined
+  bicycle rows retained best-part IDs and the full combined cap was null.
+  On round 2, the source screens still had those three best parts but all
+  combined best-part IDs were empty. The combined full runs retained their
+  full-view identity and had the configured 20-minute cap.
+- Browser verification across combined runs confirmed the exact full
+  20-minute explanatory note at both shorter limits, no borrowed-screen
+  note on the full view, unchanged fallback to the full screen, and each
+  barrier row's destination breakdown in both panel and active popup.
+- Review used isolated local clones with their own `.git`; no private
+  layers or existing run outputs were read.
+- Acceptance does not authorize commit, push, merge, tag or publication.
