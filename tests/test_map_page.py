@@ -522,6 +522,16 @@ for (const r of full) for (const s of r.screen) {
   const sum = parts.reduce((a, b) => a + b, 0);
   if (Math.abs(sum - s.minutes) > 0.05 * parts.length + 0.05) throw new Error(s.label + ": " + s.from + " is not " + s.minutes);
 }
+// Review BC-1: a shorter view showing them names the full limit as a number.
+const short = D.runs.find(x => limitKey(x) !== "" && full.some(f => f.mode === x.mode && f.preset === x.preset));
+if (!short) throw new Error("no shorter view to check");
+$("mode").value = short.mode; $("mode").dispatchEvent(new Event("change"));
+$("limit").value = String(short.limit); $("limit").dispatchEvent(new Event("change"));
+$("showscreen").checked = true; draw();
+const cap = capOf(full.find(f => f.mode === short.mode && f.preset === short.preset));
+if (cap === null) throw new Error("the full view has no cap");
+const note = "Worked out at the full " + dec(cap) + "-minute limit, so the trips counted here are those up to " + dec(cap) + " minutes.";
+if (!$("panel").textContent.includes(note)) throw new Error("no note naming the full limit: " + $("panel").textContent.slice(0, 300));
 """
 
 

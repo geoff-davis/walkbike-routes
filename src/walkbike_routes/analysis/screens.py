@@ -811,6 +811,7 @@ def combined(screens_by_destination: Mapping[str, pd.DataFrame]) -> pd.DataFrame
         )
         for column, empty in zip(PART_COLUMNS, NO_PART, strict=True):
             first[column] = empty
+        first["best_part_id"] = ""  # review BC-2: no destination's best part is the sum's
         rows.append(first)
     out = pd.DataFrame(rows).drop(columns="_destination")
     out = out.sort_values(

@@ -441,11 +441,15 @@ def combined_page_data(
         every_decayed = bool(len(curves)) and bool(curves.map(text.decayed).all())
         words = _flow_words(units.pop() if len(units) == 1 else "", "all" if every_decayed else "")
         title, source = _preset(mode, preset)
+        # A full view's cap is the destinations' own, as each destination's page has
+        # it, so a shorter view showing its barriers can say which limit they are from.
+        caps = pd.to_numeric(rows.get("time_cap_min", pd.Series(dtype=float)), errors="coerce")
+        cap = limit if limit is not None else (float(caps.max()) if caps.notna().any() else None)
         run_data.append(
             {
                 "id": name, "mode": mode, "preset": preset, "main": True, "title": title,
                 "source": source, "doc": text.model_doc(mode, preset), "limit": limit, "agree": f"{mode}{_at(limit)}",
-                "summary": {"weight_unit": words["unit"], "time_cap_min": limit}, **words,
+                "summary": {"weight_unit": words["unit"], "time_cap_min": cap}, **words,
                 "flow": [[position[e], round(f, 2)] for e, f in sorted(totals[name].items())],
                 "cells": [],
                 # The full limit's, added up over the destinations; a shorter limit shows these.

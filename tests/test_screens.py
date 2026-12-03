@@ -584,7 +584,7 @@ def _listing(rows: list[tuple[str, str, float, float]]) -> pd.DataFrame:
              "place_streets": [s], "place_near": "", "section_count": 1,
              "weighted_generalized_minutes_saved": m, "benefiting_weight": w,
              "analyzed_weight": 100.0, "best_part_minutes_saved": 1.0,
-             "best_part_kind": "street", "best_part_streets": ["A"], "best_part_near": "",
+             "best_part_id": "S0001", "best_part_kind": "street", "best_part_streets": ["A"], "best_part_near": "",
              "best_part_section_count": 1}
             for i, (t, s, m, w) in enumerate(rows)
         ]
@@ -608,7 +608,10 @@ def test_a_change_listed_for_several_destinations_adds_up() -> None:
     assert first.benefiting_weight == 7.0
     assert first.by_destination == [("north", 10.0), ("south", 5.0)]
     # No single "counted" total or best part spans destinations.
-    assert pd.isna(first.analyzed_weight) and first.best_part_kind == ""
+    assert pd.isna(first.analyzed_weight) and pd.isna(first.best_part_minutes_saved)
+    assert first.best_part_id == "" and first.best_part_kind == ""  # review BC-2
+    assert first.best_part_streets == [] and first.best_part_near == ""
+    assert first.best_part_section_count == 0
     # Ranks run within each treatment.
     assert both[both.treatment.eq("sidewalk")]["rank"].tolist() == [1]
 
