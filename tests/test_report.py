@@ -599,4 +599,4 @@ def test_the_map_links_the_route_model_and_the_repository(out: Path) -> None:
         words.model_doc("bike", "broach-2011")
     }
     page = (out / "school" / "map.html").read_text()
-    assert "how it works" in page and "About walkbike-routes" in page
+    assert "how it works" in page and "Source code" in page
