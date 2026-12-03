@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: awaiting review, round 1
-- Next action: reviewer
+- Status: complete, accepted at `cbae8da`
+- Next action: none
 - Review target: `0b1ae80` -> `cbae8da`
 - Open findings: none
 - Decisions needed from the user: none
@@ -44,3 +44,26 @@
 - Known limitations: area destinations are now interactive on their
   dashed outline (fill is off, so only the line catches the pointer); a
   click on that line no longer reaches a flow line under it.
+
+## Reviewer verdict, round 1
+
+- Loop: `dest-key-1`, round 1.
+- Target: `0b1ae80c875285acb4cd8ac59a49cfb65f7f37f8` ->
+  `cbae8da9566bb617f44fa2d24b5431a762846993`.
+- Tier: Small, unchanged.
+- Verdict: **accepted at `cbae8da9566bb617f44fa2d24b5431a762846993`**.
+- Findings: none. No blocking defects or confirmed regressions found.
+- Reviewed committed changes in isolated local clones with their own `.git`;
+  no private layers or existing run outputs were read.
+- Checks: `uv sync --locked`, `make check` (1,132 passed; coverage 95.86%)
+  and `git diff --check` passed. Browser checks ran outside the sandbox so
+  Chromium could launch.
+- Identical independent browser probes on base and target used fresh
+  made-up demo maps for school, downtown and all destinations, plus point
+  and area variants with a name containing literal HTML tags and an
+  ampersand. All five target cases passed; the base lacks `DEST` and the
+  destination key interaction. Target probes verified key-row indexing,
+  clicks on the row and its swatch, correct tooltip text, hover bindings,
+  no pan for an in-view mark, a pan for an out-of-view mark, escaped names
+  in both key and tooltip, and the Source code link retaining `D.repo`.
+- Acceptance does not authorize commit, push, merge, tag or publication.
