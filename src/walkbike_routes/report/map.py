@@ -497,6 +497,7 @@ def combined_page_data(
         "runs": run_data,
         "glossary": text.GLOSSARY,
         "repo": text.REPO,
+        "docs": text.MAP_DOCS,
         "agreement": {},
         "overlap": {},
         "cells": [],
@@ -649,6 +650,7 @@ def page_data(
         "runs": run_data,
         "glossary": text.GLOSSARY,
         "repo": text.REPO,
+        "docs": text.MAP_DOCS,
         "agreement": agreement,
         # Keyed by mode, then time limit: "" for the full one, else its minutes
         # as the page writes them.

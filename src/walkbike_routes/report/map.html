@@ -102,6 +102,8 @@ const GL=D.glossary||{},GLK=Object.keys(GL).sort((a,b)=>b.length-a.length).map(t
 const GLRE=GLK.length?new RegExp("(^|[^\\w-])("+GLK.join("|")+")(?![\\w-])","gi"):null;
 const gl=s=>{const t=esc(s);if(!GLRE)return t;const seen=new Set();
   return t.replace(GLRE,(m,pre,w)=>{const k=w.toLowerCase();if(seen.has(k))return m;seen.add(k);return `${pre}<span class="gl" tabindex="0" title="${esc(GL[k])}">${w}</span>`;});};
+// A link to a page elsewhere, opened in a new tab; "" when the run gave no address.
+const away=(href,label)=>href?`<a href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}</a>`:"",DOCS=D.docs||{};
 const tip=(label,t)=>`<span class="gl" tabindex="0" title="${esc(t)}">${esc(label)}</span>`;
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const modeColour=m=>css("--"+m)||"#444";
@@ -203,7 +205,7 @@ const perYear=x=>{if(!crashYearsN||x==null)return "";const y=x/crashYearsN;
   return y>=.95?`about ${y.toFixed(1)} a year`:y>=.05?`about one every ${Math.round(1/y)} years`:"fewer than one every 20 years";};
 for(const [lat,lon,rank,expected,recorded,streets] of CRASH){
   const k=crashClass(expected),py=perYear(expected);
-  const pop=`<div class="pop"><h3>Crash forecast: rank ${rank??"–"}</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>Expected bike crashes${crashSpan?` in ${crashSpan}`:""}: ${one(expected)}${py?` (${py})`:""}</div><div>Recorded bike crashes${crashSpan?` in ${crashSpan}`:""}: ${recorded??"–"}</div><div class="note">bike-safety-ca's forecast of police-recorded crashes: a count, not a risk per trip. This corner is in the ${k.label} of corners on this map.</div></div>`;
+  const pop=`<div class="pop"><h3>Crash forecast: rank ${rank??"–"}</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>Expected bike crashes${crashSpan?` in ${crashSpan}`:""}: ${one(expected)}${py?` (${py})`:""}</div><div>Recorded bike crashes${crashSpan?` in ${crashSpan}`:""}: ${recorded??"–"}</div><div class="note">bike-safety-ca's forecast of police-recorded crashes: a count, not a risk per trip. This corner is in the ${k.label} of corners on this map. ${away(DOCS.forecast,"How the forecast is made")}</div></div>`;
   L_.circleMarker([lat,lon],{pane:"crash",radius:k.radius,color:CRASH_COL,weight:1.5,fillColor:CRASH_COL,fillOpacity:k.fill}).bindPopup(pop).addTo(crashLayer);}
 // Police-recorded bike crashes, one dot each, the worst drawn last: drawn as given, used for nothing else.
 const crashesLayer=L_.layerGroup(),CRASHES=D.crashes||[],BAD=new Set(["killed","severe injury"]);
@@ -325,19 +327,18 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
       const nf=(r.fix_first||{})[k]||0,more=rows.length-rows.filter(x=>x.tier==="priority").length;
       h+=`<h2>${title}: ${num(nf)} priority${more?`, and the top ${more} to watch`:""}</h2><table><tr><th>#</th><th>Place</th><th class="n">${esc(r.flow_heading)}</th><th class="n">${tip("Points",GL["risk points"]||"")}</th></tr>`+
       rows.map(x=>`<tr data-go="${esc(x.tag)}" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}<div class="note">${x.tier==="priority"&&D.plain_rule?"":`<b>${gl(x.reason||x.tier)}</b> `}${gl(x.factors)}${x.from?`<br>From each destination: ${esc(x.from)}`:""}</div></td><td class="n">${esc(x.people)}</td><td class="n">${esc(x.points)}</td></tr>`).join("")+"</table>";}
-    how+=`<p>${esc(D.exposure_note||"")}</p>`;}
+    how+=`<p>${esc(D.exposure_note||"")} ${away(DOCS.risk,"How risk points and priority work")}</p>`;}
   if(r.screen.length&&$("showscreen").checked){for(const t of treatments(r)){const rows=r.screen.filter(x=>x.treatment===t);
     const b=rows[0];
     h+=`<h2>Barriers: where a ${esc(t)} would open new routes, top ${rows.length}</h2>${b.helped!==null&&b.counted!==null?`<div class="note">The best helps ${esc(b.helped_text)} of the ${esc(b.counted_text)} ${esc(r.flow_words)} counted${b.share!==null?` (${b.share}%)`:""}.</div>`:""}<table><tr><th class="n">#</th><th>Place</th><th class="n">${esc(r.flow_heading)} helped</th><th class="n" title="The drop in route cost, added up over everyone helped, in minutes. Route cost is travel time plus extra minutes for traffic stress, crossings and turns (often called generalized cost).">Route-cost min saved</th></tr>`+
     rows.map(x=>`<tr><td class="n">${x.rank}</td><td>${esc(x.label)}${x.part?`<div class="note">${esc(x.part)}</div>`:""}</td><td class="n">${esc(x.helped_text)}</td><td class="n">${dec(x.minutes)}</td></tr>`).join("")+"</table>";}
-    how+=`<p>Barriers: route-cost minutes saved by each change on its own, added up over everyone helped: the route model's cost (often called generalized cost), in minutes, which counts stress and crossings as well as clock time (<a href="https://github.com/geoff-davis/walkbike-routes/blob/main/docs/routing-methods.md#route-cost-minutes" target="_blank" rel="noopener">more</a>). Helped: those whose route gets cheaper, many of whom would only switch to the place once it is treated. Each change is ranked on its own; a street is listed once, with the best of its three busiest sections; places that save nothing are left out. A screen of where to look, not a design.</p>`;}
+    how+=`<p>Barriers: route-cost minutes saved by each change on its own, added up over everyone helped: the route model's cost (often called generalized cost), in minutes, which counts stress and crossings as well as clock time (<a href="https://github.com/geoff-davis/walkbike-routes/blob/main/docs/routing-methods.md#route-cost-minutes" target="_blank" rel="noopener">more</a>). Helped: those whose route gets cheaper, many of whom would only switch to the place once it is treated. Each change is ranked on its own; a street is listed once, with the best of its three busiest sections; places that save nothing are left out. A screen of where to look, not a design. ${away(DOCS.barriers,"How barriers are found")}</p>`;}
   if(r.source)how+=`<p>Route model: ${esc(r.title)}. ${esc(r.source)}</p>`;
   const decayed=s.decay_curve&&s.decay_curve!=="none";
   if(ALL)how=`<p>Line width: potential flow, the ${u} who would use each street on the way to any of the destinations, added up as each destination's map counts them. It shows where trips would go, not how many happen; these are not counts.</p>`+how;
   else how=`<p>Line width: potential flow, the ${u} who would use each street, ${decayed?`each home counted at the share of trips this long nationally (curve ${esc(s.decay_curve)})`:r.mode==="car"?"counting everyone, there and back":"counting everyone within the time limit"}. It shows where trips would go, not how many happen; these are not counts. Squares: median travel time from the homes in each 150 m square${cap!==null?`, shaded only where it is within the ${dec(cap)}-minute limit`:""}.</p>`+how;
-  h+=`<details id="how"${HOW_OPEN||saved?" open":""}><summary>How this map is made</summary><div class="note">${how}</div></details>`;
+  h+=`<details id="how"${HOW_OPEN||saved?" open":""}><summary>How this map is made</summary><div class="note">${how}${DOCS.maps?`<p>${away(DOCS.maps,"How the route maps are made")}</p>`:""}</div></details>`;
   h+=`<details id="sources"${SOURCES_OPEN?" open":""}><summary>Sources</summary><ul class="note">${CREDITS.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></details>`;
-  const away=(href,label)=>`<a href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}</a>`;
   h+=`<p class="note">${r.doc?`Route model: ${tip(r.preset,r.title)}, ${away(r.doc,"how it works")} · `:""}${D.repo?away(D.repo,"Source code"):""}</p>`;
   $("panel").innerHTML=h;
   $("how").addEventListener("toggle",e=>{if(!saved)HOW_OPEN=e.target.open;});
@@ -370,7 +371,7 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb"),col=mode
       const lo=Math.floor(Math.min(...xs)*10)/10,hi=Math.ceil(Math.max(...xs)*10)/10,d=2*c.radius;
       const range=lo===hi?lo.toFixed(1):lo<=0?`up to ${hi.toFixed(1)}`:`${lo.toFixed(1)} to ${hi.toFixed(1)}`;
       return `<div><span style="display:inline-block;width:${d}px;height:${d}px;margin:0 ${14-c.radius}px 0 ${12-c.radius}px;vertical-align:middle;border:1.5px solid ${CRASH_COL};background:${CRASH_COL}${Math.round(c.fill*255).toString(16)};border-radius:50%"></span>${c.label}: ${range}</div>`;}).join("");
-    h+=`<b>Crash forecast (bike-safety-ca)</b><div>Expected bike crashes at a corner${crashSpan?` in ${crashSpan}`:""}:</div>${cls}<div class="note" style="color:#5d646c">Another model's forecast of police-recorded crashes at corners; not used in this map's routes or lists.</div>`;}
+    h+=`<b>Crash forecast (bike-safety-ca)</b><div>Expected bike crashes at a corner${crashSpan?` in ${crashSpan}`:""}:</div>${cls}<div class="note" style="color:#5d646c">Another model's forecast of police-recorded crashes at corners; not used in this map's routes or lists. ${away(DOCS.forecast,"How the forecast is made")}</div>`;}
   if(CRASHES.length&&$("showcrashes").checked)h+=`<b>Recorded bike crashes${yearSpan?` (${yearSpan})`:""}</b><div><span class="sq" style="background:${CRASH_COL};border-radius:50%"></span>police-reported crashes; larger: more at one spot, or someone killed or severely injured (solid)</div><div class="note" style="color:#5d646c">Where crashes happened, not how risky a place is: busier places see more. Not used in this map's routes or lists.</div>`;
   // The swatch is the mark drawn: a ring for a point, a dashed line for an area.
   const drawnAs=D.places||[D.outline];

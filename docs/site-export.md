@@ -16,6 +16,7 @@ output/<study>/site/
   site.json       what the study is, its priority places, its credits, and its files
   map.html        every destination on one map (or the only one)
   <id>.html       each destination's own map, by its id in the config
+  methods/        the plain-language methods pages, as Markdown
 ```
 
 A destination's own map is the run folder's `<id>/map.html` with the crash
@@ -84,7 +85,12 @@ local_layers:
   "credits": ["Streets: © OpenStreetMap contributors (ODbL)", "..."],
   "files": {
     "map": "map.html",
-    "destinations": {"high": "high.html"}
+    "destinations": {"high": "high.html"},
+    "methods": {
+      "index": {"file": "methods/index.md", "title": "How the route maps are made"},
+      "routes": {"file": "methods/routes.md", "title": "How the routes are worked out"},
+      "...": {}
+    }
   }
 }
 ```
@@ -122,6 +128,22 @@ local_layers:
   - `destinations`: each destination's own map, keyed by its `id` in
     `destinations`. Added within version 1, so an export written before it
     has only `map`; a reader should treat a missing key as no pages.
+  - `methods`: the plain-language methods pages, keyed `index`, `routes`,
+    `risk`, `barriers` and `data`. Each has its `file` and its `title`, the
+    page's `#` heading. Added within version 1; a missing key means no
+    pages. See [the methods pages](#the-methods-pages).
+
+## The methods pages
+
+`methods/<key>.md` are copies of `docs/methods/`, the same for every study:
+how the route maps are made, in plain language, with worked examples. They
+are Markdown, not HTML, for a site to render in its own style, with
+Python-Markdown's `tables` and `sane_lists` extensions or any renderer that
+reads tables. Each page has one `#` heading, its title, and no raw HTML.
+Every link is an absolute address, so links between the pages go to the
+copies in this repository; a site that publishes them may rewrite those
+addresses to its own copies (`.../docs/methods/<key>.md` to the page made
+from `methods/<key>.md`).
 
 ## The maps
 

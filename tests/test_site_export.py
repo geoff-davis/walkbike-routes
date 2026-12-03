@@ -21,16 +21,19 @@ from walkbike_routes.report.map import OSM_CREDIT, build_maps, credit_line, read
 from walkbike_routes.report.scoring import score
 from walkbike_routes.report.site_export import (
     AS_PROVIDED,
+    METHODS_PAGES,
     RESERVED_NAMES,
     VERSION,
     ExportError,
     export_site,
     page_name,
+    page_title,
     priority,
 )
 from walkbike_routes.report.tables import _first
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
+DOCS = Path(__file__).resolve().parents[1] / "docs" / "methods"
 
 
 def _run(folder: Path, site: dict[str, Any] | None) -> Path:
@@ -76,13 +79,16 @@ def test_the_export_names_its_files_and_says_what_it_is(published: Path) -> None
         {"id": "downtown", "name": "Downtown", "kind": "downtown"},
     ]
     # The joint map, then each destination's own, keyed by the ids in "destinations".
-    assert found["files"] == {
+    files = found["files"]
+    assert {k: v for k, v in files.items() if k != "methods"} == {
         "map": "map.html",
         "destinations": {"school": "school.html", "downtown": "downtown.html"},
     }
+    assert sorted(files["methods"]) == sorted(METHODS_PAGES)
     assert sorted(p.name for p in published.iterdir()) == [
         "downtown.html",
         "map.html",
+        "methods",
         "school.html",
         "site.json",
     ]
@@ -90,6 +96,26 @@ def test_the_export_names_its_files_and_says_what_it_is(published: Path) -> None
     # Data and code in their own blocks, so a site can share the code between maps.
     page = (published / "map.html").read_text()
     assert page.count('<script id="map-data">') == 1 and page.count('<script id="map-code">') == 1
+
+
+def test_the_methods_pages_are_exported_as_markdown_with_their_titles(published: Path) -> None:
+    methods = json.loads((published / "site.json").read_text())["files"]["methods"]
+    assert list(methods) == ["index", "routes", "risk", "barriers", "data"]
+    for key, entry in methods.items():
+        assert entry["file"] == f"methods/{key}.md"
+        page = (published / entry["file"]).read_text(encoding="utf-8")
+        assert page == (DOCS / f"{key}.md").read_text(encoding="utf-8")
+        assert page.splitlines()[0] == f"# {entry['title']}"
+    assert methods["index"]["title"] == "How the route maps are made"
+    assert sorted(p.name for p in (published / "methods").iterdir()) == sorted(
+        f"{key}.md" for key in METHODS_PAGES
+    )
+
+
+def test_a_methods_page_without_a_title_is_refused() -> None:
+    assert page_title("# How it works\n\nText.\n") == "How it works"
+    with pytest.raises(ExportError, match="# title"):
+        page_title("How it works\n")
 
 
 def test_the_site_map_credits_like_every_other_map(published: Path) -> None:

@@ -581,6 +581,37 @@ def test_every_shipped_route_model_links_to_a_section_that_exists() -> None:
             assert link.split("#", 1)[1] in anchors, (mode, name, link)
 
 
+def test_each_link_to_a_methods_page_goes_to_a_page_and_section_that_exist() -> None:
+    folder = Path(__file__).resolve().parents[1] / "docs" / "methods"
+    links = [
+        words.HOW_MAPS_DOC, words.RISK_DOC, words.PRIORITY_DOC, words.BARRIERS_DOC,
+        words.EXPECTED_TRIPS_DOC, *words.MAP_DOCS.values(),
+    ]  # fmt: skip
+    for link in links:
+        if link == words.FORECAST_DOC:  # bike-safety-ca's, not ours
+            continue
+        assert link.startswith(words.METHODS_PAGES + "/"), link
+        name, _, section = link.removeprefix(words.METHODS_PAGES + "/").partition("#")
+        page = (folder / name).read_text()
+        anchors = {_slug(m[1]) for m in re.finditer(r"^#+ (.+)$", page, re.M)}
+        assert not section or section in anchors, link
+
+
+def test_the_report_links_the_methods_pages(out: Path) -> None:
+    from walkbike_routes.report.tables import build_report
+
+    build_report(out)
+    page = (out / "report.html").read_text()
+    md = (out / "report.md").read_text()
+    links = (words.HOW_MAPS_DOC, words.RISK_DOC, words.PRIORITY_DOC, words.EXPECTED_TRIPS_DOC)
+    for link in links:
+        assert f'href="{html.escape(link, quote=True)}"' in page, link
+        assert f"]({link})" in md, link
+    # Near the top: in the line under the title.
+    assert md.index(f"[How the route maps are made]({words.HOW_MAPS_DOC})") < md.index("## ")
+    assert "- **Expected trips:** " in md and f"[More]({words.EXPECTED_TRIPS_DOC})" in md
+
+
 def test_the_report_links_the_repository_and_each_route_models_section(out: Path) -> None:
     from walkbike_routes.report.tables import build_report
 
@@ -600,3 +631,15 @@ def test_the_map_links_the_route_model_and_the_repository(out: Path) -> None:
     }
     page = (out / "school" / "map.html").read_text()
     assert "how it works" in page and "Source code" in page
+
+
+def test_the_map_links_the_methods_pages_and_the_forecast(out: Path) -> None:
+    page = (out / "school" / "map.html").read_text()
+    assert _data(page)["docs"] == words.MAP_DOCS
+    for name, label in (
+        ("maps", "How the route maps are made"),
+        ("risk", "How risk points and priority work"),
+        ("barriers", "How barriers are found"),
+        ("forecast", "How the forecast is made"),
+    ):
+        assert f'away(DOCS.{name},"{label}")' in _code(page), name

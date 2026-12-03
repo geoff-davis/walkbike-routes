@@ -209,6 +209,22 @@ ROUTE_COST_SAVED = "Route-cost min saved"
 REPO = "https://github.com/geoff-davis/walkbike-routes"
 METHODS_DOC = f"{REPO}/blob/main/docs/routing-methods.md"
 ROUTE_COST_DOC = f"{METHODS_DOC}#route-cost-minutes"
+# The plain-language methods pages (docs/methods/), which a site also publishes.
+METHODS_PAGES = f"{REPO}/blob/main/docs/methods"
+HOW_MAPS_DOC = f"{METHODS_PAGES}/index.md"
+RISK_DOC = f"{METHODS_PAGES}/risk.md"
+PRIORITY_DOC = f"{RISK_DOC}#step-3-priority-and-watch"
+BARRIERS_DOC = f"{METHODS_PAGES}/barriers.md"
+EXPECTED_TRIPS_DOC = f"{METHODS_PAGES}/routes.md#step-3-adding-it-up"
+# How bike-safety-ca makes the crash forecast a map can draw.
+FORECAST_DOC = "https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md"
+# The links a map's page reads from its data (``D.docs``), by name.
+MAP_DOCS = {
+    "maps": HOW_MAPS_DOC,
+    "risk": RISK_DOC,
+    "barriers": BARRIERS_DOC,
+    "forecast": FORECAST_DOC,
+}
 # Each shipped route model's section of the methods page, by mode and name;
 # "*" stands for any name of the mode not listed.
 MODEL_SECTIONS = {
