@@ -772,12 +772,42 @@ def combined_sections(
             name, scored[streets], scored[crossings], unit, is_decayed,
             labels, rules, where=(where[0], run.name) if where else None,
         )  # fmt: skip
+        found.main += _combined_screen(out, run.name, summary, listed, labels, unit, is_decayed)
         found.watch += watch_blocks(
             f"All destinations together: {name.lower()}", scored[streets],
             scored[crossings], unit, is_decayed, labels,
             where=(where[0], run.name) if where else None,
         )  # fmt: skip
     return found
+
+
+COMBINED_SCREEN_NOTE = (
+    "Each change's savings are added up over the destinations that list it. A destination "
+    "that ranked it too low to list adds nothing, so the totals are at least what is shown; "
+    "someone counted for two destinations is helped twice."
+)
+
+
+def _combined_screen(
+    out: Path, run: str, summary: pd.DataFrame, listed: set[Path],
+    labels: Mapping[str, str], unit: str, is_decayed: bool,
+) -> list[Block]:  # fmt: skip
+    """The barriers of every destination's ``run`` added up, as a folded table; [] with none."""
+    paths = {
+        str(d): out / str(d) / run / "screen.parquet" for d in dict.fromkeys(summary.destination_id)
+    }
+    both = screens.combined({d: gpd.read_parquet(p) for d, p in paths.items() if p in listed})
+    if both.empty:
+        return []
+    mode = MODE_NAMES.get(run.partition("-")[0], run.partition("-")[0])
+    table = screen_table(both, unit=unit, is_decayed=is_decayed, labels=labels)
+    return [
+        Fold(
+            3,
+            f"{mode}: where a change would open new routes",
+            (Para(f"{SCREEN_TERMS} {COMBINED_SCREEN_NOTE}", note=True), table),
+        )
+    ]
 
 
 def rules_blocks(rules: ExposureRules) -> list[Block]:
@@ -1013,14 +1043,29 @@ def busiest_blocks(
 
 
 def screen_table(
-    screen: pd.DataFrame, n: int = PRIORITY_ROWS, *, unit: str = "people", is_decayed: bool = False
+    screen: pd.DataFrame,
+    n: int = PRIORITY_ROWS,
+    *,
+    unit: str = "people",
+    is_decayed: bool = False,
+    labels: Mapping[str, str] | None = None,
 ) -> Table:
-    """The screen's best places for each kind of change, and the share of people each helps."""
+    """The screen's best places for each kind of change, and the share of people each helps.
+
+    With ``labels`` (destination names), the screen is several destinations'
+    added up (``screens.combined``): no one total is counted, so in place of
+    the share its last-but-one column says what each destination saves.
+    """
     rows = []
     for _, best in priorities(screen, n).groupby("treatment", sort=False):
         for r, spot in zip(best.to_dict("records"), _spots(best), strict=True):
             helped, counted = float(r["benefiting_weight"]), _float(r.get("analyzed_weight"))
             share = text.percent(helped / counted) if counted else "–"
+            if labels is not None:
+                share = ", ".join(
+                    f"{labels.get(d, d)} {text.minutes(float(m))} min"
+                    for d, m in r.get("by_destination") or []
+                )
             rows.append(
                 (
                     screens.treatment_label(r["treatment"]),
@@ -1032,13 +1077,12 @@ def screen_table(
                 )
             )
     helped_heading = f"{text.flow_heading(unit, is_decayed)} helped"
-    header = (
-        "Change", "#", "Place", helped_heading, "Share of those counted", text.ROUTE_COST_SAVED
-    )  # fmt: skip
+    fifth = "Share of those counted" if labels is None else text.SAVED_FOR_EACH
+    header = ("Change", "#", "Place", helped_heading, fifth, text.ROUTE_COST_SAVED)
     return Table(
         header,
         tuple(rows),
-        (False, True, False, True, True, True),
+        (False, True, False, True, labels is None, True),
         text.tips(header, text.flow_heading(unit, is_decayed)),
     )
 

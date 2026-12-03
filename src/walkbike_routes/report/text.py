@@ -372,6 +372,9 @@ def model_tip(mode: str, name: str) -> str:
         return ""
 
 
+SAVED_FOR_EACH = "Saved for each destination"
+
+
 def tips(
     header: tuple[str, ...], flow: str = "", models: Mapping[str, str] | None = None
 ) -> tuple[str, ...]:
@@ -388,6 +391,8 @@ def tips(
         "Length": "The length of the stretch with these risk points.",
         "From each destination": "How many of the place's trips go to each destination. "
         "The place is judged on the total.",
+        SAVED_FOR_EACH: "The route-cost minutes the change saves for each destination that "
+        "lists it. The place is ranked on the total.",
         "Priority": "Priority or watch, and why.",
         "Time limit": "The longest trip counted for this mode.",
         "Can get there": f"Those whose route is within the time limit. Left out: {UNCONNECTED}.",
