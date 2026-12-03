@@ -49,8 +49,10 @@ from walkbike_routes.report.text import (
 
 TOP_STREETS = 10
 ASSUMPTIONS = "docs/assumptions.md"
-# Where the tool lives and how its route models work, under the report's title.
+# How the maps are made, where the tool lives and how its route models work,
+# under the report's title.
 ABOUT = (
+    ("How the route maps are made", text.HOW_MAPS_DOC),
     ("Made with walkbike-routes (source and docs)", text.REPO),
     ("How the route models work", text.METHODS_DOC),
 )
@@ -243,7 +245,13 @@ def report_blocks(out: Path, manifest: dict[str, Any], scored: Scored | None = N
         any_decayed = bool(summary.get("decay_curve", pd.Series(dtype=str)).map(text.decayed).any())
         route_cost = any(path.name == "screen.parquet" for path in listed)
         terms = tuple(text.key_terms(rules, any_decayed, route_cost))
-        more = (("Route-cost minutes", text.ROUTE_COST_DOC),) if route_cost else ()
+        more = (
+            ("Risk points", text.RISK_DOC),
+            ("Expected trips", text.EXPECTED_TRIPS_DOC),
+            ("Priority", text.PRIORITY_DOC),
+            ("Watch", text.PRIORITY_DOC),
+            *((("Route-cost minutes", text.ROUTE_COST_DOC),) if route_cost else ()),
+        )
         blocks += [Heading(2, "Key terms"), Terms(terms, more)]
     together = combined_sections(out, summary, labels, listed, rules, scored)
     parts = [together]

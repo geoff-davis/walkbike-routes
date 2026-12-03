@@ -86,7 +86,8 @@ goes, so D now costs 8.3 route-cost minutes, 2.2 less than before.
 - The trip is 530 m, 0.33 miles. About 64% of children's walking trips to
   school are at least that long, so the home counts as 6 × 0.64 = 3.8
   expected trips.
-- Saved: 3.8 × 2.2 = 8.3 route-cost minutes.
+- Saved: 3.8 expected trips × 2.2 minutes, about 8.3 route-cost minutes
+  (8.4 from the rounded figures).
 
 Every other home whose best route crosses there adds its own saving, and
 the total ranks this crossing among the other crossings screened for a

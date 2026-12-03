@@ -1,7 +1,8 @@
 """A run's outputs, made safe to publish on a public site.
 
-``export_site`` writes ``site/`` in a run folder: ``site.json`` and the maps
-it names, the joint one and each destination's.  The format is ``docs/site-export.md``; a site reads only the files
+``export_site`` writes ``site/`` in a run folder: ``site.json`` and the files
+it names, the joint map, each destination's, and the plain-language methods
+pages.  The format is ``docs/site-export.md``; a site reads only the files
 ``site.json`` names.  A study is exported only when its config sets
 ``site.publish``, and the map leaves out the crash layers, which come from
 crash records.
@@ -10,6 +11,7 @@ crash records.
 from __future__ import annotations
 
 import json
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +33,10 @@ JOINT_MAP = "map.html"
 # shows for a folder.  Such a destination's map is ``destination.<id>.html``,
 # which no id can collide with, as an id has no dots.
 RESERVED_NAMES = ("map", "index")
+# The methods pages, docs/methods/<key>.md, shipped in the package (docs/ is
+# not); a test checks the copies match.  A site publishes them as Markdown.
+METHODS = "methods"
+METHODS_PAGES = ("index", "routes", "risk", "barriers", "data")
 
 
 class ExportError(ValueError):
@@ -64,6 +70,13 @@ def export_site(out: Path, *, offline: bool = False) -> Path:
     names = {d: page_name(d) for d in own}
     for destination_id, page in own.items():
         (folder / names[destination_id]).write_text(page)
+    (folder / METHODS).mkdir(exist_ok=True)
+    methods = {}
+    for key in METHODS_PAGES:
+        page = methods_page(key)
+        file = f"{METHODS}/{key}.md"
+        (folder / file).write_text(page, encoding="utf-8")
+        methods[key] = {"file": file, "title": page_title(page)}
     found = {
         "version": VERSION,
         "study": manifest.get("study"),
@@ -74,11 +87,28 @@ def export_site(out: Path, *, offline: bool = False) -> Path:
         "destinations": destinations,
         "priority": priority(out, summary, scored),
         "credits": [*manifest.get("sources", []), AS_PROVIDED],
-        "files": {"map": JOINT_MAP, "destinations": names},
+        "files": {"map": JOINT_MAP, "destinations": names, "methods": methods},
     }
     path = folder / "site.json"
     path.write_text(json.dumps(found, indent=2, ensure_ascii=False) + "\n")
     return path
+
+
+def methods_page(key: str) -> str:
+    """A methods page's Markdown, as shipped in the package."""
+    return (
+        resources.files("walkbike_routes.report")
+        .joinpath(METHODS, f"{key}.md")
+        .read_text(encoding="utf-8")
+    )
+
+
+def page_title(page: str) -> str:
+    """A Markdown page's title: its first line, a ``# `` heading."""
+    first = page.split("\n", 1)[0]
+    if not first.startswith("# "):
+        raise ExportError(f"a methods page must start with its # title, not {first!r}")
+    return first[2:].strip()
 
 
 def page_name(destination_id: str) -> str:
