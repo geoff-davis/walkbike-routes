@@ -92,3 +92,55 @@
   - The exported detail is what the run folder's map shows; there is no
     coarsening option.
   - Barriers at shorter limits (#83).
+
+## Reviewer verdict, round 1
+
+- Loop: `crash-export-1`, round 1.
+- Target: `09097a49e532ad952ac4299f5b1b42f8376c80a7` ->
+  `512f6b7ff3846d465295109ef854584de9d11479`.
+- Tier: Critical, unchanged.
+- Verdict: **changes requested at
+  `512f6b7ff3846d465295109ef854584de9d11479`**.
+- Blocking finding: CE-1 below, confirmed with made-up layer fixtures.
+- Checks: `uv sync --locked`, `make check` (1,183 passed; coverage 95.94%),
+  `make validation-check` (58 passed), and `git diff --check` passed.
+  Browser tests ran outside the sandbox so Chromium could launch.
+- Independent base/head probes used a fresh demo run with both fabricated
+  layer types. Valid true permission and the explicit flag exported exactly
+  the private-map layers, with both credits in every exported map and before
+  the as-provided line in site.json. Absent/false permission excluded both,
+  including re-export after an opt-in. Unlisted layer files were ignored,
+  and `publish:false` was refused even with the flag.
+- No real crash records, private layers or existing run outputs were read.
+  Review used isolated local clones with their own `.git`; all layer data
+  in the probes were invented. No record details are included here.
+
+### CE-1 — P1, blocking: truthy non-booleans in the manifest grant permission
+
+- Location: `src/walkbike_routes/report/site_export.py:91`.
+- Trigger: a run manifest has `settings.site.publish: true` and
+  `settings.site.crash_layers: "false"` (a JSON string), with no
+  `--crash-layers` flag. The same problem occurs with the string `"true"`
+  or the number `1`.
+- Actual: `bool(site.get("crash_layers"))` converts each of these values
+  to true. The export writes both fabricated layer types into the joint
+  page and both destination pages, and lists both layer names and credits
+  in site.json. The identical base probe excluded the layers.
+- Violated invariant: publishing the study alone must not grant permission
+  to expose crash layers; permission requires a literal true setting or
+  the explicit flag, and the setting must be boolean. A string spelling
+  false is neither. Config parsing correctly rejects non-booleans, but
+  `site-export` reads the serialized manifest directly and does not run
+  that validator. The defect is at that separate permission boundary.
+- Requested fix: validate the manifest value as a boolean, defaulting only
+  a missing key to false, before using it to decide whether to load/export
+  crash layers. Reject an invalid value with a useful `ConfigError` or
+  `ExportError`; do not coerce it by truthiness. Preserve the explicit
+  flag and the independent publish requirement.
+- Regression check: with a fresh made-up run holding a listed crash layer,
+  replace only `manifest["settings"]["site"]["crash_layers"]` with
+  `"false"`, `"true"`, `1` and a nonempty container, then call
+  `export_site` without the flag. Each must be refused without granting
+  crash permission. Retain the existing missing/false/true and CLI tests.
+
+No commit, push, merge, tag or publication is authorized by this verdict.

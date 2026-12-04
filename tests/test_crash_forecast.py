@@ -17,7 +17,7 @@ from walkbike_routes import __main__ as cli
 from walkbike_routes import config, demo, layers
 from walkbike_routes.report import map as report
 from walkbike_routes.report import text as words
-from walkbike_routes.report.site_export import AS_PROVIDED, export_site
+from walkbike_routes.report.site_export import AS_PROVIDED, ExportError, export_site
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 
@@ -253,3 +253,38 @@ def test_crash_layers_are_allowed_only_by_true_or_false(tmp_path: Path) -> None:
     path.write_text(yaml.safe_dump(raw))
     with pytest.raises(config.ConfigError, match="site.crash_layers: expected true or false"):
         config.load(path)
+
+
+@pytest.mark.parametrize("value", ["false", "true", 1, 0, ["forecast"], None])
+def test_a_manifest_setting_that_is_not_true_or_false_grants_nothing(
+    value: Any, tmp_path: Path
+) -> None:
+    # Review CE-1: the export reads the run's manifest, not the checked config.
+    path = _study(tmp_path, forecast=True)
+    raw = yaml.safe_load(path.read_text())
+    raw["site"] = {"publish": True}
+    path.write_text(yaml.safe_dump(raw))
+    out = tmp_path / "out"
+    cli.build(config.load(path), out)
+    manifest = json.loads((out / "manifest.json").read_text())
+    manifest["settings"]["site"]["crash_layers"] = value
+    (out / "manifest.json").write_text(json.dumps(manifest))
+    for flag in (False, True):  # the flag does not excuse a manifest that cannot be read
+        with pytest.raises(ExportError, match="site.crash_layers must be true or false"):
+            export_site(out, crash_layers=flag)
+    assert not (out / "site").exists()
+
+
+@pytest.mark.parametrize("value", ["true", "false", 1, ["yes"]])
+def test_a_manifest_publish_setting_that_is_not_true_publishes_nothing(
+    value: Any, tmp_path: Path
+) -> None:
+    path = _study(tmp_path, forecast=False)
+    out = tmp_path / "out"
+    cli.build(config.load(path), out)
+    manifest = json.loads((out / "manifest.json").read_text())
+    manifest["settings"]["site"] = {"publish": value}
+    (out / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ExportError, match="site.publish is not set"):
+        export_site(out)
+    assert not (out / "site").exists()

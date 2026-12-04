@@ -66,10 +66,17 @@ def export_site(out: Path, *, offline: bool = False, crash_layers: bool = False)
     manifest = json.loads((out / "manifest.json").read_text())
     settings = manifest.get("settings") or {}
     site = settings.get("site") or {}
-    if not site.get("publish"):
+    # The manifest is read as written: only a literal true is a yes, never a
+    # value that merely counts as true (the string "false" does).
+    if site.get("publish") is not True:
         raise ExportError(
             "site.publish is not set in the study config: a study is exported for a public "
             "site only once its author sets it (see docs/site-export.md)"
+        )
+    allowed = site.get("crash_layers", False)
+    if not isinstance(allowed, bool):
+        raise ExportError(
+            f"site.crash_layers must be true or false in the run's manifest, not {allowed!r}"
         )
     summary = read_summary(out)
     if summary.empty:
@@ -88,7 +95,7 @@ def export_site(out: Path, *, offline: bool = False, crash_layers: bool = False)
         JOINT_MAP,
         offline=offline,
         scored=scored,
-        crash_layers=crash_layers or bool(site.get("crash_layers")),
+        crash_layers=crash_layers or allowed,
     )
     folder = out / FOLDER
     folder.mkdir(exist_ok=True)
