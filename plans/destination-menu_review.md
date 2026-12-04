@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete, accepted at `41e9640`
+- Next action: none
 - Review target: `46ef3c4` -> `41e9640`
 - Open findings: none
 - Decisions needed from the user: none
@@ -89,3 +89,32 @@
     export's name for every id that is already lower case with hyphens.
   - Barriers at shorter limits (#83), the guide as a site page (#80) and
     crash layers in exports (#82) are separate.
+
+## Reviewer verdict, round 1
+
+- Loop: `destination-menu-1`, round 1.
+- Target: `46ef3c4637ad9cbe1ecb69e181e2f439aaf7b490` ->
+  `41e9640f5d6605e4d8a11f76fbdc5355318fb498`.
+- Tier: Standard, unchanged.
+- Verdict: **accepted at `41e9640f5d6605e4d8a11f76fbdc5355318fb498`**.
+- Findings: none. No blocking defects or confirmed regressions found.
+- Checks: `uv sync --locked`, `make check` (1,169 passed; coverage 95.92%),
+  `make validation-check` (58 passed), and `git diff --check` passed.
+  Browser checks ran outside the sandbox so Chromium could launch.
+- Independent fresh-demo browser probes confirmed navigation preserving a
+  supported walking model and 10-minute view, falling back to the target's
+  configured bicycle/10-minute start when the selected shortest model is
+  absent there, and fitting the target's bounds after leaving a deliberately
+  unrelated map centre and zoom. The same base probe failed because its
+  exported data have no destination-menu entries.
+- Additional probes verified every nonempty export menu address names an
+  existing file, exactly one entry identifies the current page, arbitrary
+  reserved filenames supplied to `site_maps` are retained, and a car-only
+  multi-destination export without joint lists correctly has two destination
+  entries and no all-destinations entry, including its joint-file alias.
+- The suite passed the one-destination and run-folder navigation tests.
+  Inspected the new destination pictures and all retaken whole-page guide
+  pictures; the guide's introduction and layer comparison match the maps.
+- Review used isolated local clones with their own `.git` and made-up demo
+  data; no private layers or existing run outputs were read.
+- Acceptance does not authorize commit, push, merge, tag or publication.
