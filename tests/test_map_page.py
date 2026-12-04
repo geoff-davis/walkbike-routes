@@ -488,9 +488,11 @@ SHORT_BARRIERS = """
 const r = run(), full = D.runs.find(x => x.mode === r.mode && x.preset === r.preset && limitKey(x) === "");
 if (limitKey(r) === "") throw new Error("the map should open on a shorter limit");
 if (!full || !full.screen.length) throw new Error("none");
+let checked = 0;
 for (const v of D.runs.filter(x => limitKey(x) !== "")) {
   const whole = D.runs.find(x => x.mode === v.mode && x.preset === v.preset && limitKey(x) === "");
   if (!whole.screened) continue;
+  checked++;
   if (!v.screened) throw new Error(v.id + " has no barriers of its own");
   const most = Object.fromEntries(whole.screen.map(s => [s.key + "|" + s.label, s.minutes]));
   for (const s of v.screen) {
@@ -509,6 +511,7 @@ for (const v of D.runs.filter(x => limitKey(x) !== "")) {
   if (rows.length !== v.screen.length) throw new Error(rows.length + " rows for " + v.screen.length + " barriers: " + v.id);
   if (rows.length) { rows[0].click(); if (!document.querySelector(".leaflet-popup")) throw new Error("clicking a barrier opened nothing"); }
 }
+if (!checked) throw new Error("no shorter view was checked");
 """
 
 
