@@ -218,8 +218,11 @@ BARRIERS_DOC = f"{METHODS_PAGES}/barriers.md"
 EXPECTED_TRIPS_DOC = f"{METHODS_PAGES}/routes.md#step-3-adding-it-up"
 # How bike-safety-ca makes the crash forecast a map can draw.
 FORECAST_DOC = "https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md"
+# How to read a map and its lists, with pictures (docs/using-the-maps.md).
+GUIDE_DOC = f"{REPO}/blob/main/docs/using-the-maps.md"
 # The links a map's page reads from its data (``D.docs``), by name.
 MAP_DOCS = {
+    "guide": GUIDE_DOC,
     "maps": HOW_MAPS_DOC,
     "risk": RISK_DOC,
     "barriers": BARRIERS_DOC,

@@ -95,6 +95,8 @@ to look, then go and look.
   trips; see [`validation/RESULTS.md`](validation/RESULTS.md). Walking has
   not yet been checked against observed routes.
 
+[How to use the route maps](docs/using-the-maps.md) walks through a map page
+with pictures: reading it, the risk lists, car overlap and barriers.
 [How the route maps are made](docs/methods/index.md) explains the method in
 plain words, with worked examples, for readers of the maps.
 [`docs/assumptions.md`](docs/assumptions.md) lists every assumption and its

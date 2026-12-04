@@ -588,7 +588,7 @@ def test_each_link_to_a_methods_page_goes_to_a_page_and_section_that_exist() -> 
         words.EXPECTED_TRIPS_DOC, *words.MAP_DOCS.values(),
     ]  # fmt: skip
     for link in links:
-        if link == words.FORECAST_DOC:  # bike-safety-ca's, not ours
+        if link in (words.FORECAST_DOC, words.GUIDE_DOC):  # not a methods page
             continue
         assert link.startswith(words.METHODS_PAGES + "/"), link
         name, _, section = link.removeprefix(words.METHODS_PAGES + "/").partition("#")
@@ -597,13 +597,37 @@ def test_each_link_to_a_methods_page_goes_to_a_page_and_section_that_exist() -> 
         assert not section or section in anchors, link
 
 
+def test_the_guide_exists_and_its_links_and_pictures_do_too() -> None:
+    docs = Path(__file__).resolve().parents[1] / "docs"
+    assert words.GUIDE_DOC == f"{words.REPO}/blob/main/docs/using-the-maps.md"
+    page = (docs / "using-the-maps.md").read_text()
+    assert page.startswith("# ") and len(re.findall(r"^# ", page, re.M)) == 1
+    assert not re.search(r"<[a-zA-Z/][^>]*>", page)  # Markdown only
+    pictures = set()
+    for target in re.findall(r"\]\(([^)]+)\)", page):
+        name, _, section = target.partition("#")
+        linked = docs / name
+        assert linked.is_file(), target
+        if linked.suffix == ".png":
+            pictures.add(linked.name)
+        elif section:
+            anchors = {_slug(m[1]) for m in re.finditer(r"^#+ (.+)$", linked.read_text(), re.M)}
+            assert section in anchors, target
+    # Every picture the script takes is used, and none is left over.
+    assert pictures == {p.name for p in (docs / "images" / "guide").glob("*.png")}
+    assert "![](" not in page, "each picture needs a description"
+
+
 def test_the_report_links_the_methods_pages(out: Path) -> None:
     from walkbike_routes.report.tables import build_report
 
     build_report(out)
     page = (out / "report.html").read_text()
     md = (out / "report.md").read_text()
-    links = (words.HOW_MAPS_DOC, words.RISK_DOC, words.PRIORITY_DOC, words.EXPECTED_TRIPS_DOC)
+    links = (
+        words.GUIDE_DOC, words.HOW_MAPS_DOC, words.RISK_DOC, words.PRIORITY_DOC,
+        words.EXPECTED_TRIPS_DOC,
+    )  # fmt: skip
     for link in links:
         assert f'href="{html.escape(link, quote=True)}"' in page, link
         assert f"]({link})" in md, link
@@ -637,6 +661,7 @@ def test_the_map_links_the_methods_pages_and_the_forecast(out: Path) -> None:
     page = (out / "school" / "map.html").read_text()
     assert _data(page)["docs"] == words.MAP_DOCS
     for name, label in (
+        ("guide", "How to use this map"),
         ("maps", "How the route maps are made"),
         ("risk", "How risk points and priority work"),
         ("barriers", "How barriers are found"),

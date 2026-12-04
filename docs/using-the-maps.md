@@ -1,0 +1,184 @@
+# How to use the route maps
+
+This is a walk-through of one destination's map page, for parents,
+advocates and city staff who want to find places worth fixing. It answers
+three questions:
+
+- Where do many people's routes meet traffic risk?
+- Which single change, such as a crosswalk or a signal, would open better
+  routes?
+- Where do walking or cycling routes share streets with cars going to the
+  same place?
+
+The pictures are of the made-up demo town, so every street and number in
+them is invented. [How the route maps are made](methods/index.md) explains
+the methods.
+
+## 1. Reading the map
+
+![The menus and the Trips and Travel time checkboxes](images/guide/reading-controls.png)
+
+![The demo school's map with trips and travel time on](images/guide/reading.png)
+
+- **Trips** (purple lines): the wider the line, the more people's routes
+  use that street. These are potential trips, not counts.
+- **Travel time** (green shading): the middle (median) trip time from the homes in
+  each area. Areas past the time limit are not shaded.
+- **The list on the right** starts with how many people can get there
+  within the limit, and the middle trip time among them.
+- **Getting there by** switches between walking and cycling.
+- **Route model** switches the rules used to pick routes, when a study ran
+  more than one. The one marked "(main)" is the study's choice.
+
+A menu or checkbox appears only when the study has something to show for
+it, so your map may have fewer than these pictures.
+
+### A shorter time limit
+
+![The Time limit menu](images/guide/limit-controls.png)
+
+![The same map at a 10-minute limit](images/guide/limit.png)
+
+**Time limit** is the longest trip counted. A shorter limit, where a study
+offers one, keeps only the homes within it. Use it to look at the trips
+most likely to be made on foot.
+
+## 2. Where routes meet risk
+
+![The Where routes meet risk checkbox](images/guide/risk-controls.png)
+
+![Priority and watch places, with one street's popup open](images/guide/risk.png)
+
+Tick **Where routes meet risk** to see the places where many routes run
+along or across traffic.
+
+- **S** is a stretch of street and **C** is a crossing. They are numbered
+  by rank, so S1 is the top street.
+- **Black, marked "!"** is priority: enough risk points and enough people.
+  **Orange** is watch: it has risk points, but fewer points or fewer people.
+- **Click a row in the list** to go to that place on the map. Its popup
+  says why it is ranked.
+
+In the picture, S1 is Main Street from 11th Avenue to 13th Avenue. Its
+popup says it is priority because it has 5 risk points and about 7
+expected trips use it, and then where the points come from: no known
+sidewalk on a street with 20,000 to 30,000 vehicles a day (+4), and a
+speed limit of 35 mph or more (+1).
+
+Two terms:
+
+- **Risk points** come from what is on the map: traffic, speed, lanes to
+  cross, a missing sidewalk or crosswalk, stressful cycling. They are
+  judgements, not crash rates.
+  [How risk points and priority work](methods/risk.md).
+- **Expected trips** count each person by how likely a trip of that length
+  is to be made that way, so someone ten minutes away counts for less than
+  someone two minutes away.
+  [How trips are added up](methods/routes.md#step-3-adding-it-up).
+
+## 3. Car overlap
+
+![The Car overlap checkbox](images/guide/car-overlap-controls.png)
+
+![Blue bands on the streets near the school](images/guide/car-overlap.png)
+
+Tick **Car overlap** to see where walking or cycling routes and car trips
+to the same place use the same streets. For a school, that is where
+children's routes meet drop-off traffic.
+
+- **A blue band** around the trips line marks a street that is busy with
+  both. The darkest band is the top 1% of streets, then the top 5% and
+  the top 10%.
+- It shows where to look. It is not a measure of risk, and it only counts
+  cars going to this destination, not through traffic.
+
+## 4. Barriers
+
+![The Barriers checkbox](images/guide/barriers-controls.png)
+
+![Numbered barrier places, with the top crosswalk's popup open](images/guide/barriers.png)
+
+Tick **Barriers** to see where one change would open better routes. Each
+change is tried on its own: a sidewalk, a marked crosswalk, a signal or
+crossing beacon, or a protected bike lane.
+
+- **Each kind of change has its own list,** numbered from the place where
+  it helps most.
+- **Helped** is how many expected trips would get a better route.
+- **Route-cost minutes saved** adds up how much better those routes get.
+  Route cost counts stress and crossings as well as time by the clock, so
+  these are not minutes off anyone's trip.
+  [What route-cost minutes are](routing-methods.md#route-cost-minutes).
+- **Click a row** to go to the place.
+
+In the picture, the top marked crosswalk is at 4th Avenue and J Street: it
+would help 20 expected trips and save 4.7 route-cost minutes. Barriers are
+often on busy roads that few routes use today, because people go around
+them, so this list can differ a lot from the risk list.
+
+Barriers are worked out at the full time limit. At a shorter limit the map
+shows the same list and says so.
+[How barriers are found](methods/barriers.md).
+
+### Barriers across every destination
+
+![The all-destinations map with a barrier popup that names each destination](images/guide/all-destinations.png)
+
+A study with several destinations also has an **all destinations** map.
+Its barrier list adds up each change over the destinations it helps, and
+says how much comes from each. A change that helps two schools a little
+can rank above one that helps a single school more.
+
+The sums are at least what is shown: each destination lists only its own
+top places, so a destination that ranked a place lower adds nothing.
+
+## 5. Model agreement
+
+![The Model agreement checkbox](images/guide/agreement-controls.png)
+
+![Streets busy under every route model in grey, under only some in orange](images/guide/agreement.png)
+
+When a study ran more than one route model, tick **Model agreement** to see
+how sure the map is about its busiest streets.
+
+- **Grey:** among the busiest 10% of streets under every route model.
+- **Orange dashes:** busy under only some of them.
+
+A place on a grey street is a safer bet than one on an orange street.
+The list on the right also compares the route models.
+
+## 6. Crash layers
+
+Some studies add two more checkboxes, both for bicycle crashes:
+
+- **Crash forecast:** another model's forecast of police-recorded crashes
+  at corners.
+- **Recorded crashes:** crashes in police reports.
+
+Neither is used in this map's routes or lists. They are there to compare
+against: a priority place with recorded crashes nearby is worth a closer
+look, and a place with none is not shown to be safe.
+
+## 7. Sharing and printing
+
+- **Sharing:** the page's address changes as you move the map and pick a
+  mode, route model and time limit. Copy it to send someone the same view.
+  The checkboxes are not saved, so say which ones to tick.
+- **Printing:** "Print this view" prints the map as you see it, with its
+  key and a line saying which view it is.
+
+## 8. What the maps are not
+
+- **Not counts or forecasts.** The trips are potential trips: where people
+  would go if they made the trip by the routes research says people prefer.
+- **Not crash risk.** Risk points say what is on the street, not how often
+  people are hurt there.
+- **Not a design.** The lists say where to look. What to build, and whether
+  it fits, takes a visit and an engineer.
+- **Only as good as the map data.** A sidewalk or crosswalk missing from
+  OpenStreetMap counts as missing. If a place looks wrong, check the street
+  itself.
+
+More on the methods and their limits:
+[How the route maps are made](methods/index.md) and
+[Data, checks and limits](methods/data.md).

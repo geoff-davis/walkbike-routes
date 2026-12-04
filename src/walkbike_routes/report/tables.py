@@ -52,6 +52,7 @@ ASSUMPTIONS = "docs/assumptions.md"
 # How the maps are made, where the tool lives and how its route models work,
 # under the report's title.
 ABOUT = (
+    ("How to use the route maps", text.GUIDE_DOC),
     ("How the route maps are made", text.HOW_MAPS_DOC),
     ("Made with walkbike-routes (source and docs)", text.REPO),
     ("How the route models work", text.METHODS_DOC),
