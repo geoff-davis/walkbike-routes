@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete, accepted at `3d6b530`
+- Next action: none
 - Review target: `8af8072` -> `3d6b530`
 - Open findings: none
 - Decisions needed from the user: none
@@ -84,3 +84,36 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+
+## Reviewer verdict, round 1
+
+- Loop: `barriers-per-limit-1`, round 1.
+- Target: `8af807256138ecac0f5c214957a63dd9baec7671` ->
+  `3d6b530f48bf4ed8a1a2e6b052eb5fbf24838053`.
+- Tier: Standard, unchanged.
+- Verdict: **accepted at `3d6b530f48bf4ed8a1a2e6b052eb5fbf24838053`**.
+- Findings: none. No blocking defects or confirmed regressions found.
+- Checks: `uv sync --locked`, `make check` (1,195 passed; coverage 95.93%),
+  `make validation-check` (58 passed), and `git diff --check` passed.
+  Browser checks ran outside the sandbox so Chromium could launch.
+- Identical independent base/head probes built fresh made-up demo runs
+  with 5- and 10-minute limits. The head wrote eight shorter-limit screen
+  files in addition to the four full-limit files; all four full-limit
+  tables matched the base exactly. The school walking screen was empty
+  at 5 minutes and had four places at 10 minutes, while its full screen
+  had 26 places. The shorter bicycle cohort also saved fewer minutes at
+  5 minutes than the full cohort.
+- Browser probes across every run and barrier row passed on both
+  destination pages and the combined page: each view uses its own screen,
+  checkbox visibility and row counts match, limit-specific notes appear,
+  and each row opens its own place's active popup.
+- Removing only shorter-screen entries from the generated manifest, while
+  leaving the files on disk, verified old-run handling on all three maps:
+  no borrowing or checkbox, and a note naming the full limit. The base
+  probe continued to borrow the full screen, reproducing the old behavior.
+- Inspected both updated demo pictures and the docs changes, including
+  the matching shipped methods page and the four authorized config opt-ins.
+  No committed config names a crash file in this change.
+- Review used isolated local clones with their own `.git` and made-up demo
+  data; no private layers, real crash records or existing run outputs read.
+- Acceptance does not authorize commit, push, merge, tag or publication.
