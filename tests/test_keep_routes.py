@@ -13,7 +13,7 @@ import yaml
 
 from tests.test_crash_forecast import _study
 from walkbike_routes import __main__ as cli
-from walkbike_routes import config, demo
+from walkbike_routes import config, demo, layers
 from walkbike_routes import study as study_runs
 
 
@@ -195,6 +195,79 @@ def test_a_named_file_edited_in_place_works_the_routes_out_again(
     fresh = tmp_path / "fresh"
     cli.build(_served(path, area, 300), fresh)
     assert _manifest(fresh)["files"]["summary.csv"] == second["files"]["summary.csv"]
+
+
+@pytest.fixture
+def real_town(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A study of a real area gets the demo town's layers, with nothing downloaded.
+
+    The demo town itself takes no outline, and a run of it writes none.
+    """
+    monkeypatch.setattr(layers, "build", lambda study, cache: demo.build())
+
+
+def _outlined(path: Path, area: Path, metres: float | None, *, limits: bool) -> config.Study:
+    """A study of a real area, with an outline of ``metres`` round the school on its map."""
+    study = config.load(path)
+    study = dataclasses.replace(
+        study, synthetic=False, area=dataclasses.replace(study.area, source="destinations")
+    )
+    if metres is None:
+        return study
+    school = demo.build().destinations.set_index("destination_id").geometry["school"]
+    gpd.GeoSeries([school.buffer(metres)], crs=demo.CRS).to_crs(4326).to_file(area)
+    drawn = config.Outline(file=area, limits=limits)
+    outlined = tuple(dataclasses.replace(d, outline=drawn) for d in study.destinations)
+    return dataclasses.replace(study, destinations=outlined)
+
+
+@pytest.mark.usefixtures("real_town")
+def test_an_outline_that_is_only_drawn_can_change_without_working_the_routes_out_again(
+    worked: list[str], tmp_path: Path
+) -> None:
+    # Review KR-2: with limits false an outline is drawn and nothing more, so
+    # adding one, editing its file in place and removing it keep the routes.
+    path, out, area = _study(tmp_path, forecast=False), tmp_path / "out", tmp_path / "a.geojson"
+    cli.build(_outlined(path, area, None, limits=False), out)
+    first = _manifest(out)
+    assert "outlines.parquet" not in first["files"]
+    cli.build(_outlined(path, area, 700, limits=False), out)  # added
+    added = _manifest(out)
+    assert worked == ["routes"]
+    cli.build(_outlined(path, area, 300, limits=False), out)  # edited in place
+    edited = _manifest(out)
+    assert worked == ["routes"]
+    # The map's layer and the record of the file follow the study ...
+    assert added["files"]["outlines.parquet"] != edited["files"]["outlines.parquet"]
+    where = "destination 'school' outline"
+    assert added["inputs"][where]["sha256"] != edited["inputs"][where]["sha256"]
+    # ... and the routes are still the first run's.
+    assert edited["routes_from"]["written"] == first["written"]
+    assert edited["files"]["summary.csv"] == first["files"]["summary.csv"]
+    cli.build(_outlined(path, area, None, limits=False), out)  # removed
+    assert worked == ["routes"]
+    assert not (out / "outlines.parquet").exists()
+    assert _manifest(out)["routes_from"]["written"] == first["written"]
+
+
+@pytest.mark.usefixtures("real_town")
+def test_an_outline_that_limits_homes_works_the_routes_out_again(
+    worked: list[str], tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path, out, area = _study(tmp_path, forecast=False), tmp_path / "out", tmp_path / "a.geojson"
+    cli.build(_outlined(path, area, 700, limits=False), out)
+    with caplog.at_level("INFO"):
+        cli.build(_outlined(path, area, 700, limits=True), out)  # now it limits
+    assert worked == ["routes", "routes"]
+    assert "the setting destinations changed" in caplog.text
+    caplog.clear()
+    with caplog.at_level("INFO"):
+        cli.build(_outlined(path, area, 300, limits=True), out)  # edited in place
+    assert worked == ["routes", "routes", "routes"]
+    assert "the file named by destination 'school' outline changed" in caplog.text
+    fresh = tmp_path / "fresh"
+    cli.build(_outlined(path, area, 300, limits=True), fresh)
+    assert _manifest(fresh)["files"]["summary.csv"] == _manifest(out)["files"]["summary.csv"]
 
 
 def test_a_named_file_added_works_the_routes_out_again(

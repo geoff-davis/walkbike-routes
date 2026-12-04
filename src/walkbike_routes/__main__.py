@@ -352,6 +352,26 @@ DRAWN_FILES = frozenset({"outlines.parquet", "crash_forecast.parquet", "recorded
 ROUTED_FILES = frozenset({*(f"{name}.parquet" for name in LAYERS), "jobs.parquet"})
 
 
+def _routed(recorded: Mapping[str, Any]) -> tuple[set[str], dict[str, Any]]:
+    """A run's settings as its manifest holds them, without what is only drawn:
+    :data:`DRAWN_SETTINGS` and each destination's outline that does not limit
+    whose homes count.  With them, what ``config.named_files`` calls the files
+    of those outlines, which are then not inputs to the routes either.
+    """
+    kept = {key: value for key, value in recorded.items() if key not in DRAWN_SETTINGS}
+    drawn: set[str] = set()
+    destinations = kept.get("destinations")
+    if isinstance(destinations, list):
+        kept["destinations"] = routed = []
+        for d in destinations:
+            outline = d.get("outline") if isinstance(d, dict) else None
+            if isinstance(outline, dict) and outline.get("limits") is False:
+                drawn.add(f"destination {d.get('id')!r} outline")
+                d = {**d, "outline": None}
+            routed.append(d)
+    return drawn, kept
+
+
 def _finished(out: Path) -> dict[str, Any] | None:
     """The manifest of the finished run in ``out``, if there is one."""
     path = out / "manifest.json"
@@ -375,11 +395,12 @@ def _kept(
     with their checksums, or none and why the routes must be worked out again.
 
     They are kept only when everything the routes are worked out from is the
-    same: every setting but :data:`DRAWN_SETTINGS`, the rules for the lists, the
-    contents of every file the config names (``manifest["inputs"]``), and the
-    layers just written to ``files`` (streets, homes, destinations, their
-    entrances, jobs), compared by checksum with the finished run's.  Each kept
-    file must still be in the folder, unchanged.
+    same: every setting that affects a route (:func:`_routed`), the rules for
+    the lists, the contents of every file the config names other than an
+    outline that is only drawn (``manifest["inputs"]``), and the layers just
+    written to ``files`` (streets, homes, destinations, their entrances, jobs),
+    compared by checksum with the finished run's.  Each kept file must still be
+    in the folder, unchanged.
     """
     if before is None:
         return {}, "the folder holds no finished run"
@@ -391,18 +412,22 @@ def _kept(
     new = json.loads(json.dumps(_plain(study)))
     if not isinstance(old, dict):
         return {}, "the folder's run records no settings"
+    was_drawn, old = _routed(old)
+    now_drawn, new = _routed(new)
     for key in sorted(set(old) | set(new)):
-        if key not in DRAWN_SETTINGS and old.get(key) != new.get(key):
+        if old.get(key) != new.get(key):
             return {}, f"the setting {key} changed"
     if before.get("exposure") != json.loads(json.dumps(study.exposure.as_dict())):
         return {}, "the rules for the priority lists changed"
     # The files the config names (a destination's area, a local layer, the
     # overrides): the settings hold only their names, and one edited in place
-    # can change whose homes count without changing a layer.
+    # can change whose homes count without changing a layer.  An outline that
+    # is only drawn is left out, as it was in the finished run and as it is now.
     inputs = before.get("inputs")
     if not isinstance(inputs, dict):
         return {}, "the folder's run records no input files"
-    named = dict(settings.named_files(study))
+    inputs = {where: known for where, known in inputs.items() if where not in was_drawn}
+    named = {where: path for where, path in settings.named_files(study) if where not in now_drawn}
     for where in sorted(set(named) | set(inputs)):
         path, known = named.get(where), inputs.get(where)
         if path is None or not isinstance(known, dict):
