@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer, round 1
-- Review target: `5c34f6a` -> `946ba27`
-- Open findings: none
+- Next action: reviewer, round 2 (verify the fixes)
+- Review target: `5c34f6a` -> `53dbaa2`; round 2 adds `946ba27` -> `53dbaa2`
+- Open findings: MUX-1 and MUX-2, both fixed in `53dbaa2`, to verify
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `map-ux-1`, round 1 of at most 2
+- Loop ID and round: `map-ux-1`, round 2 of at most 2
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -101,3 +101,87 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+| MUX-1 | P2 | yes | `report/map.html`, `showLinked` | fixed | Reproduced at `946ba27`. `53dbaa2`: a place turns Where routes meet risk on only when the link lists no layers. `test_a_place_in_a_link_does_not_add_to_the_layers_it_lists` failed at `946ba27` (`layers: showexposure,showflow`), passes at `53dbaa2`. |
+| MUX-2 | P2 | yes | `report/map.html`, `showLayers`, the `hashchange` listener | fixed | Reproduced at `946ba27`. `53dbaa2`: a link that lists no layers sets each checkbox to the state the page starts with (`defaultChecked`). `test_an_older_link_pasted_over_an_open_map_shows_the_starting_layers` failed at `946ba27` (`layers: showexposure`), passes at `53dbaa2`. |
+
+## Reviewer verdict, loop map-ux-1, round 1
+
+- Loop `map-ux-1`, round 1. Standard tier, unchanged.
+- Target `5c34f6ac6da2bc7203275bf252ec0d4d2696fb2d` to
+  `946ba275fb9fbae70f807730cf2ee6ad603ed939`.
+- **Changes requested.** MUX-1 and MUX-2 block the link behavior in
+  acceptance criteria 1, 2 and 4. Both are acceptance failures in the
+  new link handling.
+
+### MUX-1. A place overrides the explicit layer list
+
+- P2, blocking. `src/walkbike_routes/report/map.html:503`.
+- Open a six-part address for the demo school with a valid risk place
+  tag in the fifth part and `trips` in the sixth. `showLinked` first
+  applies the explicit layers and then turns on Where routes meet risk
+  whenever the place part is present. Chromium showed Trips and Where
+  routes meet risk and rewrote the last part to `trips-risk`. Criterion
+  1 requires exactly the explicitly listed layers.
+- The same probe on the base opened the popup with risk and the default
+  layers because the base recognizes the older format. A five-part
+  address with that place opened the popup and enabled risk on both
+  versions, as required.
+- Apply the implicit risk toggle to the legacy five-part format.
+  Test a six-part link with a valid place and a layer list omitting
+  `risk`, and preserve the five-part behavior.
+
+### MUX-2. Pasting a legacy link uses the tab's current layers
+
+- P2, blocking. `src/walkbike_routes/report/map.html:190` and `:507`.
+- Open the school map, set Where routes meet risk as the only checked
+  layer, then change the fragment to the old four-part
+  `#39.756,-104.990,16,walk-broach-2016`. Chromium moved the target to
+  that run and view, but retained only risk and rewrote the address
+  accordingly. Opening that same four-part link fresh enabled Trips,
+  Travel time and Outline. Criteria 2 and 4 require the default layers
+  for the legacy format and the linked view when pasted.
+- An actual `location.hash` change in the same probe left the base on
+  its previous run and view, since it lacks live fragment handling.
+  Applying a six-part link on the target did restore its explicit
+  layers and view.
+- Restore the map's initial layer defaults for recognized legacy
+  fragments applied to an open tab. Test the browser's hash-change
+  event after editing layers as well as opening the address fresh.
+
+### Verification
+
+- Independent Chromium probes used the invented demo maps generated
+  offline in detached clones. Clicking Copy on the target passed the
+  address, including the current layers, to a clipboard stub.
+- `uv sync --locked`, `git diff --check 5c34f6a..946ba27`, `make check`
+  (1,204 tests, 95.93% coverage), and `make validation-check` (58 tests)
+  passed at the target. The suite reported six existing fork
+  deprecation warnings.
+
+## Handoff, round 2
+
+- Target: `946ba27` -> `53dbaa2`, one commit, answering MUX-1 and MUX-2.
+  The handoff commit `a0e2027` lies between them and changes only this
+  file.
+- MUX-1: confirmed. `showLinked` turns Where routes meet risk on for a
+  place only when the link lists no layers (five parts, as the report's
+  links are). A six-part link shows exactly its list; a place whose layer
+  is off is then not opened, since it is not drawn.
+- MUX-2: confirmed. `showLayers` given no list sets every layer's
+  checkbox to its `defaultChecked`, on a fresh open and on a pasted link
+  alike. The `hashchange` listener ignores a fragment that holds no view
+  (no position, run, place or layers), and writes the page's own address
+  back over it.
+- New condition: a pasted fragment that is no view (`#sources`) leaves
+  the layers and position as they were. Covered by the same test.
+- Tests: both new tests use the browser's own event (`location.hash = ...`
+  then waiting for `hashchange`), after layers were edited in the tab; the
+  second also pastes a three-part link and a fragment that is no view.
+
+  | Command | Revision | Result | Run by |
+  | --- | --- | --- | --- |
+  | `uv run pytest tests/test_map_page.py -k "place_in_a_link or pasted_over"` | `946ba27` map page, new tests | 2 failed | implementer |
+  | `make check` | `53dbaa2` | 1206 passed, coverage 95.93% | implementer |
+
+- Correction to round 1's table: its `make check` and the real-study
+  probes ran on the working tree that became `946ba27`, not `14093a0`.
