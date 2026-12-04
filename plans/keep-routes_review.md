@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer verifies the KR-1 fix (round 2)
-- Review target: `0dde428` -> `16025dd`
-- Open findings: none
+- Status: KR-2 fixed at `c0a3dd7`, not yet reviewed; the Standard tier's two rounds are used, so a third submission waits for the user
+- Next action: the user decides whether the KR-2 fix goes back to the reviewer
+- Review target: `0dde428` -> `c0a3dd7`
+- Open findings: KR-2 (fixed, not yet reviewed)
 - Decisions needed from the user: none
 
 ## Loop
@@ -172,8 +172,107 @@
 - Verification: `make check` at `16025dd` (the tree before the commit):
   1,208 passed, run by the implementer.
 
+## Reviewer verdict, round 2
+
+- Loop: `keep-routes-1`, round 2.
+- Target: `0dde428b1f3541130496935735c426b2bb5e1e5a` ->
+  `16025dd85990a0f8d69b39f0c200623bcabdc477`.
+- Tier: Standard, unchanged.
+- Verdict: **changes requested**; KR-1's stale-route defect is fixed,
+  but KR-2 blocks acceptance. This is the second and final Standard-tier
+  review round for this loop.
+
+### KR-1 verification
+
+- Identical independent probes against the round 1 target `5100a4c` and
+  this target used a fixed invented town with one school and a fabricated
+  boundary edited in place from covering 278 homes to covering 140.
+  Both `serves` and `outline` with `limits: true` were tested. All routed
+  layer hashes and settings remained unchanged.
+- At `5100a4c`, both cases wrongly skipped analysis and differed from a
+  fresh run. At `16025dd`, both correctly reran analysis and their summary
+  hashes matched fresh runs. Repeating either case with unchanged boundary
+  contents kept the routes. The original stale-route defect is resolved.
+
+### KR-2: exclude drawing-only outlines from route-input invalidation
+
+- Severity: P2. Blocking: yes, confirmed acceptance failure.
+- Location: `src/walkbike_routes/__main__.py:405` through the input-check
+  loop (particularly the hash comparison at line 412).
+- Trigger: edit the geometry of a destination outline whose `limits`
+  setting is `false`, leaving its filename and all route-affecting inputs
+  unchanged, then run again into the finished folder.
+- Violated invariant: drawing-only changes must keep routes. KR-1's
+  requested fix explicitly preserves this, and the handoff's user rule
+  only calls for recomputation when data affecting routes changes.
+- Cause: `config.named_files` includes every destination outline,
+  including `limits: false`, whether it came from the study or its private
+  overlay. The new loop hashes all of them without distinguishing their
+  role. The round 2 handoff's statement that map-only private outlines are
+  left out of `named_files` is incorrect; loading the overlay places them
+  into `Destination.outline` too.
+- Evidence: the same independent probe also tested a third case with
+  `outline=Outline(file=boundary, limits=False)`. It changed only that
+  fabricated boundary's contents. Settings and every routed-layer hash
+  remained identical. At `5100a4c`, the second run kept routes and matched
+  a fresh run. At `16025dd`, it called analysis again; the summary hash
+  was unchanged and matched the fresh run. Thus a map-only edit now incurs
+  the full routing cost the feature is meant to avoid.
+- Requested fix: compare inputs that can affect routes, excluding outline
+  contents when `limits: false`, while still detecting changed `serves`
+  and limiting-outline inputs. Account for that filtering on both sides
+  of the recorded/current input comparison. Add a regression case showing
+  a drawing-only outline changes on disk and in the output while route
+  analysis is skipped and original route provenance is retained. Correct
+  the handoff's description of `named_files`.
+
+### Verification and scope
+
+- `uv sync --locked`, `make validation-check` (58 tests), and
+  `git diff --check 0dde428..16025dd` passed.
+- `make check` passed (1,208 tests; coverage 95.88%). Browser tests ran
+  outside the sandbox so Chromium could launch. The suite does not cover
+  editing a drawing-only outline in place.
+- Review and probes used isolated clones with their own `.git`, fabricated
+  street/home layers and fabricated boundaries. No private local files,
+  existing user runs, downloaded datasets or real crash/count records
+  were read. Only this handoff was written in the implementer's tree.
+- This verdict does not authorize commit, push, merge, tag or publication.
+
+## Handoff, round 3
+
+- Target: `0dde428` -> `c0a3dd7`. The fix is commit `c0a3dd7`, the only
+  change to `src/` and `tests/` since `16025dd`.
+- KR-2, fixed. Confirmed before fixing: with `src/` at `16025dd`,
+  `test_an_outline_that_is_only_drawn_can_change_without_working_the_routes_out_again`
+  fails (the routes are worked out a second time); it passes at `c0a3dd7`.
+- The fix: `_routed` takes a run's recorded settings and returns them
+  without `DRAWN_SETTINGS` and with each destination's outline removed
+  when its `limits` is false, together with the `named_files` names of
+  those outlines. `_kept` applies it to the finished run's settings and
+  to this run's, compares the two results, and leaves the named outlines
+  out of the recorded inputs and of the current ones.
+- What the new tests show, on a study of a real area that is given the
+  demo town's layers (the demo area itself takes no outline):
+  - a drawn-only outline added, edited in place and removed keeps the
+    routes each time; `outlines.parquet` and the manifest's record of
+    the file change with it; `routes_from` still names the first run;
+  - an outline changed from `limits: false` to `limits: true` works the
+    routes out again (the `destinations` setting changed), and a limiting
+    outline edited in place does too, with a summary equal to a run into
+    an empty folder.
+- Correction to round 2: `config.named_files` does list every
+  destination outline, including a private overlay's and one with
+  `limits: false`. The round 2 handoff said otherwise and was wrong.
+- Checked that a drawn-only outline reaches nothing but the map:
+  `study.py` and `layers.py` read `outline` for homes and for the study's
+  extent only when `limits` is true.
+- Verification: `make check` on the tree of `c0a3dd7` before the commit:
+  1,210 passed, run by the implementer.
+
 ## Finding ledger
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
-| KR-1 | P1 | yes | `__main__.py`, `_kept` | fixed | `16025dd`; the two tests named above, failing at `5100a4c` |
+| KR-1 | P1 | yes | `__main__.py`, `_kept` | fixed, verified by the reviewer in round 2 | `16025dd`; the two named-file tests, failing at `5100a4c` |
+| KR-2 | P2 | yes | `__main__.py`, `_kept` and `_routed` | fixed, not yet reviewed | `c0a3dd7`; the drawn-only outline test, failing at `16025dd` |
