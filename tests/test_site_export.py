@@ -161,19 +161,31 @@ def test_a_built_package_carries_the_guide_where_the_export_reads_it(
     shipped = tmp_path / "guide"
     (shipped / "images" / "guide").mkdir(parents=True)
     (shipped / "using-the-maps.md").write_text(
-        "# Shipped\n\n![A picture](images/guide/a.png) [How](methods/index.md) [Top](#shipped)\n"
+        "# Shipped\n\n![A picture](images/guide/a.png) [How](methods/index.md) [Top](#shipped)"
+        " [Elsewhere](https://example.org/a.png)\n"
     )
     (shipped / "images" / "guide" / "a.png").write_bytes(b"png")
     monkeypatch.setattr(site_export, "_shipped_guide", lambda: shipped)
     page, pictures = site_export.guide_page()
     assert page == (
         "# Shipped\n\n![A picture](images/guide/a.png) "
-        f"[How]({words.METHODS_PAGES}/index.md) [Top](#shipped)\n"
+        f"[How]({words.METHODS_PAGES}/index.md) [Top](#shipped)"
+        " [Elsewhere](https://example.org/a.png)\n"  # ordinary links there are left alone
     )
     assert pictures == {"images/guide/a.png": b"png"}
 
 
-@pytest.mark.parametrize("picture", ["images/guide/missing.png", "images/other.png", "../a.png"])
+@pytest.mark.parametrize(
+    "picture",
+    [
+        "images/guide/missing.png",
+        "images/other.png",
+        "../a.png",
+        "https://example.invalid/a.png",  # not a file the export can list
+        "http://example.invalid/a.png",
+        "#a-picture",
+    ],
+)
 def test_a_guide_picture_that_is_not_in_its_folder_is_refused(
     picture: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

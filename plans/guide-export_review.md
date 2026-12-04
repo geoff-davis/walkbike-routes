@@ -79,3 +79,56 @@
   - bike-safety-ca must render the guide and change the link; that is its
     own change.
   - Crash layers in exports (#82) and barriers at shorter limits (#83).
+
+## Reviewer verdict, round 1
+
+- Loop: `guide-export-1`, round 1.
+- Target: `44e02306d0058466dd7a253943f0d6dde3baf465` ->
+  `0b06e1ee51bbd768e0870159700ab915d8345028`.
+- Tier: Standard, unchanged.
+- Verdict: **changes requested at
+  `0b06e1ee51bbd768e0870159700ab915d8345028`**.
+- Blocking findings: GE-1 below, confirmed by a direct helper probe and
+  an end-to-end export with a temporary guide resource.
+- Checks: `uv sync --locked`, `make check` (1,175 passed; coverage 95.93%),
+  `make validation-check` (58 passed), and `git diff --check` passed.
+  Browser checks ran outside the sandbox so Chromium could launch.
+- Packaging: built the wheel and imported its module directly from the
+  wheel outside the checkout. `guide_page()` read the shipped guide and
+  all 15 pictures; their bytes matched the docs. The normal fresh-demo
+  export wrote the expected guide manifest and files. The identical base
+  probe had no guide entry or guide-export helper.
+- Review used isolated local clones with their own `.git`, temporary
+  resource fixtures and made-up demo data. No private layers or existing
+  run outputs were read.
+
+### GE-1 — P2, blocking: absolute and anchor picture targets bypass validation
+
+- Location: `src/walkbike_routes/report/site_export.py:158`, inside
+  `guide_page.placed`.
+- Trigger: a shipped or checkout guide contains either
+  `![Missing](https://example.invalid/missing.png)` or
+  `![Missing](#missing-picture)`.
+- Actual: the early `https://` / `http://` / `#` return runs before the
+  code distinguishes a picture from a normal link. Both inputs pass
+  `guide_page()` unchanged with an empty pictures dict. Local missing
+  pictures and pictures in other local folders are correctly refused.
+- Evidence: a full `export_site` on a fresh demo run with the temporary
+  remote-picture guide succeeded and wrote
+  `files.guide = {"file": "using-the-maps.md", "title": "Guide", "images": []}`.
+  Its Markdown still referenced the nonexistent external picture. No
+  request was made to that address. The base lacks this feature; this
+  is a defect in the new validation contract, not a claim about a prior
+  implementation.
+- Violated acceptance criterion: a picture outside `images/guide/`, or
+  one that does not exist, must stop the export with `ExportError`;
+  `files.guide.images` must cover every picture the exported guide shows.
+  The current committed guide has no such targets, but the promised
+  validator silently accepts them if introduced into the guide resource.
+- Requested fix: distinguish pictures first and require every picture
+  target to pass the folder/existence check. Apply the absolute-address
+  and same-page-anchor exemption only to ordinary links. Add HTTP(S) and
+  `#` picture cases to the refusal test while retaining tests that ordinary
+  absolute and same-page links remain unchanged.
+
+No commit, push, merge, tag or publication is authorized by this verdict.

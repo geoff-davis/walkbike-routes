@@ -155,15 +155,16 @@ def guide_page() -> tuple[str, dict[str, bytes]]:
 
     def placed(found: re.Match[str]) -> str:
         picture, label, target = found.groups()
+        if picture:
+            # Every picture is a file the export lists, wherever its address points.
+            source = folder.joinpath(target)
+            if Path(target).parent.as_posix() != GUIDE_PICTURES or not source.is_file():
+                raise ExportError(f"the guide shows {target}, which is not one of its pictures")
+            pictures[target] = source.read_bytes()
+            return found.group(0)
         if target.startswith(("https://", "http://", "#")):
             return found.group(0)
-        if not picture:
-            return f"[{label}]({text.DOCS}/{target})"
-        source = folder.joinpath(target)
-        if Path(target).parent.as_posix() != GUIDE_PICTURES or not source.is_file():
-            raise ExportError(f"the guide shows {target}, which is not one of its pictures")
-        pictures[target] = source.read_bytes()
-        return found.group(0)
+        return f"[{label}]({text.DOCS}/{target})"
 
     page = _LINK.sub(placed, folder.joinpath(GUIDE).read_text(encoding="utf-8"))
     return page, pictures
