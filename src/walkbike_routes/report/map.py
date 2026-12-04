@@ -90,6 +90,8 @@ SHORT_CREDITS = (  # (text a full credit line contains, its short name)
     ("Overture", "Overture Maps"),
     ("FHWA", "FHWA"),
     ("USGS", "USGS"),
+    ("(TIMS)", "TIMS"),
+    ("(CCRS)", "CCRS"),
 )
 LOCAL_CREDIT = "local data"  # for any line naming none of the sources above
 
@@ -304,11 +306,17 @@ def crash_credits(layers: Mapping[str, Any]) -> dict[str, str]:
     return {name: text.CRASH_CREDITS[name] for name, rows in drawn.items() if rows}
 
 
+def crash_credit_lines(credits: Mapping[str, str]) -> list[str]:
+    """The credit lines of a page drawing these crash layers: each layer's, then
+    whose records they are made from; none for a page that draws no crash layer."""
+    return [*credits.values(), *text.CRASH_RECORD_CREDITS] if credits else []
+
+
 def _crediting(manifest: dict[str, Any], credits: Mapping[str, str]) -> dict[str, Any]:
     """The manifest with the crash layers' credits after its own sources."""
     if not credits:
         return manifest
-    return {**manifest, "sources": [*manifest["sources"], *credits.values()]}
+    return {**manifest, "sources": [*manifest["sources"], *crash_credit_lines(credits)]}
 
 
 def _menu(got: _Inputs, joint: str | None, own: Mapping[str, str]) -> list[tuple[str, str, str]]:

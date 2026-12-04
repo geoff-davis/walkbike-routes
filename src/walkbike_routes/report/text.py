@@ -224,8 +224,17 @@ FORECAST_DOC = "https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/for
 CRASH_CREDITS = {
     "forecast": "Crash forecast: bike-safety-ca, another model's forecast of police-recorded "
     "bike crashes",
-    "recorded": "Recorded crashes: bike crashes in police reports (California SWITRS)",
+    "recorded": "Recorded crashes: bike crashes in police reports",
 }
+# Whose records the crash layers are made from, credited after the layers on any map
+# that draws one: the crash files a study names are exports of these two (the layout
+# ``walkbike_routes.switrs`` reads), and bike-safety-ca builds its forecast from them.
+CRASH_RECORD_CREDITS = (
+    "Crash records: Transportation Injury Mapping System (TIMS), Safe Transportation "
+    "Research and Education Center, University of California, Berkeley",
+    "Crash records: California Crash Reporting System (CCRS), California Highway Patrol, "
+    "via data.ca.gov",
+)
 # How to read a map and its lists, with pictures (docs/using-the-maps.md).
 GUIDE_DOC = f"{DOCS}/using-the-maps.md"
 # The links a map's page reads from its data (``D.docs``), by name.

@@ -180,7 +180,8 @@ recorded crashes.
 
 With it, every exported map keeps the layers the run has, `crash_layers`
 in `site.json` names them, and each one's credit joins `credits` and the
-map's own list of sources. A run with no crash layers exports none, whatever
+map's own list of sources, followed by the two sources of the police
+records the layers are made from (TIMS and CCRS). A run with no crash layers exports none, whatever
 the setting.
 
 The setting is read from the run, so it must be in the config when the

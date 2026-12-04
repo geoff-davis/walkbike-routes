@@ -220,7 +220,10 @@ def test_recorded_crashes_are_exported_only_when_the_study_allows_it(tmp_path: P
     export_site(out)
     found = json.loads((out / "site" / "site.json").read_text())
     assert found["crash_layers"] == ["recorded"]
-    assert words.CRASH_CREDITS["recorded"] in found["credits"]
+    # Its own credit, then whose records they are, each once.
+    at = found["credits"].index(words.CRASH_CREDITS["recorded"])
+    assert found["credits"][at + 1 : at + 3] == list(words.CRASH_RECORD_CREDITS)
+    assert all(found["credits"].count(line) == 1 for line in words.CRASH_RECORD_CREDITS)
     assert _drawn((out / "site" / "school.html").read_text()) == drawn
     # The same run, exported by a study that does not allow it, and by one
     # finished before the setting existed.
@@ -232,6 +235,7 @@ def test_recorded_crashes_are_exported_only_when_the_study_allows_it(tmp_path: P
         found = json.loads((out / "site" / "site.json").read_text())
         assert found["crash_layers"] == []
         assert words.CRASH_CREDITS["recorded"] not in found["credits"]
+        assert not set(words.CRASH_RECORD_CREDITS) & set(found["credits"])
         assert _drawn((out / "site" / "school.html").read_text()) == []
     # Allowing crash layers does not publish a study that is not for publishing.
     manifest["settings"]["site"] = {"publish": False, "crash_layers": True}
