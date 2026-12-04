@@ -441,7 +441,7 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   h+=`<details id="modeldetails"${DETAILS_OPEN||saved?" open":""}><summary>Model details</summary>${det}</details>`;
   h+=`<details id="how"${HOW_OPEN||saved?" open":""}><summary>How this map is made</summary><div class="note">${how}${DOCS.maps?`<p>${away(DOCS.maps,"How the route maps are made")}</p>`:""}</div></details>`;
   h+=`<details id="sources"${SOURCES_OPEN?" open":""}><summary>Sources</summary><ul class="note">${CREDITS.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></details>`;
-  h+=`<p class="note">${DOCS.guide?away(DOCS.guide,"How to use this map")+" · ":""}${D.repo?away(D.repo,"Source code"):""}</p>`;
+  h+=`<p class="note">${DOCS.guide?away(DOCS.guide,"How to use this map")+" · ":""}${D.repo?away(D.repo,"Route model code"):""}</p>`;
   $("panel").innerHTML=h;
   $("modeldetails").addEventListener("toggle",e=>{if(!saved)DETAILS_OPEN=e.target.open;});
   $("how").addEventListener("toggle",e=>{if(!saved)HOW_OPEN=e.target.open;});

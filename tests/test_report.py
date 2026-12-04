@@ -657,7 +657,8 @@ def test_the_map_links_the_route_model_and_the_repository(out: Path) -> None:
         words.model_doc("bike", "broach-2011")
     }
     page = (out / "school" / "map.html").read_text()
-    assert "How this route model works" in page and "Source code" in page
+    assert "How this route model works" in page and "Route model code" in page
+    assert "Source code" not in page  # a site's own bar has a link of that name
 
 
 def test_the_map_links_the_methods_pages_and_the_forecast(out: Path) -> None:
