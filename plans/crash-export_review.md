@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer verifies the CE-1 fix (round 2)
+- Status: complete, accepted at `cca9e43`
+- Next action: none
 - Review target: `09097a4` -> `cca9e43`
 - Open findings: none
 - Decisions needed from the user: none
@@ -172,3 +172,33 @@ No commit, push, merge, tag or publication is authorized by this verdict.
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
 | CE-1 | P1 | yes | `report/site_export.py`, `export_site` | fixed | `cca9e43`; the two tests named above, failing on `512f6b7` |
+
+## Reviewer verdict, round 2
+
+- Loop: `crash-export-1`, round 2.
+- Target: `09097a49e532ad952ac4299f5b1b42f8376c80a7` ->
+  `cca9e4311a1837e7929581bd73a3cf5dfd24416e`.
+  Fix verification compared `512f6b7ff3846d465295109ef854584de9d11479`
+  with this head.
+- Tier: Critical, unchanged.
+- Verdict: **accepted at `cca9e4311a1837e7929581bd73a3cf5dfd24416e`**.
+- Finding ledger: **CE-1 verified fixed**. No new blocking defects or
+  confirmed regressions found in the guard changes.
+- Checks: `uv sync --locked`, `make check` (1,193 passed; coverage 95.94%),
+  `make validation-check` (58 passed), and `git diff --check` passed.
+  Browser tests ran outside the sandbox so Chromium could launch.
+- Identical independent base/head probes used a fresh made-up demo run
+  with both fabricated layer types and an existing export. Strings
+  `"false"` and `"true"`, numbers 1 and 0, a nonempty list and null in the
+  manifest's crash permission are now refused, both with and without the
+  flag. Every refusal left all existing export files byte-identical.
+  Round 1 accepted these same invalid values.
+- The same probe verified that truthy non-boolean publish settings are now
+  refused without changing export files. Missing and false crash permission
+  still omit both layers from all three maps; literal true or the explicit
+  flag still include both. The suite retained the separate publish guard,
+  credits and no-layer checks.
+- Review used isolated local clones with their own `.git`. No real crash
+  records, private layers or existing user run outputs were read; all probe
+  layer data were invented, and no record details are included here.
+- Acceptance does not authorize commit, push, merge, tag or publication.
