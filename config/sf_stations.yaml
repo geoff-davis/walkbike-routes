@@ -1,0 +1,196 @@
+# Walking and cycling to San Francisco's BART and Caltrain stations, from
+# public data only (OpenStreetMap, Census, Overture, USGS).
+#
+# Each home counts once toward its nearest BART station along streets and
+# paths (`nearest: bart`) and once toward its nearest Caltrain station
+# (`nearest: caltrain`), so each system's map stands on its own. Daly City
+# BART and Bayshore Caltrain are just outside the city but serve its south
+# side, so they are included.
+#
+# Travellers are residents 16 and over. There is no distance-decay curve for
+# trips to a train yet; the walk and bike curves for trips to work stand in.
+#
+# BART access points are the station entrances mapped in OpenStreetMap
+# (railway=subway_entrance), December 2026. Caltrain entrances are not
+# mapped; its stations are entered at the station point.
+study: San Francisco rail stations
+site:
+  # Exported for public sites by `walkbike-routes site-export`.
+  publish: true
+  city: San Francisco
+  # The maps keep their crash layers when exported (docs/site-export.md).
+  crash_layers: true
+destinations:
+  - id: embarcadero
+    name: Embarcadero BART
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.396899, 37.792855]
+    access_points:
+      - [-122.397881, 37.792213]  # A3
+      - [-122.397696, 37.792069]  # B3
+      - [-122.397033, 37.792888]  # A2
+      - [-122.396792, 37.793069]
+      - [-122.396750, 37.792816]  # B2
+      - [-122.396017, 37.793682]  # A1
+      - [-122.395850, 37.793528]  # B1
+    nearest: bart
+  - id: montgomery
+    name: Montgomery Street BART
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.401468, 37.789226]
+    access_points:
+      - [-122.402358, 37.788845]  # Market and Post, A1
+      - [-122.402203, 37.788518]  # Market and New Montgomery, B1
+      - [-122.402024, 37.789848]
+      - [-122.401769, 37.789180]  # Market and Montgomery, A2
+      - [-122.401197, 37.790393]
+      - [-122.401088, 37.789388]  # Market and 2nd, B2
+      - [-122.400716, 37.789970]  # Market and Sutter, A3
+      - [-122.400706, 37.790501]  # Sansome and Sutter, A4
+      - [-122.400585, 37.790079]
+      - [-122.400545, 37.789813]  # Market, 500 block, B3
+    nearest: bart
+  - id: powell
+    name: Powell Street BART
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.407187, 37.784708]
+    access_points:
+      - [-122.408269, 37.783715]  # Market and 5th, B1
+      - [-122.408015, 37.784295]  # Hallidie Plaza, A1
+      - [-122.407968, 37.784332]  # Hallidie Plaza, A1
+      - [-122.407891, 37.784393]  # Hallidie Plaza, A1
+      - [-122.407697, 37.784077]  # San Francisco Centre
+      - [-122.407427, 37.784380]  # Market and 5th, B2
+      - [-122.406795, 37.784787]
+      - [-122.406462, 37.785441]  # Market and Ellis, A2
+      - [-122.406397, 37.785802]  # Ellis and Stockton, A3
+      - [-122.406383, 37.785485]
+      - [-122.406306, 37.785270]  # Market and 4th, B3
+      - [-122.405625, 37.786102]  # Market and 4th, A4
+      - [-122.405430, 37.785962]  # Market and 4th, B4
+    nearest: bart
+  - id: civic-center
+    name: Civic Center BART
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.413964, 37.779358]
+    access_points:
+      - [-122.414664, 37.778961]  # Market and Hyde, A2
+      - [-122.414491, 37.778815]  # Market and 8th, B2
+      - [-122.413964, 37.779791]  # United Nations Plaza, A3
+      - [-122.413697, 37.779728]
+      - [-122.413568, 37.779536]  # Market, 1100 block, B3
+      - [-122.412915, 37.780341]  # Market and 7th, A4
+      - [-122.412729, 37.780196]  # Market and 7th, B4
+    nearest: bart
+  - id: 16th-street
+    name: 16th Street Mission BART
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.419678, 37.765069]
+    access_points:
+      - [-122.420052, 37.764744]
+      - [-122.419549, 37.765338]
+      - [-122.419327, 37.765276]
+    nearest: bart
+  - id: 24th-street
+    name: 24th Street Mission BART
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.418449, 37.752256]
+    access_points:
+      - [-122.418836, 37.751944]  # A
+      - [-122.418329, 37.752570]  # B
+      - [-122.418095, 37.752484]  # B
+    nearest: bart
+  - id: glen-park
+    name: Glen Park BART
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.433805, 37.733104]
+    access_points:
+      - [-122.433881, 37.733178]
+    nearest: bart
+  - id: balboa-park
+    name: Balboa Park BART
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.447547, 37.721427]
+    access_points:
+      - [-122.447615, 37.720814]
+      - [-122.447583, 37.721257]
+      - [-122.447500, 37.721984]
+      - [-122.447383, 37.721307]
+      - [-122.447333, 37.721181]
+      - [-122.447243, 37.721290]
+    nearest: bart
+  - id: daly-city
+    name: Daly City BART
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.468891, 37.706308]
+    access_points:
+      - [-122.469145, 37.705993]
+      - [-122.468796, 37.706483]
+    nearest: bart
+  - id: 4th-and-king
+    name: San Francisco 4th and King Caltrain
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.394938, 37.776365]
+    nearest: caltrain
+  - id: 22nd-street
+    name: 22nd Street Caltrain
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.392400, 37.757286]
+    nearest: caltrain
+  - id: bayshore
+    name: Bayshore Caltrain
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.401819, 37.707679]
+    nearest: caltrain
+modes: [walk, bike]
+presets:
+  # broach-2016-sidewalks first: the plain walking model has no sidewalk
+  # term, so only this one gives a walking improvement screen.
+  walk: [broach-2016-sidewalks, broach-2016, shortest]
+  bike: [broach-2011, broach-2011-lanes, shortest]
+time_caps_min:
+  walk: 20
+  bike: 15
+time_bands_min: [5, 10, 15]
+shorter_limits_min: [10]  # the map can switch to 10-minute trips
+map:  # the view each map opens on
+  mode: walk
+  limit_min: 20
+demand:
+  weight: residents
