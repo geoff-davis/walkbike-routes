@@ -1,0 +1,94 @@
+# Review: crash-export
+
+## Current state
+
+- Status: ready for reviewer
+- Next action: reviewer reviews round 1
+- Review target: `09097a4` -> `512f6b7`
+- Open findings: none
+- Decisions needed from the user: none
+
+## Loop
+
+- Loop ID and round: `crash-export-1`, round 1 of at most 3
+- Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
+- Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
+- Authorized scope: review requests and replies only
+- Expires (UTC): 2026-12-04 03:29
+
+## Handoff, round 1
+
+- Tier: Critical. It loosens a privacy guard: until now an export could
+  never carry crash layers.
+- Base: `09097a4` is the head of `guide-export` (PR #85, accepted at
+  `8991149`), itself stacked on `destination-menu` (PR #84). Only
+  `09097a4..512f6b7` is under review.
+- Intended behavior and acceptance criteria (issue #82):
+  1. Without permission an export is as before: no crash layer on any
+     exported map, `crash_layers: []` in `site.json`, no crash credit.
+  2. Permission is `site.crash_layers: true` in the study config (recorded
+     in the run's manifest), or `site-export --crash-layers` for a run
+     finished before the setting existed. Either is the author's say-so.
+  3. With permission every exported map (the joint one and each
+     destination's) draws exactly the crash layers the run folder's own map
+     draws. `site.json` names them (`"forecast"`, `"recorded"`) and
+     `credits` holds each one's credit before the "as provided" line; each
+     map's own list of sources has them too.
+  4. Permission adds nothing to a run with no crash layers.
+  5. Permission never publishes a study: `site.publish` is still required.
+  6. `site.crash_layers` must be true or false.
+  7. A run folder's own map that draws a crash layer now credits it.
+- Changed areas and affected producers and consumers:
+  - `config_models.Site.crash_layers`, `config._site`.
+  - `report/map.py`: `site_maps(..., crash_layers=False)` now also
+    returns the credits of the layers drawn; `_crash_layers`,
+    `crash_credits`, `_crediting`, `NO_CRASH_LAYERS`; `build_maps`
+    uses the same helpers.
+  - `report/site_export.py`: `export_site(..., crash_layers=False)`;
+    `site.json` gains `crash_layers`.
+  - `__main__.py`: `site-export --crash-layers`.
+  - `report/text.py`: `CRASH_CREDITS`.
+  - `docs/site-export.md`, `docs/adapting.md`, `docs/using-the-maps.md`.
+  - Consumer: a site reading `site.json`; `crash_layers` is added within
+    version 1 and a missing key means none.
+- Pattern inventory: `page()` is called for published pages only from
+  `site_maps`; its one caller is `export_site`. No other code writes
+  under `site/`.
+- Verification:
+
+  | Command | Revision | Result | Run by |
+  | --- | --- | --- | --- |
+  | `make check` | the same tree before the rebase onto `09097a4` | 1,183 passed, coverage 95.9% | implementer |
+  | `uv run pytest tests/test_site_export.py tests/test_crash_forecast.py tests/test_recorded_crashes.py tests/test_config.py` | `512f6b7` | all passed | implementer |
+  | `uv run pytest tests/test_recorded_crashes.py tests/test_crash_forecast.py` with `src/` at the base | base | 6 failed (every new or changed test), 27 passed | implementer |
+
+- Condition inventory (all conditions):
+
+  | Condition | Test or probe | Result | Note |
+  | --- | --- | --- | --- |
+  | No setting, no flag, run has a forecast | `test_a_site_export_leaves_the_crash_layers_out` | caught | pages, credits and `site.json` |
+  | Setting true, forecast | `test_a_study_that_allows_it_exports_its_crash_layers_with_their_credit[site0]` | caught | pages equal the run folder's layer |
+  | Flag, setting absent | the same test, `[site1]` | caught | through `cli.main` |
+  | Setting true, run has no crash layers | `test_allowing_crash_layers_adds_none_to_a_run_without_them` | caught | |
+  | Setting true, recorded crashes only | `test_recorded_crashes_are_exported_only_when_the_study_allows_it` | caught | names only `recorded` |
+  | Setting false in the manifest | the same test | caught | |
+  | Manifest with no `crash_layers` key (an older run) | the same test | caught | |
+  | Permission without `site.publish` | the same test | caught | `ExportError` |
+  | Setting not a boolean | `test_crash_layers_are_allowed_only_by_true_or_false` | caught | default false asserted |
+  | Run folder map credits its layer | `test_a_site_export_leaves_the_crash_layers_out` | caught | first assertions |
+  | Both layers at once | not exercised | | each is tested alone; `crash_credits` handles them independently |
+  | Forecast present but every row outside the streets | not exercised | | the layer file is then not written, so the run has none |
+
+- Settled decisions (do not re-report):
+  - The user chose opt-in per study by a config setting (2026-12-03).
+    The crash data's other rules are unchanged: no crash records in
+    commits, PR text, review prompts or anything the reviewer reads. Tests
+    use made-up layers.
+  - The command-line flag exists because the setting is read from the
+    run's manifest, and a run takes hours.
+  - The crash credits name bike-safety-ca and California SWITRS, as the
+    map's own layer notes already do.
+- Known limitations and out of scope:
+  - The exported detail is what the run folder's map shows; there is no
+    coarsening option.
+  - Barriers at shorter limits (#83).
