@@ -2,17 +2,17 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews loop `unusual-corners-3`, round 1
-- Review target: `f2dbf6f` -> `839b4a3`; the change to review is
-  `2922099..839b4a3`, one test. `f2dbf6f..09d4f65` was accepted in loop 2
-- Open findings: none. UC-1 was verified in loop `unusual-corners-2`, UC-2
-  and UC-3 in loop `unusual-corners-1`, round 2
-- Decisions needed from the user: none
+- Status: loop `unusual-corners-3` ended with changes requested at
+  `839b4a3` (a test only; the source accepted at `09d4f65` is unchanged)
+- Next action: the user decides whether a fourth loop reviews `6c2ea29`
+- Review target: `f2dbf6f` -> `839b4a3` (reviewed); `6c2ea29` answers UC-4
+  and has not been reviewed
+- Open findings: UC-4, answered in `6c2ea29`
+- Decisions needed from the user: a review loop for `839b4a3..6c2ea29`
 
 ## Loop
 
-- Loop ID and round: `unusual-corners-3`, round 1 of 1 (Small tier). Loop
+- Loop ID and round: `unusual-corners-3`, round 1 of 1 (Small tier), ended. Loop
   `unusual-corners-2` accepted `09d4f65`; this loop is for a test fix made
   after CI failed on pull request 102
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
@@ -124,6 +124,7 @@
 | UC-1 | P1 | yes | `layers.py`, `crash_forecast` | fixed, verified in loop 2 | `07ae46a`, then `09d4f65` for a table's nullable Boolean and a byte order mark; `test_only_a_true_marks_a_corner_whatever_the_other_corners_say`, `test_a_true_beside_a_corner_without_a_mark_reaches_the_map`, `test_a_true_in_a_table_is_a_mark_beside_a_corner_with_none`, `test_a_true_in_a_table_beside_a_corner_with_none_reaches_the_map`, `test_a_geojson_that_starts_with_a_byte_order_mark_keeps_its_marks` |
 | UC-2 | P2 | yes | `report/map.py`, `unusual_points` | fixed, verified in round 2 | `07ae46a`; `test_the_usual_figure_reaches_the_page_as_it_was_given`, `test_the_popup_turns_at_the_usual_figure_as_given` |
 | UC-3 | P2 | yes | `report/map.html`, the layer's checkbox | fixed, verified in round 2 | `07ae46a`; `test_a_phone_keeps_both_crash_layers_on_one_row` at 320 and 390 px |
+| UC-4 | P2 | yes | `tests/test_map_page.py`, `BESIDE` | fixed, not yet verified | `6c2ea29`; `test_a_phone_keeps_both_crash_layers_on_one_row` keeps the draft notice |
 
 Status is one of: open, fixed, deliberately unchanged, deferred, withdrawn.
 Each non-blocking finding names its recommended home. A deferred finding
@@ -431,3 +432,73 @@ produced the ordinary forecast and had no unusual layer.
 - Known limitation: with the warning left on, the made-up town's school map
   opens lower than 280 px at 320 px, with or without the new layer. That
   is as recorded in "Handoff, round 2" and is not changed here.
+
+## Reviewer verdict, loop unusual-corners-3, round 1
+
+- Loop `unusual-corners-3`, round 1. Small tier, unchanged.
+- PR target `f2dbf6f15b452bcab6e9cf27f4fa80a25898cfe8` to
+  `839b4a348a7b3e6a1478c619e54e3117d9038d57`. This round
+  reviewed `29220992d51e90e98e13f76ca24ef7c293d431c2`
+  to the target.
+- **Changes requested.** UC-4 blocks the test fix. The accepted
+  application source is unchanged by this follow-up.
+
+### UC-4. The absolute height check removes a banner that real maps show
+
+- P2, blocking. `tests/test_map_page.py:491` through `:495`.
+  The test removes the whole `.warn` element before measuring.
+  `src/walkbike_routes/report/map.py:956` renders `DRAFT` on
+  every map. Synthetic runs add the made-up-town notice to it.
+  The new assertion measures a header that a real study does
+  not render.
+- The same Chromium probe on base and target reproduced the
+  reported CI result at 390 px by selecting DejaVu Sans. The old
+  relative check failed on 239 to 266 px even though the
+  two crash controls shared a row. With the production draft
+  banner and without the synthetic notice, the map opened at
+  250 px. This confirms that an absolute 280 px check with
+  the production banner would accept that layout.
+- At 320 px with the default font, the map started at 262 px
+  with the production banner and 208 px with the whole banner
+  removed. In a separate sensitivity probe, adding 30 px of
+  header height left both crash controls on one row. It
+  moved the production opening position to 292 px, while the
+  new test passed at 238 px. The height check therefore misses
+  a one-row regression elsewhere in the header.
+- Keep the production draft banner when measuring. Remove only
+  the synthetic notice or render the fixture with the warning
+  a real study would have. Keep the absolute limit and the
+  checkbox and width assertions.
+
+### Repository checks
+
+- `uv sync --locked`, `git diff --check f2dbf6f..839b4a3`,
+  `make check` (1,257 tests, 95.92% coverage), and
+  `make validation-check` (58 tests) passed in the detached target
+  snapshot. The suite reported six existing fork deprecation warnings.
+
+## After loop unusual-corners-3
+
+The loop's one round is used. UC-4 was tested and answered in `6c2ea29`,
+which no review has seen.
+
+- **UC-4, fixed.** Confirmed: `map.py` writes the draft notice on every
+  map and adds the made-up town's sentence before it on a synthetic run;
+  `839b4a3` took the whole notice off. The test now replaces the notice
+  with the draft notice alone, as a real study's map has it, checks in the
+  page that a notice is there and is not the made-up town's, and measures
+  with it in place. The absolute limit and the checks on the two
+  checkboxes and the page's width are kept.
+- Evidence, with both crash layers, limit 280 px:
+
+  | Font | 320 px | 390 px |
+  | --- | --- | --- |
+  | this machine's default (Noto Sans) | 262 px | 212 px |
+  | DejaVu Sans, which gave the CI failure | 262 px | 250 px |
+
+- With the `src/` of `36b8b63` both cases still fail: at 320 px "the crash
+  layers are on two rows", at 390 px on the short name not being there.
+- `make check` at `6c2ea29`: lint, format and mypy pass; 1257 tests pass.
+- Not covered: a regression of one row elsewhere in the header that keeps
+  the map within 280 px. At 320 px the margin is 18 px, less than a row,
+  so a row added there fails the test.
