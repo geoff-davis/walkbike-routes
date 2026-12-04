@@ -873,3 +873,101 @@ def test_an_older_link_pasted_over_an_open_map_shows_the_starting_layers(
     school = next(p for p in pages if p.parent.name == "school")
     found = _linked(school, VIEW_LINK, PASTED_OLD_LINK, RUN_WAITING)
     assert found == ['data-ok="ok"']
+
+
+@pytest.fixture(scope="module")
+def compared(tmp_path_factory: pytest.TempPathFactory) -> list[Path]:
+    """The demo town's maps with two route models for walking and one for cycling."""
+    out = tmp_path_factory.mktemp("compared")
+    study = config.load(DEMO)
+    study = dataclasses.replace(
+        study,
+        presets={**study.presets, "walk": ("broach-2016", "shortest")},
+        shorter_limits_min=(5.0,),
+    )
+    cli.build(study, out)
+    return build_maps(out, offline=True)
+
+
+# The panel gives the headline figures, then the lists of the layers that are on.  The
+# figures a run is checked by are in Model details, closed until asked for.
+DETAILS = """
+const fail = why => { throw new Error(why); };
+const details = () => $("modeldetails"), text = () => details().textContent;
+const before = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+$("mode").value = "bike"; $("mode").dispatchEvent(new Event("change"));
+if (!details() || details().open) fail("Model details is missing or starts open");
+if (details().querySelector("summary").textContent !== "Model details") fail("its label");
+for (const table of document.querySelectorAll("#panel table")) if (!details().contains(table)) fail("a table before any layer is on");
+if (!document.querySelector("#panel .figs")) fail("no headline figures");
+$("showexposure").checked = true; $("showscreen").checked = true; draw();
+const rows = [...document.querySelectorAll("#panel tr[data-go]")];
+if (!rows.length || !rows.some(r => r.dataset.go.startsWith("b:"))) fail("no results listed");
+if (!rows.every(r => before(r, details()))) fail("results after Model details");
+for (const table of document.querySelectorAll("#panel table"))
+  if (!details().contains(table) && !table.querySelector("tr[data-go]")) fail("a table of figures ahead of Model details");
+if (!before(details(), $("how"))) fail("Model details after How this map is made");
+const r = run();
+for (const said of ["Route model in use: " + r.preset, r.title, "How this route model works", "Within 5 minutes",
+    "Routes per starting point, on average", "a group of residents counted at one place", "(" + r.summary.decay_curve + ")",
+    "one route model for cycling"]) if (!text().includes(said)) fail("Model details lacks: " + said);
+if (text().includes("under each route model") || text().includes("Model agreement")) fail("a comparison with one model");
+if (document.querySelector("#panel > p:last-child").textContent.includes(r.preset)) fail("the model is named outside Model details");
+details().open = true; details().dispatchEvent(new Event("toggle"));
+$("showscreen").checked = false; draw();
+if (!details().open) fail("Model details closed itself when the map was drawn again");
+"""
+
+# With several route models: the comparison, and what Model agreement compares.
+COMPARED = """
+const fail = why => { throw new Error(why); };
+const details = () => $("modeldetails"), text = () => details().textContent;
+const note = el => el.title || el.dataset.tip || "";
+$("mode").value = "walk"; $("mode").dispatchEvent(new Event("change"));
+if ($("agreewrap").style.display === "none") fail("no Model agreement for two models");
+if (!/tested for this way of getting there and time limit.*busiest 10%.*under every model.*only some/.test(note($("agreewrap"))))
+  fail("the checkbox's note: " + note($("agreewrap")));
+if (!text().includes("Walking under each route model")) fail("no comparison");
+const named = [...details().querySelectorAll("tr")].map(t => t.cells[0].textContent);
+for (const model of ["broach-2016", "shortest"]) if (!named.includes(model)) fail("the comparison lacks " + model);
+if (details().querySelectorAll("tr.on").length !== 1) fail("the model in use is not marked");
+for (const said of ["Model agreement", "under every route model tested for this way of getting there and time limit",
+    "among them under only some", "not which is right"]) if (!text().includes(said)) fail("Model details lacks: " + said);
+if (/how sure|safer bet/.test($("panel").textContent)) fail("agreement described as certainty");
+$("showagree").checked = true; draw();
+const key = document.querySelector(".legend .kb").textContent;
+for (const said of ["Model agreement: the busiest 10% of streets with trips", "under every route model tested", "under only some of them",
+    "Compares the 2 route models tested for walking within 20 minutes, the full time limit."])
+  if (!key.includes(said)) fail("the key lacks: " + said);
+$("limit").value = "5"; $("limit").dispatchEvent(new Event("change"));
+if (run().limit !== 5) fail("not at the shorter limit");
+if (!text().includes("Walking under each route model, within 5 minutes")) fail("the comparison does not name the limit");
+if ($("agreewrap").style.display === "none") fail("no Model agreement at the shorter limit");
+const short = document.querySelector(".legend .kb").textContent;
+if (!short.includes("Compares the 2 route models tested for walking within 5 minutes.")) fail("the key at the shorter limit: " + short);
+if (short.includes("full time limit")) fail("the key speaks of the full limit at a shorter one");
+$("mode").value = "bike"; $("mode").dispatchEvent(new Event("change"));
+if ($("agreewrap").style.display !== "none") fail("Model agreement offered for one model");
+if (!text().includes("one route model for cycling") || text().includes("Model agreement")) fail("cycling: " + text());
+"""
+
+# Every destination together has no figures of its own, but still names its route model.
+DETAILS_ALL = """
+const text = $("modeldetails").textContent;
+if (!text.includes("Route model in use: " + run().preset)) throw new Error("no route model: " + text);
+if ($("modeldetails").querySelector("table")) throw new Error("a table of one destination's figures");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_panel_lists_results_ahead_of_model_details(pages: list[Path]) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    assert _result(school, DETAILS) == ['data-ok="ok"']
+    together = next(p for p in pages if p.parent.name == "all-destinations")
+    assert _result(together, DETAILS_ALL) == ['data-ok="ok"']
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_model_details_compares_route_models_and_explains_agreement(compared: list[Path]) -> None:
+    school = next(p for p in compared if p.parent.name == "school")
+    assert _result(school, COMPARED) == ['data-ok="ok"']

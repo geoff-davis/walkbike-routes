@@ -36,6 +36,8 @@ draw();
 """
 # Then, for a picture of the map: show a list row's place, as a click on it does.
 ROW = 'const row=document.querySelector("#panel tr[data-go]");if(row)row.click();'
+# Or open Model details, as a click on it does.
+DETAILS = 'document.querySelector("#modeldetails").open=true;'
 # Or, for a picture of the controls alone: nothing but the bar and the named controls
 # in one row, one of them boxed.
 BAR = """
@@ -71,6 +73,7 @@ class Shot:
     mode: str = "walk"
     limit: str = ""  # "" for the full limit
     row: bool = False  # show the first listed place
+    details: bool = False  # open Model details in the list
     keep: tuple[str, ...] = FIRST  # the controls the close-up shows
     whole: bool = True  # take the picture of the map too
     phone: bool = False  # the map's picture is of a phone's screen
@@ -88,7 +91,8 @@ SHOTS = (
     Shot("car-overlap", "school", ("showflow", "showoverlap", "showoutline"), box="overlapwrap",
          keep=MORE),
     Shot("barriers", "school", ("showflow", "showscreen", "showoutline"), box="screenwrap", row=True),
-    Shot("agreement", "school", ("showagree", "showoutline"), box="agreewrap", keep=MORE),
+    Shot("agreement", "school", ("showagree", "showoutline"), box="agreewrap", keep=MORE,
+         details=True),
     Shot("all-destinations", "all-destinations", ("showflow", "showscreen"), row=True),
     Shot("share", "school", ("showflow", "showexposure", "showoutline"), box="copy", keep=TOOLS,
          whole=False),
@@ -137,7 +141,7 @@ def main() -> None:
             whole = IMAGES / f"{shot.name}.png"
             size = (PHONE[0] + 110, PHONE[1] + 18) if shot.phone else SIZE
             if shot.whole:
-                _chrome(browser, page, view + (ROW if shot.row else ""),
+                _chrome(browser, page, view + (ROW if shot.row else "") + (DETAILS if shot.details else ""),
                         f"--window-size={size[0]},{size[1]}", f"--screenshot={whole}",
                         phone=shot.phone)  # fmt: skip
                 print(whole.relative_to(ROOT))
