@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete, accepted at `d07be2a`
+- Next action: none
 - Review target: `12eab4a` -> `d07be2a`
 - Open findings: none
 - Decisions needed from the user: none
@@ -74,3 +74,30 @@
     the demo; the script's docstring says to recheck them after retaking.
   - The pictures were taken on this branch, before #76; nothing in them
     depends on it.
+
+## Reviewer verdict, round 1
+
+- Loop: `how-to-guide-1`, round 1.
+- Target: `12eab4a4a0adf86e61766dc7c21945e60f49f94f` ->
+  `d07be2a106bffa3cebd39547d9b7da80eeeeb1ca`.
+- Tier: Small, unchanged.
+- Verdict: **accepted at `d07be2a106bffa3cebd39547d9b7da80eeeeb1ca`**.
+- Findings: none. No blocking defects or confirmed regressions found.
+- Checks: `uv sync --locked`, `make check` (1,161 passed; coverage 95.90%),
+  `make validation-check` (58 passed), and `git diff --check` passed.
+  An initial full check was terminated by SIGTERM without an assertion
+  failure; the complete repeat passed. Chromium ran outside the sandbox.
+- Inspected all 13 committed pictures. The guide's quoted risk example
+  (Main Street, 11th to 13th, 5 points and about 7 expected trips) and
+  barrier example (4th and J, 20 expected trips and 4.7 route-cost minutes)
+  match the pictured popups. Controls, layer colours and combined-page
+  explanation agree with the template and methods pages.
+- Ran `scripts/guide_screenshots.py` with its ROOT and IMAGES redirected to
+  a temporary directory containing the committed demo config. It recreated
+  all 13 expected images, each byte-identical to its committed counterpart.
+  The review checkout remained unchanged.
+- Guide/link tests passed for the report and map, local anchors, image
+  references and descriptions. No site-export methods pages changed.
+- Review used an isolated local clone with its own `.git`; only made-up
+  demo data were used, with no private layers or existing run outputs read.
+- Acceptance does not authorize commit, push, merge, tag or publication.
