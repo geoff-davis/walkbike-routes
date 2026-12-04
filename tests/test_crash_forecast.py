@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import geopandas as gpd
+import pandas as pd
 import pytest
 import yaml
 from shapely.geometry import Point, box
@@ -423,15 +424,87 @@ def test_a_true_beside_a_corner_without_a_mark_reaches_the_map(tmp_path: Path) -
     assert [p[2:] for p in _unusual(page)] == [[2, 0.3, 1.3, "Made-up Ave & Side St"]]
 
 
-def test_a_mark_in_a_table_that_is_not_geojson_is_read_from_its_column(tmp_path: Path) -> None:
-    study = replace(config.load(DEMO), crash_forecast=tmp_path / "f.gpkg")
+def _table(path: Path, marks: Any) -> None:
+    """A GeoPackage of made-up corners at one point, ranked in the order given."""
+    ranks = list(range(1, len(marks) + 1))
     gpd.GeoDataFrame(
-        {"rank": [1, 2], "expected_bike_crashes": [1.0, 1.0], "unusual": [True, False]},
-        geometry=[Point(0, 0)] * 2,
+        {"rank": ranks, "expected_bike_crashes": [1.0] * len(marks), "unusual": marks},
+        geometry=[Point(0, 0)] * len(marks),
         crs=4326,
-    ).to_file(tmp_path / "f.gpkg", driver="GPKG")
+    ).to_file(path, driver="GPKG")
+
+
+def test_a_true_in_a_table_is_a_mark_beside_a_corner_with_none(tmp_path: Path) -> None:
+    study = replace(config.load(DEMO), crash_forecast=tmp_path / "f.gpkg")
+    _table(tmp_path / "f.gpkg", pd.array([True, False, None], dtype="boolean"))
+    # The hazard: read as usual, the column is numbers, and a true is a 1.0.
+    assert gpd.read_file(tmp_path / "f.gpkg").unusual.tolist()[:2] == [1.0, 0.0]
     read = layers.crash_forecast(study, "EPSG:32610", EVERYWHERE).sort_values("rank")
-    assert read.unusual.tolist() == [True, False]
+    assert read.unusual.tolist() == [True, False, False]
+
+
+@pytest.mark.parametrize(
+    ("marks", "want"),
+    [
+        ([True, False], [True, False]),  # a Boolean column with every value given
+        ([1, 0], [False, False]),  # numbers are not marks
+        ([1.0, None], [False, False]),
+        (["true", "1"], [True, False]),
+    ],
+)
+def test_a_table_marks_only_with_a_true(marks: list[Any], want: list[bool], tmp_path: Path) -> None:
+    study = replace(config.load(DEMO), crash_forecast=tmp_path / "f.gpkg")
+    _table(tmp_path / "f.gpkg", marks)
+    read = layers.crash_forecast(study, "EPSG:32610", EVERYWHERE).sort_values("rank")
+    assert read.unusual.tolist() == want
+
+
+def test_a_true_in_a_table_beside_a_corner_with_none_reaches_the_map(tmp_path: Path) -> None:
+    path = _study(tmp_path, forecast=True)
+    made = gpd.read_file(tmp_path / "forecast.geojson").sort_values("rank")
+    assert made["rank"].tolist() == [1, 2, 3, 4]
+    made["background_bike_crashes"] = [0.3, 0.5, 1.0, 0.2]
+    # The first corner in the town is marked, the second says nothing, the far one is not.
+    made["unusual"] = pd.array([True, None, False, None], dtype="boolean")
+    made.to_file(tmp_path / "forecast.gpkg", driver="GPKG")
+    (tmp_path / "study.local.yaml").write_text("crash_forecast: forecast.gpkg\n")
+    out = tmp_path / "out"
+    cli.build(config.load(path), out)
+    report.build_maps(out)
+    page = (out / "school" / "map.html").read_text()
+    assert len(_crash(page)) == 2  # the corners in the town are both still forecast
+    assert [p[2:] for p in _unusual(page)] == [[2, 0.3, 1.3, "Made-up Ave & Side St"]]
+
+
+def test_a_geojson_that_starts_with_a_byte_order_mark_keeps_its_marks(tmp_path: Path) -> None:
+    study = replace(config.load(DEMO), crash_forecast=tmp_path / "f.geojson")
+    rows: list[dict[str, Any]] = [
+        {"rank": 1, "expected_bike_crashes": 1.0, "unusual": True},
+        {"rank": 2, "expected_bike_crashes": 1.0, "unusual": 1},
+        {"rank": 3, "expected_bike_crashes": 1.0},
+    ]
+    _written(tmp_path / "f.geojson", rows)
+    text = (tmp_path / "f.geojson").read_bytes()
+    (tmp_path / "f.geojson").write_bytes(b"\xef\xbb\xbf" + text)
+    read = layers.crash_forecast(study, "EPSG:32610", EVERYWHERE).sort_values("rank")
+    assert read.unusual.tolist() == [True, False, False]
+
+
+def test_marks_that_are_not_this_tables_rows_are_passed_over(tmp_path: Path) -> None:
+    # A file named as a GeoJSON that holds one feature per line: its text is not one
+    # document, so the marks come from its column.
+    study = replace(config.load(DEMO), crash_forecast=tmp_path / "f.geojson")
+    lines = [
+        {
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [0, 0]},
+            "properties": {"rank": rank, "expected_bike_crashes": 1.0, "unusual": mark},
+        }
+        for rank, mark in ((1, True), (2, None), (3, False))
+    ]
+    (tmp_path / "f.geojson").write_text("\n".join(json.dumps(line) for line in lines) + "\n")
+    read = layers.crash_forecast(study, "EPSG:32610", EVERYWHERE).sort_values("rank")
+    assert read.unusual.tolist() == [True, False, False]
 
 
 def test_the_usual_figure_reaches_the_page_as_it_was_given(tmp_path: Path) -> None:

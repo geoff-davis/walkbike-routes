@@ -370,24 +370,44 @@ def crash_forecast(study: settings.Study, crs: str, bounds: BaseGeometry) -> gpd
 def _unusual_marks(path: Path, read: gpd.GeoDataFrame) -> pd.Series:
     """Which of the file's rows it marks ``unusual``: a true, or the text "true".
 
-    Anything else is not a mark: false, nothing, or a number.  A GeoJSON's marks
-    are read from its own text, because a table read from it turns a true beside
-    a missing or a numeric value into a number, which is no longer a mark.
+    Anything else is not a mark: false, nothing, or a number.  The table as it is
+    usually read cannot say which a row has: a true beside a missing value, or
+    beside a number, arrives as a number.  So the marks are read apart from it,
+    row for row: a GeoJSON's from its own text, any other file's from its column
+    with each value kept as the kind the file gives it.
     """
-    given: list[object] | None = None
-    if path.suffix.lower() in {".geojson", ".json"}:
-        try:
-            features = json.loads(path.read_text(encoding="utf-8")).get("features")
-        except (ValueError, AttributeError):
-            features = None
-        if isinstance(features, list) and len(features) == len(read):
-            given = [
-                (f.get("properties") or {}).get("unusual") if isinstance(f, dict) else None
-                for f in features
-            ]
-    if given is None:
-        given = list(read["unusual"]) if "unusual" in read else [None] * len(read)
-    return pd.Series([_is_mark(value) for value in given], index=read.index, dtype=bool)
+    if "unusual" not in read:
+        return pd.Series(False, index=read.index, dtype=bool)
+    given = _marks_in_geojson(path)
+    if given is None or len(given) != len(read):  # not a GeoJSON, or not this table's rows
+        given = _marks_in_column(path)
+    if len(given) != len(read):
+        given = list(read["unusual"])
+    marks = [_is_mark(value) for value in given]
+    return pd.Series(marks, index=read.index, dtype=bool)
+
+
+def _marks_in_geojson(path: Path) -> list[object] | None:
+    """Each feature's ``unusual`` as a GeoJSON writes it, or None if this is not one."""
+    if path.suffix.lower() not in {".geojson", ".json"}:
+        return None
+    try:
+        # From bytes, so that a byte order mark at the start is passed over.
+        features = json.loads(path.read_bytes()).get("features")
+    except (ValueError, AttributeError):
+        return None
+    if not isinstance(features, list):
+        return None
+    return [
+        (f.get("properties") or {}).get("unusual") if isinstance(f, dict) else None
+        for f in features
+    ]
+
+
+def _marks_in_column(path: Path) -> list[object]:
+    """The file's ``unusual`` column with a true, a false and nothing kept apart."""
+    column = gpd.read_file(path, columns=["unusual"], ignore_geometry=True, use_arrow=True)
+    return list(column["unusual"].astype(object))
 
 
 def _is_mark(value: object) -> bool:
