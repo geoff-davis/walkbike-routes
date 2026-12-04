@@ -513,7 +513,7 @@ def test_files_left_from_an_earlier_run_are_not_shown(tmp_path: Path) -> None:
 
 def test_the_page_has_a_mode_menu_a_title_and_plain_labels(out: Path) -> None:
     page = report.build_maps(out)[0].read_text()
-    assert '<select id="mode">' in page and '<select id="run">' in page
+    assert '<select id="mode"' in page and '<select id="run">' in page
     assert 'id="btitle"' in page and "Not shaded: areas over" in page
     assert "<title>Demo Elementary, Demo town · route access map</title>" in page
     # The key does not name a data source the run may not have used.

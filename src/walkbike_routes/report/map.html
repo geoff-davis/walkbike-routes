@@ -11,10 +11,17 @@ body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var
 /* The site's slot (docs/site-export.md): empty here, filled by a site that copies the page. */
 #site-bar{flex:none}#site-bar:empty{display:none}
 .warn{background:var(--warn-bg);color:var(--warn-fg);padding:6px 16px;font-weight:600;font-size:13px}.warn:empty{display:none}
+[hidden]{display:none!important}
 header{padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;border-bottom:1px solid var(--line);background:var(--panel)}
 h1{font-size:16px;margin:0 8px 0 0}
-label{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:13px}
-select{font:inherit;padding:2px 4px;max-width:22em}
+/* The controls in groups: where and how, the layers, the tools, and the settings fewer readers need. */
+.grp{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;min-width:0;max-width:100%}
+/* On a wide screen the settings follow the button that opens them, in the same rows. */
+#more{display:contents}
+#runnote{flex-basis:100%;color:var(--muted);font-size:12.5px}
+#morebtn::after{content:" \25BE"}#morebtn[aria-expanded=true]::after{content:" \25B4"}
+label{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:13px;min-width:0;max-width:100%}
+select{font:inherit;padding:2px 4px;max-width:22em;min-width:0}
 button{font:inherit;padding:3px 10px;border:1px solid var(--line);border-radius:5px;background:var(--panel);cursor:pointer}button:hover{background:var(--bg)}
 main{flex:1;display:flex;min-height:0}
 #banner{padding:6px 16px 7px 12px;border-bottom:1px solid var(--line);background:var(--panel);border-left:6px solid #444}#btitle{font-size:20px;font-weight:700;line-height:1.25}#bsub{font-size:13px;color:#5d646c}
@@ -47,7 +54,18 @@ main{flex:1;display:flex;min-height:0}
 .sw{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .sq{display:inline-block;width:12px;height:12px;vertical-align:middle;margin-right:6px;border:1px solid rgba(0,0,0,.15)}
 .pop h3{margin:0 0 4px;font-size:14px}.pop table{border-collapse:collapse;margin-top:4px}.pop td{padding:1px 8px 1px 0;font-size:12.5px}.pop .n{text-align:right;font-variant-numeric:tabular-nums}
-@media (max-width:760px){.leaflet-control-attribution>.srcs{white-space:normal}main{flex-direction:column}#map{min-height:calc(60vh - var(--site-bar,0px))}#panel{width:auto;border-left:0;border-top:1px solid var(--line);max-height:40vh}}
+@media (max-width:760px){/* The credits wrap as ordinary text, a few short lines, not a tall column beside the links. */
+  .leaflet-control-attribution{display:block;white-space:normal}main{flex-direction:column;flex:1 0 auto}#map{min-height:calc(60vh - var(--site-bar,0px));min-height:calc(60dvh - var(--site-bar,0px))}#panel{width:auto;border-left:0;border-top:1px solid var(--line);max-height:40vh;max-height:40dvh}
+  /* A phone: the controls take as little of the first screen as they can, and the map the rest. */
+  .warn{padding:4px 10px;font-size:12px;line-height:1.3}
+  header{padding:6px 10px;gap:6px 12px}.grp{flex-basis:100%;gap:2px 14px}#more{display:flex;border-top:1px solid var(--line);padding-top:6px}
+  h1{font-size:15px;flex-basis:100%;margin:0}body.multi h1{display:none}
+  label{min-height:28px}button{padding:5px 10px}
+  #pick{flex-wrap:nowrap}#destwrap,#destwrap select{flex:1 1 auto}#destwrap select{max-width:none}#modewrap{flex:none}#modewrap .lab{display:none}
+  .legend summary{padding:3px 4px;font-size:13px}.legend .kb{max-height:min(calc(100vh - 260px - var(--site-bar,0px)),34vh)}
+}
+/* The panel under the map repeats the banner's title, so a phone's screen leaves the banner out. */
+@media screen and (max-width:760px){body:not(.printing) #banner{display:none}}
 body.printing main{display:block}
 body.printing #map{width:10.2in;height:5.5in;flex:none;border:1px solid #999}
 body.printing .leaflet-control-attribution,body.printing #sources{display:none}
@@ -71,20 +89,31 @@ body.printing .leaflet-control-attribution,body.printing #sources{display:none}
 <div class="warn">/*WARN*/</div>
 <header>
 <h1>/*TITLE*/</h1>
-<label id="destwrap" title="Open another destination's map, or the map of all of them together">Destination <select id="dest" autocomplete="off"></select></label>
-<label id="modewrap">Getting there by <select id="mode"></select></label>
-<label id="runwrap" title="The rules used to pick each route: how much extra each preset charges for busy streets, hills, crossings and turns">Route model <select id="run"></select></label>
-<label id="limitwrap" title="The longest trip counted. A shorter limit drops homes and routes past it and splits the trips again, and the barriers count only the homes left">Time limit <select id="limit"></select></label>
-<label id="flowwrap" title="Line width: how many people would use each street (potential flow, not counts)"><input type="checkbox" id="showflow" checked> Trips</label>
-<label id="cellswrap" title="Shading: the median trip time from the homes in each area"><input type="checkbox" id="showcells" checked> Travel time</label>
+<div class="grp" id="pick">
+<label id="destwrap" title="Open another destination's map, or the map of all of them together. It opens on the same way of getting there, with the same layers on">Destination <select id="dest" autocomplete="off"></select></label>
+<label id="modewrap"><span class="lab">Getting there by</span> <select id="mode" aria-label="Getting there by"></select></label>
+</div>
+<div class="grp" id="layers">
 <label id="exposurewrap" title="Priority places, and places to watch"><input type="checkbox" id="showexposure"> Where routes meet risk</label>
 <label id="screenwrap" title="Barriers: where a change would open new routes"><input type="checkbox" id="showscreen"> Barriers</label>
+<label id="crasheswrap" title="Bike crashes in police reports (California, from TIMS and CCRS); not used in this map's routes or lists"><input type="checkbox" id="showcrashes"> Recorded crashes</label>
+<label id="flowwrap" title="Modelled potential trips, not counts. Line width: how many people's routes would use each street"><input type="checkbox" id="showflow" checked> Trips</label>
+<label id="cellswrap" title="Shading: the median trip time from the homes in each area"><input type="checkbox" id="showcells" checked> Travel time</label>
+</div>
+<div class="grp" id="tools">
+<button id="copy" type="button" aria-live="polite" title="Copies this page's address, which opens the map as it is now: this destination, way of getting there, route model, time limit, position and layers">Copy link to this view</button>
+<button id="morebtn" type="button" aria-expanded="false" aria-controls="more" title="The route model and time limit, the layers that compare models, and printing">More options</button>
+</div>
+<div class="grp" id="more" hidden>
+<label id="runwrap" title="The rules used to pick each route: how much extra each preset charges for busy streets, hills, crossings and turns">Route model <select id="run"></select></label>
+<label id="limitwrap" title="The longest trip counted. A shorter limit drops homes and routes past it and splits the trips again, and the barriers count only the homes left">Time limit <select id="limit"></select></label>
 <label id="agreewrap" title="Streets busy under every route model, or under only some"><input type="checkbox" id="showagree"> Model agreement</label>
 <label id="overlapwrap" title="Streets with both car trips and this mode's trips"><input type="checkbox" id="showoverlap"> Car overlap</label>
 <label id="crashwrap" title="Another model's forecast of police-recorded bike crashes at corners (bike-safety-ca); not used in this map's routes or lists"><input type="checkbox" id="showcrash"> Crash forecast</label>
-<label id="crasheswrap" title="Bike crashes in police reports (California, from TIMS and CCRS); not used in this map's routes or lists"><input type="checkbox" id="showcrashes"> Recorded crashes</label>
 <label id="outlinewrap"><input type="checkbox" id="showoutline" checked> <span id="outlinelab">attendance area</span></label>
 <button id="print" type="button">Print this view</button>
+<div id="runnote"></div>
+</div>
 </header>
 <div id="banner"><div id="btitle"></div><div id="bsub"></div></div>
 <main><div id="map"></div><div id="pkey"></div><div id="pfoot"><div id="pfilters"></div><div class="note">/*NOTCOUNTS*/ Data: /*CREDITS*/.</div></div><aside id="panel"></aside></main>
@@ -138,11 +167,30 @@ function fillRuns(){const was=D.runs.find(r=>r.id===runSel.value);runSel.replace
   for(const r of D.runs.filter(r=>r.mode===modeSel.value&&limitKey(r)===limitSel.value)){const o=document.createElement("option");o.value=r.id;o.textContent=r.preset+(r.main?" (main)":"");o.title=r.title;runSel.appendChild(o);}
   const same=was&&D.runs.find(r=>r.mode===modeSel.value&&r.preset===was.preset&&limitKey(r)===limitSel.value);if(same)runSel.value=same.id;}
 fillLimits();fillRuns();
-// The address may hold a view to return to; anything else in it is ignored.
-const hv=location.hash.slice(1).split(","),hn=hv.slice(0,3).map(Number);
-const hok=hv.length>=3&&hv.slice(0,3).every(x=>x.trim()!=="")&&hn.every(isFinite)&&Math.abs(hn[0])<=90&&Math.abs(hn[1])<=180&&hn[2]>=0&&hn[2]<=22;
-let hr=null;try{hr=hv[3]?D.runs.find(r=>r.id===decodeURIComponent(hv[3]))||null:null;}catch(e){hr=null;}
-if(hr){modeSel.value=hr.mode;fillLimits();limitSel.value=limitKey(hr);fillRuns();runSel.value=hr.id;}
+// The address may hold a view to return to, its parts in this order: latitude, longitude,
+// zoom, the run (a mode, route model and time limit), a place to open, and the layers that
+// are on.  A link made before a part was added stops short of it and that part keeps its
+// default, so old links still open; anything else in the address is ignored.
+const LAYER_BOX={trips:"showflow",time:"showcells",risk:"showexposure",barriers:"showscreen",crashes:"showcrashes",agreement:"showagree",cars:"showoverlap",corners:"showcrash",outline:"showoutline"};
+function linked(){const hv=location.hash.slice(1).split(","),hn=hv.slice(0,3).map(Number);
+  const ok=hv.length>=3&&hv.slice(0,3).every(x=>x.trim()!=="")&&hn.every(isFinite)&&Math.abs(hn[0])<=90&&Math.abs(hn[1])<=180&&hn[2]>=0&&hn[2]<=22;
+  const part=i=>{try{return hv[i]?decodeURIComponent(hv[i]):"";}catch(e){return "";}};
+  return {at:ok?hn:null,run:part(3),place:part(4),layers:hv.length>5?part(5).split("-"):null};}
+// Show the run a link names.  A map without it (another destination's, with other route
+// models or limits) shows its nearest: the same mode at the same limit, else the same mode.
+function showRun(id){if(!id)return false;const r=D.runs.find(r=>r.id===id);
+  if(r){modeSel.value=r.mode;fillLimits();limitSel.value=limitKey(r);fillRuns();runSel.value=r.id;return true;}
+  const mode=[...modeSel.options].map(o=>o.value).find(m=>id.startsWith(m+"-"));if(!mode)return false;
+  const cut=id.includes("@")?id.slice(id.lastIndexOf("@")+1):"";
+  modeSel.value=mode;fillLimits();
+  const same=cut===""?null:[...limitSel.options].find(o=>o.value!==""&&+o.value===+cut);
+  limitSel.value=same?same.value:"";fillRuns();return true;}
+// The layers a link names are on and every other is off.  One this map lacks keeps the
+// choice with its checkbox hidden, to carry on to a destination that has it.
+function showLayers(names){if(!names)return;const on=new Set(names);for(const [n,id] of Object.entries(LAYER_BOX))$(id).checked=on.has(n);}
+const layersOn=()=>Object.entries(LAYER_BOX).filter(([,id])=>$(id).checked).map(([n])=>n).join("-")||"none";
+const FIRST=linked();
+if(showRun(FIRST.run)){}
 // Otherwise the study's chosen view, if this map has it: a mode, then one of its limits.
 else if(D.start&&D.start.mode&&[...modeSel.options].some(o=>o.value===D.start.mode)){modeSel.value=D.start.mode;fillLimits();
   const want=D.start.limit,pick=want===null||want===undefined?null:[...limitSel.options].find(o=>o.value===""?(()=>{const f=D.runs.find(r=>r.mode===modeSel.value&&limitKey(r)==="");return f&&capOf(f)===+want;})():+o.value===+want);
@@ -150,17 +198,26 @@ else if(D.start&&D.start.mode&&[...modeSel.options].some(o=>o.value===D.start.mo
 modeSel.addEventListener("change",()=>{fillLimits();fillRuns();draw();});
 limitSel.addEventListener("change",()=>{fillRuns();draw();});
 const map=L_.map("map");
-// The Destination menu: this study's other maps, opened with the same mode, route model and time limit where they have it.
+// The Destination menu: this study's other maps, opened with the same mode, route model and
+// time limit where they have it, and the same layers on.
 const PAGES=D.pages||[],destSel=$("dest"),here=PAGES.findIndex(p=>!p.href);
 PAGES.forEach((p,i)=>{const o=document.createElement("option");o.value=i;o.textContent=p.name;destSel.append(o);});
 destSel.selectedIndex=here;$("destwrap").style.display=PAGES.length>1?"":"none";
-destSel.addEventListener("change",()=>{const p=PAGES[destSel.value];if(p&&p.href)location.href=p.href+"#,,,"+encodeURIComponent(run().id);});
+destSel.addEventListener("change",()=>{const p=PAGES[destSel.value];if(p&&p.href)location.href=p.href+"#,,,"+encodeURIComponent(run().id)+",,"+layersOn();});
+document.body.classList.toggle("multi",PAGES.length>1);
 // Coming back with the browser's Back button, the menu names this page again.
 addEventListener("pageshow",()=>{destSel.selectedIndex=here;});
-if(hok)map.setView([hn[0],hn[1]],hn[2]);else map.fitBounds(D.bounds);
+if(FIRST.at)map.setView([FIRST.at[0],FIRST.at[1]],FIRST.at[2]);else map.fitBounds(D.bounds);
 const run=()=>D.runs.find(r=>r.id===runSel.value)||D.runs[0];
-function remember(){const c=map.getCenter();history.replaceState(null,"","#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom()+","+encodeURIComponent(run().id));}
+function remember(){const c=map.getCenter();history.replaceState(null,"","#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom()+","+encodeURIComponent(run().id)+",,"+layersOn());}
 map.on("moveend",remember);
+// A phone: the key, the choice of background and the settings fewer readers need start closed.
+const NARROW=matchMedia("(max-width:760px)").matches;
+if(NARROW)L_.Popup.mergeOptions({maxWidth:Math.max(180,Math.min(300,innerWidth-70))});
+function showMore(on){$("more").hidden=!on;$("morebtn").setAttribute("aria-expanded",String(on));}
+$("morebtn").addEventListener("click",()=>showMore($("more").hidden));showMore(!NARROW);
+// The controls take more or less room as they open, close and wrap: size the map again.
+if(window.ResizeObserver)new ResizeObserver(()=>map.invalidateSize({animate:false})).observe($("map"));
 // A bar the site puts above the page takes room from the map: size the map again
 // whenever the bar's height changes, and keep the key within the map.
 const bar=$("site-bar");
@@ -175,7 +232,7 @@ map.attributionControl.addAttribution(`${CREDIT_LINE?`<span class="srcs" title="
 map.attributionControl.getContainer().addEventListener("click",e=>{if(!e.target.closest("a.allsrc"))return;e.preventDefault();
   SOURCES_OPEN=true;const d=$("sources");if(!d)return;d.open=true;d.scrollIntoView({block:"start"});d.querySelector("summary").focus({preventScroll:true});});
 const osm=TILES?L_.tileLayer(TILES,{maxZoom:19,attribution:""}):null;
-if(osm)L_.control.layers({"Built-in streets":builtin,"OpenStreetMap tiles (need the internet)":osm},null,{position:"topright",collapsed:false}).addTo(map);
+if(osm)L_.control.layers({"Built-in streets":builtin,"OpenStreetMap tiles (need the internet)":osm},null,{position:"topright",collapsed:NARROW}).addTo(map);
 L_.control.scale({position:"bottomleft"}).addTo(map);
 function base(){const z=map.getZoom(),f=Math.max(.35,Math.min(6,Math.pow(2,z-16)));
   for(const [k,l] of lines)l.setStyle({weight:Math.max(.6,SW[k][0]*f)});
@@ -279,6 +336,8 @@ function draw(){
   // A menu with one choice is not a choice.
   $("modewrap").style.display=modeSel.options.length>1?"":"none";$("runwrap").style.display=runSel.options.length>1?"":"none";
   $("agreewrap").style.display=ag?"":"none";$("screenwrap").style.display=screenOf(r).length?"":"none";$("exposurewrap").style.display=r.exposure.length?"":"none";$("overlapwrap").style.display=overlapOf(r).length?"":"none";
+  for(const g of ["pick","layers"])$(g).style.display=[...$(g).children].some(c=>c.style.display!=="none")?"":"none";
+  $("runnote").textContent=`Route model: the rules for choosing each route, such as how far people go to avoid busy streets, hills and crossings. In use: ${r.title}${r.main&&runSel.options.length>1?", the study's main choice":""}.`;
   badges();heading(r,col);panel(r,bandsOf(r.summary));legend(r,bands);remember();
 }
 // Name tags: zoomed out, only each list's top ten, so they do not bury the map.
@@ -302,11 +361,11 @@ function heading(r,col){const cap=capOf(r),m=MODE[r.mode]||r.mode;
   $("banner").style.borderLeftColor=col;
   $("btitle").textContent=`${m} to ${TO}`;
   if(ALL){$("bsub").textContent=`${r.title} · every destination's routes added up: ${D.combined.join(", ")}`;
-    $("flowwrap").title="Trips to every destination, added up";return;}
+    $("flowwrap").title="Modelled potential trips to every destination, added up. Not counts";return;}
   $("bsub").textContent=`${r.title} · `+(cap!==null?`trips from homes within ${dec(cap)} minutes`:"trips from every home, there and back");
   const decayed=r.summary.decay_curve&&r.summary.decay_curve!=="none";
-  $("flowwrap").title=decayed?`Trips from homes within ${dec(cap)} min (nearer homes count more)`
-    :cap!==null?`Trips, if everyone within ${dec(cap)} min ${VERB[r.mode]||"went"}`:`Trips, if everyone ${VERB[r.mode]||"went"}`;
+  $("flowwrap").title="Modelled potential trips, not counts: "+(decayed?`from homes within ${dec(cap)} min (nearer homes count more)`
+    :cap!==null?`if everyone within ${dec(cap)} min ${VERB[r.mode]||"went"}`:`if everyone ${VERB[r.mode]||"went"}`)+". Line width: how many people's routes would use each street";
   $("cellswrap").title=cap!==null?`Time to get there, for areas within ${dec(cap)} min`:"Time to get there from each area";}
 // The three figures a reader wants first.
 function figures(r){const s=r.summary,cap=capOf(r),f=[],first=r.fix_first||{street:0,crossing:0},n=first.street+first.crossing;
@@ -322,7 +381,7 @@ function expectedTip(r){const s=r.summary,c=(D.curves||{})[s.decay_curve],u=r.un
   const how=c?`the share of trips in the 2017 National Household Travel Survey (${c.title.toLowerCase()}) that are at least as long as the home's route. Half of those trips are under ${dec(c.median_miles)} miles, so a home that far away counts half its ${u}, nearer homes more and farther ones less`:"the national share of trips at least as long as the home's route (the named distance-decay curve)";
   return `Not a count of trips. Each home counts only in part, by how often people make a trip that long: ${how}. Added up, it is roughly how many trips to expect if people here travelled as far as people do nationally. The figures above count everyone who can get there in full; people here may go farther where streets are easy, or less far where they are not.`;}
 function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
-  let h=`<h2>${esc(MODE[r.mode]||r.mode)} to ${esc(TO)}</h2>`+figures(r),how="";
+  let h=`<h2>${esc(MODE[r.mode]||r.mode)} to ${esc(TO)}</h2>`+figures(r)+`<div class="note">${TRIPS_ARE}</div>`,how="";
   const full=limitKey(r)!==""&&D.runs.find(x=>x.mode===r.mode&&x.preset===r.preset&&limitKey(x)==="");
   if(full)h+=`<div class="note">Trips cut at ${dec(r.limit)} minutes: homes and routes past it are left out and the trips split again.${r.screened?" Barriers count only the homes within it.":full.screen.length?` This run did not work barriers out at this limit; choose ${dec(capOf(full))} minutes to see them.`:""}</div>`;
   if(ALL)h+=`<div class="note">Every destination's routes added up: ${esc(D.combined.join(", "))}. Each place's figure is the sum over them; its priority is judged on that sum, and each place says how many come from each.</div>`;
@@ -358,12 +417,15 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   $("how").addEventListener("toggle",e=>{if(!saved)HOW_OPEN=e.target.open;});
   $("sources").addEventListener("toggle",e=>{SOURCES_OPEN=e.target.open;});}
 let HOW_OPEN=false,SOURCES_OPEN=false;
+const TRIPS_ARE="Trips on this map are modelled potential trips: where people’s routes would go if they made the trip this way. They are not counts of who does.";
 // A row of the lists shows its place on the map.
 $("panel").addEventListener("click",ev=>{const row=ev.target.closest("tr[data-go]"),p=row&&PLACE[row.dataset.go];if(!p)return;
-  map.fitBounds(p.box.pad(.6),{maxZoom:17});p.layer.openPopup(p.at||p.box.getCenter());});
+  // On a phone the map moves at once: a popup opened while it glides is not brought wholly into view.
+  map.fitBounds(p.box.pad(.6),{maxZoom:17,animate:!NARROW});p.layer.openPopup(p.at||p.box.getCenter());
+  if(NARROW)$("map").scrollIntoView({block:"nearest"});});
 const lg=L_.control({position:"bottomright"});
 function legend(r,bands){const d=lg.getContainer().querySelector(".kb"),col=modeColour(r.mode);let h="";
-  if($("showflow").checked)h+=`<b>Trips (potential, not counts)</b><div><span class="sw" style="background:${col};height:2px"></span>few</div><div><span class="sw" style="background:${col};height:9px"></span>many</div>`;
+  if($("showflow").checked)h+=`<b>Trips: modelled potential trips, not counts</b><div><span class="sw" style="background:${col};height:2px"></span>few</div><div><span class="sw" style="background:${col};height:9px"></span>many</div>`;
   if(!ALL&&$("showcells").checked){h+="<b>Median travel time from homes</b>";let lo=0;bands.forEach((b,i)=>{h+=`<div><span class="sq" style="background:${SEQ[Math.min(i,SEQ.length-1)]}"></span>${lo?dec(lo)+"–":"up to "}${dec(b)} min</div>`;lo=b;});
     const cap=capOf(r);if(cap!==null&&cap>(bands[bands.length-1]||0))h+=`<div><span class="sq" style="background:${SEQ[Math.min(bands.length,SEQ.length-1)]}"></span>${dec(lo)}–${dec(cap)} min</div>`;
     if(cap!==null)h+=`<div class="note" style="color:#5d646c">Not shaded: areas over ${dec(cap)} min, and where no homes are counted.</div>`;
@@ -395,8 +457,8 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb"),col=mode
   if(D.entrances.length)h+=`<div><span class="sq" style="background:#ffe066;border-radius:50%"></span>entrance</div>`;
   d.innerHTML=h;}
 lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");
-  // Open on a tall screen; on a small one the key would cover the map, so it starts closed.
-  d.innerHTML=`<details${innerHeight>=800?" open":""}><summary>Key</summary><div class="kb"></div></details>`;
+  // Open on a tall, wide screen; on a small one the key would cover the map, so it starts closed.
+  d.innerHTML=`<details${!NARROW&&innerHeight>=800?" open":""}><summary>Key</summary><div class="kb"></div></details>`;
   L_.DomEvent.disableClickPropagation(d);L_.DomEvent.disableScrollPropagation(d);
   d.addEventListener("click",ev=>{const row=ev.target.closest("[data-dest]"),m=row&&DEST[+row.dataset.dest];if(!m)return;
     const at=m.getLatLng?m.getLatLng():m.getBounds().getCenter();if(!map.getBounds().contains(at))map.panTo(at);m.openTooltip(at);});
@@ -406,6 +468,15 @@ lg.addTo(map);
 function filters(){const r=run(),t=[`${MODE[r.mode]||r.mode}, preset ${r.preset}: ${r.title}`];
   for(const [id,txt] of [["showcells","time to get there"],["showexposure","where routes meet risk: priority places and places to watch"],["showscreen","barriers: where a change would open new routes"],["showagree","busy under every route model or some"],["showoverlap","car overlap"],["showoutline","outlines"],["showcrash","crash forecast"],["showcrashes","recorded crashes"]])if($(id).checked&&$(id).parentElement.style.display!=="none")t.push(txt);
   return t.join(" · ")+` · zoom ${map.getZoom()} · background: ${osm&&map.hasLayer(osm)?"OpenStreetMap tiles":"built-in streets"} · printed ${new Date().toLocaleDateString()}`;}
+// Copy link to this view: the page's address, which is kept in step with the view.
+const COPY=$("copy").textContent;let copied=0;
+async function copyLink(){remember();const link=location.href;
+  try{await navigator.clipboard.writeText(link);return true;}catch(e){}
+  // No clipboard for this page (an old browser, or a page not served securely): copy from a field.
+  const f=document.body.appendChild(document.createElement("textarea"));f.value=link;f.setAttribute("readonly","");f.style.cssText="position:fixed;top:0;left:0;opacity:0";
+  try{f.select();return document.execCommand("copy");}catch(e){return false;}finally{f.remove();}}
+$("copy").addEventListener("click",async()=>{const ok=await copyLink();$("copy").textContent=ok?"Link copied":"Copy the address from the address bar";
+  clearTimeout(copied);copied=setTimeout(()=>{$("copy").textContent=COPY;},3000);});
 let saved=null;
 function toPrint(){if(saved)return;saved=[map.getCenter(),map.getZoom()];$("pfilters").textContent=filters();$("pkey").innerHTML=lg.getContainer().querySelector(".kb").innerHTML;
   document.body.classList.add("printing");map.invalidateSize({animate:false});map.setView(saved[0],saved[1],{animate:false});draw();paintNow();}
@@ -427,9 +498,11 @@ function hide(){t.hidden=true;}
 ["mouseover","focusin"].forEach(n=>document.addEventListener(n,show));
 ["mouseout","focusout"].forEach(n=>document.addEventListener(n,hide));
 document.addEventListener("scroll",hide,true);addEventListener("wheel",hide,{passive:true});})();
-// Where routes meet risk starts off; a link from the report to one of its places turns it on.
-if(hv[4])$("showexposure").checked=true;
-draw();
-// A link from the report names a place: open it.
-try{const hp=hv[4]&&PLACE[decodeURIComponent(hv[4])];if(hp)hp.layer.openPopup(hp.at||hp.box.getCenter());}catch(e){}
+// Where routes meet risk starts off; a link names the layers that are on, and a link
+// from the report to one of that layer's places turns it on and opens the place.
+function showLinked(v){showLayers(v.layers);if(v.place)$("showexposure").checked=true;draw();
+  const hp=v.place&&PLACE[v.place];if(hp)hp.layer.openPopup(hp.at||hp.box.getCenter());}
+showLinked(FIRST);
+// A link pasted into a tab that already shows this map changes only the address: show its view.
+addEventListener("hashchange",()=>{const v=linked();showRun(v.run);if(v.at)map.setView([v.at[0],v.at[1]],v.at[2],{animate:false});showLinked(v);});
 </script></body></html>
