@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer verifies the KR-2 fix (loop `keep-routes-2`, round 1)
-- Review target: `0dde428` -> `c0a3dd7`
-- Open findings: KR-2 (fixed, not yet reviewed)
+- Status: KR-3 fixed at `90a8d34`, not yet reviewed; the three authorized submissions are used, so another waits for the user
+- Next action: the user decides whether the KR-3 fix goes back to the reviewer
+- Review target: `0dde428` -> `90a8d34`
+- Open findings: KR-3 (fixed, not yet reviewed)
 - Decisions needed from the user: none
 
 ## Loop
@@ -270,9 +270,112 @@
 - Verification: `make check` on the tree of `c0a3dd7` before the commit:
   1,210 passed, run by the implementer.
 
+## Reviewer verdict, loop keep-routes-2, round 1
+
+- Loop `keep-routes-2`, round 1. Standard tier, unchanged.
+- Target `0dde428b1f3541130496935735c426b2bb5e1e5a` to
+  `c0a3dd7f68a905b83d033b417ce92f275ef290a5`.
+- **Changes requested.** KR-2 is resolved. KR-3 blocks acceptance of the
+  target. This was the third authorized submission.
+
+### KR-2 verification
+
+The same independent probe ran on the base, the prior review target
+`16025dd`, and the current target. On `16025dd`, editing a GeoJSON
+outline with `limits: false` called analysis again. On `c0a3dd7`, that
+edit updated the outline and the input checksum, skipped analysis, and
+retained the first run's provenance. Its summary matched a fresh run.
+Edited GeoJSON used as `serves` or as a limiting outline still triggered
+analysis at the current target. This also held when the same file was
+the drawing-only outline and the `serves` input. Those summaries matched
+fresh runs.
+
+### KR-3. Shapefile attribute edits can leave stale routes
+
+- P1, blocking. `src/walkbike_routes/__main__.py:315` records the
+  checksum of the named path and `:437` compares it. Meanwhile,
+  `src/walkbike_routes/layers.py:270` reads the full dataset and applies
+  `where` to the attributes stored in the companion `.dbf`.
+- For a fixed place extent, configure a limiting outline with
+  `file: zones.shp` and a `where` filter on its zone field. Update that
+  field in `zones.dbf` so the filter selects a different polygon.
+  The geometry file, settings, and routed layers can stay identical.
+  A change that alters which homes are eligible must invalidate the routes.
+- The identical probe on all three revisions used the invented demo
+  layers, one school, and two polygons with 700 m and 300 m radii. Only `zones.dbf`
+  changed. Both before and after, the settings, input checksums, and
+  routed-layer checksums matched. The output outline changed, and the
+  number of eligible homes went from 111 to 40.
+
+  | Result on the second run | Base `0dde428` | Prior `16025dd` | Target `c0a3dd7` |
+  | --- | --- | --- | --- |
+  | Analysis calls | 1 | 0 | 0 |
+  | Summary checksum matches the first run | No | Yes | Yes |
+  | Summary checksum matches a fresh run of the edited input | Yes | No | No |
+
+- Include the full route-affecting dataset in the comparison, or compare
+  the resulting eligible origins, while preserving reuse for drawing-only
+  outlines. Cover the attribute-only change with a regression test.
+
+### Verification
+
+- `uv sync --locked`, `git diff --check 0dde428..c0a3dd7`, `make check`
+  (1,210 tests, 95.90% coverage), and `make validation-check` (58 tests)
+  passed at the target. Six existing fork deprecation warnings were reported.
+- Checks ran in detached local clones. The probes supplied fabricated layers
+  in place of the layer builder and used the normal routing and outline
+  readers. All probe inputs were fabricated.
+
+## Handoff after KR-3 (not yet submitted)
+
+- Target: `0dde428` -> `90a8d34`. The fix is commit `90a8d34`, the only
+  change to `src/`, `tests/` and `docs/` since `c0a3dd7`.
+- KR-3, fixed. Confirmed before fixing: with `src/` at `c0a3dd7`,
+  `test_an_area_changed_outside_the_named_file_works_the_routes_out_again`
+  fails at its first check after the edit (the routes are not worked out
+  again); it passes at `90a8d34`. The three other new tests also fail at
+  `c0a3dd7`, but only because that revision records no `areas`.
+- Why the approach changed. KR-1 and KR-3 are one defect found twice: a
+  checksum of a named path stands in for what the routes are worked out
+  from, and it is not the same thing. So the comparison of named files'
+  checksums is removed, and the run compares what is actually read:
+  - `study.served_area(destination, crs)` is now the one function that
+    reads a destination's `serves` area or limiting outline; `origins_for`
+    calls it to choose the homes;
+  - `__main__._areas` calls the same function for every destination and
+    records a checksum of each shape's WKB in the manifest as `areas`;
+  - `_kept` works the routes out again unless `areas` equals the finished
+    run's. A finished run with no `areas` record is kept only if the
+    study has no such area now.
+- Input inventory, by reading every file read outside `report/`,
+  `download/`, `config*`, `layers.py` and `__main__.py`:
+  - `layers.build` reads the streets file, local layers, overrides, the
+    area's boundary and each destination's `boundary_file`. All of it
+    reaches the routes only through the six layers handed to the analysis,
+    which are compared by checksum as written;
+  - the analysis itself reads one thing from a named file: the area in
+    `origins_for`, now `served_area`;
+  - `network_flows` reads only the run's own outputs;
+  - presets and decay curves are files shipped in the package, so they
+    change only with the code (the settled decision in round 1);
+  - `switrs.py` reads the crash tables, for the map's layers only.
+- Drawn-only outlines (KR-2) need no file filtering any more: they are
+  left out of the settings comparison by `_routed` and are never in
+  `areas`. `test_an_outline_only_drawn_changed_outside_the_named_file_keeps_the_routes`
+  covers the shapefile case of it.
+- A folder dataset is no longer always worked out again: what is read
+  from it is compared like any other area.
+- Known cost: a finished run of a study with a `serves` area or limiting
+  outline, made before this change, is worked out again once, because it
+  recorded no `areas`.
+- Verification: `make check` on the tree of `90a8d34` before the commit:
+  1,213 passed; `make validation-check`: 58 passed. Run by the
+  implementer.
+
 ## Finding ledger
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
-| KR-1 | P1 | yes | `__main__.py`, `_kept` | fixed, verified by the reviewer in round 2 | `16025dd`; the two named-file tests, failing at `5100a4c` |
-| KR-2 | P2 | yes | `__main__.py`, `_kept` and `_routed` | fixed, not yet reviewed | `c0a3dd7`; the drawn-only outline test, failing at `16025dd` |
+| KR-1 | P1 | yes | `__main__.py`, `_kept` | fixed, verified by the reviewer in round 2 | `16025dd`, superseded by `90a8d34`; the edited-in-place tests |
+| KR-2 | P2 | yes | `__main__.py`, `_kept` and `_routed` | fixed, verified by the reviewer in loop 2 | `c0a3dd7`; the drawn-only outline test |
+| KR-3 | P1 | yes | `__main__.py`, `_kept` and `_areas`; `study.py`, `served_area` | fixed, not yet reviewed | `90a8d34`; the shapefile attribute test, failing at `c0a3dd7` |
