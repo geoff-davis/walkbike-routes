@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer, round 2 (verify the fixes)
-- Review target: `5427880` -> `119e897`; round 2 adds `24bf9f1` -> `119e897`
-- Open findings: MH-1 and MH-2, fixed in `119e897`, to verify
+- Status: complete, accepted at `119e897`
+- Next action: none
+- Review target: `5427880` -> `119e897`
+- Open findings: none (MH-1 and MH-2 fixed and verified)
 - Decisions needed from the user: none
 
 ## Loop
@@ -165,3 +165,39 @@
   | Command | Revision | Result | Run by |
   | --- | --- | --- | --- |
   | `make check` | `119e897` | 1229 passed, coverage 95.93% | implementer |
+
+## Reviewer verdict, loop map-help-1, round 2
+
+- Loop `map-help-1`, round 2. Standard tier, unchanged.
+- Target `5427880ed42676b0b9b4c85c6b769576ddf72603` to
+  `119e897cc6dc12a7937a8545c42420c0e0ecc1bc`. The fixes were
+  compared directly with round 1 target `24bf9f1`.
+- **Accepted at `119e897cc6dc12a7937a8545c42420c0e0ecc1bc`.**
+  MH-1 and MH-2 are resolved.
+
+### Verification of the fixes
+
+- **MH-1.** The same Chromium probe ran on the base, the round 1
+  target and the fixed target at desktop, 320 and 390 px widths.
+  The generated school map had multiple destinations and modes, and
+  both a serving area and a drawing-only boundary. The base had no
+  Layer help. The round 1 target omitted the three controls. At the
+  fixed target, the help lists Destination, Getting there by and the
+  outline, and explains the solid and dashed lines. Testing the
+  outline types individually gave the corresponding limiting or
+  reference wording, with the checkbox description updated to match.
+  Opening the help fit both phone widths, and Close returned focus
+  to Layer help.
+- **MH-2.** Chromium input replay clicked Trips with the mouse, then
+  tapped the same focused checkbox. The Trips note stayed visible
+  on the base and round 1 target. At the fixed target it disappeared
+  at touch start and stayed hidden after the checkbox toggled on
+  touch end. A panel term could still show its note after touch.
+  Mouse input and a subsequent hover showed the header note again.
+
+### Repository checks
+
+- `uv sync --locked`, `git diff --check 5427880..119e897`, `make check`
+  (1,229 tests, 95.93% coverage), and `make validation-check` (58 tests)
+  passed in the detached target snapshot. The suite reported six
+  existing fork deprecation warnings.
