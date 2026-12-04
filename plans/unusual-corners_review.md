@@ -2,14 +2,12 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews loop `unusual-corners-2`, round 1
-- Review target: `f2dbf6f` -> `09d4f65`; the change to review is
-  `07ae46a..09d4f65`, the rest was reviewed in loop `unusual-corners-1`
-- Open findings: UC-1 (nullable Boolean in a table, byte order mark),
-  answered in `09d4f65`. UC-2 and UC-3 were verified in loop 1, round 2
-- Decisions needed from the user: none; the user opened this second loop
-  on 2026-12-04
+- Status: complete, accepted at `09d4f65`
+- Next action: none
+- Review target: `f2dbf6f` -> `09d4f65`
+- Open findings: none. UC-1 was verified in loop `unusual-corners-2`, UC-2
+  and UC-3 in loop `unusual-corners-1`, round 2
+- Decisions needed from the user: none
 
 ## Loop
 
@@ -121,7 +119,7 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
-| UC-1 | P1 | yes | `layers.py`, `crash_forecast` | fixed, not yet verified | `07ae46a`, then `09d4f65` for a table's nullable Boolean and a byte order mark; `test_only_a_true_marks_a_corner_whatever_the_other_corners_say`, `test_a_true_beside_a_corner_without_a_mark_reaches_the_map`, `test_a_true_in_a_table_is_a_mark_beside_a_corner_with_none`, `test_a_true_in_a_table_beside_a_corner_with_none_reaches_the_map`, `test_a_geojson_that_starts_with_a_byte_order_mark_keeps_its_marks` |
+| UC-1 | P1 | yes | `layers.py`, `crash_forecast` | fixed, verified in loop 2 | `07ae46a`, then `09d4f65` for a table's nullable Boolean and a byte order mark; `test_only_a_true_marks_a_corner_whatever_the_other_corners_say`, `test_a_true_beside_a_corner_without_a_mark_reaches_the_map`, `test_a_true_in_a_table_is_a_mark_beside_a_corner_with_none`, `test_a_true_in_a_table_beside_a_corner_with_none_reaches_the_map`, `test_a_geojson_that_starts_with_a_byte_order_mark_keeps_its_marks` |
 | UC-2 | P2 | yes | `report/map.py`, `unusual_points` | fixed, verified in round 2 | `07ae46a`; `test_the_usual_figure_reaches_the_page_as_it_was_given`, `test_the_popup_turns_at_the_usual_figure_as_given` |
 | UC-3 | P2 | yes | `report/map.html`, the layer's checkbox | fixed, verified in round 2 | `07ae46a`; `test_a_phone_keeps_both_crash_layers_on_one_row` at 320 and 390 px |
 
@@ -364,3 +362,39 @@ answered in `09d4f65`, which no review has seen.
   test's result on the `src/` of `07ae46a`.
 - Settled: UC-2 and UC-3, verified in loop 1, round 2.
 - Known limitations: as recorded in "Handoff, round 2".
+
+## Reviewer verdict, loop unusual-corners-2, round 1
+
+- Loop `unusual-corners-2`, round 1. Small tier, unchanged.
+- Accepted target `f2dbf6f15b452bcab6e9cf27f4fa80a25898cfe8` to
+  `09d4f65ed72d0da31b66f401adf6d8b17f9367d5`. This round
+  directly compared `07ae46aeb16f23bc684e7931579c6d99be306c75`
+  with the fixed head.
+- **Accepted at `09d4f65ed72d0da31b66f401adf6d8b17f9367d5`.**
+  UC-1 is resolved. UC-2 and UC-3 were verified in the earlier loop.
+
+### UC-1 verification
+
+The same end-to-end probe ran on the original base, the prior target,
+and the fixed target. The inputs used three invented corners within
+the demo town. All three ordinary forecast corners were present on
+each revision.
+
+| Input | Unusual corners at `07ae46a` | Unusual corners at `09d4f65` |
+| --- | --- | --- |
+| GeoPackage with Boolean true, false and null | 0 | 1 |
+| GeoJSON with a UTF-8 byte order mark, Boolean true, numeric 1 and an omitted mark | 0 | 1 |
+| Same GeoJSON without the byte order mark | 1 | 1 |
+| GeoPackage with numeric 1, 0 and null | 0 | 0 |
+| GeoPackage with text “TrUe”, text “1” and null | 1 | 1 |
+
+For every case with one unusual corner, the forecast parquet and
+generated map identified the intended corner. The original base
+produced the ordinary forecast and had no unusual layer.
+
+### Repository checks
+
+- `uv sync --locked`, `git diff --check f2dbf6f..09d4f65`,
+  `make check` (1,257 tests, 95.92% coverage), and
+  `make validation-check` (58 tests) passed in the detached target
+  snapshot. The suite reported six existing fork deprecation warnings.
