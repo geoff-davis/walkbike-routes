@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer reviews round 1
-- Review target: `44e0230` -> `0b06e1e`
+- Next action: reviewer verifies the GE-1 fix (round 2)
+- Review target: `44e0230` -> `8991149` (round 2 change: `0b06e1e..8991149`, less the handoff commit)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `guide-export-1`, round 1 of at most 3
+- Loop ID and round: `guide-export-1`, round 2 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -132,3 +132,26 @@
   absolute and same-page links remain unchanged.
 
 No commit, push, merge, tag or publication is authorized by this verdict.
+
+## Handoff, round 2
+
+- Target: `44e0230` -> `8991149`. The fix is commit `8991149`
+  (`0b06e1e..8991149` also holds the round 1 handoff commit `62ad8f9`,
+  which changes only this file).
+- GE-1, fixed. Confirmed before fixing: with the three new cases added to
+  `test_a_guide_picture_that_is_not_in_its_folder_is_refused`
+  (`https://example.invalid/a.png`, `http://example.invalid/a.png`,
+  `#a-picture`), the test failed 3 of 6 on `0b06e1e` and passes 6 of 6 on
+  `8991149`. `guide_page.placed` now checks every picture first; only
+  ordinary links keep absolute addresses and same-page anchors as written.
+- Ordinary absolute and same-page links stay unchanged:
+  `test_a_built_package_carries_the_guide_where_the_export_reads_it` now
+  also holds `[Elsewhere](https://example.org/a.png)` beside `[Top](#shipped)`.
+- Verification: `make check` at `8991149`: 1,178 passed, coverage 95.93%,
+  run by the implementer.
+
+## Finding ledger
+
+| ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
+| --- | --- | --- | --- | --- | --- |
+| GE-1 | P2 | yes | `report/site_export.py`, `guide_page.placed` | fixed | `8991149`; three added cases in `test_a_guide_picture_that_is_not_in_its_folder_is_refused`, failing on `0b06e1e` |
