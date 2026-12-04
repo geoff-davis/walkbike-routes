@@ -127,6 +127,9 @@ the same as in the finished run:
 - every setting except those that only change what is drawn or published:
   `site`, `map`, and the crash layers and outlines a private config names;
 - the rules for the priority lists;
+- the contents of every file the config names, such as a destination's
+  area or a local layer (a folder dataset cannot be compared, so a study
+  that names one is always worked out again);
 - the layers the routes are worked out from (streets, homes, destinations,
   entrances and jobs), which the run builds again and compares.
 

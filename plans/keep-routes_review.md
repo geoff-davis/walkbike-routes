@@ -94,3 +94,63 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+
+## Reviewer verdict, round 1
+
+- Loop: `keep-routes-1`, round 1.
+- Target: `0dde428b1f3541130496935735c426b2bb5e1e5a` ->
+  `5100a4c5e2a64f560f0b08fcdc63763706a8c827`.
+- Tier: Standard, unchanged.
+- Verdict: **changes requested**; KR-1 is blocking.
+
+### KR-1: boundary contents can change while old routes are kept
+
+- Severity: P1. Blocking: yes, confirmed regression.
+- Location: `src/walkbike_routes/__main__.py:401` (the dependency
+  comparison), also `DRAWN_FILES` at line 350.
+- Trigger: run a study with a fixed place or boundary extent and a
+  destination's `serves` file or `outline` with `limits: true`, then edit
+  that file's geometry without changing its filename. Streets, homes,
+  destination points and entrance layers can all remain unchanged.
+- Violated invariant: route outputs must be recomputed when data that
+  affects routes changes. `study.origins_for` reads these polygons during
+  analysis to choose eligible homes. Their contents are not represented
+  in `ROUTED_FILES`; settings contain their filenames only, and the
+  newly written `outlines.parquet` is explicitly excluded. `_kept` never
+  compares the relevant input hashes already recorded in the manifest.
+- Evidence: identical independent probes on base and target used the
+  invented demo town as a fixed `layers.build` result, a non-synthetic
+  place study, one school/walk/preset, and screen candidates disabled.
+  A fabricated GeoJSON boundary initially covered all 278 homes and was
+  then overwritten at the same path to cover 140. Both `serves` and
+  limiting-outline cases produced these results:
+
+  | Probe | Base `0dde428` | Target `5100a4c` |
+  | --- | --- | --- |
+  | All routed-layer hashes unchanged | yes | yes |
+  | Manifest input hash updated | yes | yes |
+  | Analysis called on second run | once | never |
+  | `routes_from` written on second run | no | yes |
+  | Second summary hash matches a fresh run of the edited boundary | yes | no |
+
+- The target thus writes the new boundary and input hash into a manifest
+  that keeps results for the old set of homes. This is a data edit, with
+  no code/version change involved.
+- Requested fix: include every route-affecting external input in the reuse
+  decision, particularly `serves` and limiting-outline contents (or the
+  resulting per-destination eligible origins). Keep drawing-only outlines
+  eligible for reuse. Add regression coverage for editing these files in
+  place with a fixed study extent, and show it fails on this target.
+
+### Verification and scope
+
+- `uv sync --locked` passed; `make validation-check` passed (58 tests);
+  `git diff --check 0dde428..5100a4c` passed.
+- `make check` passed (1,206 tests; coverage 95.90%). Browser tests ran
+  outside the sandbox so Chromium could launch. The current suite does not
+  cover KR-1's boundary-content edit.
+- The probes used isolated clones with their own `.git` and made-up layers
+  and boundaries. No private local configuration, existing run outputs,
+  downloaded data, count records or real crash records were read.
+- No implementer files other than this handoff were changed. This verdict
+  does not authorize commit, push, merge, tag or publication.

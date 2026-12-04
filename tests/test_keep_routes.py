@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 from typing import Any
 
+import geopandas as gpd
 import pytest
 import yaml
 
 from tests.test_crash_forecast import _study
 from walkbike_routes import __main__ as cli
-from walkbike_routes import config
+from walkbike_routes import config, demo
 from walkbike_routes import study as study_runs
 
 
@@ -159,6 +161,54 @@ def test_routes_kept_from_another_version_are_said_to_be(
     assert "they were worked out by version 0.0.1" in caplog.text
     assert "--rerun" in caplog.text
     assert _manifest(out)["routes_from"]["version"] == "0.0.1"
+
+
+def _served(path: Path, area: Path, metres: float) -> config.Study:
+    """The study with the school taking homes only from within ``metres`` of it."""
+    school = demo.build().destinations.set_index("destination_id").geometry["school"]
+    gpd.GeoSeries([school.buffer(metres)], crs=demo.CRS).to_crs(4326).to_file(area)
+    study = config.load(path)
+    served = tuple(dataclasses.replace(d, serves=area) for d in study.destinations)
+    return dataclasses.replace(study, destinations=served)
+
+
+def test_a_named_file_edited_in_place_works_the_routes_out_again(
+    worked: list[str], tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Review KR-1: the area a destination serves decides whose homes count, and
+    # the settings hold only the file's name; no layer changes when it is edited.
+    path, out, area = _study(tmp_path, forecast=False), tmp_path / "out", tmp_path / "a.geojson"
+    cli.build(_served(path, area, 700), out)
+    first = _manifest(out)
+    cli.build(_served(path, area, 700), out)  # written again with the same contents
+    assert worked == ["routes"]
+    with caplog.at_level("INFO"):
+        cli.build(_served(path, area, 300), out)
+    assert worked == ["routes", "routes"]
+    assert "the file named by destination 'school' serves changed" in caplog.text
+    second = _manifest(out)
+    assert "routes_from" not in second
+    layers = [f"{name}.parquet" for name in cli.LAYERS]
+    assert all(second["files"][name] == first["files"][name] for name in layers)
+    assert second["files"]["summary.csv"] != first["files"]["summary.csv"]
+    # As a run into an empty folder writes it.
+    fresh = tmp_path / "fresh"
+    cli.build(_served(path, area, 300), fresh)
+    assert _manifest(fresh)["files"]["summary.csv"] == second["files"]["summary.csv"]
+
+
+def test_a_named_file_added_works_the_routes_out_again(
+    worked: list[str], tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path, out = _study(tmp_path, forecast=False), tmp_path / "out"
+    cli.build(config.load(path), out)
+    manifest = _manifest(out)
+    manifest["inputs"]["destination 'school' serves"] = {"file": "a.geojson", "sha256": "0" * 64}
+    (out / "manifest.json").write_text(json.dumps(manifest))
+    with caplog.at_level("INFO"):
+        cli.build(config.load(path), out)
+    assert worked == ["routes", "routes"]
+    assert "was added or removed" in caplog.text
 
 
 def test_rerun_works_the_routes_out_again(worked: list[str], tmp_path: Path) -> None:

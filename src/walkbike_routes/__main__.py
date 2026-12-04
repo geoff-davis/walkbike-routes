@@ -375,8 +375,9 @@ def _kept(
     with their checksums, or none and why the routes must be worked out again.
 
     They are kept only when everything the routes are worked out from is the
-    same: every setting but :data:`DRAWN_SETTINGS`, the rules for the lists, and
-    the layers just written to ``files`` (streets, homes, destinations, their
+    same: every setting but :data:`DRAWN_SETTINGS`, the rules for the lists, the
+    contents of every file the config names (``manifest["inputs"]``), and the
+    layers just written to ``files`` (streets, homes, destinations, their
     entrances, jobs), compared by checksum with the finished run's.  Each kept
     file must still be in the folder, unchanged.
     """
@@ -395,6 +396,21 @@ def _kept(
             return {}, f"the setting {key} changed"
     if before.get("exposure") != json.loads(json.dumps(study.exposure.as_dict())):
         return {}, "the rules for the priority lists changed"
+    # The files the config names (a destination's area, a local layer, the
+    # overrides): the settings hold only their names, and one edited in place
+    # can change whose homes count without changing a layer.
+    inputs = before.get("inputs")
+    if not isinstance(inputs, dict):
+        return {}, "the folder's run records no input files"
+    named = dict(settings.named_files(study))
+    for where in sorted(set(named) | set(inputs)):
+        path, known = named.get(where), inputs.get(where)
+        if path is None or not isinstance(known, dict):
+            return {}, f"the file named by {where} was added or removed"
+        if not path.is_file():  # a folder dataset is not hashed: it cannot be compared
+            return {}, f"{where} names a folder, which cannot be compared"
+        if known.get("sha256") != _sha256(path):
+            return {}, f"the file named by {where} changed"
     was = before.get("files")
     if not isinstance(was, dict):
         return {}, "the folder's run lists no files"
