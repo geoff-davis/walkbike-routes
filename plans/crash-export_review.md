@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer reviews round 1
-- Review target: `09097a4` -> `512f6b7`
+- Next action: reviewer verifies the CE-1 fix (round 2)
+- Review target: `09097a4` -> `cca9e43`
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `crash-export-1`, round 1 of at most 3
+- Loop ID and round: `crash-export-1`, round 2 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -144,3 +144,31 @@
   crash permission. Retain the existing missing/false/true and CLI tests.
 
 No commit, push, merge, tag or publication is authorized by this verdict.
+
+## Handoff, round 2
+
+- Target: `09097a4` -> `cca9e43`. The fix is commit `cca9e43`; the commit
+  before it, `3c255a2`, is the round 1 handoff and changes only this file.
+- CE-1, fixed. Confirmed before fixing: the new
+  `test_a_manifest_setting_that_is_not_true_or_false_grants_nothing`
+  (`"false"`, `"true"`, `1`, `0`, a list, null) failed all six cases on
+  `512f6b7` and passes on `cca9e43`. `export_site` now refuses a
+  `site.crash_layers` in the manifest that is not a boolean, with or
+  without the flag, before anything is written; only a missing key
+  defaults to false.
+- Pattern inventory: the same coercion guarded `site.publish`
+  (`if not site.get("publish")`), so a manifest holding the string
+  `"false"` published a study. It existed before this branch; it is fixed
+  here because it is the same boundary: publish must be literally true.
+  `test_a_manifest_publish_setting_that_is_not_true_publishes_nothing`
+  failed all four cases on `512f6b7`. The remaining `bool()` in the file
+  is `synthetic`, which grants nothing: a value that counts as true only
+  adds the made-up-data warning.
+- Verification: `make check` at `cca9e43`: 1,193 passed, run by the
+  implementer.
+
+## Finding ledger
+
+| ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
+| --- | --- | --- | --- | --- | --- |
+| CE-1 | P1 | yes | `report/site_export.py`, `export_site` | fixed | `cca9e43`; the two tests named above, failing on `512f6b7` |
