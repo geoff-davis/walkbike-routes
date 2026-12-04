@@ -117,6 +117,26 @@ To rebuild the map and report without routing again, run
 `walkbike-routes report --out output/my_town`. Add `--offline` to build
 the map library into the page.
 
+### Running it again
+
+Run the same command into the same folder after changing the config, and
+the routes are worked out again only if something they depend on has
+changed. A run keeps the folder's routes and lists when all of these are
+the same as in the finished run:
+
+- every setting except those that only change what is drawn or published:
+  `site`, `map`, and the crash layers and outlines a private config names;
+- the rules for the priority lists;
+- the layers the routes are worked out from (streets, homes, destinations,
+  entrances and jobs), which the run builds again and compares.
+
+So adding a crash layer, setting `site.publish` or changing the view a
+map opens on takes a few minutes, not a full run. The log says which it
+did and, when it worked the routes out again, what had changed. The
+manifest's `routes_from` then says when the kept routes were worked out
+and by which version. `--rerun` works them out again regardless, which a
+new version that changes how routes are worked out needs.
+
 ## 4. Check the map
 
 Open each `map.html` and look for problems before reading any figures.

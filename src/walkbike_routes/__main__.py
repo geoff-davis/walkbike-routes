@@ -18,7 +18,7 @@ import logging
 import os
 import re
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from importlib import metadata
 from pathlib import Path
@@ -93,6 +93,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="download OpenStreetMap again instead of using the saved extract",
     )
     run.add_argument(
+        "--rerun",
+        action="store_true",
+        help="work the routes out again even when the folder holds a finished run and "
+        "nothing that affects its routes has changed",
+    )
+    run.add_argument(
         "--jobs",
         type=int,
         default=DEFAULT_JOBS,
@@ -153,7 +159,14 @@ def main(argv: Sequence[str] | None = None) -> None:
     try:
         if args.jobs < 1:
             parser.exit(2, "--jobs: expected 1 or more\n")
-        written = build(study, args.out, args.data, refresh_osm=args.refresh_osm, workers=args.jobs)
+        written = build(
+            study,
+            args.out,
+            args.data,
+            refresh_osm=args.refresh_osm,
+            workers=args.jobs,
+            rerun=args.rerun,
+        )
     except (settings.ConfigError, AreaError, DownloadError) as err:
         parser.exit(2, f"{args.config}: {err}\n")
     logging.info("wrote %s", written)
@@ -186,12 +199,19 @@ def build(
     *,
     refresh_osm: bool = False,
     workers: int = 1,
+    rerun: bool = False,
 ) -> Path:
     """Write the study's layers to ``out`` and return the manifest's path.
 
     ``refresh_osm`` removes the saved OpenStreetMap extract first, so the
     streets are downloaded again.  ``workers`` destinations are routed at once.
+
+    When ``out`` holds a finished run and nothing that affects its routes has
+    changed (:func:`_kept`), the routes and lists are kept and only what is
+    drawn is written again: the outlines, the crash layers and the settings a
+    map or a site export reads.  ``rerun`` works them out again regardless.
     """
+    before = _finished(out)
     if study.area.source == "demo":
         town = _demo_town(study)
         crs = study.crs or demo.CRS
@@ -251,11 +271,34 @@ def build(
     if jobs is not None:
         jobs.to_parquet(out / "jobs.parquet")
         files["jobs.parquet"] = _sha256(out / "jobs.parquet")
-    for path in [
-        *study_runs.analyze(study, town, out, workers=workers),
-        *network_flows.analyze(study, town, out),
-    ]:
-        files[str(path.relative_to(out))] = _sha256(path)
+    kept, why = ({}, "--rerun") if rerun else _kept(before, study, crs, files, out)
+    if kept and before is not None:
+        routes = before.get("routes_from") or {
+            key: before.get(key) for key in ("written", "version", "git_commit", "git_dirty")
+        }
+        logging.info(
+            "routes: kept from the run of %s; nothing that affects them has changed",
+            routes.get("written"),
+        )
+        now = {"version": __version__, **_code()}
+        if any(routes.get(key) != now.get(key) for key in ("version", "git_commit")):
+            # A change of version is not a change of data: say so, and how to ask.
+            logging.info(
+                "routes: they were worked out by version %s%s; use --rerun if this "
+                "version works routes out differently",
+                routes.get("version"),
+                f" ({str(routes['git_commit'])[:7]})" if routes.get("git_commit") else "",
+            )
+        files.update(kept)
+    else:
+        routes = None
+        if before is not None:
+            logging.info("routes: worked out again (%s)", why)
+        for path in [
+            *study_runs.analyze(study, town, out, workers=workers),
+            *network_flows.analyze(study, town, out),
+        ]:
+            files[str(path.relative_to(out))] = _sha256(path)
     manifest = {
         "run_format": scoring.RUN_FORMAT,
         "study": study.study,
@@ -286,10 +329,90 @@ def build(
         "exposure": study.exposure.as_dict(),
         "exposure_overrides": _plain(study.exposure_overrides),
         "files": files,
+        # When the routes were kept from an earlier run: when and by what code they
+        # were worked out.  The fields above are then of the run that kept them.
+        **({"routes_from": routes} if routes else {}),
     }
     path = out / "manifest.json"
     path.write_text(json.dumps(manifest, indent=2) + "\n")
     return path
+
+
+# Settings that change only what is drawn or published, never a route, a flow or
+# a list: a run that differs in these alone keeps the folder's routes.
+DRAWN_SETTINGS = frozenset(
+    {
+        "site", "map", "crash_forecast", "crash_forecast_years", "recorded_crashes",
+        "crash_parties", "source", "local_source",
+    }
+)  # fmt: skip
+# Layers a run writes for its maps alone.
+DRAWN_FILES = frozenset({"outlines.parquet", "crash_forecast.parquet", "recorded_crashes.parquet"})
+# The layers the routes are worked out from.
+ROUTED_FILES = frozenset({*(f"{name}.parquet" for name in LAYERS), "jobs.parquet"})
+
+
+def _finished(out: Path) -> dict[str, Any] | None:
+    """The manifest of the finished run in ``out``, if there is one."""
+    path = out / "manifest.json"
+    if not path.is_file():
+        return None
+    try:
+        found = json.loads(path.read_text())
+    except ValueError:
+        return None
+    return found if isinstance(found, dict) else None
+
+
+def _kept(
+    before: Mapping[str, Any] | None,
+    study: settings.Study,
+    crs: str,
+    files: Mapping[str, str],
+    out: Path,
+) -> tuple[dict[str, str], str]:
+    """The route outputs of the finished run in ``out`` that this run may keep,
+    with their checksums, or none and why the routes must be worked out again.
+
+    They are kept only when everything the routes are worked out from is the
+    same: every setting but :data:`DRAWN_SETTINGS`, the rules for the lists, and
+    the layers just written to ``files`` (streets, homes, destinations, their
+    entrances, jobs), compared by checksum with the finished run's.  Each kept
+    file must still be in the folder, unchanged.
+    """
+    if before is None:
+        return {}, "the folder holds no finished run"
+    if before.get("run_format") != scoring.RUN_FORMAT:
+        return {}, "the folder's run was made by an older version"
+    if before.get("crs") != crs:
+        return {}, "the map projection changed"
+    old = before.get("settings")
+    new = json.loads(json.dumps(_plain(study)))
+    if not isinstance(old, dict):
+        return {}, "the folder's run records no settings"
+    for key in sorted(set(old) | set(new)):
+        if key not in DRAWN_SETTINGS and old.get(key) != new.get(key):
+            return {}, f"the setting {key} changed"
+    if before.get("exposure") != json.loads(json.dumps(study.exposure.as_dict())):
+        return {}, "the rules for the priority lists changed"
+    was = before.get("files")
+    if not isinstance(was, dict):
+        return {}, "the folder's run lists no files"
+    for name in sorted(ROUTED_FILES & (set(was) | set(files))):
+        if was.get(name) != files.get(name):
+            return {}, f"{name} changed"
+    kept = {
+        str(name): str(digest)
+        for name, digest in was.items()
+        if name not in ROUTED_FILES and name not in DRAWN_FILES
+    }
+    if not kept:
+        return {}, "the folder's run has no routes"
+    for name, digest in kept.items():
+        path = out / name
+        if not path.is_file() or _sha256(path) != digest:
+            return {}, f"{name} is missing or was changed"
+    return kept, ""
 
 
 def sources(study: settings.Study, town: Town) -> list[str]:
