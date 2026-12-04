@@ -2,14 +2,12 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews loop `unusual-corners-4`, round 1
-- Review target: `f2dbf6f` -> `6c2ea29`; the change to review is
-  `839b4a3..6c2ea29`, one test. The source was accepted at `09d4f65`
-- Open findings: UC-4, answered in `6c2ea29`
-- Decisions needed from the user: none. On 2026-12-04 the user said not to
-  be asked again about this pull request: further Small loops for it are
-  opened without asking, and it is merged when its checks pass
+- Status: complete, accepted at `6c2ea29`
+- Next action: none
+- Review target: `f2dbf6f` -> `6c2ea29`
+- Open findings: none. UC-1 was verified in loop `unusual-corners-2`, UC-2
+  and UC-3 in loop `unusual-corners-1`, UC-4 in loop `unusual-corners-4`
+- Decisions needed from the user: none
 
 ## Loop
 
@@ -124,7 +122,7 @@
 | UC-1 | P1 | yes | `layers.py`, `crash_forecast` | fixed, verified in loop 2 | `07ae46a`, then `09d4f65` for a table's nullable Boolean and a byte order mark; `test_only_a_true_marks_a_corner_whatever_the_other_corners_say`, `test_a_true_beside_a_corner_without_a_mark_reaches_the_map`, `test_a_true_in_a_table_is_a_mark_beside_a_corner_with_none`, `test_a_true_in_a_table_beside_a_corner_with_none_reaches_the_map`, `test_a_geojson_that_starts_with_a_byte_order_mark_keeps_its_marks` |
 | UC-2 | P2 | yes | `report/map.py`, `unusual_points` | fixed, verified in round 2 | `07ae46a`; `test_the_usual_figure_reaches_the_page_as_it_was_given`, `test_the_popup_turns_at_the_usual_figure_as_given` |
 | UC-3 | P2 | yes | `report/map.html`, the layer's checkbox | fixed, verified in round 2 | `07ae46a`; `test_a_phone_keeps_both_crash_layers_on_one_row` at 320 and 390 px |
-| UC-4 | P2 | yes | `tests/test_map_page.py`, `BESIDE` | fixed, not yet verified | `6c2ea29`; `test_a_phone_keeps_both_crash_layers_on_one_row` keeps the draft notice |
+| UC-4 | P2 | yes | `tests/test_map_page.py`, `BESIDE` | fixed, verified in loop 4 | `6c2ea29`; `test_a_phone_keeps_both_crash_layers_on_one_row` keeps the draft notice |
 
 Status is one of: open, fixed, deliberately unchanged, deferred, withdrawn.
 Each non-blocking finding names its recommended home. A deferred finding
@@ -512,3 +510,38 @@ which no review has seen.
   draft notice a real study's map has, keeps the absolute limit, and keeps
   the checks on the two checkboxes and the page's width.
 - Evidence: the section "After loop unusual-corners-3" above.
+
+## Reviewer verdict, loop unusual-corners-4, round 1
+
+- Loop `unusual-corners-4`, round 1. Small tier, unchanged.
+- PR target `f2dbf6f15b452bcab6e9cf27f4fa80a25898cfe8` to
+  `6c2ea292aef09abbd75c2eec01e19e5d644b3cf7`. This round compared
+  `839b4a348a7b3e6a1478c619e54e3117d9038d57` with the fixed head.
+- **Accepted at `6c2ea292aef09abbd75c2eec01e19e5d644b3cf7`.**
+  UC-4 is resolved.
+
+### UC-4 verification
+
+The same Chromium probe ran the committed phone test on both
+revisions. The fixed test preserved the complete draft notice
+that the map renderer emits for a real study and omitted the
+synthetic prefix. It kept the checkbox, short label, width, and
+280 px opening-position checks.
+
+| Phone probe | Previous test `839b4a3` | Fixed test `6c2ea29` |
+| --- | --- | --- |
+| 320 px, default font | Passed at 208 px | Passed at 262 px |
+| 390 px, DejaVu Sans | Passed at 196 px | Passed at 250 px |
+| 320 px, default font, 30 px of extra header height | Passed at 238 px | Failed at 292 px |
+
+The extra height was applied to the generated test page in the
+probe. The two crash controls remained on the same row in all
+cases, so the final failure came from the intended opening-position
+assertion.
+
+### Repository checks
+
+- `uv sync --locked`, `git diff --check f2dbf6f..6c2ea29`,
+  `make check` (1,257 tests, 95.92% coverage), and
+  `make validation-check` (58 tests) passed in the detached target
+  snapshot. The suite reported six existing fork deprecation warnings.
