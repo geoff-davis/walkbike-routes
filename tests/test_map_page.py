@@ -16,7 +16,7 @@ import geopandas as gpd
 import pytest
 
 from walkbike_routes import __main__ as cli
-from walkbike_routes import config
+from walkbike_routes import config, demo
 from walkbike_routes.report import tables
 from walkbike_routes.report.map import build_maps
 
@@ -413,6 +413,114 @@ def test_the_unusual_corners_layer_toggles_with_a_key_and_popups(pages: list[Pat
     given = given.replace('"unusual":[]', f'"unusual":{points}', 1)
     page.with_name("unusual.html").write_text(given)
     assert _result(page.with_name("unusual.html"), UNUSUAL) == ['data-ok="ok"']
+
+
+@pytest.fixture(scope="module")
+def marked(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The demo school's map from a run whose forecast, written by hand, marks two
+    corners: one whose usual figure is just under 0.05 and one whose is 0.05."""
+    folder = tmp_path_factory.mktemp("marked")
+    nodes = demo.build().nodes
+    inside = nodes[nodes.geometry.within(nodes.union_all().envelope.buffer(-100))]
+    there = inside.geometry.to_crs(4326)
+    every = list(zip(there.x, there.y, strict=True))
+    spots = [every[0], every[-1]]
+    features = [
+        {
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [float(spot[0]), float(spot[1])]},
+            "properties": {
+                "rank": rank, "streets": streets, "expected_bike_crashes": 2.0,
+                "observed_bike_crashes": 3, "background_bike_crashes": usual, "unusual": True,
+            },
+        }
+        for rank, (spot, streets, usual) in enumerate(
+            zip(spots, ("Under St", "At St"), (0.0499, 0.05), strict=True), 1
+        )
+    ]  # fmt: skip
+    (folder / "forecast.geojson").write_text(
+        json.dumps({"type": "FeatureCollection", "features": features})
+    )
+    study = dataclasses.replace(
+        config.load(DEMO),
+        shorter_limits_min=(5.0,),
+        map=config.MapStart("bike", 5.0),
+        crash_forecast=folder / "forecast.geojson",
+    )
+    out = folder / "out"
+    cli.build(study, out)
+    return next(p for p in build_maps(out, offline=True) if p.parent.name == "school")
+
+
+# The sentence turns at 0.05, on the figure as the forecast gave it.
+CUTOFF = (
+    EXERCISE
+    + """
+const fail = m => { throw new Error(m); };
+const said = {};
+$("showunusual").checked = true; draw();
+for (const l of unusualLayer.getLayers()) { l.openPopup();
+  const text = [...document.querySelectorAll(".leaflet-popup-content")].pop().textContent;
+  said[text.includes("Under St") ? "under" : "at"] = text; }
+if (!said.under.includes("would usually have fewer than 0.1.")) fail("just under 0.05: " + said.under);
+if (!said.at.includes("would usually have about 0.1.")) fail("at 0.05: " + said.at);
+"""
+)
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_popup_turns_at_the_usual_figure_as_given(marked: Path) -> None:
+    assert '"unusual":[[' in marked.read_text()
+    assert _result(marked, CUTOFF) == ['data-ok="ok"']
+
+
+# On a phone the two crash layers share a row, under a shorter name, so the second
+# adds no row of controls and the map opens where it does with recorded crashes alone.
+# A row is about 30 px; a few px either way is the same rows holding other controls.
+BESIDE = """
+const flunk = why => { throw new Error(why); };
+const at = id => $(id).getBoundingClientRect();
+if (!at("crasheswrap").width || !at("unusualwrap").width) flunk("a crash layer's box is not shown");
+if (Math.abs(at("crasheswrap").top - at("unusualwrap").top) > 2) flunk("the crash layers are on two rows");
+const shown = c => getComputedStyle($("unusualwrap").querySelector(c)).display !== "none";
+if (shown(".full") || !shown(".short") || $("unusualwrap").querySelector(".short").textContent !== "Unusual corners")
+  flunk("the phone's name for the layer");
+const both = at("map").top;
+$("unusualwrap").style.display = "none";
+const alone = at("map").top;
+$("unusualwrap").style.display = "";
+if (document.documentElement.scrollWidth > innerWidth) flunk("the page is " + document.documentElement.scrollWidth + " px wide");
+if (both > alone + 8) flunk("the second crash layer moves the map from " + Math.round(alone) + " to " + Math.round(both) + " px down");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("width", [320, 390])
+def test_a_phone_keeps_both_crash_layers_on_one_row(marked: Path, width: int) -> None:
+    text = marked.read_text()
+    crashes = '[[0.0002,0.0002,[[2023,"killed","child (under 13)"]]]]'
+    assert '"crashes":[]' in text and '"unusual":[[' in text
+    inner, outer = marked.with_name("_phone.html"), marked.with_name("_frame.html")
+    both = text.replace('"crashes":[]', f'"crashes":{crashes}', 1)
+    width_is = f'if (innerWidth !== {width}) throw new Error("the frame is " + innerWidth);'
+    inner.write_text(both.replace("</body>", TELL % (width_is + BESIDE), 1))
+    outer.write_text(FRAME % (inner.name, width, 700))
+    try:
+        assert _dump(outer) == ['data-ok="ok"']
+    finally:
+        inner.unlink()
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_wide_screen_gives_the_layer_its_full_name(marked: Path) -> None:
+    wide = (
+        EXERCISE
+        + """
+const shown = c => getComputedStyle($("unusualwrap").querySelector(c)).display !== "none";
+if (!shown(".full") || shown(".short")) throw new Error("the wide name for the layer");
+"""
+    )
+    assert _result(marked, wide) == ['data-ok="ok"']
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")

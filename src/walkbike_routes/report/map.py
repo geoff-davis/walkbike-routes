@@ -440,7 +440,9 @@ def unusual_points(out: Path, listed: set[Path], to_degrees: Transformer) -> lis
     read = read.assign(extra=extra).sort_values("extra", ascending=False, kind="stable")
     lons, lats = to_degrees.transform(read.geometry.x.to_numpy(), read.geometry.y.to_numpy())
     return [
-        [round(float(lat), 6), round(float(lon), 6), _finite(observed, 0), _finite(usual, 3),
+        # The usual figure is not rounded: the page says "fewer than 0.1" below 0.05,
+        # and a figure rounded up to 0.05 here would be on the wrong side of that.
+        [round(float(lat), 6), round(float(lon), 6), _finite(observed, 0), _unrounded(usual),
          _finite(more, 3), str(streets)]
         for lat, lon, observed, usual, more, streets in zip(
             lats, lons, read.observed_bike_crashes, read.background_bike_crashes, read.extra,
@@ -1232,6 +1234,12 @@ def _finite(value: object, digits: int) -> float | None:
     """A number rounded for the page, or None when it is missing or not finite."""
     number = float(str(value)) if value is not None else math.nan
     return round(number, digits) if math.isfinite(number) else None
+
+
+def _unrounded(value: object) -> float | None:
+    """A number as it was given, or None when it is missing or not finite."""
+    number = float(str(value)) if value is not None else math.nan
+    return number if math.isfinite(number) else None
 
 
 def _share(helped: object, counted: object) -> float | None:

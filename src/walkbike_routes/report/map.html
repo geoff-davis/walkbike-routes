@@ -72,6 +72,9 @@ main{flex:1;display:flex;min-height:0}
 @media screen and (max-width:760px){body:not(.printing) #banner{display:none}}
 @media (max-width:760px){#help dl{display:block}#help dd{margin:0 0 5px}}
 @media (max-width:350px){#guidelink{display:none}}
+/* A phone has room for a shorter name, which keeps the two crash layers on one row. */
+#unusualwrap .short{display:none}
+@media (max-width:760px){#unusualwrap .full{display:none}#unusualwrap .short{display:inline}}
 body.printing main{display:block}
 body.printing #map{width:10.2in;height:5.5in;flex:none;border:1px solid #999}
 body.printing .leaflet-control-attribution,body.printing #sources{display:none}
@@ -103,7 +106,7 @@ body.printing .leaflet-control-attribution,body.printing #sources{display:none}
 <label id="exposurewrap" title="Priority places, and places to watch"><input type="checkbox" id="showexposure"> Where routes meet risk</label>
 <label id="screenwrap" title="Barriers: where a change would open new routes"><input type="checkbox" id="showscreen"> Barriers</label>
 <label id="crasheswrap" title="Bike crashes in police reports (California, from TIMS and CCRS); not used in this map's routes or lists"><input type="checkbox" id="showcrashes"> Recorded crashes</label>
-<label id="unusualwrap" title="Corners with more bike crashes on record than a corner like them would usually have (bike-safety-ca); not used in this map's routes or lists"><input type="checkbox" id="showunusual"> Unusually many crashes</label>
+<label id="unusualwrap" title="Corners with more bike crashes on record than a corner like them would usually have (bike-safety-ca); not used in this map's routes or lists"><input type="checkbox" id="showunusual"> <span class="full">Unusually many crashes</span><span class="short">Unusual corners</span></label>
 <label id="flowwrap" title="Modelled potential trips, not counts. Line width: how many people's routes would use each street"><input type="checkbox" id="showflow" checked> Trips</label>
 <label id="cellswrap" title="Shading: the median trip time from the homes in each area"><input type="checkbox" id="showcells" checked> Travel time</label>
 <button id="helpbtn" type="button" aria-expanded="false" aria-controls="help" title="What each layer and setting shows. Opens a list of them; it does not turn anything on or off">Layer help</button>

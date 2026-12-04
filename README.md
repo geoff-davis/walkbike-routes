@@ -483,7 +483,8 @@ points with `rank` and `expected_bike_crashes`, and `streets` and
 `observed_bike_crashes` when present, as bike-safety-ca writes them. A
 forecast may also mark the corners with unusually many crashes (`unusual`,
 true or false, with `background_bike_crashes`, what a corner like each
-would usually have); the maps draw the marked ones as their own layer and
+would usually have; only a true, or the text "true", is a mark, never a
+number); the maps draw the marked ones as their own layer and
 apply no rule of their own, so a file without the mark has no such layer. To
 say the years its counts cover, give
 `crash_forecast: {file: ranking/intersection_ranking.geojson, years: [2014, 2026]}`.

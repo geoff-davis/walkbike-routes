@@ -10,11 +10,13 @@ block with ``buildings: none``.
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 from pathlib import Path
 
 import geopandas as gpd
+import numpy as np
 import pandas as pd
 from shapely.geometry import Point
 from shapely.geometry.base import BaseGeometry
@@ -341,6 +343,7 @@ def crash_forecast(study: settings.Study, crs: str, bounds: BaseGeometry) -> gpd
         return gpd.GeoDataFrame(columns=columns, geometry="geometry", crs=crs)
     name = study.crash_forecast.name
     read = gpd.read_file(study.crash_forecast)
+    marks = _unusual_marks(study.crash_forecast, read)  # row for row, before any is dropped
     missing = [c for c in ("rank", "expected_bike_crashes") if c not in read.columns]
     if missing:
         raise settings.ConfigError(f"crash_forecast: {name} has no {missing[0]} column")
@@ -352,9 +355,7 @@ def crash_forecast(study: settings.Study, crs: str, bounds: BaseGeometry) -> gpd
     for column in counts:
         given = read[column] if column in read else pd.Series(math.nan, index=read.index)
         read[column] = pd.to_numeric(given, errors="coerce")
-    # Marked true, as a file may write it: anything else, or no mark, is not unusual.
-    marked = read["unusual"] if "unusual" in read else pd.Series(False, index=read.index)
-    read["unusual"] = marked.map(lambda v: v is True or str(v).strip().lower() == "true")
+    read["unusual"] = marks
     read["streets"] = read.get("streets", pd.Series("", index=read.index)).fillna("").astype(str)
     read = read.dropna(subset=["expected_bike_crashes"])
     read = read.sort_values(["expected_bike_crashes", "rank"], ascending=[False, True])
@@ -364,6 +365,35 @@ def crash_forecast(study: settings.Study, crs: str, bounds: BaseGeometry) -> gpd
     read["last_year"] = pd.Series(years[1], index=read.index, dtype="Int64")
     logging.info("crash forecast: %d corners within the streets", len(read))
     return gpd.GeoDataFrame(read[columns], geometry="geometry", crs=crs)
+
+
+def _unusual_marks(path: Path, read: gpd.GeoDataFrame) -> pd.Series:
+    """Which of the file's rows it marks ``unusual``: a true, or the text "true".
+
+    Anything else is not a mark: false, nothing, or a number.  A GeoJSON's marks
+    are read from its own text, because a table read from it turns a true beside
+    a missing or a numeric value into a number, which is no longer a mark.
+    """
+    given: list[object] | None = None
+    if path.suffix.lower() in {".geojson", ".json"}:
+        try:
+            features = json.loads(path.read_text(encoding="utf-8")).get("features")
+        except (ValueError, AttributeError):
+            features = None
+        if isinstance(features, list) and len(features) == len(read):
+            given = [
+                (f.get("properties") or {}).get("unusual") if isinstance(f, dict) else None
+                for f in features
+            ]
+    if given is None:
+        given = list(read["unusual"]) if "unusual" in read else [None] * len(read)
+    return pd.Series([_is_mark(value) for value in given], index=read.index, dtype=bool)
+
+
+def _is_mark(value: object) -> bool:
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    return isinstance(value, str) and value.strip().lower() == "true"
 
 
 def recorded_crashes(study: settings.Study, crs: str, bounds: BaseGeometry) -> gpd.GeoDataFrame:

@@ -250,7 +250,7 @@ Some studies add up to three more checkboxes, all for bicycle crashes:
   layers, beside **Barriers**.
 - **Unusually many crashes:** the corners with more crashes on record than
   a corner like them would usually have, each drawn as a ring. It is beside
-  **Recorded crashes**.
+  **Recorded crashes**, and on a phone it is named **Unusual corners**.
 - **Crash forecast:** another model's forecast of police-recorded crashes
   at corners. It is under **More options**.
 

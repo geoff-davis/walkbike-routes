@@ -325,7 +325,7 @@ def test_the_marked_corners_are_drawn_as_their_own_layer(tmp_path: Path) -> None
     # like it would usually have, and how far the forecast puts it above that.
     assert [p[2:] for p in _unusual(page)] == [[2, 0.3, 1.3, "Made-up Ave & Side St"]]
     assert len(_crash(page)) == 2  # the forecast layer still draws every corner
-    assert 'id="showunusual"> Unusually many crashes' in page
+    assert 'id="showunusual"> <span class="full">Unusually many crashes</span>' in page
     assert _data(page)["docs"]["unusual"] == words.UNUSUAL_DOC
     assert _credits(page)[-4:] == [
         words.CRASH_CREDITS["forecast"],
@@ -355,29 +355,99 @@ def test_a_run_from_before_the_mark_was_read_has_no_such_layer(tmp_path: Path) -
     assert len(_crash(page)) == 2 and _unusual(page) == []
 
 
-def test_only_a_plain_true_marks_a_corner(tmp_path: Path) -> None:
-    study = replace(config.load(DEMO), crash_forecast=tmp_path / "f.geojson")
-    marks = [True, "true", "TRUE", False, "no", None, 1.0]
-    gpd.GeoDataFrame(
-        {
-            "rank": range(1, len(marks) + 1),
-            "expected_bike_crashes": [1.0] * len(marks),
-            "unusual": [str(m) if isinstance(m, str) else m for m in marks],
-        },
-        geometry=[Point(0, 0)] * len(marks),
-        crs=4326,
-    ).to_file(tmp_path / "f.geojson", driver="GeoJSON")
-    read = layers.crash_forecast(study, "EPSG:32610", box(-1e9, -1e9, 1e9, 1e9))
-    assert read.sort_values("rank").unusual.tolist() == [
-        True,
-        True,
-        True,
-        False,
-        False,
-        False,
-        False,
+def _written(path: Path, rows: list[dict[str, Any]]) -> None:
+    """A forecast written by hand, one corner per row at the same made-up point, so
+    that no writer tidies the values before the reader sees them."""
+    features = [
+        {"type": "Feature", "geometry": {"type": "Point", "coordinates": [0, 0]}, "properties": r}
+        for r in rows
     ]
+    path.write_text(json.dumps({"type": "FeatureCollection", "features": features}))
+
+
+EVERYWHERE = box(-1e9, -1e9, 1e9, 1e9)
+
+
+ABSENT: Any = ...  # a corner whose row has no ``unusual`` at all
+
+
+@pytest.mark.parametrize(
+    "marks",
+    [
+        # A true beside a false, a null and a row without the mark: a table read
+        # from this file holds 1.0, 0.0 and missing values in the column.
+        [("yes", True), ("no", False), ("no", None), ("no", ABSENT)],
+        # A true beside a number: the table holds 1 for both.
+        [("yes", True), ("no", 1), ("no", 0)],
+        # Every kind together.
+        [
+            ("yes", True), ("yes", "true"), ("yes", " TRUE "), ("no", False), ("no", None),
+            ("no", 1), ("no", 1.0), ("no", "yes"), ("no", "1"), ("no", ABSENT),
+        ],
+    ],
+)  # fmt: skip
+# The table's reader says so when a column mixes kinds; the marks come from the text.
+@pytest.mark.filterwarnings("ignore:Could not parse column:UserWarning")
+def test_only_a_true_marks_a_corner_whatever_the_other_corners_say(
+    marks: list[tuple[str, Any]], tmp_path: Path
+) -> None:
+    study = replace(config.load(DEMO), crash_forecast=tmp_path / "f.geojson")
+    rows = []
+    for rank, (_, mark) in enumerate(marks, 1):
+        row: dict[str, Any] = {"rank": rank, "expected_bike_crashes": 1.0}
+        if mark is not ABSENT:
+            row["unusual"] = mark
+        rows.append(row)
+    _written(tmp_path / "f.geojson", rows)
+    read = layers.crash_forecast(study, "EPSG:32610", EVERYWHERE).sort_values("rank")
+    assert read.unusual.tolist() == [want == "yes" for want, _ in marks]
+    assert read.unusual.dtype == bool
     assert read.background_bike_crashes.isna().all()  # not given: no figure, not zero
+
+
+def test_a_true_beside_a_corner_without_a_mark_reaches_the_map(tmp_path: Path) -> None:
+    path = _study(tmp_path, forecast=True)
+    made = json.loads((tmp_path / "forecast.geojson").read_text())
+    inside = [f for f in made["features"] if f["properties"]["rank"] in (1, 2)]
+    assert len(inside) == 2
+    for feature in inside:
+        feature["properties"]["background_bike_crashes"] = 0.3
+    next(f for f in inside if f["properties"]["rank"] == 1)["properties"]["unusual"] = True
+    made["features"] = inside  # the other corner says nothing about being unusual
+    (tmp_path / "forecast.geojson").write_text(json.dumps(made))
+    out = tmp_path / "out"
+    cli.build(config.load(path), out)
+    report.build_maps(out)
+    page = (out / "school" / "map.html").read_text()
+    assert len(_crash(page)) == 2
+    assert [p[2:] for p in _unusual(page)] == [[2, 0.3, 1.3, "Made-up Ave & Side St"]]
+
+
+def test_a_mark_in_a_table_that_is_not_geojson_is_read_from_its_column(tmp_path: Path) -> None:
+    study = replace(config.load(DEMO), crash_forecast=tmp_path / "f.gpkg")
+    gpd.GeoDataFrame(
+        {"rank": [1, 2], "expected_bike_crashes": [1.0, 1.0], "unusual": [True, False]},
+        geometry=[Point(0, 0)] * 2,
+        crs=4326,
+    ).to_file(tmp_path / "f.gpkg", driver="GPKG")
+    read = layers.crash_forecast(study, "EPSG:32610", EVERYWHERE).sort_values("rank")
+    assert read.unusual.tolist() == [True, False]
+
+
+def test_the_usual_figure_reaches_the_page_as_it_was_given(tmp_path: Path) -> None:
+    path = _study(tmp_path, forecast=True)
+    made = json.loads((tmp_path / "forecast.geojson").read_text())
+    inside = [f for f in made["features"] if f["properties"]["rank"] in (1, 2)]
+    for feature, given in zip(inside, (0.0499, 0.049999999999999996), strict=True):
+        feature["properties"].update(unusual=True, background_bike_crashes=given)
+    made["features"] = inside
+    (tmp_path / "forecast.geojson").write_text(json.dumps(made))
+    out = tmp_path / "out"
+    cli.build(config.load(path), out)
+    report.build_maps(out)
+    # Neither is rounded up to 0.05, where the page stops saying "fewer than 0.1".
+    shown = sorted(float(p[3]) for p in _unusual((out / "school" / "map.html").read_text()))
+    assert shown == [0.0499, 0.049999999999999996] and max(shown) < 0.05
 
 
 def test_the_marked_corners_are_exported_only_when_the_study_allows_it(tmp_path: Path) -> None:
