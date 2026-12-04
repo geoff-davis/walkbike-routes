@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete, accepted at `5509093`
+- Next action: none
 - Review target: `c5080de` -> `5509093`
 - Open findings: none
 - Decisions needed from the user: none
@@ -83,3 +83,27 @@
 Status is one of: open, fixed, deliberately unchanged, deferred, withdrawn.
 Each non-blocking finding names its recommended home. A deferred finding
 names its issue number; it is not deferred until it has one.
+
+## Reviewer verdict, loop link-names-1, round 1
+
+- Loop `link-names-1`, round 1. Small tier, unchanged.
+- Target `c5080de29214a4c22846044bb5fd64caf9d3f7d3` to
+  `55090935ca7f83776025e3d4c10cf0344520a895`.
+- **Accepted at `55090935ca7f83776025e3d4c10cf0344520a895`.**
+
+### Verification
+
+- The same probe built the invented demo study and exported it offline
+  on both revisions. On the base, the map panel and a stand-in site bar
+  both said “Source code” and linked to different repositories.
+  Chromium on the target showed “Route model code” in the map panel,
+  both locally and in the export. The host's link still said “Source
+  code,” and each link had the same destination as on the base.
+- The base index ended with “Technical documents.” At the target all
+  five exported methods pages ended with “More detail.” Index and Data
+  both used “Route model code” for the same repository URL as before.
+  The checked-in, shipped and exported Markdown matched for all five.
+- `uv sync --locked`, `git diff --check c5080de..5509093`, `make check`
+  (1,229 tests, 95.93% coverage), and `make validation-check` (58 tests)
+  passed in the detached target snapshot. The suite reported six
+  existing fork deprecation warnings.
