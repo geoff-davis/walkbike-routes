@@ -26,6 +26,8 @@ site:
   # Exported for public sites by `walkbike-routes site-export`.
   publish: true
   city: Palo Alto
+  # The maps keep their crash layers when exported (docs/site-export.md).
+  crash_layers: true
 destinations:
   - id: addison
     name: Addison Elementary School

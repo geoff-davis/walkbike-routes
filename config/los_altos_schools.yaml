@@ -25,6 +25,8 @@ site:
   # Exported for public sites by `walkbike-routes site-export`.
   publish: true
   city: Los Altos
+  # The maps keep their crash layers when exported (docs/site-export.md).
+  crash_layers: true
 destinations:
   - id: almond
     name: Almond Elementary School

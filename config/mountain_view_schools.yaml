@@ -35,6 +35,8 @@ site:
   # Exported for public sites by `walkbike-routes site-export`.
   publish: true
   city: Mountain View
+  # The maps keep their crash layers when exported (docs/site-export.md).
+  crash_layers: true
 destinations:
   - id: imai
     name: Amy Imai Elementary School

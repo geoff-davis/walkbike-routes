@@ -57,6 +57,10 @@ route calmer.
 **Who counts:** each home is weighted by its expected trips, as on the map.
 Those *helped* are everyone whose best route gets cheaper, including people
 who do not use the place today but would switch to it once it is changed.
+Only homes within the time limit count. Where a map offers a shorter limit,
+the search is run again for the homes within it, so each limit has its own
+list: a change that helps only people farther away is not on the shorter
+limit's list.
 
 **Ranking:** places are ranked by the total saved. A whole street is listed
 once, with the best of its three busiest sections beside it, and places

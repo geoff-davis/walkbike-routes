@@ -187,7 +187,10 @@ def test_a_run_near_the_destination_writes_what_a_whole_network_run_does(
         pd.read_csv(near / "summary.csv"), pd.read_csv(whole / "summary.csv")
     )
     listed = [p for p in found if p.name == "screen.parquet" and p.parts[0] == "school"]
-    assert listed and all(len(pd.read_parquet(near / p)) for p in listed)
+    # Each shorter limit has its own screen, which may list nothing (issue #83).
+    full = [p for p in listed if not p.parent.name.startswith("limit-")]
+    assert full and len(listed) == 2 * len(full)
+    assert all(len(pd.read_parquet(near / p)) for p in full)
 
 
 def test_the_cut_keeps_each_nodes_link_order_so_ties_break_the_same_way() -> None:
