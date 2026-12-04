@@ -2,15 +2,18 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer verifies the fixes, round 2
-- Review target: `f2dbf6f` -> `07ae46a` (fixes in `36b8b63..07ae46a`)
-- Open findings: UC-1, UC-2, UC-3, each answered in `07ae46a`
-- Decisions needed from the user: none
+- Status: loop `unusual-corners-1` ended with changes requested at `07ae46a`;
+  not accepted, not pushed
+- Next action: the user decides whether a second loop reviews `09d4f65`
+- Review target: `f2dbf6f` -> `07ae46a` (reviewed); `09d4f65` answers the
+  finding still open and has not been reviewed
+- Open findings: UC-1 (nullable Boolean in a table, byte order mark),
+  answered in `09d4f65`. UC-2 and UC-3 were verified in round 2
+- Decisions needed from the user: a second review loop for `07ae46a..09d4f65`
 
 ## Loop
 
-- Loop ID and round: `unusual-corners-1`, round 2 of at most 2
+- Loop ID and round: `unusual-corners-1`, round 2 of at most 2 (ended)
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -117,9 +120,9 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
-| UC-1 | P1 | yes | `layers.py`, `crash_forecast` | fixed | `07ae46a`; `test_only_a_true_marks_a_corner_whatever_the_other_corners_say`, `test_a_true_beside_a_corner_without_a_mark_reaches_the_map` |
-| UC-2 | P2 | yes | `report/map.py`, `unusual_points` | fixed | `07ae46a`; `test_the_usual_figure_reaches_the_page_as_it_was_given`, `test_the_popup_turns_at_the_usual_figure_as_given` |
-| UC-3 | P2 | yes | `report/map.html`, the layer's checkbox | fixed | `07ae46a`; `test_a_phone_keeps_both_crash_layers_on_one_row` at 320 and 390 px |
+| UC-1 | P1 | yes | `layers.py`, `crash_forecast` | fixed, not yet verified | `07ae46a`, then `09d4f65` for a table's nullable Boolean and a byte order mark; `test_only_a_true_marks_a_corner_whatever_the_other_corners_say`, `test_a_true_beside_a_corner_without_a_mark_reaches_the_map`, `test_a_true_in_a_table_is_a_mark_beside_a_corner_with_none`, `test_a_true_in_a_table_beside_a_corner_with_none_reaches_the_map`, `test_a_geojson_that_starts_with_a_byte_order_mark_keeps_its_marks` |
+| UC-2 | P2 | yes | `report/map.py`, `unusual_points` | fixed, verified in round 2 | `07ae46a`; `test_the_usual_figure_reaches_the_page_as_it_was_given`, `test_the_popup_turns_at_the_usual_figure_as_given` |
+| UC-3 | P2 | yes | `report/map.html`, the layer's checkbox | fixed, verified in round 2 | `07ae46a`; `test_a_phone_keeps_both_crash_layers_on_one_row` at 320 and 390 px |
 
 Status is one of: open, fixed, deliberately unchanged, deferred, withdrawn.
 Each non-blocking finding names its recommended home. A deferred finding
@@ -256,3 +259,92 @@ Each finding was reproduced before it was fixed. The fixes are one commit,
     `unusual`, with a second Boolean, `unusual_very_likely`. This change
     does not read the second one; using it for the pop-up's wording is a
     follow-up.
+
+## Reviewer verdict, loop unusual-corners-1, round 2
+
+- Loop `unusual-corners-1`, round 2. Standard tier, unchanged.
+- Target `f2dbf6f15b452bcab6e9cf27f4fa80a25898cfe8` to
+  `07ae46aeb16f23bc684e7931579c6d99be306c75`. The fixes were
+  compared directly with round 1 target `36b8b63`.
+- **Changes requested.** UC-2 and UC-3 are resolved. UC-1 remains
+  blocking. This is the final Standard-tier round of this loop.
+
+### UC-1 remains open for nullable Boolean fields
+
+- P1, blocking. `src/walkbike_routes/layers.py:345` and `:388`.
+- The target preserves a Boolean `true` beside missing and numeric
+  marks in ordinary GeoJSON. The fallback for a GeoPackage still
+  reads a nullable Boolean field as numbers. An unrelated null
+  can therefore erase a valid mark, contrary to criteria 1 and 2.
+- The same generated demo probe ran on the base, round 1 target and
+  fixed target. A GeoPackage's three features carried a Boolean
+  column with `true`, `false` and `null`. The default read yielded
+  `1.0`, `0.0` and `NaN`. On both review targets, the parquet
+  stored three false marks and the map showed zero unusual corners.
+  Replacing the null with false gave exactly one unusual corner
+  on both targets. All three ordinary forecast corners were kept
+  in each case. The base did not implement the unusual layer.
+- Reading that same GeoPackage with the locked stack's Arrow
+  option preserved `true`, `false` and `null`. A GeoJSON with
+  a UTF-8 byte order mark also reproduced the lost mark at the
+  target. GeoPandas read the features, but the separate text parse
+  fell back to the coerced values.
+- Preserve marks through the table reader and when a GeoJSON
+  starts with a byte order mark. Keep literal numeric markers
+  excluded. Add a nullable Boolean fixture covering the generated
+  map.
+
+### Verified fixes
+
+- **UC-2.** The generated map retains `0.0499` and `0.05`.
+  Chromium displays “fewer than 0.1” for the former and “about
+  0.1” for the latter. Round 1 displayed “about 0.1” for both.
+  The missing background remained absent from the popup.
+- **UC-3.** In the same invented place-study probe, the 320 px
+  viewport placed the map 262 px down on the base, 292 px down
+  on round 1 and 262 px down at the current target. The two crash
+  controls share a row, and the map starts within 280 px at both
+  widths. The desktop label and Layer help use the full name.
+
+### Repository checks
+
+- `uv sync --locked`, `git diff --check f2dbf6f..07ae46a`,
+  `make check` (1,250 tests, 95.93% coverage), and
+  `make validation-check` (58 tests) passed in the detached target
+  snapshot. The suite reported six existing fork deprecation warnings.
+
+## After loop unusual-corners-1
+
+The loop's two rounds are used. The finding left open was tested and
+answered in `09d4f65`, which no review has seen.
+
+- **UC-1, the rest of it.** Confirmed: a GeoPackage Boolean column holding
+  `true`, `false` and nothing is read as `1.0`, `0.0` and a missing value,
+  and `07ae46a` marked none of its corners. A GeoJSON starting with a byte
+  order mark did the same, because its text was not read and the reader
+  fell back to those numbers.
+  - A file that is not a GeoJSON now has its `unusual` column read on its
+    own with the Arrow reader, which keeps a true, a false and nothing
+    apart (`layers._marks_in_column`).
+  - A GeoJSON is parsed from its bytes, so a byte order mark is passed
+    over (`layers._marks_in_geojson`). When its text is not one document,
+    or its features do not line up with the table's rows, the marks come
+    from the column read the same way.
+  - A number is still not a mark, in either kind of file.
+- Tests, each run with the `src/` of `07ae46a` as well:
+  - `test_a_true_in_a_table_is_a_mark_beside_a_corner_with_none`: fails
+    there.
+  - `test_a_true_in_a_table_beside_a_corner_with_none_reaches_the_map`: a
+    nullable Boolean GeoPackage through to the generated map; fails there.
+  - `test_a_geojson_that_starts_with_a_byte_order_mark_keeps_its_marks`,
+    with a true, a numeric 1 and a corner with no mark: fails there.
+  - `test_marks_that_are_not_this_tables_rows_are_passed_over`, a file of
+    one feature per line: fails there.
+  - `test_a_table_marks_only_with_a_true`, four cases (a full Boolean
+    column, integers, a number beside nothing, texts): pass on both.
+- Verification:
+
+  | Command | Revision | Result | Skips | Run by |
+  | --- | --- | --- | --- | --- |
+  | `make check` | `09d4f65` | lint, format and mypy pass; 1257 tests pass | none | implementer |
+  | `make validation-check` | `09d4f65` | 58 tests pass | none | implementer |
