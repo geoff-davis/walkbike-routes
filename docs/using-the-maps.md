@@ -25,7 +25,9 @@ all-destinations map first.
 
 The **Destination** menu, first in the controls, names the map you are on.
 Pick a destination to open its own map, or **All destinations** to go
-back. The map you open keeps your way of getting there and your time limit.
+back. The map you open keeps your way of getting there, your time limit and
+the layers you have ticked. A layer the next map does not have is left out
+there, and comes back on a map that has it.
 
 | Layer or menu | One destination's map | All destinations |
 | --- | --- | --- |
@@ -43,32 +45,59 @@ destination has a single map and no Destination menu.
 
 ## 1. Reading the map
 
-![The menus and the Trips and Travel time checkboxes](images/guide/reading-controls.png)
+![The controls a map opens with: the menus, then the layers](images/guide/reading-controls.png)
 
 ![The demo school's map with trips and travel time on](images/guide/reading.png)
 
 - **Trips** (purple lines): the wider the line, the more people's routes
-  use that street. These are potential trips, not counts.
+  use that street. These are modelled potential trips, not counts: where
+  people's routes would go if they made the trip this way.
 - **Travel time** (green shading): the middle (median) trip time from the homes in
   each area. Areas past the time limit are not shaded.
 - **The list on the right** starts with how many people can get there
   within the limit, and the middle trip time among them.
 - **Getting there by** switches between walking and cycling.
-- **Route model** switches the rules used to pick routes, when a study ran
-  more than one. The one marked "(main)" is the study's choice.
+- **The layers** come next. **Where routes meet risk**, **Barriers** and,
+  where a study has it, **Recorded crashes** are first: they are the ones to
+  tick when you are looking into a street or a crossing.
 
 A menu or checkbox appears only when the study has something to show for
 it, so your map may have fewer than these pictures.
 
+### More options
+
+![The More options button, and the settings it opens](images/guide/more-controls.png)
+
+**More options** opens the settings fewer readers need. On a wide screen it
+starts open; click it to put them away.
+
+- **Route model** switches the rules used to choose each route, such as how
+  far people go to avoid busy streets, hills and crossings, when a study ran
+  more than one. The one marked "(main)" is the study's choice. A line
+  under the settings says in words which one the map is using.
+- **Time limit** is the longest trip counted (below).
+- **Model agreement** and **Car overlap** are layers that compare route
+  models and modes (sections 3 and 5).
+- **Print this view** is here too.
+
+### On a phone
+
+![The demo school's map on a phone, with Where routes meet risk on](images/guide/phone.png)
+
+On a narrow screen the map comes first. The page opens with
+**More options** and the **Key** closed; tap either to open it. The list
+is under the map: scroll down to read it, and tap a row to see its place
+on the map.
+
 ### A shorter time limit
 
-![The Time limit menu](images/guide/limit-controls.png)
+![The Time limit menu, under More options](images/guide/limit-controls.png)
 
 ![The same map at a 10-minute limit](images/guide/limit.png)
 
-**Time limit** is the longest trip counted. A shorter limit, where a study
-offers one, keeps only the homes within it. Use it to look at the trips
-most likely to be made on foot.
+**Time limit**, under **More options**, is the longest trip counted. A
+shorter limit, where a study offers one, keeps only the homes within it. Use
+it to look at the trips most likely to be made on foot.
 
 ## 2. Where routes meet risk
 
@@ -109,8 +138,8 @@ Two terms:
 
 ![Blue bands on the streets near the school](images/guide/car-overlap.png)
 
-Tick **Car overlap** to see where walking or cycling routes and car trips
-to the same place use the same streets. For a school, that is where
+Tick **Car overlap**, under **More options**, to see where walking or
+cycling routes and car trips to the same place use the same streets. For a school, that is where
 children's routes meet drop-off traffic.
 
 - **A blue band** around the trips line marks a street that is busy with
@@ -167,8 +196,8 @@ top places, so a destination that ranked a place lower adds nothing.
 
 ![Streets busy under every route model in grey, under only some in orange](images/guide/agreement.png)
 
-When a study ran more than one route model, tick **Model agreement** to see
-how sure the map is about its busiest streets.
+When a study ran more than one route model, tick **Model agreement**, under
+**More options**, to see how sure the map is about its busiest streets.
 
 - **Grey:** among the busiest 10% of streets under every route model.
 - **Orange dashes:** busy under only some of them.
@@ -180,9 +209,10 @@ The list on the right also compares the route models.
 
 Some studies add two more checkboxes, both for bicycle crashes:
 
+- **Recorded crashes:** crashes in police reports. It is with the first
+  layers, beside **Barriers**.
 - **Crash forecast:** another model's forecast of police-recorded crashes
-  at corners.
-- **Recorded crashes:** crashes in police reports.
+  at corners. It is under **More options**.
 
 Neither is used in this map's routes or lists. They are there to compare
 against: a priority place with recorded crashes nearby is worth a closer
@@ -194,11 +224,17 @@ without them is not saying that the area has no crashes.
 
 ## 7. Sharing and printing
 
-- **Sharing:** the page's address changes as you move the map and pick a
-  mode, route model and time limit. Copy it to send someone the same view.
-  The checkboxes are not saved, so say which ones to tick.
-- **Printing:** "Print this view" prints the map as you see it, with its
-  key and a line saying which view it is.
+![The Copy link to this view button](images/guide/share-controls.png)
+
+- **Sharing:** click **Copy link to this view** and paste the link into a
+  message. It opens the map as you have it: the destination, the way of
+  getting there, the route model and time limit, where the map is and how
+  far it is zoomed in, and the layers you have ticked. The page's address
+  is that same link, so copying the address does the same.
+- **Older links** still open. A link made before the layers were part of
+  it opens its view with the layers a map starts with.
+- **Printing:** **Print this view**, under **More options**, prints the map
+  as you see it, with its key and a line saying which view it is.
 
 ## 8. What the maps are not
 

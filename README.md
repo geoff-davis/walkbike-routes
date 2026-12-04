@@ -328,7 +328,11 @@ With `network_flows`, also `out/jobs.parquet` (jobs by block) and
 
 Each destination also gets `out/<destination>/map.html`, a single page that
 opens from disk. Tick boxes above the map turn each layer on and off; hover
-over one for what it shows.
+over one for what it shows. The route model, the time limit and the layers
+that compare models are under **More options**, which starts closed on a
+phone. **Copy link to this view** copies an address that opens the map as it
+is: its mode, route model and time limit, its position and its layers. The
+**Destination** menu opens another destination's map on the same view.
 
 - **Trips.** Each run's potential flow is drawn as line width. One menu picks
   the mode and a second its route model (preset), when there is more than one;

@@ -35,6 +35,14 @@ them must change the addresses to match: they are the `href` values of
 `pages` in each map's data block (the page's own entry has none). A study
 of one destination has no menu.
 
+The menu opens the next map on the same view, which it passes after the
+`#` of the address, and **Copy link to this view** copies the page's own
+address with the view in it. So keep whatever follows the `#` when
+redirecting or rewriting a map's address. Its parts, separated by commas:
+latitude, longitude, zoom, the run (mode, route model and time limit), a
+place to open, and the layers that are on, joined by hyphens (`none` for
+none). A link with fewer parts, as older ones have, still opens.
+
 ## Publishing is opt-in
 
 A study is exported only if its config says so:
@@ -243,8 +251,10 @@ empty slot for a site's own navigation, such as a breadcrumb:
   site styles what it puts there.
 - The page is a column: the bar, then the warning, the header and the map,
   which takes whatever height is left. A bar of any height, one line or
-  several on a phone, pushes the header and the map down and shrinks the map;
-  nothing is covered and the page does not scroll.
+  several, pushes the header and the map down and shrinks the map; nothing
+  is covered and the page does not scroll. On a phone's screen the map keeps
+  most of the screen's height instead, with the lists under it, and the page
+  scrolls.
 - If the bar's height changes after the page loads (a script fills it, or it
   wraps when the window narrows), the map sizes itself again.
 - A printed page leaves the bar out.
