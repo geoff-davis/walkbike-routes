@@ -22,8 +22,12 @@ from walkbike_routes.report.site_export import AS_PROVIDED, ExportError, export_
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 
 
-def _forecast(path: Path) -> None:
-    """Made-up corners: two in the demo town, one far outside, one with no forecast."""
+def _forecast(path: Path, *, marked: bool = False) -> None:
+    """Made-up corners: two in the demo town, one far outside, one with no forecast.
+
+    ``marked`` adds what a forecast's author may write for the corners with unusually
+    many crashes: the mark, and what a corner like each would usually have.
+    """
     nodes = demo.build().nodes
     xs, ys = nodes.geometry.x, nodes.geometry.y
     inside = nodes.geometry.within(nodes.union_all().envelope.buffer(-100))  # off the edge
@@ -39,10 +43,13 @@ def _forecast(path: Path) -> None:
         geometry=[a, b, Point(a.x + 50_000, a.y), a],
         crs=nodes.crs,
     ).to_crs(4326)
+    if marked:  # the second corner in the town, and the far one
+        made["background_bike_crashes"] = [0.5, 0.3, 1.0, 0.2]
+        made["unusual"] = [False, True, True, False]
     made.to_file(path, driver="GeoJSON")
 
 
-def _study(folder: Path, *, forecast: bool) -> Path:
+def _study(folder: Path, *, forecast: bool, marked: bool = False) -> Path:
     raw = yaml.safe_load(DEMO.read_text())
     raw["destinations"] = [d for d in raw["destinations"] if d["id"] == "school"]
     raw["modes"] = ["walk"]
@@ -51,7 +58,7 @@ def _study(folder: Path, *, forecast: bool) -> Path:
     path = folder / "study.yaml"
     path.write_text(yaml.safe_dump(raw))
     if forecast:
-        _forecast(folder / "forecast.geojson")
+        _forecast(folder / "forecast.geojson", marked=marked)
         (folder / "study.local.yaml").write_text("crash_forecast: forecast.geojson\n")
     return path
 
@@ -65,9 +72,11 @@ def _credits(page: str) -> list[str]:
     return list(json.loads(found.group(1)))
 
 
-def _published(folder: Path, site: dict[str, Any], *args: str) -> tuple[Path, dict[str, Any]]:
+def _published(
+    folder: Path, site: dict[str, Any], *args: str, marked: bool = False
+) -> tuple[Path, dict[str, Any]]:
     """A demo run with a made-up forecast, exported: its folder and its site.json."""
-    path = _study(folder, forecast=True)
+    path = _study(folder, forecast=True, marked=marked)
     raw = yaml.safe_load(path.read_text())
     raw["site"] = site
     path.write_text(yaml.safe_dump(raw))
@@ -78,11 +87,19 @@ def _published(folder: Path, site: dict[str, Any], *args: str) -> tuple[Path, di
     return out, json.loads((out / "site" / "site.json").read_text())
 
 
-def _crash(page: str) -> list[list[Any]]:
+def _data(page: str) -> dict[str, Any]:
     found = re.search(r"const D=(\{.*?\});const CREDITS=", page, re.S)
     assert found
     data: dict[str, Any] = json.loads(found.group(1))
-    return list(data["crash"])
+    return data
+
+
+def _crash(page: str) -> list[list[Any]]:
+    return list(_data(page)["crash"])
+
+
+def _unusual(page: str) -> list[list[Any]]:
+    return list(_data(page)["unusual"])
 
 
 def test_the_forecast_is_drawn_on_each_map_and_only_inside_the_streets(tmp_path: Path) -> None:
@@ -293,3 +310,92 @@ def test_a_manifest_publish_setting_that_is_not_true_publishes_nothing(
     with pytest.raises(ExportError, match="site.publish is not set"):
         export_site(out)
     assert not (out / "site").exists()
+
+
+# The corners with unusually many crashes: the forecast's author marks them, and the
+# maps draw the marked ones as their own layer.
+
+
+def test_the_marked_corners_are_drawn_as_their_own_layer(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    cli.build(config.load(_study(tmp_path, forecast=True, marked=True)), out)
+    report.build_maps(out)
+    page = (out / "school" / "map.html").read_text()
+    # Only the marked corner inside the streets: its crashes on record, what a corner
+    # like it would usually have, and how far the forecast puts it above that.
+    assert [p[2:] for p in _unusual(page)] == [[2, 0.3, 1.3, "Made-up Ave & Side St"]]
+    assert len(_crash(page)) == 2  # the forecast layer still draws every corner
+    assert 'id="showunusual"> Unusually many crashes' in page
+    assert _data(page)["docs"]["unusual"] == words.UNUSUAL_DOC
+    assert _credits(page)[-4:] == [
+        words.CRASH_CREDITS["forecast"],
+        words.CRASH_CREDITS["unusual"],
+        *RECORDS,
+    ]
+
+
+def test_a_forecast_without_the_mark_has_no_such_layer(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    cli.build(config.load(_study(tmp_path, forecast=True)), out)
+    report.build_maps(out)
+    page = (out / "school" / "map.html").read_text()
+    assert _crash(page) and _unusual(page) == []
+    assert words.CRASH_CREDITS["unusual"] not in _credits(page)
+
+
+def test_a_run_from_before_the_mark_was_read_has_no_such_layer(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    cli.build(config.load(_study(tmp_path, forecast=True, marked=True)), out)
+    kept = gpd.read_parquet(out / "crash_forecast.parquet")
+    kept.drop(columns=["unusual", "background_bike_crashes"]).to_parquet(
+        out / "crash_forecast.parquet"
+    )
+    report.build_maps(out)
+    page = (out / "school" / "map.html").read_text()
+    assert len(_crash(page)) == 2 and _unusual(page) == []
+
+
+def test_only_a_plain_true_marks_a_corner(tmp_path: Path) -> None:
+    study = replace(config.load(DEMO), crash_forecast=tmp_path / "f.geojson")
+    marks = [True, "true", "TRUE", False, "no", None, 1.0]
+    gpd.GeoDataFrame(
+        {
+            "rank": range(1, len(marks) + 1),
+            "expected_bike_crashes": [1.0] * len(marks),
+            "unusual": [str(m) if isinstance(m, str) else m for m in marks],
+        },
+        geometry=[Point(0, 0)] * len(marks),
+        crs=4326,
+    ).to_file(tmp_path / "f.geojson", driver="GeoJSON")
+    read = layers.crash_forecast(study, "EPSG:32610", box(-1e9, -1e9, 1e9, 1e9))
+    assert read.sort_values("rank").unusual.tolist() == [
+        True,
+        True,
+        True,
+        False,
+        False,
+        False,
+        False,
+    ]
+    assert read.background_bike_crashes.isna().all()  # not given: no figure, not zero
+
+
+def test_the_marked_corners_are_exported_only_when_the_study_allows_it(tmp_path: Path) -> None:
+    (tmp_path / "kept").mkdir()
+    out, found = _published(tmp_path / "kept", {"publish": True}, marked=True)
+    assert _unusual((out / "school" / "map.html").read_text())
+    for page in sorted((out / "site").glob("*.html")):
+        assert '"unusual":[]' in page.read_text()
+    assert found["crash_layers"] == []
+
+    (tmp_path / "allowed").mkdir()
+    out, found = _published(
+        tmp_path / "allowed", {"publish": True, "crash_layers": True}, marked=True
+    )
+    drawn = _unusual((out / "school" / "map.html").read_text())
+    assert drawn
+    for page in sorted((out / "site").glob("*.html")):
+        assert _unusual(page.read_text()) == drawn
+    assert found["crash_layers"] == ["forecast", "unusual"]
+    credits = [words.CRASH_CREDITS["forecast"], words.CRASH_CREDITS["unusual"]]
+    assert found["credits"][-5:] == [*credits, *RECORDS, AS_PROVIDED]

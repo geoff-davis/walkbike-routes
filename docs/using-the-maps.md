@@ -58,8 +58,9 @@ destination has a single map and no Destination menu.
   within the limit, and the middle trip time among them.
 - **Getting there by** switches between walking and cycling.
 - **The layers** come next. **Where routes meet risk**, **Barriers** and,
-  where a study has it, **Recorded crashes** are first: they are the ones to
-  tick when you are looking into a street or a crossing.
+  where a study has them, **Recorded crashes** and **Unusually many
+  crashes** are first: they are the ones to tick when you are looking into
+  a street or a crossing.
 
 - **Layer help**, after the layers, opens a list of what each layer and
   setting shows. It turns nothing on or off. **Close**, or the Esc key,
@@ -243,16 +244,29 @@ Click it to open it, as in the picture above.
 
 ## 6. Crash layers
 
-Some studies add two more checkboxes, both for bicycle crashes:
+Some studies add up to three more checkboxes, all for bicycle crashes:
 
 - **Recorded crashes:** crashes in police reports. It is with the first
   layers, beside **Barriers**.
+- **Unusually many crashes:** the corners with more crashes on record than
+  a corner like them would usually have, each drawn as a ring. It is beside
+  **Recorded crashes**.
 - **Crash forecast:** another model's forecast of police-recorded crashes
   at corners. It is under **More options**.
 
-Neither is used in this map's routes or lists. They are there to compare
-against: a priority place with recorded crashes nearby is worth a closer
-look, and a place with none is not shown to be safe.
+None of them is used in this map's routes or lists. They are there to
+compare against: a priority place with recorded crashes nearby is worth a
+closer look, and a place with none is not shown to be safe.
+
+The forecast is led by busy corners, because busy corners have the most
+crashes. **Unusually many crashes** asks a different question: where are
+there more than the streets would explain? A quiet corner with three
+crashes can be on it when a busy one with five is not. Click a ring for
+the crashes recorded there beside what a corner like it would usually
+have. The forecast's author picks these corners, not this map. A ring is a
+place to look first, not proof of a badly built corner: more people may
+ride through it than its streets suggest, and the records cannot tell the
+two apart.
 
 A study has these checkboxes only if it was given crash data, and a map on
 a public site only if the study's author also allowed them there. A map

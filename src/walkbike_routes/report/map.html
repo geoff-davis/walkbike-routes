@@ -103,6 +103,7 @@ body.printing .leaflet-control-attribution,body.printing #sources{display:none}
 <label id="exposurewrap" title="Priority places, and places to watch"><input type="checkbox" id="showexposure"> Where routes meet risk</label>
 <label id="screenwrap" title="Barriers: where a change would open new routes"><input type="checkbox" id="showscreen"> Barriers</label>
 <label id="crasheswrap" title="Bike crashes in police reports (California, from TIMS and CCRS); not used in this map's routes or lists"><input type="checkbox" id="showcrashes"> Recorded crashes</label>
+<label id="unusualwrap" title="Corners with more bike crashes on record than a corner like them would usually have (bike-safety-ca); not used in this map's routes or lists"><input type="checkbox" id="showunusual"> Unusually many crashes</label>
 <label id="flowwrap" title="Modelled potential trips, not counts. Line width: how many people's routes would use each street"><input type="checkbox" id="showflow" checked> Trips</label>
 <label id="cellswrap" title="Shading: the median trip time from the homes in each area"><input type="checkbox" id="showcells" checked> Travel time</label>
 <button id="helpbtn" type="button" aria-expanded="false" aria-controls="help" title="What each layer and setting shows. Opens a list of them; it does not turn anything on or off">Layer help</button>
@@ -180,7 +181,7 @@ fillLimits();fillRuns();
 // zoom, the run (a mode, route model and time limit), a place to open, and the layers that
 // are on.  A link made before a part was added stops short of it and that part keeps its
 // default, so old links still open; anything else in the address is ignored.
-const LAYER_BOX={trips:"showflow",time:"showcells",risk:"showexposure",barriers:"showscreen",crashes:"showcrashes",agreement:"showagree",cars:"showoverlap",corners:"showcrash",outline:"showoutline"};
+const LAYER_BOX={trips:"showflow",time:"showcells",risk:"showexposure",barriers:"showscreen",crashes:"showcrashes",unusual:"showunusual",agreement:"showagree",cars:"showoverlap",corners:"showcrash",outline:"showoutline"};
 function linked(){const hv=location.hash.slice(1).split(","),hn=hv.slice(0,3).map(Number);
   const ok=hv.length>=3&&hv.slice(0,3).every(x=>x.trim()!=="")&&hn.every(isFinite)&&Math.abs(hn[0])<=90&&Math.abs(hn[1])<=180&&hn[2]>=0&&hn[2]<=22;
   const part=i=>{try{return hv[i]?decodeURIComponent(hv[i]):"";}catch(e){return "";}};
@@ -257,7 +258,7 @@ map.on("baselayerchange",()=>{base();draw();});
 // under it, so nothing goes below it.  On it, bottom to top: travel-time squares,
 // streets, flows, then agreement and overlap, read against the flows.  The
 // destination and the screen's sections are drawn above it.
-for(const [p,z] of [["dest",430],["crash",440],["crashes",445],["exposure",450],["screen",460]])map.createPane(p).style.zIndex=z;
+for(const [p,z] of [["dest",430],["crash",440],["unusual",442],["crashes",445],["exposure",450],["screen",460]])map.createPane(p).style.zIndex=z;
 const cellR=cv,flowR=cv,overR=cv;
 const cellLayer=L_.layerGroup().addTo(map),agreeLayer=L_.layerGroup().addTo(map),overlapLayer=L_.layerGroup().addTo(map),flowLayer=L_.layerGroup().addTo(map),screenLayer=L_.layerGroup().addTo(map),exposureLayer=L_.layerGroup().addTo(map);
 // Outlines such as an attendance area: drawn under the destination, toggled as one.
@@ -282,6 +283,15 @@ for(const [lat,lon,rank,expected,recorded,streets] of CRASH){
   const k=crashClass(expected),py=perYear(expected);
   const pop=`<div class="pop"><h3>Crash forecast: rank ${rank??"–"}</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>Expected bike crashes${crashSpan?` in ${crashSpan}`:""}: ${one(expected)}${py?` (${py})`:""}</div><div>Recorded bike crashes${crashSpan?` in ${crashSpan}`:""}: ${recorded??"–"}</div><div class="note">bike-safety-ca's forecast of police-recorded crashes: a count, not a risk per trip. This corner is in the ${k.label} of corners on this map. ${away(DOCS.forecast,"How the forecast is made")}</div></div>`;
   L_.circleMarker([lat,lon],{pane:"crash",radius:k.radius,color:CRASH_COL,weight:1.5,fillColor:CRASH_COL,fillOpacity:k.fill}).bindPopup(pop).addTo(crashLayer);}
+// Corners the forecast's author lists as having unusually many bike crashes: a ring each,
+// larger with more crashes beyond what a corner like it would usually have.  Which corners
+// they are is that author's rule; drawn as given, used for nothing else.
+const UNUSUAL_COL="#004d54",unusualLayer=L_.layerGroup(),UNUSUAL=D.unusual||[];
+const unusualRadius=extra=>Math.min(18,8+3*Math.sqrt(Math.max(0,extra||0)));
+const usually=x=>x==null?"":x<.05?", where a corner like it would usually have fewer than 0.1":`, where a corner like it would usually have about ${x.toFixed(1)}`;
+for(const [lat,lon,recorded,usual,extra,streets] of UNUSUAL){
+  const pop=`<div class="pop"><h3>Unusually many bike crashes</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>${recorded??"–"} bike ${recorded===1?"crash":"crashes"} recorded${crashSpan?` in ${crashSpan}`:""}${usually(usual)}.</div><div class="note">Listed by bike-safety-ca, from police reports. It may be something about the corner, or more people riding through it than its streets suggest: the records cannot tell the two apart. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these corners are picked")}</div></div>`;
+  L_.circleMarker([lat,lon],{pane:"unusual",radius:unusualRadius(extra),color:UNUSUAL_COL,weight:3,fillColor:CRASH_COL,fillOpacity:.25}).bindPopup(pop).addTo(unusualLayer);}
 // Police-recorded bike crashes, one dot each, the worst drawn last: drawn as given, used for nothing else.
 const crashesLayer=L_.layerGroup(),CRASHES=D.crashes||[],BAD=new Set(["killed","severe injury"]);
 const years=CRASHES.flatMap(c=>c[2].map(x=>x[0])).filter(y=>y!=null),yearSpan=years.length?`${Math.min(...years)}–${Math.max(...years)}`:"";
@@ -342,6 +352,8 @@ function draw(){
   $("crashwrap").style.display=CRASH.length?"":"none";
   if($("showcrashes").checked)crashesLayer.addTo(map);else crashesLayer.remove();
   $("crasheswrap").style.display=CRASHES.length?"":"none";
+  if($("showunusual").checked)unusualLayer.addTo(map);else unusualLayer.remove();
+  $("unusualwrap").style.display=UNUSUAL.length?"":"none";
   $("outlinewrap").style.display=D.outlines.length?"":"none";$("cellswrap").style.display=ALL?"none":"";
   // A menu with one choice is not a choice.
   $("modewrap").style.display=modeSel.options.length>1?"":"none";$("runwrap").style.display=runSel.options.length>1?"":"none";
@@ -484,6 +496,7 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb"),col=mode
       return `<div><span style="display:inline-block;width:${d}px;height:${d}px;margin:0 ${14-c.radius}px 0 ${12-c.radius}px;vertical-align:middle;border:1.5px solid ${CRASH_COL};background:${CRASH_COL}${Math.round(c.fill*255).toString(16)};border-radius:50%"></span>${c.label}: ${range}</div>`;}).join("");
     h+=`<b>Crash forecast (bike-safety-ca)</b><div>Expected bike crashes at a corner${crashSpan?` in ${crashSpan}`:""}:</div>${cls}<div class="note" style="color:#5d646c">Another model's forecast of police-recorded crashes at corners; not used in this map's routes or lists. ${away(DOCS.forecast,"How the forecast is made")}</div>`;}
   if(CRASHES.length&&$("showcrashes").checked)h+=`<b>Recorded bike crashes${yearSpan?` (${yearSpan})`:""}</b><div><span class="sq" style="background:${CRASH_COL};border-radius:50%"></span>police-reported crashes; larger: more at one spot, or someone killed or severely injured (solid)</div><div class="note" style="color:#5d646c">Where crashes happened, not how risky a place is: busier places see more. Not used in this map's routes or lists.</div>`;
+  if(UNUSUAL.length&&$("showunusual").checked)h+=`<b>Unusually many bike crashes (bike-safety-ca)</b><div><span style="display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:middle;border:3px solid ${UNUSUAL_COL};background:${CRASH_COL}40;border-radius:50%"></span>corners with more on record${crashSpan?` in ${crashSpan}`:""} than a corner like them would usually have; larger: further above it</div><div class="note" style="color:#5d646c">Not proof of a badly built corner: more people may ride through it than its streets suggest. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these corners are picked")}</div>`;
   // The swatch is the mark drawn: a ring for a point, a dashed line for an area.
   const drawnAs=D.places||[D.outline];
   h+=`<b>${drawnAs.length>1?"Destinations":"Destination"}</b>`;
@@ -498,9 +511,9 @@ lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");
     const at=m.getLatLng?m.getLatLng():m.getBounds().getCenter();if(!map.getBounds().contains(at))map.panTo(at);m.openTooltip(at);});
   return d;};
 lg.addTo(map);
-["run","showflow","showcells","showagree","showexposure","showscreen","showoverlap","showoutline","showcrash","showcrashes"].forEach(i=>$(i).addEventListener("change",draw));
+["run","showflow","showcells","showagree","showexposure","showscreen","showoverlap","showoutline","showcrash","showcrashes","showunusual"].forEach(i=>$(i).addEventListener("change",draw));
 function filters(){const r=run(),t=[`${MODE[r.mode]||r.mode}, preset ${r.preset}: ${r.title}`];
-  for(const [id,txt] of [["showcells","time to get there"],["showexposure","where routes meet risk: priority places and places to watch"],["showscreen","barriers: where a change would open new routes"],["showagree","model agreement: streets busy under every route model tested, or under only some"],["showoverlap","car overlap"],["showoutline","outlines"],["showcrash","crash forecast"],["showcrashes","recorded crashes"]])if($(id).checked&&$(id).parentElement.style.display!=="none")t.push(txt);
+  for(const [id,txt] of [["showcells","time to get there"],["showexposure","where routes meet risk: priority places and places to watch"],["showscreen","barriers: where a change would open new routes"],["showagree","model agreement: streets busy under every route model tested, or under only some"],["showoverlap","car overlap"],["showoutline","outlines"],["showcrash","crash forecast"],["showcrashes","recorded crashes"],["showunusual","corners with unusually many crashes"]])if($(id).checked&&$(id).parentElement.style.display!=="none")t.push(txt);
   return t.join(" · ")+` · zoom ${map.getZoom()} · background: ${osm&&map.hasLayer(osm)?"OpenStreetMap tiles":"built-in streets"} · printed ${new Date().toLocaleDateString()}`;}
 // Copy link to this view: the page's address, which is kept in step with the view.
 const COPY=$("copy").textContent;let copied=0;

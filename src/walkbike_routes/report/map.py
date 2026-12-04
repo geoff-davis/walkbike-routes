@@ -288,7 +288,7 @@ def site_maps(
 
 
 # A page's crash layers when it draws none.
-NO_CRASH_LAYERS: dict[str, Any] = {"crash": [], "crashYears": None, "crashes": []}
+NO_CRASH_LAYERS: dict[str, Any] = {"crash": [], "crashYears": None, "crashes": [], "unusual": []}
 
 
 def _crash_layers(out: Path, got: _Inputs) -> dict[str, Any]:
@@ -297,12 +297,17 @@ def _crash_layers(out: Path, got: _Inputs) -> dict[str, Any]:
         "crash": crash_points(out, got.listed, got.to_degrees),
         "crashYears": forecast_years(out, got.listed),
         "crashes": recorded_points(out, got.listed, got.to_degrees),
+        "unusual": unusual_points(out, got.listed, got.to_degrees),
     }
 
 
 def crash_credits(layers: Mapping[str, Any]) -> dict[str, str]:
     """The credit of each crash layer a page with these layers draws, by its name."""
-    drawn = {"forecast": layers["crash"], "recorded": layers["crashes"]}
+    drawn = {
+        "forecast": layers["crash"],
+        "recorded": layers["crashes"],
+        "unusual": layers["unusual"],
+    }
     return {name: text.CRASH_CREDITS[name] for name, rows in drawn.items() if rows}
 
 
@@ -411,6 +416,34 @@ def crash_points(out: Path, listed: set[Path], to_degrees: Transformer) -> list[
          _finite(observed, 0), str(streets)]
         for lat, lon, rank, expected, observed, streets in zip(
             lats, lons, read["rank"], read.expected_bike_crashes, read.observed_bike_crashes,
+            read.streets, strict=True,
+        )
+    ]  # fmt: skip
+
+
+def unusual_points(out: Path, listed: set[Path], to_degrees: Transformer) -> list[list[Any]]:
+    """The run's corners with unusually many bike crashes for the map, the most
+    extra crashes first: latitude, longitude, the bike crashes recorded, what a
+    corner like it would usually have, and the streets.
+
+    They are the forecast's corners its author marked; a forecast without the
+    mark, or a run from before the mark was read, has none.
+    """
+    path = out / "crash_forecast.parquet"
+    if path not in listed:
+        return []
+    read = gpd.read_parquet(path)
+    if "unusual" not in read or "background_bike_crashes" not in read:
+        return []
+    read = read[read.unusual.astype(bool)]
+    extra = (read.expected_bike_crashes - read.background_bike_crashes).fillna(0.0)
+    read = read.assign(extra=extra).sort_values("extra", ascending=False, kind="stable")
+    lons, lats = to_degrees.transform(read.geometry.x.to_numpy(), read.geometry.y.to_numpy())
+    return [
+        [round(float(lat), 6), round(float(lon), 6), _finite(observed, 0), _finite(usual, 3),
+         _finite(more, 3), str(streets)]
+        for lat, lon, observed, usual, more, streets in zip(
+            lats, lons, read.observed_bike_crashes, read.background_bike_crashes, read.extra,
             read.streets, strict=True,
         )
     ]  # fmt: skip

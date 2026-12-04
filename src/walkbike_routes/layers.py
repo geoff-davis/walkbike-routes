@@ -320,13 +320,19 @@ def crash_forecast(study: settings.Study, crs: str, bounds: BaseGeometry) -> gpd
 
     Read from the private config's ``crash_forecast`` file: points with
     ``rank`` and ``expected_bike_crashes``, and ``streets`` and
-    ``observed_bike_crashes`` when present.  Drawn on the maps only.
+    ``observed_bike_crashes`` when present.  ``unusual`` marks the corners the
+    file's author lists as having unusually many crashes, with the
+    ``background_bike_crashes`` a corner like each would usually have; which
+    corners those are is the author's rule, and a file without the mark has
+    none.  Drawn on the maps only.
     """
     columns = [
         "rank",
         "streets",
         "expected_bike_crashes",
         "observed_bike_crashes",
+        "background_bike_crashes",
+        "unusual",
         "first_year",
         "last_year",
         "geometry",
@@ -342,9 +348,13 @@ def crash_forecast(study: settings.Study, crs: str, bounds: BaseGeometry) -> gpd
         raise settings.ConfigError(f"crash_forecast: {name} gives no coordinate system")
     read = read[read.geometry.notna() & read.geometry.geom_type.eq("Point")].to_crs(crs)
     read = read[read.intersects(bounds)].copy()  # a corner on the edge counts
-    for column in ("rank", "expected_bike_crashes", "observed_bike_crashes"):
+    counts = ("rank", "expected_bike_crashes", "observed_bike_crashes", "background_bike_crashes")
+    for column in counts:
         given = read[column] if column in read else pd.Series(math.nan, index=read.index)
         read[column] = pd.to_numeric(given, errors="coerce")
+    # Marked true, as a file may write it: anything else, or no mark, is not unusual.
+    marked = read["unusual"] if "unusual" in read else pd.Series(False, index=read.index)
+    read["unusual"] = marked.map(lambda v: v is True or str(v).strip().lower() == "true")
     read["streets"] = read.get("streets", pd.Series("", index=read.index)).fillna("").astype(str)
     read = read.dropna(subset=["expected_bike_crashes"])
     read = read.sort_values(["expected_bike_crashes", "rank"], ascending=[False, True])

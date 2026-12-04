@@ -124,7 +124,7 @@ def export_site(out: Path, *, offline: bool = False, crash_layers: bool = False)
         "synthetic": bool(manifest.get("synthetic")),
         "destinations": destinations,
         "priority": priority(out, summary, scored),
-        # The crash layers the maps draw: "forecast", "recorded", both or neither.
+        # The crash layers the maps draw: any of "forecast", "recorded" and "unusual".
         "crash_layers": list(crash_credits),
         "credits": [*manifest.get("sources", []), *crash_credit_lines(crash_credits), AS_PROVIDED],
         "files": {

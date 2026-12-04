@@ -363,6 +363,70 @@ for (const said of ["top 1%: 0.2</div>", "top 25%: up to 0.1</div>", "the rest: 
 )
 
 
+# The corners with unusually many crashes: a ring each when the box is ticked, with a
+# key entry, a pop-up giving the count beside the usual, and a name of its own in a link.
+UNUSUAL = (
+    EXERCISE
+    + """
+const fail = m => { throw new Error(m); };
+const box = $("showunusual");
+if (box.parentElement.style.display === "none") fail("unusual toggle hidden");
+if (box.checked) fail("unusual corners on before they are asked for");
+if ($("crashwrap").style.display !== "none") fail("forecast toggle shown with no forecast");
+box.checked = true; box.dispatchEvent(new Event("change"));
+if (!map.hasLayer(unusualLayer) || unusualLayer.getLayers().length !== 2) fail("unusual layer");
+const key = lg.getContainer().textContent;
+if (!key.includes("Unusually many bike crashes (bike-safety-ca)") || !key.includes("in 2014–2026"))
+  fail("unusual key: " + key);
+if (!lg.getContainer().querySelector('a[href$="#56-corners-with-unusually-many-crashes"]'))
+  fail("the key does not link how the corners are picked");
+const [far, near] = unusualLayer.getLayers();
+if (far.options.radius <= near.options.radius) fail("further above the usual not drawn larger");
+if (far.options.pane !== "unusual") fail("pane: " + far.options.pane);
+const shown = l => { l.openPopup(); return [...document.querySelectorAll(".leaflet-popup-content")].pop().textContent; };
+if (!shown(far).includes("5 bike crashes recorded in 2014–2026, where a corner like it would usually have about 0.2."))
+  fail("popup: " + shown(far));
+if (!shown(far).includes("Made-up Ave") || !shown(far).includes("Not used in this map's routes or lists"))
+  fail("popup notes: " + shown(far));
+if (!shown(near).includes("2 bike crashes recorded in 2014–2026, where a corner like it would usually have fewer than 0.1."))
+  fail("small usual: " + shown(near));
+if (!location.hash.split(",").pop().split("-").includes("unusual")) fail("address: " + location.hash);
+$("helpbtn").click();
+if (![...document.querySelectorAll("#help dt")].some(d => d.textContent.trim() === "Unusually many crashes"))
+  fail("the help lacks the layer");
+$("helpclose").click();
+box.checked = false; box.dispatchEvent(new Event("change"));
+if (map.hasLayer(unusualLayer)) fail("unusual layer not removed");
+if (lg.getContainer().textContent.includes("Unusually many")) fail("key entry left behind");
+"""
+)
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_unusual_corners_layer_toggles_with_a_key_and_popups(pages: list[Path]) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    text = page.read_text()
+    assert '"unusual":[]' in text and '"crashYears":null' in text
+    # Most extra crashes first, as the page is given them.
+    points = '[[0.0002,0.0002,5,0.2,3.1,"Made-up Ave"],[0.0004,0.0004,2,0.04,0.6,"Made-up St"]]'
+    given = text.replace('"crashYears":null', '"crashYears":[2014,2026]', 1)
+    given = given.replace('"unusual":[]', f'"unusual":{points}', 1)
+    page.with_name("unusual.html").write_text(given)
+    assert _result(page.with_name("unusual.html"), UNUSUAL) == ['data-ok="ok"']
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_map_without_unusual_corners_hides_their_box(pages: list[Path]) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    hidden = (
+        EXERCISE
+        + """
+if ($("unusualwrap").style.display !== "none") throw new Error("unusual toggle shown with no corners");
+"""
+    )
+    assert _result(page, hidden) == ['data-ok="ok"']
+
+
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
 def test_small_forecast_values_get_truthful_legend_ranges(pages: list[Path]) -> None:
     """Below 0.05 one decimal reads 0.0: each size gives its own corners' range,

@@ -220,11 +220,15 @@ BARRIERS_DOC = f"{METHODS_PAGES}/barriers.md"
 EXPECTED_TRIPS_DOC = f"{METHODS_PAGES}/routes.md#step-3-adding-it-up"
 # How bike-safety-ca makes the crash forecast a map can draw.
 FORECAST_DOC = "https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md"
+# And how it picks the corners with unusually many crashes.
+UNUSUAL_DOC = f"{FORECAST_DOC}#56-corners-with-unusually-many-crashes"
 # The credit of each crash layer a map draws, by the layer's name in a site export.
 CRASH_CREDITS = {
     "forecast": "Crash forecast: bike-safety-ca, another model's forecast of police-recorded "
     "bike crashes",
     "recorded": "Recorded crashes: bike crashes in police reports",
+    "unusual": "Unusually many crashes: bike-safety-ca, the corners with more police-recorded "
+    "bike crashes than a corner like them would usually have",
 }
 # Whose records the crash layers are made from, credited after the layers on any map
 # that draws one: the crash files a study names are exports of these two (the layout
@@ -244,6 +248,7 @@ MAP_DOCS = {
     "risk": RISK_DOC,
     "barriers": BARRIERS_DOC,
     "forecast": FORECAST_DOC,
+    "unusual": UNUSUAL_DOC,
 }
 # Each shipped route model's section of the methods page, by mode and name;
 # "*" stands for any name of the mode not listed.

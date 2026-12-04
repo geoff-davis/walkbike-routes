@@ -591,7 +591,7 @@ def test_each_link_to_a_methods_page_goes_to_a_page_and_section_that_exist() -> 
         words.EXPECTED_TRIPS_DOC, *words.MAP_DOCS.values(),
     ]  # fmt: skip
     for link in links:
-        if link in (words.FORECAST_DOC, words.GUIDE_DOC):  # not a methods page
+        if link in (words.FORECAST_DOC, words.UNUSUAL_DOC, words.GUIDE_DOC):  # not a methods page
             continue
         assert link.startswith(words.METHODS_PAGES + "/"), link
         name, _, section = link.removeprefix(words.METHODS_PAGES + "/").partition("#")

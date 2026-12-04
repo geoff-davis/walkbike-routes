@@ -362,6 +362,11 @@ is: its mode, route model and time limit, its position and its layers. The
   the top 1%, 5% and 25% of the map's corners by expected crashes, and the
   rest. A popup gives its rank and its expected and recorded crashes, with
   the years they cover and a yearly rate when the private file gives them.
+- **Unusually many crashes** (off at first, only when the forecast marks
+  such corners): the corners the forecast's author lists as having more
+  bike crashes on record than a corner like them would usually have. Each
+  is a dark ring, larger the further the forecast puts it above the usual.
+  A popup gives the crashes recorded beside the usual figure.
   Every corner it covers within the streets' extent is drawn. It is shown
   for comparison only: it changes no route, list or ranking.
 - **Recorded crashes** (off at first, only when the private file names
@@ -475,7 +480,11 @@ destination id (`outlines: {almond: {file: ..., where: ...}}`), for an
 attendance area you may use but not share, and name a crash forecast to
 draw on the maps (`crash_forecast: ranking/intersection_ranking.geojson`):
 points with `rank` and `expected_bike_crashes`, and `streets` and
-`observed_bike_crashes` when present, as bike-safety-ca writes them. To
+`observed_bike_crashes` when present, as bike-safety-ca writes them. A
+forecast may also mark the corners with unusually many crashes (`unusual`,
+true or false, with `background_bike_crashes`, what a corner like each
+would usually have); the maps draw the marked ones as their own layer and
+apply no rule of their own, so a file without the mark has no such layer. To
 say the years its counts cover, give
 `crash_forecast: {file: ranking/intersection_ranking.geojson, years: [2014, 2026]}`.
 It
