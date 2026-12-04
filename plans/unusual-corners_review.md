@@ -2,23 +2,23 @@
 
 ## Current state
 
-- Status: loop `unusual-corners-3` ended with changes requested at
-  `839b4a3` (a test only; the source accepted at `09d4f65` is unchanged)
-- Next action: the user decides whether a fourth loop reviews `6c2ea29`
-- Review target: `f2dbf6f` -> `839b4a3` (reviewed); `6c2ea29` answers UC-4
-  and has not been reviewed
+- Status: ready for reviewer
+- Next action: reviewer reviews loop `unusual-corners-4`, round 1
+- Review target: `f2dbf6f` -> `6c2ea29`; the change to review is
+  `839b4a3..6c2ea29`, one test. The source was accepted at `09d4f65`
 - Open findings: UC-4, answered in `6c2ea29`
-- Decisions needed from the user: a review loop for `839b4a3..6c2ea29`
+- Decisions needed from the user: none. On 2026-12-04 the user said not to
+  be asked again about this pull request: further Small loops for it are
+  opened without asking, and it is merged when its checks pass
 
 ## Loop
 
-- Loop ID and round: `unusual-corners-3`, round 1 of 1 (Small tier), ended. Loop
-  `unusual-corners-2` accepted `09d4f65`; this loop is for a test fix made
-  after CI failed on pull request 102
+- Loop ID and round: `unusual-corners-4`, round 1 of 1 (Small tier). Loop
+  `unusual-corners-3` ended after its one round with changes requested
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): 2026-12-05 00:08
+- Expires (UTC): 2026-12-05 00:19
 
 ## Handoff, round 1
 
@@ -502,3 +502,13 @@ which no review has seen.
 - Not covered: a regression of one row elsewhere in the header that keeps
   the map within 280 px. At 320 px the margin is 18 px, less than a row,
   so a row added there fails the test.
+
+## Handoff, loop unusual-corners-4, round 1
+
+- Tier: Small. One test changed, no source. One round.
+- Base `839b4a348a7b3e6a1478c619e54e3117d9038d57`, head `6c2ea292aef09abbd75c2eec01e19e5d644b3cf7`. For the pull request the whole change is
+  `f2dbf6f..6c2ea29`.
+- This loop asks whether UC-4 is closed: the phone test measures under the
+  draft notice a real study's map has, keeps the absolute limit, and keeps
+  the checks on the two checkboxes and the page's width.
+- Evidence: the section "After loop unusual-corners-3" above.
