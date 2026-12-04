@@ -42,7 +42,7 @@ DETAILS = 'document.querySelector("#modeldetails").open=true;'
 # in one row, one of them boxed.
 BAR = """
 const css=document.createElement("style");
-css.textContent="body>*:not(header),header h1,#runnote,header :is(label,button)%(others)s{display:none!important}"+
+css.textContent="body>*:not(header),header h1,#runnote,#help,header :is(label,button,a)%(others)s{display:none!important}"+
   "header{width:max-content;border:0}.grp{display:contents!important}"+
   "#%(box)s{outline:3px solid #c8102e;outline-offset:4px;border-radius:4px}";
 document.head.append(css);

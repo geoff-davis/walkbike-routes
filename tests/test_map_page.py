@@ -790,6 +790,16 @@ if (!/Trips on this map are modelled potential trips/.test($("panel").textConten
 if (document.documentElement.scrollWidth > innerWidth) fail("the page is " + document.documentElement.scrollWidth + " px wide");
 const past = [...document.querySelectorAll("header *, .legend, #panel, .warn")].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5);
 if (past.length) fail("past the edge: " + past.map(e => e.id || e.tagName).join());
+// The layers' help opens under the controls: it covers none of them and fits the screen.
+$("helpbtn").click();
+if ($("help").hidden) fail("the help did not open");
+if (document.documentElement.scrollWidth > innerWidth) fail("with help open the page is " + document.documentElement.scrollWidth + " px wide");
+const helpAt = $("help").getBoundingClientRect();
+for (const c of document.querySelectorAll("header label, header select, header button")) { const at = c.getBoundingClientRect();
+  if (at.width && !$("help").contains(c) && at.bottom > helpAt.top + 1 && at.top < helpAt.bottom - 1) fail("the help covers " + (c.id || c.textContent)); }
+if (![...$("help").querySelectorAll("a")].some(a => a.textContent === "How to use this map")) fail("no guide link in the help");
+$("helpclose").click();
+if (!$("help").hidden) fail("the help did not close");
 """
 LONG_NAME = "Saint Bartholomew the Great Elementary and Middle School"
 
@@ -971,3 +981,116 @@ def test_the_panel_lists_results_ahead_of_model_details(pages: list[Path]) -> No
 def test_model_details_compares_route_models_and_explains_agreement(compared: list[Path]) -> None:
     school = next(p for p in compared if p.parent.name == "school")
     assert _result(school, COMPARED) == ['data-ok="ok"']
+
+
+# Help is its own action: a button lists what each layer shows without turning any on
+# or off, by mouse, touch or keyboard, and closes again.  The guide is linked beside it.
+HELP = """
+const fail = why => { throw new Error(why); };
+const help = $("help"), btn = $("helpbtn"), link = $("guidelink");
+const boxes = () => [...document.querySelectorAll("header input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
+if (!help.hidden || btn.getAttribute("aria-expanded") !== "false") fail("the help starts open");
+if (link.hidden || !link.closest("header") || link.textContent !== "How to use this map" || link.href !== D.docs.guide)
+  fail("no guide link by the controls");
+const before = boxes();
+btn.focus(); btn.click();
+if (help.hidden || btn.getAttribute("aria-expanded") !== "true") fail("the button did not open the help");
+if (boxes() !== before) fail("opening the help changed the layers");
+const terms = [...help.querySelectorAll("dt")];
+const said = name => { const t = terms.find(t => t.textContent.startsWith(name)); return t ? t.nextElementSibling.textContent : fail("the help lacks " + name); };
+for (const name of ["Destination", "Getting there by", "Barriers", "Trips", "Travel time"]) said(name);
+if (!said("Where routes meet risk").includes("Priority places")) fail("the note on risk: " + said("Where routes meet risk"));
+if (!terms.some(t => t.textContent === "Time limit (under More options)")) fail("settings under More options: " + terms.map(t => t.textContent));
+if (terms.some(t => !t.textContent.trim())) fail("a control with no name in the help");
+for (const w of document.querySelectorAll("#layers label, #more label"))
+  if (w.style.display === "none" && terms.some(t => t.textContent.startsWith(nameOf(w)))) fail("the help lists a control this map lacks: " + nameOf(w));
+if (![...help.querySelectorAll("a")].some(a => a.href === D.docs.guide)) fail("no guide link in the help");
+const at = help.getBoundingClientRect();
+for (const c of document.querySelectorAll("header label, header select, header button")) { const r = c.getBoundingClientRect();
+  if (r.width && !help.contains(c) && r.bottom > at.top + 1 && r.top < at.bottom - 1) fail("the help covers " + (c.id || c.textContent)); }
+document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+if (!help.hidden || btn.getAttribute("aria-expanded") !== "false" || document.activeElement !== btn) fail("Escape did not close the help");
+btn.click(); $("helpclose").click();
+if (!help.hidden || document.activeElement !== btn) fail("Close did not close the help");
+// A tap shows no note over the controls; a mouse after it does.
+const label = $("exposurewrap"), tip = $("tip");
+btn.blur();
+if (!tip.hidden) fail("the button's note stays after focus leaves it");
+label.dispatchEvent(new PointerEvent("pointerdown", {pointerType: "touch", bubbles: true}));
+label.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
+if (!tip.hidden) fail("a tap left a note over the controls");
+label.dispatchEvent(new PointerEvent("pointerdown", {pointerType: "mouse", bubbles: true}));
+label.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
+if (tip.hidden) fail("no note for a mouse after a touch");
+label.dispatchEvent(new PointerEvent("pointerdown", {pointerType: "touch", bubbles: true}));
+if (!tip.hidden) fail("a tap left the note that was showing over the controls");
+const term = document.querySelector("#panel .gl");
+term.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
+if (tip.hidden) fail("a touch stops the notes in the list too");
+term.dispatchEvent(new MouseEvent("mouseout", {bubbles: true}));
+// An outline's help says whether it limits whose homes count.
+const outline = served => { D.outlines = [{name: "School attendance zone", served, rings: []}];
+  $("outlinelab").textContent = "School attendance zone"; draw(); btn.click();
+  const row = [...help.querySelectorAll("dt")].find(t => t.textContent.startsWith("School attendance zone"));
+  const note = row ? row.nextElementSibling.textContent : fail("the help lacks the outline"); $("helpclose").click(); return note; };
+if (!outline(true).includes("only homes inside it count")) fail("an outline that limits the homes: " + outline(true));
+if (!outline(false).includes("homes outside it still count")) fail("an outline that is only drawn: " + outline(false));
+if ($("showoutline").getAttribute("aria-description") !== noteOf($("outlinewrap"))) fail("the outline's description");
+// Each control is described for a screen reader, hovered or not.
+for (const id of ["showexposure", "showscreen", "showflow", "run", "limit", "copy", "morebtn", "helpbtn"])
+  if (!($(id).getAttribute("aria-description") || "").trim()) fail("no description for " + id);
+if (!$("showexposure").getAttribute("aria-description").includes("Priority places")) fail("the description of risk");
+if (!noteOf($("overlapwrap")).includes("to this map's destination only, not all the traffic")) fail("car overlap: " + noteOf($("overlapwrap")));
+"""
+
+# Each list that is on has short help under its first heading, with a link that says
+# where it goes; the figures say whose homes they count.
+LIST_HELP = """
+const fail = why => { throw new Error(why); };
+const told = () => [...document.querySelectorAll("#panel a")];
+if (told().some(a => /priorities|barrier improvements|read this list/.test(a.textContent))) fail("help for lists that are off");
+$("showexposure").checked = true; $("showscreen").checked = true; draw();
+const one = (text, href) => { const found = told().filter(a => a.textContent === text);
+  if (found.length !== 1 || found[0].href !== href) fail(text + ": " + found.map(a => a.href)); return found[0]; };
+const first = rows => document.querySelector("#panel " + rows);
+const ahead = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+const risk = one("How are priorities chosen?", D.docs.risk), barriers = one("How are barrier improvements ranked?", D.docs.barriers);
+if (!ahead(risk, first('tr[data-go]:not([data-go^="b:"])')) || !ahead(barriers, first('tr[data-go^="b:"]')) || ahead(barriers, risk))
+  fail("help away from its list");
+if (!barriers.parentElement.textContent.includes("travel time plus the route model’s extra minutes for traffic stress, crossings and turns"))
+  fail("what the barrier score counts: " + barriers.parentElement.textContent);
+const reads = told().filter(a => a.textContent === "How to read this list").map(a => a.href);
+if (reads.join() !== [D.docs.guide + "#2-where-routes-meet-risk", D.docs.guide + "#4-barriers"].join()) fail("guide sections: " + reads);
+const s = run().summary, panel = $("panel").textContent;
+if (!panel.includes(s.homes_counted ? "living " + s.homes_counted + ". Homes elsewhere are left out" : "at every home with a route there")) fail("whose homes count");
+if (s.decay_curve && s.decay_curve !== "none" && !panel.includes("The trip lines count nearer homes more")) fail("how trips are weighted");
+if (!ahead(document.querySelector("#panel .figs"), risk)) fail("the figures are not first");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_help_for_the_layers_is_its_own_action(pages: list[Path]) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    assert _result(school, HELP) == ['data-ok="ok"']
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_each_list_has_help_and_the_figures_say_whose_homes_count(pages: list[Path]) -> None:
+    for page in pages:
+        if page.parent.name != "all-destinations":
+            assert _result(page, LIST_HELP) == ['data-ok="ok"'], page.parent.name
+
+
+def test_the_guide_has_the_sections_the_map_links_to() -> None:
+    root = Path(__file__).resolve().parents[1]
+    page = (root / "src" / "walkbike_routes" / "report" / "map.html").read_text()
+    named = re.search(r"const GUIDE_AT=\{([^}]*)\}", page)
+    assert named is not None
+    wanted = re.findall(r'"([^"]+)"', named[1])
+    guide = (root / "docs" / "using-the-maps.md").read_text()
+    # A heading's anchor, as GitHub and Python-Markdown's toc make it.
+    anchors = {
+        re.sub(r"[^a-z0-9 -]", "", h.lower()).strip().replace(" ", "-")
+        for h in re.findall(r"^#+ (.+)$", guide, flags=re.M)
+    }
+    assert wanted and set(wanted) <= anchors, (wanted, sorted(anchors))

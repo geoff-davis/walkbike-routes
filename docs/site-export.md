@@ -211,10 +211,19 @@ layout or rewrite the addresses. Every other link is an absolute address
 under `.../docs/`, most of them to the methods pages, which a site may
 point at its own copies in the same way.
 
-Every map's side panel links to the guide as "How to use this map", at
+Every map links to the guide as "How to use this map", beside its layers
+and in its side panel, at
 `https://github.com/geoff-davis/walkbike-routes/blob/main/docs/using-the-maps.md`
 (`docs.guide` in the map's data block). A site that publishes the guide
 changes that address to its own page.
+
+A list in the side panel also links to its own section of the guide, as
+the same address followed by `#2-where-routes-meet-risk` or `#4-barriers`:
+the anchors GitHub and Python-Markdown's `toc` extension give those
+headings. A site that renders the guide should keep those ids on the
+headings, or the links open the top of the page. The lists' links to the
+methods (`docs.risk` and `docs.barriers` in the data block) have no
+fragment.
 
 ## The maps
 

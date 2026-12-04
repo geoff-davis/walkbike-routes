@@ -61,8 +61,17 @@ destination has a single map and no Destination menu.
   where a study has it, **Recorded crashes** are first: they are the ones to
   tick when you are looking into a street or a crossing.
 
+- **Layer help**, after the layers, opens a list of what each layer and
+  setting shows. It turns nothing on or off. **Close**, or the Esc key,
+  puts it away. **How to use this map**, beside it, opens this guide.
+
 A menu or checkbox appears only when the study has something to show for
 it, so your map may have fewer than these pictures.
+
+Under the headline figures the list says whose homes they count: for a
+school, the children living in its attendance area where the study has
+one. Each list that is on starts with a line on how its places are chosen
+or ranked, and links to the method and to this guide's section on it.
 
 ### More options
 
@@ -88,6 +97,10 @@ On a narrow screen the map comes first. The page opens with
 **More options** and the **Key** closed; tap either to open it. The list
 is under the map: scroll down to read it, and tap a row to see its place
 on the map.
+
+A tap on a checkbox turns its layer on or off and shows no note. Tap
+**Layer help** to read what each layer shows. On the narrowest screens
+the link to this guide is at the top of that list.
 
 ### A shorter time limit
 
