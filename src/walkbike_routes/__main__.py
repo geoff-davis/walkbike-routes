@@ -26,6 +26,7 @@ from typing import Any
 
 import geopandas as gpd
 import pandas as pd
+import shapely
 from shapely.geometry import box
 
 from walkbike_routes import __version__, demo, layers, network_flows
@@ -271,7 +272,8 @@ def build(
     if jobs is not None:
         jobs.to_parquet(out / "jobs.parquet")
         files["jobs.parquet"] = _sha256(out / "jobs.parquet")
-    kept, why = ({}, "--rerun") if rerun else _kept(before, study, crs, files, out)
+    areas = _areas(study, crs)
+    kept, why = ({}, "--rerun") if rerun else _kept(before, study, crs, files, areas, out)
     if kept and before is not None:
         routes = before.get("routes_from") or {
             key: before.get(key) for key in ("written", "version", "git_commit", "git_dirty")
@@ -328,6 +330,8 @@ def build(
         # which the report applies to the defaults of its day.
         "exposure": study.exposure.as_dict(),
         "exposure_overrides": _plain(study.exposure_overrides),
+        # A checksum of the area each destination takes its homes from, as read.
+        "areas": areas,
         "files": files,
         # When the routes were kept from an earlier run: when and by what code they
         # were worked out.  The fields above are then of the run that kept them.
@@ -352,24 +356,36 @@ DRAWN_FILES = frozenset({"outlines.parquet", "crash_forecast.parquet", "recorded
 ROUTED_FILES = frozenset({*(f"{name}.parquet" for name in LAYERS), "jobs.parquet"})
 
 
-def _routed(recorded: Mapping[str, Any]) -> tuple[set[str], dict[str, Any]]:
+def _routed(recorded: Mapping[str, Any]) -> dict[str, Any]:
     """A run's settings as its manifest holds them, without what is only drawn:
     :data:`DRAWN_SETTINGS` and each destination's outline that does not limit
-    whose homes count.  With them, what ``config.named_files`` calls the files
-    of those outlines, which are then not inputs to the routes either.
+    whose homes count.
     """
     kept = {key: value for key, value in recorded.items() if key not in DRAWN_SETTINGS}
-    drawn: set[str] = set()
     destinations = kept.get("destinations")
     if isinstance(destinations, list):
-        kept["destinations"] = routed = []
-        for d in destinations:
-            outline = d.get("outline") if isinstance(d, dict) else None
-            if isinstance(outline, dict) and outline.get("limits") is False:
-                drawn.add(f"destination {d.get('id')!r} outline")
-                d = {**d, "outline": None}
-            routed.append(d)
-    return drawn, kept
+        kept["destinations"] = [
+            {**d, "outline": None}
+            if isinstance(d, dict)
+            and isinstance(d.get("outline"), dict)
+            and d["outline"].get("limits") is False
+            else d
+            for d in destinations
+        ]
+    return kept
+
+
+def _areas(study: settings.Study, crs: str) -> dict[str, str]:
+    """A checksum of the area each destination takes its homes from, by its id:
+    the shape the routes are worked out with (``study.served_area``), whatever
+    kind of file holds it.  A destination that takes every home in reach has none.
+    """
+    found = {d.id: study_runs.served_area(d, crs) for d in study.destinations}
+    return {
+        key: hashlib.sha256(shapely.to_wkb(area)).hexdigest()
+        for key, area in found.items()
+        if area is not None
+    }
 
 
 def _finished(out: Path) -> dict[str, Any] | None:
@@ -389,6 +405,7 @@ def _kept(
     study: settings.Study,
     crs: str,
     files: Mapping[str, str],
+    areas: Mapping[str, str],
     out: Path,
 ) -> tuple[dict[str, str], str]:
     """The route outputs of the finished run in ``out`` that this run may keep,
@@ -396,11 +413,11 @@ def _kept(
 
     They are kept only when everything the routes are worked out from is the
     same: every setting that affects a route (:func:`_routed`), the rules for
-    the lists, the contents of every file the config names other than an
-    outline that is only drawn (``manifest["inputs"]``), and the layers just
-    written to ``files`` (streets, homes, destinations, their entrances, jobs),
-    compared by checksum with the finished run's.  Each kept file must still be
-    in the folder, unchanged.
+    the lists, the layers just written to ``files`` (streets, homes,
+    destinations, their entrances, jobs), compared by checksum with the
+    finished run's, and ``areas``, the area each destination takes its homes
+    from (:func:`_areas`).  Each kept file must still be in the folder,
+    unchanged.
     """
     if before is None:
         return {}, "the folder holds no finished run"
@@ -412,30 +429,24 @@ def _kept(
     new = json.loads(json.dumps(_plain(study)))
     if not isinstance(old, dict):
         return {}, "the folder's run records no settings"
-    was_drawn, old = _routed(old)
-    now_drawn, new = _routed(new)
+    old, new = _routed(old), _routed(new)
     for key in sorted(set(old) | set(new)):
         if old.get(key) != new.get(key):
             return {}, f"the setting {key} changed"
     if before.get("exposure") != json.loads(json.dumps(study.exposure.as_dict())):
         return {}, "the rules for the priority lists changed"
-    # The files the config names (a destination's area, a local layer, the
-    # overrides): the settings hold only their names, and one edited in place
-    # can change whose homes count without changing a layer.  An outline that
-    # is only drawn is left out, as it was in the finished run and as it is now.
-    inputs = before.get("inputs")
-    if not isinstance(inputs, dict):
-        return {}, "the folder's run records no input files"
-    inputs = {where: known for where, known in inputs.items() if where not in was_drawn}
-    named = {where: path for where, path in settings.named_files(study) if where not in now_drawn}
-    for where in sorted(set(named) | set(inputs)):
-        path, known = named.get(where), inputs.get(where)
-        if path is None or not isinstance(known, dict):
-            return {}, f"the file named by {where} was added or removed"
-        if not path.is_file():  # a folder dataset is not hashed: it cannot be compared
-            return {}, f"{where} names a folder, which cannot be compared"
-        if known.get("sha256") != _sha256(path):
-            return {}, f"the file named by {where} changed"
+    # The files the config names reach the routes in two ways.  Streets, local
+    # layers, overrides and boundaries are read to build the layers, which are
+    # compared below as written.  A destination's serves area or limiting
+    # outline is read again when the routes are worked out, so what was read is
+    # compared: not the file, whose checksum misses a shapefile's attribute
+    # table, a folder of files and the features a ``where`` picks.
+    known = before.get("areas", {})
+    if known != areas:
+        if not isinstance(known, dict) or not known:
+            return {}, "the folder's run does not record the areas its destinations take homes from"
+        changed = sorted(i for i in set(known) | set(areas) if known.get(i) != areas.get(i))
+        return {}, f"the area destination {changed[0]!r} takes its homes from changed"
     was = before.get("files")
     if not isinstance(was, dict):
         return {}, "the folder's run lists no files"

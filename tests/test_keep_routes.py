@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -185,7 +187,7 @@ def test_a_named_file_edited_in_place_works_the_routes_out_again(
     with caplog.at_level("INFO"):
         cli.build(_served(path, area, 300), out)
     assert worked == ["routes", "routes"]
-    assert "the file named by destination 'school' serves changed" in caplog.text
+    assert "the area destination 'school' takes its homes from changed" in caplog.text
     second = _manifest(out)
     assert "routes_from" not in second
     layers = [f"{name}.parquet" for name in cli.LAYERS]
@@ -264,24 +266,110 @@ def test_an_outline_that_limits_homes_works_the_routes_out_again(
     with caplog.at_level("INFO"):
         cli.build(_outlined(path, area, 300, limits=True), out)  # edited in place
     assert worked == ["routes", "routes", "routes"]
-    assert "the file named by destination 'school' outline changed" in caplog.text
+    assert "the area destination 'school' takes its homes from changed" in caplog.text
     fresh = tmp_path / "fresh"
     cli.build(_outlined(path, area, 300, limits=True), fresh)
     assert _manifest(fresh)["files"]["summary.csv"] == _manifest(out)["files"]["summary.csv"]
 
 
-def test_a_named_file_added_works_the_routes_out_again(
+def _zones(folder: Path, first: str, second: str) -> Path:
+    """A shapefile of two areas round the school, 700 m and 300 m, named in its ``zone``."""
+    school = demo.build().destinations.set_index("destination_id").geometry["school"]
+    folder.mkdir(exist_ok=True)
+    zones = gpd.GeoDataFrame(
+        {"zone": [first, second]},
+        geometry=[school.buffer(700), school.buffer(300)],
+        crs=demo.CRS,
+    )
+    zones.to_crs(4326).to_file(folder / "zones.shp")
+    return folder / "zones.shp"
+
+
+def _zoned(path: Path, shapes: Path, *, limits: bool) -> config.Study:
+    """A study of a real area whose school's outline is the zone named "ours"."""
+    study = _outlined(path, shapes, None, limits=limits)
+    drawn = config.Outline(file=shapes, limits=limits, where={"zone": ("ours",)})
+    outlined = tuple(dataclasses.replace(d, outline=drawn) for d in study.destinations)
+    return dataclasses.replace(study, destinations=outlined)
+
+
+def _rename_zones(shapes: Path, tmp_path: Path) -> None:
+    """Swap the two zones' names in the attribute table, leaving the shapes' file as it is."""
+    before = hashlib.sha256(shapes.read_bytes()).hexdigest()
+    other = _zones(tmp_path / "swapped", "theirs", "ours")
+    shutil.copy(other.with_suffix(".dbf"), shapes.with_suffix(".dbf"))
+    assert hashlib.sha256(shapes.read_bytes()).hexdigest() == before
+
+
+@pytest.mark.usefixtures("real_town")
+def test_an_area_changed_outside_the_named_file_works_the_routes_out_again(
     worked: list[str], tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Review KR-3: a shapefile keeps its attributes beside the file the config
+    # names, so the zone a ``where`` picks can change while zones.shp does not.
+    path, out = _study(tmp_path, forecast=False), tmp_path / "out"
+    shapes = _zones(tmp_path / "zones", "ours", "theirs")
+    cli.build(_zoned(path, shapes, limits=True), out)
+    first = _manifest(out)
+    cli.build(_zoned(path, shapes, limits=True), out)  # nothing changed
+    assert worked == ["routes"]
+    _rename_zones(shapes, tmp_path)
+    with caplog.at_level("INFO"):
+        cli.build(_zoned(path, shapes, limits=True), out)
+    assert worked == ["routes", "routes"]
+    assert "the area destination 'school' takes its homes from changed" in caplog.text
+    second = _manifest(out)
+    where = "destination 'school' outline"
+    assert second["inputs"][where] == first["inputs"][where]  # the named file is as it was
+    assert second["areas"]["school"] != first["areas"]["school"]
+    assert second["files"]["summary.csv"] != first["files"]["summary.csv"]
+    fresh = tmp_path / "fresh"
+    cli.build(_zoned(path, shapes, limits=True), fresh)
+    assert _manifest(fresh)["files"]["summary.csv"] == second["files"]["summary.csv"]
+
+
+@pytest.mark.usefixtures("real_town")
+def test_an_outline_only_drawn_changed_outside_the_named_file_keeps_the_routes(
+    worked: list[str], tmp_path: Path
+) -> None:
+    path, out = _study(tmp_path, forecast=False), tmp_path / "out"
+    shapes = _zones(tmp_path / "zones", "ours", "theirs")
+    cli.build(_zoned(path, shapes, limits=False), out)
+    first = _manifest(out)
+    assert first["areas"] == {}
+    _rename_zones(shapes, tmp_path)
+    cli.build(_zoned(path, shapes, limits=False), out)
+    assert worked == ["routes"]
+    second = _manifest(out)
+    assert second["files"]["outlines.parquet"] != first["files"]["outlines.parquet"]
+    assert second["routes_from"]["written"] == first["written"]
+
+
+def test_a_run_that_recorded_no_areas_is_not_trusted_for_one(
+    worked: list[str], tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # A run made before areas were recorded: its routes cannot be shown to match.
+    path, out, area = _study(tmp_path, forecast=False), tmp_path / "out", tmp_path / "a.geojson"
+    cli.build(_served(path, area, 700), out)
+    manifest = _manifest(out)
+    del manifest["areas"]
+    (out / "manifest.json").write_text(json.dumps(manifest))
+    with caplog.at_level("INFO"):
+        cli.build(_served(path, area, 700), out)
+    assert worked == ["routes", "routes"]
+    assert "does not record the areas" in caplog.text
+
+
+def test_a_run_that_recorded_no_areas_is_kept_when_there_are_none(
+    worked: list[str], tmp_path: Path
 ) -> None:
     path, out = _study(tmp_path, forecast=False), tmp_path / "out"
     cli.build(config.load(path), out)
     manifest = _manifest(out)
-    manifest["inputs"]["destination 'school' serves"] = {"file": "a.geojson", "sha256": "0" * 64}
+    del manifest["areas"]
     (out / "manifest.json").write_text(json.dumps(manifest))
-    with caplog.at_level("INFO"):
-        cli.build(config.load(path), out)
-    assert worked == ["routes", "routes"]
-    assert "was added or removed" in caplog.text
+    cli.build(config.load(path), out)
+    assert worked == ["routes"]
 
 
 def test_rerun_works_the_routes_out_again(worked: list[str], tmp_path: Path) -> None:

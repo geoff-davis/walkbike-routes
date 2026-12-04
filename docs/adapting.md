@@ -125,13 +125,15 @@ changed. A run keeps the folder's routes and lists when all of these are
 the same as in the finished run:
 
 - every setting except those that only change what is drawn or published:
-  `site`, `map`, and the crash layers and outlines a private config names;
+  `site`, `map`, the crash layers a private config names, and an outline
+  with `limits: false`;
 - the rules for the priority lists;
-- the contents of every file the config names, such as a destination's
-  area or a local layer (a folder dataset cannot be compared, so a study
-  that names one is always worked out again);
 - the layers the routes are worked out from (streets, homes, destinations,
-  entrances and jobs), which the run builds again and compares.
+  entrances and jobs), which the run builds again and compares, so a
+  change to a local layer, the overrides or the downloaded data counts
+  only if it changes them;
+- the area each destination takes its homes from (`serves` or a limiting
+  outline), compared as it is read, whatever kind of file holds it.
 
 So adding a crash layer, setting `site.publish` or changing the view a
 map opens on takes a few minutes, not a full run. The log says which it
