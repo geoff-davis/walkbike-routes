@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer, round 1
-- Review target: `c5080de` -> `64141c0`
-- Open findings: none
+- Next action: reviewer, round 2 (verify the fix)
+- Review target: `c5080de` -> `905e730`; round 2 adds `64141c0` -> `905e730`
+- Open findings: MD-1, fixed in `905e730`, to verify
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `model-details-1`, round 1 of at most 2
+- Loop ID and round: `model-details-1`, round 2 of at most 2
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -77,3 +77,62 @@
   - The orange swatch in the key is solid; the map draws orange dashes.
     Unchanged by this commit.
   - Help next to the controls and lists is issue #98, not this slice.
+
+## Reviewer verdict, loop model-details-1, round 1
+
+- Loop `model-details-1`, round 1. Standard tier, unchanged.
+- Target `c5080de29214a4c22846044bb5fd64caf9d3f7d3` to
+  `64141c06f1605160d0b0d9228b83625e61a09434`.
+- **Changes requested.** MD-1 blocks acceptance criterion 5.
+
+### MD-1. The key omits the scope of Model agreement
+
+- P2, blocking. `src/walkbike_routes/report/map.html:446`.
+- On a destination with two walking models, enable Model agreement
+  and open the key. Switch from the full time limit to a shorter
+  one. The key says “under every route model tested” and “under only
+  some of them” in both views, with no indication that the comparison
+  uses only the tested models for the selected mode and time limit.
+  Criterion 5 requires that scope in the key itself.
+- In the same Chromium probe on both revisions, the demo school
+  changed from `walk` at 20 minutes to `walk@5` at 5 minutes. The
+  number of agreement lines changed from 22 to 2. The scope was
+  absent from the base key and remains absent at the target. The
+  target gives the 10% threshold and describes the scope correctly
+  in Model details and the checkbox's note. This is an unmet
+  acceptance criterion rather than a regression.
+- State the comparison scope in the key. Exercise the wording at
+  the full and shorter limits in the two-model browser test.
+
+### Verification
+
+- Identical offline Chromium probes used the invented demo town
+  with two walking models and one cycling model. At the target, the
+  layer lists precede Model details. The comparison names the five-minute
+  limit, the one-model view explains why there is no comparison, and the
+  all-destinations map gives only the active model and its methods link.
+- A click opened Model details and it stayed open after changing a
+  layer and the time limit. Chromium's printed PDF contained Model
+  details, the routes average and the comparison. A separate check of
+  the print events confirmed that the pre-print closed state returned.
+- `uv sync --locked`, `git diff --check c5080de..64141c0`, `make check`
+  (1,226 tests, 95.93% coverage), and `make validation-check` (58 tests)
+  passed in the detached target snapshot. The suite reported six
+  existing fork deprecation warnings.
+
+## Handoff, round 2
+
+- Target: `64141c0` -> `905e730`, one commit, answering MD-1. The handoff
+  commit `a769549` lies between them and changes only this file.
+- MD-1: confirmed. The key's Model agreement entry now ends with a line
+  such as "Compares the 2 route models tested for walking within 20
+  minutes, the full time limit." At a shorter limit it names that limit
+  and does not say "full"; a run with no time limit names none.
+- Test: `test_model_details_compares_route_models_and_explains_agreement`
+  now reads that line from the key at the full limit and at 5 minutes.
+  The key lacked it at `64141c0`.
+- The guide's agreement picture is retaken, since it shows the key.
+
+  | Command | Revision | Result | Run by |
+  | --- | --- | --- | --- |
+  | `make check` | `905e730` | 1226 passed, coverage 95.93% | implementer |
