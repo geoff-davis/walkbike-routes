@@ -186,8 +186,9 @@ function showRun(id){if(!id)return false;const r=D.runs.find(r=>r.id===id);
   const same=cut===""?null:[...limitSel.options].find(o=>o.value!==""&&+o.value===+cut);
   limitSel.value=same?same.value:"";fillRuns();return true;}
 // The layers a link names are on and every other is off.  One this map lacks keeps the
-// choice with its checkbox hidden, to carry on to a destination that has it.
-function showLayers(names){if(!names)return;const on=new Set(names);for(const [n,id] of Object.entries(LAYER_BOX))$(id).checked=on.has(n);}
+// choice with its checkbox hidden, to carry on to a destination that has it.  A link
+// from before it named them shows the layers a map starts with.
+function showLayers(names){const on=names&&new Set(names);for(const [n,id] of Object.entries(LAYER_BOX))$(id).checked=on?on.has(n):$(id).defaultChecked;}
 const layersOn=()=>Object.entries(LAYER_BOX).filter(([,id])=>$(id).checked).map(([n])=>n).join("-")||"none";
 const FIRST=linked();
 if(showRun(FIRST.run)){}
@@ -498,11 +499,13 @@ function hide(){t.hidden=true;}
 ["mouseover","focusin"].forEach(n=>document.addEventListener(n,show));
 ["mouseout","focusout"].forEach(n=>document.addEventListener(n,hide));
 document.addEventListener("scroll",hide,true);addEventListener("wheel",hide,{passive:true});})();
-// Where routes meet risk starts off; a link names the layers that are on, and a link
-// from the report to one of that layer's places turns it on and opens the place.
-function showLinked(v){showLayers(v.layers);if(v.place)$("showexposure").checked=true;draw();
+// Where routes meet risk starts off; a link names the layers that are on.  A link to
+// a place that does not name them, as the report's are, turns that layer on to open the
+// place; one that does shows exactly the layers it names.
+function showLinked(v){showLayers(v.layers);if(v.place&&!v.layers)$("showexposure").checked=true;draw();
   const hp=v.place&&PLACE[v.place];if(hp)hp.layer.openPopup(hp.at||hp.box.getCenter());}
 showLinked(FIRST);
-// A link pasted into a tab that already shows this map changes only the address: show its view.
-addEventListener("hashchange",()=>{const v=linked();showRun(v.run);if(v.at)map.setView([v.at[0],v.at[1]],v.at[2],{animate:false});showLinked(v);});
+// A link pasted into a tab that already shows this map changes only the address: show its
+// view.  An address that holds no view changes nothing, and is put right.
+addEventListener("hashchange",()=>{const v=linked();if(!v.at&&!v.run&&!v.place&&!v.layers){remember();return;}showRun(v.run);if(v.at)map.setView([v.at[0],v.at[1]],v.at[2],{animate:false});showLinked(v);});
 </script></body></html>

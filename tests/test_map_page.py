@@ -66,7 +66,14 @@ def pages(tmp_path_factory: pytest.TempPathFactory) -> list[Path]:
     return build_maps(out, offline=True)
 
 
-def _result(page: Path, exercise: str = EXERCISE) -> list[str]:
+# The same for an exercise that waits on the browser (``await``) before it is done.
+RUN_WAITING = """<script>window.addEventListener("load", () => setTimeout(async () => {
+  try { %s; document.body.setAttribute("data-ok", "ok"); }
+  catch (e) { document.body.setAttribute("data-err", String(e && e.message || e)); }
+}, 500));</script></body>"""
+
+
+def _result(page: Path, exercise: str = EXERCISE, run: str = RUN) -> list[str]:
     """What the page reports after drawing and being exercised: ok, or its script errors."""
     assert CHROME is not None
     text = page.read_text()
@@ -75,7 +82,7 @@ def _result(page: Path, exercise: str = EXERCISE) -> list[str]:
         '<script id="map-data">\nconst D=', WATCH + '<script id="map-data">\nconst D=', 1
     )
     copy = page.with_name("_smoke.html")
-    copy.write_text(text.replace("</body>", RUN % exercise, 1))
+    copy.write_text(text.replace("</body>", run % exercise, 1))
     return _dump(copy)
 
 
@@ -167,7 +174,7 @@ def test_the_map_switches_to_a_shorter_time_limit(pages: list[Path]) -> None:
         assert _result(page, LIMIT) == ['data-ok="ok"'], page.parent.name
 
 
-def _linked(page: Path, fragment: str, exercise: str) -> list[str]:
+def _linked(page: Path, fragment: str, exercise: str, run: str = RUN) -> list[str]:
     """What the page reports when it is opened by a link ending ``#fragment``."""
     text, mark = page.read_text(), '<script id="map-data">\nconst D='
     assert mark in text
@@ -178,7 +185,7 @@ def _linked(page: Path, fragment: str, exercise: str) -> list[str]:
         )
     )
     try:
-        return _result(copy, exercise)
+        return _result(copy, exercise, run)
     finally:
         copy.unlink()
 
@@ -813,3 +820,56 @@ if (!$("more").hidden || $("limitwrap").offsetParent) throw new Error("the setti
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
 def test_a_wide_screen_opens_with_every_setting_shown(pages: list[Path]) -> None:
     assert _result(pages[0], WIDE) == ['data-ok="ok"']
+
+
+# A link that lists its layers shows exactly those, even with a place in it: only a
+# link from before the layers were listed turns Where routes meet risk on for its place.
+PLACE_AND_LAYERS = """
+const boxes = [...document.querySelectorAll("header input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
+if (boxes !== "showflow") throw new Error("layers: " + boxes);
+if (!location.hash.endsWith(",walk-broach-2016,,trips")) throw new Error("address: " + location.hash);
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_place_in_a_link_does_not_add_to_the_layers_it_lists(pages: list[Path]) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    tag = re.search(r'"tag":"([A-Z][0-9]+)"', school.read_text())
+    assert tag is not None
+    link = f"0,0,3,walk-broach-2016,{tag[1]},trips"
+    assert _linked(school, link, PLACE_AND_LAYERS) == ['data-ok="ok"']
+
+
+# An older link pasted over an open map, by the browser's own event: its run and
+# position, and the layers a map starts with, whatever was ticked before. A fragment
+# that is no view changes nothing.
+PASTED_OLD_LINK = """
+const fail = why => { throw new Error(why); };
+const boxes = () => [...document.querySelectorAll("header input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
+const pasted = async fragment => { const shown = new Promise(done => addEventListener("hashchange", done, {once: true}));
+  location.hash = fragment; await shown; };
+for (const b of document.querySelectorAll("header input[type=checkbox]")) b.checked = b.id === "showexposure";
+draw();
+if (boxes() !== "showexposure") fail("before: " + boxes());
+await pasted("#39.75600,-104.99000,16,walk-broach-2016");
+if (run().id !== "walk-broach-2016" || map.getZoom() !== 16) fail("view: " + run().id + " at zoom " + map.getZoom());
+if (boxes() !== "showflow,showcells,showoutline") fail("layers: " + boxes());
+if (!location.hash.endsWith(",16,walk-broach-2016,,trips-time-outline")) fail("address: " + location.hash);
+$("showagree").checked = true; draw();
+await pasted("#39.75600,-104.99000,15");
+if (run().id !== "walk-broach-2016" || map.getZoom() !== 15) fail("position only: " + run().id + " at zoom " + map.getZoom());
+if (boxes() !== "showflow,showcells,showoutline") fail("position only, layers: " + boxes());
+$("showagree").checked = true; draw();
+await pasted("#sources");
+if (boxes() !== "showflow,showcells,showagree,showoutline" || map.getZoom() !== 15) fail("not a view: " + boxes());
+if (!location.hash.endsWith(",,trips-time-agreement-outline")) fail("address not tidied: " + location.hash);
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_an_older_link_pasted_over_an_open_map_shows_the_starting_layers(
+    pages: list[Path],
+) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    found = _linked(school, VIEW_LINK, PASTED_OLD_LINK, RUN_WAITING)
+    assert found == ['data-ok="ok"']
