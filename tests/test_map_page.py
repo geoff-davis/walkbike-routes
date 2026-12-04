@@ -19,6 +19,7 @@ from walkbike_routes import __main__ as cli
 from walkbike_routes import config, demo
 from walkbike_routes.report import tables
 from walkbike_routes.report.map import build_maps
+from walkbike_routes.report.text import DRAFT, SYNTHETIC
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 BROWSERS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser")
@@ -476,9 +477,8 @@ def test_the_popup_turns_at_the_usual_figure_as_given(marked: Path) -> None:
 
 # On a phone the two crash layers share a row, under a shorter name, and with both
 # the map still opens in the upper part of the screen: the limit the phone test
-# holds every map to.  The made-up town's own warning is taken off first, as a real
-# study has none and it is several lines deep here.  How many rows the controls
-# take depends on the fonts, so the map is held to that limit, not to a count of rows.
+# holds every map to.  How many rows the controls take depends on the fonts, so the
+# map is held to that limit, not to a count of rows.
 BESIDE = """
 const flunk = why => { throw new Error(why); };
 const at = id => $(id).getBoundingClientRect();
@@ -488,9 +488,8 @@ const shown = c => getComputedStyle($("unusualwrap").querySelector(c)).display !
 if (shown(".full") || !shown(".short") || $("unusualwrap").querySelector(".short").textContent !== "Unusual corners")
   flunk("the phone's name for the layer");
 if (document.documentElement.scrollWidth > innerWidth) flunk("the page is " + document.documentElement.scrollWidth + " px wide");
-const warning = document.querySelector(".warn");
-if (!warning || !/^Made-up town/.test(warning.textContent.trim())) flunk("the made-up town's warning");
-warning.remove();
+const notice = document.querySelector(".warn").textContent.trim();
+if (!notice || /Made-up town/.test(notice)) flunk("the notice a real study's map has: " + notice);
 const down = at("map").top;
 if (down > 0.4 * innerHeight) flunk("with both crash layers the map starts " + Math.round(down) + " px down");
 """
@@ -503,6 +502,11 @@ def test_a_phone_keeps_both_crash_layers_on_one_row(marked: Path, width: int) ->
     crashes = '[[0.0002,0.0002,[[2023,"killed","child (under 13)"]]]]'
     assert '"crashes":[]' in text and '"unusual":[[' in text
     inner, outer = marked.with_name("_phone.html"), marked.with_name("_frame.html")
+    # The notice over the map is a real study's: the draft notice every map has,
+    # without the made-up town's own sentence, which only this town's maps carry.
+    notice = f'<div class="warn">{SYNTHETIC} {DRAFT}</div>'
+    assert text.count(notice) == 1
+    text = text.replace(notice, f'<div class="warn">{DRAFT}</div>', 1)
     both = text.replace('"crashes":[]', f'"crashes":{crashes}', 1)
     width_is = f'if (innerWidth !== {width}) throw new Error("the frame is " + innerWidth);'
     inner.write_text(both.replace("</body>", TELL % (width_is + BESIDE), 1))
