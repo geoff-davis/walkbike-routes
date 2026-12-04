@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,7 @@ from shapely.geometry import Point
 from tests.test_report import _code, _credits, _data, site_bar_is_first
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config
+from walkbike_routes.report import site_export
 from walkbike_routes.report import text as words
 from walkbike_routes.report.map import OSM_CREDIT, build_maps, credit_line, read_summary
 from walkbike_routes.report.scoring import score
@@ -80,17 +82,18 @@ def test_the_export_names_its_files_and_says_what_it_is(published: Path) -> None
     ]
     # The joint map, then each destination's own, keyed by the ids in "destinations".
     files = found["files"]
-    assert {k: v for k, v in files.items() if k != "methods"} == {
-        "map": "map.html",
-        "destinations": {"school": "school.html", "downtown": "downtown.html"},
-    }
+    assert sorted(files) == ["destinations", "guide", "map", "methods"]
+    assert files["map"] == "map.html"
+    assert files["destinations"] == {"school": "school.html", "downtown": "downtown.html"}
     assert sorted(files["methods"]) == sorted(METHODS_PAGES)
     assert sorted(p.name for p in published.iterdir()) == [
         "downtown.html",
+        "images",
         "map.html",
         "methods",
         "school.html",
         "site.json",
+        "using-the-maps.md",
     ]
     assert found["credits"][-1] == AS_PROVIDED
     # Data and code in their own blocks, so a site can share the code between maps.
@@ -110,6 +113,86 @@ def test_the_methods_pages_are_exported_as_markdown_with_their_titles(published:
     assert sorted(p.name for p in (published / "methods").iterdir()) == sorted(
         f"{key}.md" for key in METHODS_PAGES
     )
+
+
+LINK = r"\[[^\]]+\]\(([^)]+)\)"
+
+
+def test_the_guide_is_exported_with_its_pictures_and_absolute_links(published: Path) -> None:
+    docs = DOCS.parent
+    guide = json.loads((published / "site.json").read_text())["files"]["guide"]
+    assert guide["file"] == "using-the-maps.md" and guide["title"] == "How to use the route maps"
+    page = (published / guide["file"]).read_text(encoding="utf-8")
+    assert page.splitlines()[0] == f"# {guide['title']}"
+    # Its pictures: every one it shows, at the address it shows it, as in docs/.
+    shown = re.findall("!" + LINK, page)
+    assert guide["images"] and guide["images"] == sorted(set(shown))
+    for name in guide["images"]:
+        assert name.startswith("images/guide/") and name.endswith(".png")
+        assert (published / name).read_bytes() == (docs / name).read_bytes()
+    assert sorted(p.name for p in (published / "images" / "guide").iterdir()) == sorted(
+        Path(name).name for name in guide["images"]
+    )
+    # Every other link is an absolute address under docs/, for a site to point at its own pages.
+    links = re.findall("(?<!!)" + LINK, page)
+    assert links and all(link.startswith(f"{words.DOCS}/") for link in links)
+    assert f"{words.METHODS_PAGES}/barriers.md" in links
+    assert words.ROUTE_COST_DOC in links
+    # Nothing but the links differs from the page in docs/.
+    source = (docs / "using-the-maps.md").read_text(encoding="utf-8")
+    assert re.sub(LINK, "", page) == re.sub(LINK, "", source)
+    assert len(re.findall(LINK, page)) == len(re.findall(LINK, source))
+    # The maps link to the guide by the address a site looks for.
+    assert _data((published / "map.html").read_text())["docs"]["guide"] == words.GUIDE_DOC
+
+
+def test_a_built_package_carries_the_guide_where_the_export_reads_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = DOCS.parents[1]
+    wheel = tomllib.loads((root / "pyproject.toml").read_text())["tool"]["hatch"]["build"]
+    assert wheel["targets"]["wheel"]["force-include"] == {
+        "docs/using-the-maps.md": "walkbike_routes/report/guide/using-the-maps.md",
+        "docs/images/guide": "walkbike_routes/report/guide/images/guide",
+    }
+    assert (root / "docs" / "using-the-maps.md").is_file()
+    assert (root / "docs" / "images" / "guide").is_dir()
+    # A package's own copy is read before the checkout's docs.
+    shipped = tmp_path / "guide"
+    (shipped / "images" / "guide").mkdir(parents=True)
+    (shipped / "using-the-maps.md").write_text(
+        "# Shipped\n\n![A picture](images/guide/a.png) [How](methods/index.md) [Top](#shipped)\n"
+    )
+    (shipped / "images" / "guide" / "a.png").write_bytes(b"png")
+    monkeypatch.setattr(site_export, "_shipped_guide", lambda: shipped)
+    page, pictures = site_export.guide_page()
+    assert page == (
+        "# Shipped\n\n![A picture](images/guide/a.png) "
+        f"[How]({words.METHODS_PAGES}/index.md) [Top](#shipped)\n"
+    )
+    assert pictures == {"images/guide/a.png": b"png"}
+
+
+@pytest.mark.parametrize("picture", ["images/guide/missing.png", "images/other.png", "../a.png"])
+def test_a_guide_picture_that_is_not_in_its_folder_is_refused(
+    picture: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "images" / "guide").mkdir(parents=True)
+    (tmp_path / "images" / "other.png").write_bytes(b"png")
+    (tmp_path.parent / "a.png").write_bytes(b"png")
+    (tmp_path / "using-the-maps.md").write_text(f"# Guide\n\n![A picture]({picture})\n")
+    monkeypatch.setattr(site_export, "_shipped_guide", lambda: tmp_path)
+    with pytest.raises(ExportError, match="not one of its pictures"):
+        site_export.guide_page()
+
+
+def test_an_installation_without_the_guide_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(site_export, "_shipped_guide", lambda: tmp_path / "guide")
+    monkeypatch.setattr(site_export, "_CHECKOUT_DOCS", tmp_path / "docs")
+    with pytest.raises(ExportError, match="not in this installation"):
+        site_export.guide_page()
 
 
 def test_a_methods_page_without_a_title_is_refused() -> None:

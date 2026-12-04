@@ -33,6 +33,12 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/walkbike_routes"]
 
+# The guide to using the maps and its pictures, which a site export publishes
+# (report/site_export.py reads them from docs/ in a checkout).
+[tool.hatch.build.targets.wheel.force-include]
+"docs/using-the-maps.md" = "walkbike_routes/report/guide/using-the-maps.md"
+"docs/images/guide" = "walkbike_routes/report/guide/images/guide"
+
 [tool.uv]
 package = true
 

@@ -17,6 +17,8 @@ output/<study>/site/
   map.html        every destination on one map (or the only one)
   <id>.html       each destination's own map, by its id in the config
   methods/        the plain-language methods pages, as Markdown
+  using-the-maps.md   the guide to using the maps, as Markdown
+  images/guide/   the guide's pictures
 ```
 
 A destination's own map is the run folder's `<id>/map.html` with the crash
@@ -97,6 +99,11 @@ local_layers:
       "index": {"file": "methods/index.md", "title": "How the route maps are made"},
       "routes": {"file": "methods/routes.md", "title": "How the routes are worked out"},
       "...": {}
+    },
+    "guide": {
+      "file": "using-the-maps.md",
+      "title": "How to use the route maps",
+      "images": ["images/guide/barriers.png", "..."]
     }
   }
 }
@@ -139,6 +146,9 @@ local_layers:
     `risk`, `barriers` and `data`. Each has its `file` and its `title`, the
     page's `#` heading. Added within version 1; a missing key means no
     pages. See [the methods pages](#the-methods-pages).
+  - `guide`: the guide to using the maps: its `file`, its `title` and its
+    `images`, every picture it shows. Added within version 1; a missing key
+    means no guide. See [the guide](#the-guide).
 
 ## The methods pages
 
@@ -151,6 +161,22 @@ Every link is an absolute address, so links between the pages go to the
 copies in this repository; a site that publishes them may rewrite those
 addresses to its own copies (`.../docs/methods/<key>.md` to the page made
 from `methods/<key>.md`).
+
+## The guide
+
+`using-the-maps.md` is `docs/using-the-maps.md`, the same for every study:
+how to read a map and its lists, illustrated from the made-up demo town.
+Like the methods pages it is Markdown with one `#` heading, tables and no
+raw HTML. Its pictures are the files under `images`, which it shows by
+those same relative addresses, so copy them beside the page in the same
+layout or rewrite the addresses. Every other link is an absolute address
+under `.../docs/`, most of them to the methods pages, which a site may
+point at its own copies in the same way.
+
+Every map's side panel links to the guide as "How to use this map", at
+`https://github.com/geoff-davis/walkbike-routes/blob/main/docs/using-the-maps.md`
+(`docs.guide` in the map's data block). A site that publishes the guide
+changes that address to its own page.
 
 ## The maps
 
