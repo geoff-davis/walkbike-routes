@@ -2,19 +2,19 @@
 
 ## Current state
 
-- Status: KR-3 fixed at `90a8d34`, not yet reviewed; the three authorized submissions are used, so another waits for the user
-- Next action: the user decides whether the KR-3 fix goes back to the reviewer
+- Status: ready for reviewer
+- Next action: reviewer verifies the KR-3 fix (loop `keep-routes-3`, round 1)
 - Review target: `0dde428` -> `90a8d34`
 - Open findings: KR-3 (fixed, not yet reviewed)
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `keep-routes-2`, round 1 of 1. The user authorized this third submission after loop `keep-routes-1` used the Standard tier's two rounds
+- Loop ID and round: `keep-routes-3`, round 1 of 1. The user authorized this fourth submission after loops `keep-routes-1` and `keep-routes-2`
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): 2026-12-04 18:45
+- Expires (UTC): 2026-12-04 18:57
 
 ## Handoff, round 1
 
@@ -326,7 +326,7 @@ fresh runs.
   in place of the layer builder and used the normal routing and outline
   readers. All probe inputs were fabricated.
 
-## Handoff after KR-3 (not yet submitted)
+## Handoff, loop keep-routes-3, round 1
 
 - Target: `0dde428` -> `90a8d34`. The fix is commit `90a8d34`, the only
   change to `src/`, `tests/` and `docs/` since `c0a3dd7`.
