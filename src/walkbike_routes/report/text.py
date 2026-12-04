@@ -376,6 +376,8 @@ def model_tip(mode: str, name: str) -> str:
 
 
 SAVED_FOR_EACH = "Saved for each destination"
+# The all-destinations map, in each map's Destination menu.
+ALL_DESTINATIONS = "All destinations"
 
 
 def tips(

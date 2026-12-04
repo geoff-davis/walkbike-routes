@@ -63,11 +63,13 @@ def export_site(out: Path, *, offline: bool = False) -> Path:
         {"id": str(d["id"]), "name": str(d["name"]), "kind": d.get("category")}
         for d in settings.get("destinations", [])
     ]
-    joint, own = site_maps(out, [d["id"] for d in destinations], offline=offline, scored=scored)
+    # The maps link to each other by these names (their Destination menus).
+    files = {d["id"]: page_name(d["id"]) for d in destinations}
+    joint, own = site_maps(out, files, JOINT_MAP, offline=offline, scored=scored)
     folder = out / FOLDER
     folder.mkdir(exist_ok=True)
     (folder / JOINT_MAP).write_text(joint)
-    names = {d: page_name(d) for d in own}
+    names = {d: files[d] for d in own}
     for destination_id, page in own.items():
         (folder / names[destination_id]).write_text(page)
     (folder / METHODS).mkdir(exist_ok=True)

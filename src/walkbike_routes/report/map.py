@@ -238,28 +238,75 @@ def _destination_data(out: Path, got: _Inputs, destination_id: str) -> dict[str,
 
 
 def site_maps(
-    out: Path, ids: list[str], *, offline: bool = False, scored: Scored | None = None
+    out: Path,
+    files: Mapping[str, str],
+    joint: str,
+    *,
+    offline: bool = False,
+    scored: Scored | None = None,
 ) -> tuple[str, dict[str, str]]:
     """The maps a site export publishes, with no crash layers (they come from
     crash records, which stay private): every destination together, or the only
-    one; then each destination in ``ids`` that has runs, by id."""
+    one; then each destination in ``files`` that has runs, by id.
+
+    ``files`` names each destination's page and ``joint`` the joint map's, all
+    in one folder: the pages' Destination menus link to each other by them.
+    """
     got = _inputs(out, scored)
     no_crashes: dict[str, Any] = {"crash": [], "crashYears": None, "crashes": []}
     run_ids = set(got.summary.destination_id.astype(str))
-    own = {
-        d: page({**_destination_data(out, got, d), **no_crashes}, got.manifest, offline=offline)
-        for d in ids
-        if d in run_ids
-    }
+    shown = {d: name for d, name in files.items() if d in run_ids}
     data = combined_page_data(
         out, got.summary, got.links, got.destinations, got.listed, got.outlines, got.scored
     )
+    menu = _menu(got, joint if data is not None else None, shown)
+    own = {
+        d: page(
+            {**_destination_data(out, got, d), **no_crashes, "pages": _pages(menu, d)},
+            got.manifest,
+            offline=offline,
+        )
+        for d in shown
+    }
     if data is None:
         first = str(got.summary.destination_id.iloc[0])
         if first in own:
             return own[first], own
         data = _destination_data(out, got, first)
-    return page({**data, **no_crashes}, got.manifest, offline=offline), own
+    together = {**data, **no_crashes, "pages": _pages(menu, ALL_DESTINATIONS)}
+    return page(together, got.manifest, offline=offline), own
+
+
+def _menu(got: _Inputs, joint: str | None, own: Mapping[str, str]) -> list[tuple[str, str, str]]:
+    """The pages a reader can switch between, as (id, name, address from any
+    other of them): the all-destinations map first, when there is one (``joint``
+    is its address), then each destination in ``own``, in the run's order."""
+    destinations = got.destinations
+    names = dict(
+        zip(
+            destinations.destination_id.astype(str),
+            destinations.get("name", destinations.destination_id).astype(str),
+            strict=True,
+        )
+    )
+    menu = [] if joint is None else [(ALL_DESTINATIONS, text.ALL_DESTINATIONS, joint)]
+    for destination_id in dict.fromkeys(got.summary.destination_id.astype(str)):
+        if destination_id in own:
+            menu.append(
+                (destination_id, names.get(destination_id, destination_id), own[destination_id])
+            )
+    return menu
+
+
+def _pages(menu: list[tuple[str, str, str]], current: str) -> list[dict[str, str | None]]:
+    """The Destination menu of the page ``current``: each page's name and
+    address, with no address for the page itself.  Empty when there is nowhere
+    else to go, or when the page is not one of them."""
+    if len(menu) < 2 or not any(page_id == current for page_id, _, _ in menu):
+        return []
+    return [
+        {"name": name, "href": None if page_id == current else href} for page_id, name, href in menu
+    ]
 
 
 def build_maps(out: Path, *, offline: bool = False, scored: Scored | None = None) -> list[Path]:
@@ -273,26 +320,35 @@ def build_maps(out: Path, *, offline: bool = False, scored: Scored | None = None
     crash = crash_points(out, listed, to_degrees)
     crash_years = forecast_years(out, listed)
     crashes = recorded_points(out, listed, to_degrees)
-    written = []
-    for destination_id in dict.fromkeys(summary.destination_id.astype(str)):
-        data = _destination_data(out, got, destination_id)
-        text = page(
-            {**data, "crash": crash, "crashYears": crash_years, "crashes": crashes},
-            manifest,
-            offline=offline,
-        )
-        path = out / destination_id / "map.html"
-        path.write_text(text)
-        written.append(path)
     together = combined_page_data(
         out, summary, got.links, got.destinations, listed, got.outlines, got.scored
     )
+    # Each page is map.html in its own folder beside the others.
+    ids = list(dict.fromkeys(summary.destination_id.astype(str)))
+    menu = _menu(
+        got,
+        None if together is None else f"../{ALL_DESTINATIONS}/map.html",
+        {d: f"../{d}/map.html" for d in ids},
+    )
+    crashes_too = {"crash": crash, "crashYears": crash_years, "crashes": crashes}
+    written = []
+    for destination_id in ids:
+        data = _destination_data(out, got, destination_id)
+        path = out / destination_id / "map.html"
+        path.write_text(
+            page(
+                {**data, **crashes_too, "pages": _pages(menu, destination_id)},
+                manifest,
+                offline=offline,
+            )
+        )
+        written.append(path)
     if together is not None:
         path = out / ALL_DESTINATIONS / "map.html"
         path.parent.mkdir(exist_ok=True)  # the run writes nothing there
         path.write_text(
             page(
-                {**together, "crash": crash, "crashYears": crash_years, "crashes": crashes},
+                {**together, **crashes_too, "pages": _pages(menu, ALL_DESTINATIONS)},
                 manifest,
                 offline=offline,
             )
@@ -478,7 +534,7 @@ def combined_page_data(
     )
     return {
         "id": ALL_DESTINATIONS,
-        "name": "All destinations",
+        "name": text.ALL_DESTINATIONS,
         "combined": [labels.get(d, d) for d in ids],
         "outline": _outline(shown.geometry.iloc[0], to_degrees),
         # Each shape with its own name, whatever order the two tables list them in.

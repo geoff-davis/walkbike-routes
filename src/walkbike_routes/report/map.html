@@ -71,6 +71,7 @@ body.printing .leaflet-control-attribution,body.printing #sources{display:none}
 <div class="warn">/*WARN*/</div>
 <header>
 <h1>/*TITLE*/</h1>
+<label id="destwrap" title="Open another destination's map, or the map of all of them together">Destination <select id="dest" autocomplete="off"></select></label>
 <label id="modewrap">Getting there by <select id="mode"></select></label>
 <label id="runwrap" title="The rules used to pick each route: how much extra each preset charges for busy streets, hills, crossings and turns">Route model <select id="run"></select></label>
 <label id="limitwrap" title="The longest trip counted. A shorter limit drops homes and routes past it and splits the trips again; barriers are worked out at the full limit only">Time limit <select id="limit"></select></label>
@@ -149,6 +150,13 @@ else if(D.start&&D.start.mode&&[...modeSel.options].some(o=>o.value===D.start.mo
 modeSel.addEventListener("change",()=>{fillLimits();fillRuns();draw();});
 limitSel.addEventListener("change",()=>{fillRuns();draw();});
 const map=L_.map("map");
+// The Destination menu: this study's other maps, opened with the same mode, route model and time limit where they have it.
+const PAGES=D.pages||[],destSel=$("dest"),here=PAGES.findIndex(p=>!p.href);
+PAGES.forEach((p,i)=>{const o=document.createElement("option");o.value=i;o.textContent=p.name;destSel.append(o);});
+destSel.selectedIndex=here;$("destwrap").style.display=PAGES.length>1?"":"none";
+destSel.addEventListener("change",()=>{const p=PAGES[destSel.value];if(p&&p.href)location.href=p.href+"#,,,"+encodeURIComponent(run().id);});
+// Coming back with the browser's Back button, the menu names this page again.
+addEventListener("pageshow",()=>{destSel.selectedIndex=here;});
 if(hok)map.setView([hn[0],hn[1]],hn[2]);else map.fitBounds(D.bounds);
 const run=()=>D.runs.find(r=>r.id===runSel.value)||D.runs[0];
 function remember(){const c=map.getCenter();history.replaceState(null,"","#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom()+","+encodeURIComponent(run().id));}

@@ -29,12 +29,12 @@ for (const mode of [...$("mode").options].map(o => o.value)) {
   $("mode").value = mode; $("mode").dispatchEvent(new Event("change"));
   for (const limit of [...$("limit").options].map(o => o.value)) {
     $("limit").value = limit; $("limit").dispatchEvent(new Event("change"));
-    for (const box of document.querySelectorAll("#bar input[type=checkbox]")) box.checked = true;
+    for (const box of document.querySelectorAll("header input[type=checkbox]")) box.checked = true;
     draw();
     const row = document.querySelector("tr[data-go]"); if (row) row.click();
     map.setZoom(16); map.setZoom(12);
     toPrint(); fromPrint();
-    for (const box of document.querySelectorAll("#bar input[type=checkbox]")) box.checked = false;
+    for (const box of document.querySelectorAll("header input[type=checkbox]")) box.checked = false;
     draw();
   }
 }
@@ -275,7 +275,7 @@ if (!key.includes("Crash forecast") || !key.includes("in 2014–2026") || !key.i
 const [big, small] = crashLayer.getLayers();
 if (big.options.radius <= small.options.radius) throw new Error("top corner not drawn larger");
 crashLayer.getLayers()[0].openPopup();
-const said = document.querySelector(".leaflet-popup-content").textContent;
+const said = [...document.querySelectorAll(".leaflet-popup-content")].pop().textContent;
 if (!said.includes("rank 1") || !said.includes("in 2014–2026: 1.6 (about one every 8 years)"))
   throw new Error("crash popup");
 box.checked = false; draw();
@@ -310,7 +310,7 @@ if (!legend.includes("Recorded bike crashes (2019–2023)")) throw new Error("cr
 const [minor, worst] = crashesLayer.getLayers();
 if (worst.options.radius <= minor.options.radius) throw new Error("killed not drawn larger");
 worst.openPopup();
-const shown = document.querySelector(".leaflet-popup-content").textContent;
+const shown = [...document.querySelectorAll(".leaflet-popup-content")].pop().textContent;
 if (!shown.includes("2 bike crashes here") || !shown.includes("2023: killed; rider child (under 13)"))
   throw new Error("crashes popup");
 box.checked = false; draw();
@@ -549,3 +549,58 @@ def test_the_report_lists_the_destinations_barriers_together(pages: list[Path]) 
     assert "where a change would open new routes" in together
     assert "Saved for each destination" in together
     assert "added up over the destinations that list it" in together
+
+
+# The Destination menu: every page of the study, this one chosen; picking another opens
+# it with the same mode, route model and time limit.
+MENU = """
+const sel = $("dest"), names = [...sel.options].map(o => o.textContent).join("|");
+if (names !== "All destinations|Demo Elementary|Downtown") throw new Error("menu: " + names);
+if ($("destwrap").style.display === "none") throw new Error("menu hidden");
+if (sel.options[sel.selectedIndex].textContent !== "%s") throw new Error("chosen: " + sel.value);
+$("mode").value = "walk"; $("mode").dispatchEvent(new Event("change"));
+sel.selectedIndex = %d; sel.dispatchEvent(new Event("change"));
+"""
+# Run in the page the menu opened: it is the page asked for, on the mode carried over.
+ARRIVED = """
+if (!location.pathname.endsWith("%s")) throw new Error("opened " + location.pathname);
+if (location.hash.startsWith("#,,,")) throw new Error("the address was not tidied: " + location.hash);
+const sel = $("dest");
+if (sel.options[sel.selectedIndex].textContent !== "%s") throw new Error("chosen: " + sel.selectedIndex);
+if ($("mode").value !== "walk") throw new Error("mode: " + $("mode").value);
+"""
+
+
+def _starting(page: Path, exercise: str, name: str) -> Path:
+    """A copy of the page beside it that runs ``exercise`` once drawn, to open another."""
+    copy = page.with_name(name)
+    # It reports no "ok" of its own: only the page it opens can.
+    started = RUN.replace('"data-ok", "ok"', '"data-started", "1"')
+    assert started != RUN
+    copy.write_text(page.read_text().replace("</body>", started % exercise, 1))
+    return copy
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_destination_menu_opens_another_page_on_the_same_mode(pages: list[Path]) -> None:
+    by_folder = {p.parent.name: p for p in pages}
+    assert '"pages":[{"name":"All destinations","href":"../all-destinations/map.html"}' in (
+        by_folder["school"].read_text()
+    )
+    trips = [
+        ("all-destinations", "All destinations", 1, "school", "Demo Elementary"),
+        ("school", "Demo Elementary", 2, "downtown", "Downtown"),
+        ("downtown", "Downtown", 0, "all-destinations", "All destinations"),
+    ]
+    for start, chosen, pick, end, shown in trips:
+        target = by_folder[end]
+        kept = target.read_text()
+        try:
+            # The page the menu opens checks itself; the starting copy only picks it.
+            target.write_text(
+                kept.replace("</body>", RUN % (ARRIVED % (f"{end}/map.html", shown)), 1)
+            )
+            copy = _starting(by_folder[start], MENU % (chosen, pick), "_menu.html")
+            assert _dump(copy) == ['data-ok="ok"'], (start, end)
+        finally:
+            target.write_text(kept)
