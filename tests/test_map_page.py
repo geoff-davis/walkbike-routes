@@ -936,13 +936,16 @@ for (const said of ["Model agreement", "under every route model tested for this 
 if (/how sure|safer bet/.test($("panel").textContent)) fail("agreement described as certainty");
 $("showagree").checked = true; draw();
 const key = document.querySelector(".legend .kb").textContent;
-for (const said of ["Model agreement: the busiest 10% of streets with trips", "under every route model tested", "under only some of them"])
+for (const said of ["Model agreement: the busiest 10% of streets with trips", "under every route model tested", "under only some of them",
+    "Compares the 2 route models tested for walking within 20 minutes, the full time limit."])
   if (!key.includes(said)) fail("the key lacks: " + said);
 $("limit").value = "5"; $("limit").dispatchEvent(new Event("change"));
 if (run().limit !== 5) fail("not at the shorter limit");
 if (!text().includes("Walking under each route model, within 5 minutes")) fail("the comparison does not name the limit");
-if ($("agreewrap").style.display !== "none" && !document.querySelector(".legend .kb").textContent.includes("Model agreement"))
-  fail("Model agreement is on at the shorter limit and missing from the key");
+if ($("agreewrap").style.display === "none") fail("no Model agreement at the shorter limit");
+const short = document.querySelector(".legend .kb").textContent;
+if (!short.includes("Compares the 2 route models tested for walking within 5 minutes.")) fail("the key at the shorter limit: " + short);
+if (short.includes("full time limit")) fail("the key speaks of the full limit at a shorter one");
 $("mode").value = "bike"; $("mode").dispatchEvent(new Event("change"));
 if ($("agreewrap").style.display !== "none") fail("Model agreement offered for one model");
 if (!text().includes("one route model for cycling") || text().includes("Model agreement")) fail("cycling: " + text());
