@@ -29,10 +29,10 @@ import logging
 import multiprocessing
 from dataclasses import replace
 from pathlib import Path
-from typing import cast
 
 import geopandas as gpd
 import pandas as pd
+from shapely.geometry.base import BaseGeometry
 
 from walkbike_routes import config as settings
 from walkbike_routes import layers
@@ -66,6 +66,22 @@ def weight_column(demand: settings.Demand) -> tuple[str, str]:
     return f"residents_{low}_{high}", unit
 
 
+def served_area(destination: settings.Destination, crs: str) -> BaseGeometry | None:
+    """The area whose homes alone make trips to ``destination``, in ``crs``:
+    its limiting outline or its serves area, as read from the file now.
+    None when every home within reach counts.
+
+    This is the one thing the routes are worked out from that is read from a
+    file while they are worked out, not from the layers.  A run that keeps an
+    earlier run's routes compares it (``__main__._areas``).
+    """
+    if destination.outline is not None and destination.outline.limits:
+        return layers.outline_shape(destination, crs)
+    if destination.serves is not None:
+        return layers.outline(destination.serves, crs)
+    return None
+
+
 def origins_for(
     study: settings.Study, destination: settings.Destination, homes: gpd.GeoDataFrame
 ) -> gpd.GeoDataFrame:
@@ -78,14 +94,9 @@ def origins_for(
             f"{destination.id}: the homes have no count of {unit} (they have: {counted})"
             + ("; the demo town counts only ages 5 to 11" if study.area.source == "demo" else "")
         )
-    limit = destination.outline is not None and destination.outline.limits
-    if destination.serves is not None or limit:
-        area = (
-            layers.outline_shape(destination, str(homes.crs))
-            if limit
-            else layers.outline(cast(Path, destination.serves), str(homes.crs))
-        )
-        what = "its outline" if limit else "its serves area"
+    area = served_area(destination, str(homes.crs))
+    if area is not None:
+        what = "its outline" if destination.serves is None else "its serves area"
         homes = homes[homes.geometry.covered_by(area)]
         if homes.empty:
             raise settings.ConfigError(
