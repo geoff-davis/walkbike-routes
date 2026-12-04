@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete, accepted at `71566fa`
+- Next action: none
 - Review target: `80f891e` -> `71566fa`
 - Open findings: none
 - Decisions needed from the user: none
@@ -58,3 +58,28 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+
+## Reviewer verdict, round 1
+
+- Loop: `crash-credits-1`, round 1.
+- Target: `80f891e7a8cf71d064a0b6884160d4377e1361d2` ->
+  `71566fab0221ecf6926f476abf86cf1218abae1c`.
+- Tier: Small, unchanged.
+- Verdict: **accepted at `71566fab0221ecf6926f476abf86cf1218abae1c`**.
+- Findings: none. No blocking defects or confirmed regressions found.
+- Checks: `uv sync --locked`, `make check` (1,195 passed; coverage 95.93%),
+  `make validation-check` (58 passed), and `git diff --check` passed.
+  Browser tests ran outside the sandbox so Chromium could launch.
+- Identical independent base/head probes used fresh demo runs with four
+  fabricated layer combinations: none, forecast only, recorded only and
+  both. On the target, any drawn crash layer adds TIMS and CCRS once each;
+  neither is added when no layer is drawn. Both short names appear in the
+  short credit line. The base had neither record-source credit.
+- For each combination, every run-folder and exported map had the same
+  full credits, and site.json matched them before its as-provided line.
+  `crash_layers` remained respectively empty, forecast, recorded, or both.
+  The suite also verified credit order and opt-out behavior.
+- Review used isolated local clones with their own `.git` and invented
+  layer fixtures; no real crash records, private layers or existing user
+  run outputs were read, and no record details are included here.
+- Acceptance does not authorize commit, push, merge, tag or publication.
