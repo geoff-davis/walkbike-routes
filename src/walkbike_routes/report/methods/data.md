@@ -70,4 +70,4 @@ open data, not a measured picture of how people travel in a given town.
 - [Street network rules](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md#street-network-openstreetmap)
 - [Local data and corrections](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md#local-data-and-corrections)
 - [Everything not modelled](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md#not-modelled)
-- [Source code](https://github.com/geoff-davis/walkbike-routes)
+- [Route model code](https://github.com/geoff-davis/walkbike-routes)

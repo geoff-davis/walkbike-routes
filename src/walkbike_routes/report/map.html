@@ -413,7 +413,7 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   else how=`<p>Line width: potential flow, the ${u} who would use each street, ${decayed?`each home counted at the share of trips this long nationally (curve ${esc(s.decay_curve)})`:r.mode==="car"?"counting everyone, there and back":"counting everyone within the time limit"}. It shows where trips would go, not how many happen; these are not counts. Squares: median travel time from the homes in each 150 m square${cap!==null?`, shaded only where it is within the ${dec(cap)}-minute limit`:""}.</p>`+how;
   h+=`<details id="how"${HOW_OPEN||saved?" open":""}><summary>How this map is made</summary><div class="note">${how}${DOCS.maps?`<p>${away(DOCS.maps,"How the route maps are made")}</p>`:""}</div></details>`;
   h+=`<details id="sources"${SOURCES_OPEN?" open":""}><summary>Sources</summary><ul class="note">${CREDITS.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></details>`;
-  h+=`<p class="note">${DOCS.guide?away(DOCS.guide,"How to use this map")+" · ":""}${r.doc?`Route model: ${tip(r.preset,r.title)}, ${away(r.doc,"how it works")} · `:""}${D.repo?away(D.repo,"Source code"):""}</p>`;
+  h+=`<p class="note">${DOCS.guide?away(DOCS.guide,"How to use this map")+" · ":""}${r.doc?`Route model: ${tip(r.preset,r.title)}, ${away(r.doc,"how it works")} · `:""}${D.repo?away(D.repo,"Route model code"):""}</p>`;
   $("panel").innerHTML=h;
   $("how").addEventListener("toggle",e=>{if(!saved)HOW_OPEN=e.target.open;});
   $("sources").addEventListener("toggle",e=>{SOURCES_OPEN=e.target.open;});}

@@ -40,11 +40,11 @@ trips, forecasts of how many people will walk or cycle, or crash rates.
 - [Data, checks and limits](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/data.md):
   sources, what has been checked, and what is left out.
 
-## Technical documents
+## More detail
 
 - [Route-choice methods](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/routing-methods.md):
   each route model, its source paper, what was changed and how it was
   checked.
 - [Assumptions and their sources](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md):
   every assumed value.
-- [Source code](https://github.com/geoff-davis/walkbike-routes)
+- [Route model code](https://github.com/geoff-davis/walkbike-routes)

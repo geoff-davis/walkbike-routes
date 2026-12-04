@@ -69,6 +69,14 @@ def test_each_page_has_one_title_absolute_links_and_no_html(key: str) -> None:
         assert target.startswith("https://"), target
 
 
+@pytest.mark.parametrize("key", METHODS_PAGES)
+def test_each_page_closes_with_the_same_section_and_names_the_code_for_what_it_is(key: str) -> None:
+    page = _page(key)
+    assert re.findall(r"^## (.+)$", page, re.M)[-1] == "More detail"
+    # A site that publishes these pages has its own "Source code" link in its bar.
+    assert "[Source code]" not in page
+
+
 # Risk points and the priority rule (risk.md), from the code's defaults.
 
 
