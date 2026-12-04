@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer, round 2 (verify the fix)
-- Review target: `c5080de` -> `905e730`; round 2 adds `64141c0` -> `905e730`
-- Open findings: MD-1, fixed in `905e730`, to verify
+- Status: complete, accepted at `905e730`
+- Next action: none
+- Review target: `c5080de` -> `905e730`
+- Open findings: none (MD-1 fixed and verified)
 - Decisions needed from the user: none
 
 ## Loop
@@ -136,3 +136,34 @@
   | Command | Revision | Result | Run by |
   | --- | --- | --- | --- |
   | `make check` | `905e730` | 1226 passed, coverage 95.93% | implementer |
+
+## Reviewer verdict, loop model-details-1, round 2
+
+- Loop `model-details-1`, round 2. Standard tier, unchanged.
+- Target `c5080de29214a4c22846044bb5fd64caf9d3f7d3` to
+  `905e730e19ac11c12cebb77498e9d98428c2d05a`. The fix was
+  compared directly with round 1 target `64141c0`.
+- **Accepted at `905e730e19ac11c12cebb77498e9d98428c2d05a`.**
+  MD-1 is resolved.
+
+### MD-1 verification
+
+The same Chromium probe ran on the base, round 1 target and fixed
+target using the invented school map. Only the fixed key stated the
+scope of the comparison. It named two walking models at 20 minutes
+and identified this as the full time limit. After changing to five
+minutes it named that shorter limit. The uncapped driving view
+named its two models without claiming a time limit. The one-model
+cycling view had no agreement entry.
+
+The agreement layer drew 22 lines at the full walking limit, 2 at
+five minutes and 29 for driving on all three revisions. The
+five-minute scope also appeared in the PDF printed from Chromium.
+The updated guide image shows the full-limit wording.
+
+### Repository checks
+
+- `uv sync --locked`, `git diff --check c5080de..905e730`, `make check`
+  (1,226 tests, 95.93% coverage), and `make validation-check` (58 tests)
+  passed in the detached target snapshot. The suite reported six
+  existing fork deprecation warnings.
