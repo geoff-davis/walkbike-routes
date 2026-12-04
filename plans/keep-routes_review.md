@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer verifies the KR-3 fix (loop `keep-routes-3`, round 1)
+- Status: complete, accepted at `90a8d34`
+- Next action: none
 - Review target: `0dde428` -> `90a8d34`
-- Open findings: KR-3 (fixed, not yet reviewed)
+- Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
@@ -378,4 +378,51 @@ fresh runs.
 | --- | --- | --- | --- | --- | --- |
 | KR-1 | P1 | yes | `__main__.py`, `_kept` | fixed, verified by the reviewer in round 2 | `16025dd`, superseded by `90a8d34`; the edited-in-place tests |
 | KR-2 | P2 | yes | `__main__.py`, `_kept` and `_routed` | fixed, verified by the reviewer in loop 2 | `c0a3dd7`; the drawn-only outline test |
-| KR-3 | P1 | yes | `__main__.py`, `_kept` and `_areas`; `study.py`, `served_area` | fixed, not yet reviewed | `90a8d34`; the shapefile attribute test, failing at `c0a3dd7` |
+| KR-3 | P1 | yes | `__main__.py`, `_kept` and `_areas`; `study.py`, `served_area` | fixed, verified by the reviewer in loop 3 | `90a8d34`; the shapefile attribute test, failing at `c0a3dd7` |
+
+## Reviewer verdict, loop keep-routes-3, round 1
+
+- Loop `keep-routes-3`, round 1. Standard tier, unchanged.
+- Target `0dde428b1f3541130496935735c426b2bb5e1e5a` to
+  `90a8d34f48d8da6f7ae40d121ae9c4c9950395eb`.
+- **Accepted at `90a8d34f48d8da6f7ae40d121ae9c4c9950395eb`.**
+  KR-1, KR-2, and KR-3 are resolved. This completes the fourth
+  authorized submission.
+
+### KR-3 verification
+
+The same probe ran on the base, the prior target `c0a3dd7`, and this
+target. It supplied the invented demo layers to a fixed-place study and
+changed only the `.dbf` file of a limiting shapefile. The `where` filter
+then selected a smaller polygon, reducing eligible homes from 111 to 40.
+The configured `.shp` file, manifest input checksums and routed-layer
+checksums stayed the same.
+
+| Result after the edit | Base `0dde428` | Prior `c0a3dd7` | Target `90a8d34` |
+| --- | --- | --- | --- |
+| Analysis calls | 1 | 0 | 1 |
+| Summary checksum matches a fresh run | Yes | No | Yes |
+
+At the target, the checksum of the selected area changed. Repeating an
+unchanged run kept the routes. Editing an attribute that left the selected
+polygon unchanged also kept them.
+
+### Related behavior
+
+- Editing a drawing-only shapefile updated the outline layer and kept the
+  original route provenance. Editing a GeoJSON used by `serves` or a
+  limiting outline reran analysis and matched a fresh run. Invalidation
+  also worked when an outline was drawing-only and shared its path with
+  `serves`.
+- A legacy manifest missing `areas` triggered a recomputation when the
+  study used a limiting area. A study with no limiting area kept its
+  routes from a manifest without that field.
+
+### Verification
+
+- `uv sync --locked`, `git diff --check 0dde428..90a8d34`, `make check`
+  (1,213 tests, 95.93% coverage), and `make validation-check` (58 tests)
+  passed at the target. The suite reported six existing fork
+  deprecation warnings.
+- The checks ran in detached local clones and used fabricated probe
+  inputs with the normal routing and outline readers.
