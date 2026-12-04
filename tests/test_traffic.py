@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import geopandas as gpd
 import httpx
@@ -64,6 +65,70 @@ def test_an_empty_page_that_says_more_follow_is_paged_past(tmp_path: Path) -> No
     client = httpx.Client(transport=httpx.MockTransport(answer))
     found = hpms.segments(BBOX, Fetcher(tmp_path, client, backoff=wait_none()))
     assert offsets == [0, hpms.PAGE] and found.route_id.tolist() == ["C3"]
+
+
+def _national_page(offset: int) -> dict[str, Any]:
+    """The fake counted sections as the national layer sends them: fields in capitals."""
+    page = fake.hpms_page(offset)
+    for feature in page["features"]:
+        feature["properties"] = {k.upper(): v for k, v in feature["properties"].items()}
+        feature["properties"]["DATA_YEAR"] = 2024
+    return page
+
+
+def _failing_fetcher(tmp_path: Path, calls: list[str], national: bool) -> Fetcher:
+    """FHWA's own server lists its layers and then fails, as it does when it is down."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        calls.append(url)
+        if "State_County" in url:
+            return httpx.Response(200, json={"features": [{"attributes": {"STUSAB": "NE"}}]})
+        if request.url.path.endswith("/services/Hosted"):
+            return httpx.Response(200, json=fake.hpms_services())
+        if "HPMS_FULL" in url:
+            error = {"code": 500, "message": "The connection attempt failed.", "details": []}
+            return httpx.Response(200, json={"error": error})
+        if national and url.startswith(hpms.NATIONAL + "/query"):
+            params = request.url.params
+            assert params["where"] == "AADT > 0" and params["orderByFields"] == "OBJECTID"
+            assert params["outFields"] == "AADT,F_SYSTEM,ROUTE_ID,DATA_YEAR"
+            return httpx.Response(200, json=_national_page(int(params["resultOffset"])))
+        return httpx.Response(503, text="down")
+
+    client = httpx.Client(transport=httpx.MockTransport(answer))
+    return Fetcher(tmp_path, client, backoff=wait_none())
+
+
+def test_the_national_layer_is_read_when_fhwas_server_fails(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    calls: list[str] = []
+    with caplog.at_level("WARNING"):
+        found = hpms.segments(BBOX, _failing_fetcher(tmp_path, calls, national=True))
+    # The same sections and columns as the state's own layer gives, page by page.
+    assert found.route_id.tolist() == ["MAIN", "C3"] and found.aadt.tolist() == [13000, 3000]
+    assert list(found.columns) == [*hpms.FIELDS, "source", "geometry"]
+    assert found.f_system.tolist() == [3, 5] and found.crs == "EPSG:4326"
+    # Each section says where it came from, and the log says why.
+    assert set(found.source) == {"FHWA HPMS national layer 2024"}
+    assert "The connection attempt failed" in caplog.text and "national" in caplog.text
+    assert sum(c.startswith(hpms.NATIONAL) for c in calls) == 2
+
+
+def test_the_national_layer_is_left_alone_when_fhwas_server_answers(tmp_path: Path) -> None:
+    calls: list[str] = []
+    found = hpms.segments(BBOX, fake.fetcher(tmp_path, calls))
+    assert set(found.source) == {"FHWA HPMS NE 2025"}
+    assert not any("HPMS_National" in c for c in calls)
+
+
+def test_both_failures_are_reported_when_neither_source_answers(tmp_path: Path) -> None:
+    with pytest.raises(DownloadError) as caught:
+        hpms.segments(BBOX, _failing_fetcher(tmp_path, [], national=False))
+    assert "The connection attempt failed" in str(caught.value)
+    assert "the national layer failed too" in str(caught.value)
+    assert hpms.NATIONAL in str(caught.value)
 
 
 def test_the_search_box_covers_the_streets_with_room_to_spare() -> None:
