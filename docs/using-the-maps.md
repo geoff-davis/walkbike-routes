@@ -1,8 +1,7 @@
 # How to use the route maps
 
-This is a walk-through of one destination's map page, for parents,
-advocates and city staff who want to find places worth fixing. It answers
-three questions:
+This is a walk-through of the route maps, for parents, advocates and city
+staff who want to find places worth fixing. It answers three questions:
 
 - Where do many people's routes meet traffic risk?
 - Which single change, such as a crosswalk or a signal, would open better
@@ -13,6 +12,34 @@ three questions:
 The pictures are of the made-up demo town, so every street and number in
 them is invented. [How the route maps are made](methods/index.md) explains
 the methods.
+
+## Start here: pick a destination
+
+![The Destination menu, first in the controls](images/guide/destination-controls.png)
+
+A study with several destinations has a map for each one, and a map of
+**all destinations** together. A link to a study often opens the
+all-destinations map first.
+
+![The all-destinations map of the demo town](images/guide/destination.png)
+
+The **Destination** menu, first in the controls, names the map you are on.
+Pick a destination to open its own map, or **All destinations** to go
+back. The map you open keeps your way of getting there and your time limit.
+
+| Layer or menu | One destination's map | All destinations |
+| --- | --- | --- |
+| Trips | yes | yes, added up |
+| Where routes meet risk | yes | yes, the joint lists |
+| Barriers | yes | yes, added up |
+| Travel time | yes | no |
+| Car overlap | yes | no |
+| Model agreement | yes | no |
+| Route model menu | yes | no |
+
+The rest of this guide follows one destination's map, the demo school's.
+To follow along on a real study, pick a destination first. A study of one
+destination has a single map and no Destination menu.
 
 ## 1. Reading the map
 

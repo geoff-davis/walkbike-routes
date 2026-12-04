@@ -143,12 +143,43 @@ def test_each_destinations_page_is_its_own_map_made_like_the_joint_one(published
         assert site_bar_is_first(page)
         # One version's code, whichever map: the site's own and the run folder's.
         assert _code(page) == _code(joint) == _code((out / destination_id / "map.html").read_text())
-        # The run folder's map of it, less the crash layers.
+        # The run folder's map of it, less the crash layers and the other pages' addresses.
         own = _data((out / destination_id / "map.html").read_text())
-        assert {k: v for k, v in _data(page).items() if not k.startswith("crash")} == {
-            k: v for k, v in own.items() if not k.startswith("crash")
+        differs = ("crash", "pages")
+        assert {k: v for k, v in _data(page).items() if not k.startswith(differs)} == {
+            k: v for k, v in own.items() if not k.startswith(differs)
         }
     assert site_bar_is_first(joint)
+
+
+def test_the_exported_maps_link_to_each_other_by_their_file_names(published: Path) -> None:
+    files = json.loads((published / "site.json").read_text())["files"]
+    assert files["destinations"] == {"school": "school.html", "downtown": "downtown.html"}
+    menu = [("All destinations", files["map"]), ("Demo Elementary", "school.html")]
+    menu.append(("Downtown", "downtown.html"))
+    for name in (files["map"], *files["destinations"].values()):
+        # Every page lists the same pages in the same order, with no address for itself.
+        assert _data((published / name).read_text())["pages"] == [
+            {"name": label, "href": None if file == name else file} for label, file in menu
+        ]
+        assert all((published / file).is_file() for _, file in menu)
+
+
+def test_a_study_of_one_destination_has_no_destination_menu(tmp_path: Path) -> None:
+    raw = yaml.safe_load(DEMO.read_text())
+    raw["presets"] = {"walk": ["shortest"]}
+    raw["modes"] = ["walk"]
+    raw["time_caps_min"] = {"walk": 20}
+    raw["destinations"] = [d for d in raw["destinations"] if d["id"] == "school"]
+    raw["site"] = {"publish": True}
+    path = tmp_path / "study.yaml"
+    path.write_text(yaml.safe_dump(raw))
+    out = tmp_path / "out"
+    cli.build(config.load(path), out)
+    cli.main(["site-export", "--out", str(out)])
+    assert _data((out / "site" / "map.html").read_text())["pages"] == []
+    for page in build_maps(out):
+        assert _data(page.read_text())["pages"] == []
 
 
 @pytest.mark.parametrize(

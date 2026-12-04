@@ -63,6 +63,8 @@ class Shot:
 
 
 SHOTS = (
+    Shot("destination", "all-destinations", ("showflow",), box="destwrap",
+         keep=("destwrap", "modewrap", "limitwrap")),
     Shot("reading", "school", ("showflow", "showcells", "showoutline"), box="none",
          keep=(*MENUS, "flowwrap", "cellswrap")),
     Shot("limit", "school", ("showflow", "showcells", "showoutline"), box="limitwrap", limit="10",

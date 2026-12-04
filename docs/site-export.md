@@ -26,6 +26,13 @@ can never replace the joint map or a folder's index page. (An id has no dots,
 so no other id can take that name.) Read the names from `files` rather than
 building them from ids.
 
+The maps link to each other by these names. Each has a **Destination** menu
+that opens the joint map or another destination's map, so publish a study's
+maps together in one folder under the names in `files`. A site that renames
+them must change the addresses to match: they are the `href` values of
+`pages` in each map's data block (the page's own entry has none). A study
+of one destination has no menu.
+
 ## Publishing is opt-in
 
 A study is exported only if its config says so:
