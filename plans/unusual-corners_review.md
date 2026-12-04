@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer reviews round 1
-- Review target: `f2dbf6f` -> `36b8b63`
-- Open findings: none
+- Next action: reviewer verifies the fixes, round 2
+- Review target: `f2dbf6f` -> `07ae46a` (fixes in `36b8b63..07ae46a`)
+- Open findings: UC-1, UC-2, UC-3, each answered in `07ae46a`
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `unusual-corners-1`, round 1 of at most 2
+- Loop ID and round: `unusual-corners-1`, round 2 of at most 2
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -117,7 +117,142 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+| UC-1 | P1 | yes | `layers.py`, `crash_forecast` | fixed | `07ae46a`; `test_only_a_true_marks_a_corner_whatever_the_other_corners_say`, `test_a_true_beside_a_corner_without_a_mark_reaches_the_map` |
+| UC-2 | P2 | yes | `report/map.py`, `unusual_points` | fixed | `07ae46a`; `test_the_usual_figure_reaches_the_page_as_it_was_given`, `test_the_popup_turns_at_the_usual_figure_as_given` |
+| UC-3 | P2 | yes | `report/map.html`, the layer's checkbox | fixed | `07ae46a`; `test_a_phone_keeps_both_crash_layers_on_one_row` at 320 and 390 px |
 
 Status is one of: open, fixed, deliberately unchanged, deferred, withdrawn.
 Each non-blocking finding names its recommended home. A deferred finding
 names its issue number; it is not deferred until it has one.
+
+## Reviewer verdict, loop unusual-corners-1, round 1
+
+- Loop `unusual-corners-1`, round 1. Standard tier, unchanged.
+- Target `f2dbf6f15b452bcab6e9cf27f4fa80a25898cfe8` to
+  `36b8b63928f3921bba0f0806439be7f1ae417c44`.
+- **Changes requested.** UC-1 and UC-2 block the new layer's
+  acceptance criteria. UC-3 is a phone-layout regression.
+
+### UC-1. An omitted mark can erase another corner's valid mark
+
+- P1, blocking. `src/walkbike_routes/layers.py:343` and `:356`.
+- Use a GeoJSON with Boolean `true` on a marked corner and omit
+  `unusual` on another corner. The Boolean column with a missing
+  value was returned by GeoPandas as numbers and missing values.
+  The new predicate then rejected the valid mark along with the
+  unmarked row. This defeats criteria 1 and 2.
+- The same raw GeoJSON probe on base and target produced
+  `[1.0, 0.0, NaN]` when the marks in the file were `true`,
+  `false` and `null`. The base does not implement this layer.
+  The target wrote `[false, false, false]` to the forecast layer.
+  In a second end-to-end probe, a two-corner file with one
+  `true` and one omitted mark produced two forecast points and
+  zero unusual points in the target's map. A literal numeric
+  `1` in the same file also collided with the Boolean during
+  reading, so accepting the coerced number would admit a value
+  the contract excludes.
+- Preserve the per-feature Boolean or text distinction before
+  filtering. Use a hand-authored input in the regression test so
+  a writer cannot normalize the values before the reader sees them.
+
+### UC-2. Rounding can put a background value in the wrong popup category
+
+- P2, blocking. `src/walkbike_routes/report/map.py:443` and
+  `src/walkbike_routes/report/map.html:291`.
+- A marked row with `background_bike_crashes: 0.0499` should say
+  “fewer than 0.1” under criterion 3. The target rounds it to
+  `0.05` in the page data and Chromium displays “about 0.1.”
+  A second row with an exact value of `0.05` displays the same
+  sentence. The base had no unusual-corner popup in the same probe.
+- Apply the cutoff with the input precision intact, and exercise
+  values immediately below and at `0.05` through the generated map.
+
+### UC-3. The added checkbox pushes the map below its opening position limit
+
+- P2, blocking. `src/walkbike_routes/report/map.html:106` in the
+  wrapping layer controls. The existing phone contract is enforced
+  in `tests/test_map_page.py:843`.
+- Generated the same two-destination place study on both revisions
+  with invented streets, a marked forecast and a recorded crash.
+  With the crash layers off and help closed, the 320 × 700 Chromium frame
+  placed the map 262 px down on the base and 292 px down on the
+  target. The added checkbox wraps the controls onto another row,
+  taking the target past the existing 280 px limit. At 390 px
+  both revisions were within the limit.
+- Keep both crash-layer controls available beside each other and
+  preserve the opening map position. Exercise the 320 px layout
+  with both controls available in the phone test.
+
+### Other verification
+
+- The offline probes used only fabricated forecast and crash points.
+  With uniform Boolean marks, the target ordered the corner data by
+  excess, kept unknown background absent from the popup, carried
+  the layer into the share fragment and print description, and
+  included the opted-in layer and credit in the export.
+- `uv sync --locked`, `git diff --check f2dbf6f..36b8b63`,
+  `make check` (1,241 tests, 95.94% coverage), and
+  `make validation-check` (58 tests) passed in the detached target
+  snapshot. The suite reported six existing fork deprecation warnings.
+
+## Handoff, round 2
+
+Each finding was reproduced before it was fixed. The fixes are one commit,
+`07ae46a`, on top of the round 1 target.
+
+- **UC-1, fixed.** Confirmed: a hand-written GeoJSON with `true`, `false`,
+  `null` and a row without the mark reached the table as `1.0, 0.0, NaN`, and
+  the reader marked none. `layers._unusual_marks` now reads a GeoJSON's marks
+  from the file's own text, feature for feature, before any row is dropped,
+  so a `true` is told from a `1` and from nothing. It falls back to the
+  table's column when the file is not GeoJSON, or when its features do not
+  line up with the table's rows one for one. `_is_mark` accepts a Boolean
+  true or the text "true" and nothing else.
+  - `test_only_a_true_marks_a_corner_whatever_the_other_corners_say`, three
+    hand-written files: true beside false, null and no mark; true beside the
+    numbers 1 and 0; and every kind together. The first two fail on
+    `36b8b63`; the third passed there, because a column of mixed kinds is
+    read as text.
+  - `test_a_true_beside_a_corner_without_a_mark_reaches_the_map`: the
+    reviewer's second probe, through to the page. Fails on `36b8b63`.
+  - `test_a_mark_in_a_table_that_is_not_geojson_is_read_from_its_column`: a
+    GeoPackage's Boolean column still marks. Passes on both.
+- **UC-2, fixed.** Confirmed: `0.0499` reached the page as `0.05`.
+  `unusual_points` now passes the usual figure as given (`_unrounded`), so
+  the page's cutoff sees the forecast's own number.
+  - `test_the_usual_figure_reaches_the_page_as_it_was_given`: 0.0499 and
+    0.049999999999999996 through a generated map; both stay under 0.05.
+    Fails on `36b8b63`.
+  - `test_the_popup_turns_at_the_usual_figure_as_given`: a generated map
+    with usual figures of 0.0499 and exactly 0.05, opened in Chromium: the
+    first says "fewer than 0.1", the second "about 0.1". Fails on `36b8b63`.
+- **UC-3, fixed.** Confirmed on the demo school map at 320 x 700 with both
+  crash layers: the new checkbox took a row of its own and the map opened
+  30 px lower than with recorded crashes alone. On a screen up to 760 px
+  wide the checkbox is now named "Unusual corners", which fits beside
+  Recorded crashes; wider screens keep "Unusually many crashes". Layer help
+  gives the full name at every width.
+  - `test_a_phone_keeps_both_crash_layers_on_one_row`, at 320 and 390 px, on
+    a generated map with both layers: the two checkboxes share a row, the
+    short name is the one shown, nothing is wider than the screen, and the
+    map opens no more than 8 px lower than with the second checkbox hidden
+    (a row is about 30 px; at 390 px the same rows hold other controls and
+    differ by 5 px). Fails on `36b8b63` at both widths.
+  - `test_a_wide_screen_gives_the_layer_its_full_name`. Fails on `36b8b63`.
+- Verification:
+
+  | Command | Revision | Result | Skips | Run by |
+  | --- | --- | --- | --- | --- |
+  | `make check` | `07ae46a` | lint, format and mypy pass; 1250 tests pass | none | implementer |
+  | the tests named above, with the `src/` of `36b8b63` | tests of `07ae46a` | 8 fail, 2 pass, as said under each finding | none | implementer |
+
+- Known limitations and out of scope, added this round:
+  - The test does not hold the map with both crash layers to the 280 px
+    limit of `tests/test_map_page.py`'s phone test, only to opening where it
+    does with recorded crashes alone. On the demo school map at 320 px the
+    map opens 294 px down with recorded crashes alone, at the base too: that
+    map has more controls than the reviewer's probe study. Not changed here.
+  - The forecast's author has since merged the mark under the proposed name
+    `unusual`, with a second Boolean, `unusual_very_likely`. This change
+    does not read the second one; using it for the pop-up's wording is a
+    follow-up.
