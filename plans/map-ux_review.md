@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer, round 2 (verify the fixes)
-- Review target: `5c34f6a` -> `53dbaa2`; round 2 adds `946ba27` -> `53dbaa2`
-- Open findings: MUX-1 and MUX-2, both fixed in `53dbaa2`, to verify
+- Status: complete, accepted at `53dbaa2`
+- Next action: none
+- Review target: `5c34f6a` -> `53dbaa2`
+- Open findings: none (MUX-1 and MUX-2 fixed and verified)
 - Decisions needed from the user: none
 
 ## Loop
@@ -185,3 +185,38 @@
 
 - Correction to round 1's table: its `make check` and the real-study
   probes ran on the working tree that became `946ba27`, not `14093a0`.
+
+## Reviewer verdict, loop map-ux-1, round 2
+
+- Loop `map-ux-1`, round 2. Standard tier, unchanged.
+- Target `5c34f6ac6da2bc7203275bf252ec0d4d2696fb2d` to
+  `53dbaa2bf89efae765029654da70cdbba8a14821`. The fixes were
+  compared directly with round 1 target `946ba27`.
+- **Accepted at `53dbaa2bf89efae765029654da70cdbba8a14821`.**
+  MUX-1 and MUX-2 are resolved.
+
+### Verification of the fixes
+
+- **MUX-1.** In Chromium on the invented school map, opening or
+  pasting a six-part link for `S1` ending in `,trips` showed Trips
+  alone at `53dbaa2`. At `946ba27` the same link showed Trips and
+  Where routes meet risk. The fixed map also honored `none`. The
+  popup opened when a six-part link explicitly included `risk` and
+  when a five-part report link named the place.
+- **MUX-2.** Actual browser fragment changes restored Trips, Travel
+  time and Outline for three- and four-part links and the old
+  `#,,,run` menu format. At `946ba27` those links inherited the
+  edited checkboxes. At `53dbaa2`, applying `#sources` preserved
+  the current run, view and layers while restoring the shareable
+  fragment.
+- The same Chromium probe ran on the base `5c34f6a`, the round 1
+  target and the fixed target. The base opened the legacy report link
+  with risk and the default layers. It had no layer-list format or
+  live fragment handling.
+
+### Repository checks
+
+- `uv sync --locked`, `git diff --check 5c34f6a..53dbaa2`, `make check`
+  (1,206 tests, 95.93% coverage), and `make validation-check` (58 tests)
+  passed in the detached target snapshot. The suite reported six
+  existing fork deprecation warnings.
