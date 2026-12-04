@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer reviews round 1
-- Review target: `0dde428` -> `5100a4c`
+- Next action: reviewer verifies the KR-1 fix (round 2)
+- Review target: `0dde428` -> `16025dd`
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `keep-routes-1`, round 1 of at most 2
+- Loop ID and round: `keep-routes-1`, round 2 of at most 2
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -90,11 +90,6 @@
   - The demo town's tests cannot show that a real study's layers are
     written byte for byte the same twice; the real-run probe above did.
 
-## Finding ledger
-
-| ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
-| --- | --- | --- | --- | --- | --- |
-
 ## Reviewer verdict, round 1
 
 - Loop: `keep-routes-1`, round 1.
@@ -154,3 +149,31 @@
   downloaded data, count records or real crash records were read.
 - No implementer files other than this handoff were changed. This verdict
   does not authorize commit, push, merge, tag or publication.
+
+## Handoff, round 2
+
+- Target: `0dde428` -> `16025dd`. The fix is commit `16025dd`; the commit
+  before it, `d1128ed`, is the round 1 handoff and changes only this file.
+- KR-1, fixed. Confirmed before fixing: with `src/` at `5100a4c`,
+  `test_a_named_file_edited_in_place_works_the_routes_out_again` and
+  `test_a_named_file_added_works_the_routes_out_again` both fail; both
+  pass at `16025dd`.
+- The fix: `_kept` now also requires every file `config.named_files`
+  lists (the study boundary, the OSM file, the overrides, each
+  destination's `boundary_file`, `serves` and `outline`, each local
+  layer) to have the checksum the finished run recorded in
+  `manifest["inputs"]`. A named file added, removed or changed works
+  the routes out again; so does a named folder, which no run hashes.
+- Pattern inventory: `named_files` is the config's one list of external
+  files that feed a run. The files it leaves out are the crash files and
+  the private map-only `outlines`, which are drawn only and are written
+  again on every run. The edited-in-place test also checks that the
+  reworked summary equals a run into an empty folder.
+- Verification: `make check` at `16025dd` (the tree before the commit):
+  1,208 passed, run by the implementer.
+
+## Finding ledger
+
+| ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
+| --- | --- | --- | --- | --- | --- |
+| KR-1 | P1 | yes | `__main__.py`, `_kept` | fixed | `16025dd`; the two tests named above, failing at `5100a4c` |
