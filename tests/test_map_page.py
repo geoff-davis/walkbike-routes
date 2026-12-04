@@ -66,7 +66,14 @@ def pages(tmp_path_factory: pytest.TempPathFactory) -> list[Path]:
     return build_maps(out, offline=True)
 
 
-def _result(page: Path, exercise: str = EXERCISE) -> list[str]:
+# The same for an exercise that waits on the browser (``await``) before it is done.
+RUN_WAITING = """<script>window.addEventListener("load", () => setTimeout(async () => {
+  try { %s; document.body.setAttribute("data-ok", "ok"); }
+  catch (e) { document.body.setAttribute("data-err", String(e && e.message || e)); }
+}, 500));</script></body>"""
+
+
+def _result(page: Path, exercise: str = EXERCISE, run: str = RUN) -> list[str]:
     """What the page reports after drawing and being exercised: ok, or its script errors."""
     assert CHROME is not None
     text = page.read_text()
@@ -75,7 +82,7 @@ def _result(page: Path, exercise: str = EXERCISE) -> list[str]:
         '<script id="map-data">\nconst D=', WATCH + '<script id="map-data">\nconst D=', 1
     )
     copy = page.with_name("_smoke.html")
-    copy.write_text(text.replace("</body>", RUN % exercise, 1))
+    copy.write_text(text.replace("</body>", run % exercise, 1))
     return _dump(copy)
 
 
@@ -167,6 +174,22 @@ def test_the_map_switches_to_a_shorter_time_limit(pages: list[Path]) -> None:
         assert _result(page, LIMIT) == ['data-ok="ok"'], page.parent.name
 
 
+def _linked(page: Path, fragment: str, exercise: str, run: str = RUN) -> list[str]:
+    """What the page reports when it is opened by a link ending ``#fragment``."""
+    text, mark = page.read_text(), '<script id="map-data">\nconst D='
+    assert mark in text
+    copy = page.with_name("_linked.html")
+    copy.write_text(
+        text.replace(
+            mark, f"<script>history.replaceState(null,'','#{fragment}');</script>{mark}", 1
+        )
+    )
+    try:
+        return _result(copy, exercise, run)
+    finally:
+        copy.unlink()
+
+
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
 def test_fix_first_starts_off_unless_a_link_names_one_of_its_places(
     pages: list[Path], tmp_path: Path
@@ -174,19 +197,11 @@ def test_fix_first_starts_off_unless_a_link_names_one_of_its_places(
     page = pages[0]
     off = 'if ($("showexposure").checked) throw new Error("on");'
     assert _result(page, off) == ['data-ok="ok"']
-    text = page.read_text()
-    tag = re.search(r'"tag":"([A-Z][0-9]+)"', text)
+    tag = re.search(r'"tag":"([A-Z][0-9]+)"', page.read_text())
     assert tag is not None
     # The report's link: centre, zoom, run, place.
-    linked = text.replace(
-        "<script id=\"map-data\">\nconst D=",
-        f"<script>history.replaceState(null,'','#0,0,3,walk-broach-2016,{tag[1]}');</script>"
-        "<script id=\"map-data\">\nconst D=", 1,
-    )  # fmt: skip
-    copy = page.with_name("_linked.html")
-    copy.write_text(linked)
     on = 'if (!$("showexposure").checked) throw new Error("off");'
-    assert _result(copy, on) == ['data-ok="ok"']
+    assert _linked(page, f"0,0,3,walk-broach-2016,{tag[1]}", on) == ['data-ok="ok"']
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
@@ -622,15 +637,23 @@ if (names !== "All destinations|Demo Elementary|Downtown") throw new Error("menu
 if ($("destwrap").style.display === "none") throw new Error("menu hidden");
 if (sel.options[sel.selectedIndex].textContent !== "%s") throw new Error("chosen: " + sel.value);
 $("mode").value = "walk"; $("mode").dispatchEvent(new Event("change"));
+for (const id of ["showexposure", "showscreen", "showoverlap"]) $(id).checked = true;
+$("showcells").checked = false; draw();
 sel.selectedIndex = %d; sel.dispatchEvent(new Event("change"));
 """
-# Run in the page the menu opened: it is the page asked for, on the mode carried over.
+# Run in the page the menu opened: it is the page asked for, on the mode carried over,
+# with the same layers on. A layer the page lacks (car overlap, on the all-destinations
+# map) keeps the choice with its checkbox hidden, so it is back on the next page.
 ARRIVED = """
 if (!location.pathname.endsWith("%s")) throw new Error("opened " + location.pathname);
 if (location.hash.startsWith("#,,,")) throw new Error("the address was not tidied: " + location.hash);
 const sel = $("dest");
 if (sel.options[sel.selectedIndex].textContent !== "%s") throw new Error("chosen: " + sel.selectedIndex);
 if ($("mode").value !== "walk") throw new Error("mode: " + $("mode").value);
+const on = [...document.querySelectorAll("header input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
+if (on !== "showexposure,showscreen,showflow,showoverlap,showoutline") throw new Error("layers: " + on);
+if (!location.hash.endsWith(",,trips-risk-barriers-cars-outline")) throw new Error("address: " + location.hash);
+if (!overlapOf(run()).length && $("overlapwrap").style.display !== "none") throw new Error("a layer with nothing to show");
 """
 
 
@@ -667,3 +690,186 @@ def test_the_destination_menu_opens_another_page_on_the_same_mode(pages: list[Pa
             assert _dump(copy) == ['data-ok="ok"'], (start, end)
         finally:
             target.write_text(kept)
+
+
+# A link holds the whole view: where the map is, the run (mode, route model and time
+# limit) and the layers that are on. The page it opens holds the same link again, and
+# a link pasted over it shows its view without the page loading again.
+VIEW_LINK = "39.75700,-104.99000,16,walk-broach-2016@5,,trips-risk-barriers"
+VIEW = """
+const fail = why => { throw new Error(why); };
+const boxes = () => [...document.querySelectorAll("header input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
+const at = (lat, lng, zoom) => { const c = map.getCenter();
+  if (map.getZoom() !== zoom || Math.abs(c.lat - lat) > 1e-4 || Math.abs(c.lng - lng) > 1e-4) fail("view: " + [c.lat, c.lng, map.getZoom()]); };
+if (run().id !== "walk-broach-2016@5" || $("mode").value !== "walk" || $("limit").value !== "5") fail("run: " + run().id);
+at(39.757, -104.99, 16);
+if (boxes() !== "showexposure,showscreen,showflow") fail("layers: " + boxes());
+if (!/,16,walk-broach-2016%405,,trips-risk-barriers$/.test(location.hash)) fail("address: " + location.hash);
+if ($("copy").textContent !== "Copy link to this view") fail("button: " + $("copy").textContent);
+$("showagree").checked = true; $("showflow").checked = false; draw();
+if (!location.href.endsWith(",,risk-barriers-agreement")) fail("address after a change: " + location.href);
+for (const b of document.querySelectorAll("header input[type=checkbox]")) b.checked = false; draw();
+if (!location.href.endsWith(",,none")) fail("address with every layer off: " + location.href);
+history.replaceState(null, "", "#39.75500,-104.99200,14,bike-broach-2011,,time-outline");
+dispatchEvent(new HashChangeEvent("hashchange"));
+if (run().id !== "bike-broach-2011" || $("limit").value !== "") fail("pasted run: " + run().id);
+at(39.755, -104.992, 14);
+if (boxes() !== "showcells,showoutline") fail("pasted layers: " + boxes());
+// A run this map lacks: its nearest, the same mode at the same limit, else the same mode.
+if (!showRun("walk-no-such-model@5") || $("mode").value !== "walk" || $("limit").value !== "5") fail("same limit: " + $("limit").value);
+if (!showRun("bike-no-such-model@7") || $("mode").value !== "bike" || $("limit").value !== "") fail("no such limit: " + $("limit").value);
+if (showRun("boat-no-such-model")) fail("a mode the map lacks");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_link_opens_the_same_run_position_and_layers(pages: list[Path]) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    assert _linked(school, VIEW_LINK, VIEW) == ['data-ok="ok"']
+
+
+# Links made before the layers were in them, and the address the Destination menu used
+# to open: each still shows its run, with the layers a map starts with.
+OLD_LINK = """
+const boxes = [...document.querySelectorAll("header input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
+if (boxes !== "showflow,showcells,showoutline") throw new Error("layers: " + boxes);
+if (run().id !== "%s") throw new Error("run: " + run().id);
+if (%s) throw new Error("zoom: " + map.getZoom());
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize(
+    ("fragment", "run", "placed"),
+    [
+        ("0,0,3", "bike-broach-2011@5", True),  # the study's opening view, where the link says
+        ("0,0,3,walk-broach-2016", "walk-broach-2016", True),
+        (",,,walk-broach-2016@5", "walk-broach-2016@5", False),
+        ("sources", "bike-broach-2011@5", False),  # not a view at all
+    ],
+)
+def test_an_older_link_still_opens_its_view(
+    pages: list[Path], fragment: str, run: str, placed: bool
+) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    zoom = "map.getZoom() !== 3" if placed else "map.getZoom() === 3"
+    assert _linked(school, fragment, OLD_LINK % (run, zoom)) == ['data-ok="ok"']
+
+
+# A phone's screen, which headless Chrome will not open a window as narrow as: the page
+# in a frame of that size, telling the page around it what it found.
+FRAME = """<!doctype html><meta charset="utf-8"><body style="margin:0">
+<iframe src="%s" width="%d" height="%d" style="border:0"></iframe>
+<script>addEventListener("message", e => document.body.setAttribute("data-" + e.data[0], e.data[1]));</script>
+</body>"""
+TELL = """<script>window.addEventListener("load", () => setTimeout(() => {
+  try { %s; parent.postMessage(["ok", "ok"], "*"); }
+  catch (e) { parent.postMessage(["err", String(e && e.message || e)], "*"); }
+}, 500));</script></body>"""
+# It opens with the settings fewer readers need and the key closed and the map in the
+# upper part of the screen; with everything open and every layer on, nothing is wider
+# than the screen.
+PHONE = """
+const fail = why => { throw new Error(why); };
+if (innerWidth !== %d) fail("the frame is " + innerWidth + " px wide");
+if (!$("more").hidden || $("morebtn").getAttribute("aria-expanded") !== "false") fail("the settings start open");
+if (document.querySelector(".legend details").open) fail("the key starts open");
+if (getComputedStyle($("banner")).display !== "none") fail("the banner repeats the panel's title");
+const top = $("map").getBoundingClientRect().top;
+if (top > 0.4 * innerHeight) fail("the map starts " + Math.round(top) + " px down");
+for (const id of ["exposurewrap", "screenwrap", "flowwrap"])
+  if (!$(id).offsetParent) fail(id + " is not in view at first");
+$("morebtn").click();
+if ($("more").hidden || !$("runwrap").offsetParent && !$("limitwrap").offsetParent) fail("the settings did not open");
+if (!/^Route model: the rules for choosing each route/.test($("runnote").textContent)) fail("note: " + $("runnote").textContent);
+for (const b of document.querySelectorAll("header input[type=checkbox]")) b.checked = true;
+draw();
+document.querySelector(".legend summary").click();
+if (!/Trips: modelled potential trips, not counts/.test(document.querySelector(".legend").textContent)) fail("the key on trips");
+if (!/Trips on this map are modelled potential trips/.test($("panel").textContent)) fail("the panel on trips");
+if (document.documentElement.scrollWidth > innerWidth) fail("the page is " + document.documentElement.scrollWidth + " px wide");
+const past = [...document.querySelectorAll("header *, .legend, #panel, .warn")].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5);
+if (past.length) fail("past the edge: " + past.map(e => e.id || e.tagName).join());
+"""
+LONG_NAME = "Saint Bartholomew the Great Elementary and Middle School"
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("width", [320, 390])
+def test_the_map_fits_a_phone_and_opens_on_the_map(pages: list[Path], width: int) -> None:
+    for page in pages:
+        text = page.read_text().replace("Demo Elementary", LONG_NAME)
+        assert LONG_NAME in text and "</body>" in text
+        inner, outer = page.with_name("_phone.html"), page.with_name("_frame.html")
+        inner.write_text(text.replace("</body>", TELL % (PHONE % width), 1))
+        outer.write_text(FRAME % (inner.name, width, 700))
+        try:
+            assert _dump(outer) == ['data-ok="ok"'], page.parent.name
+        finally:
+            inner.unlink()
+
+
+WIDE = """
+if ($("more").hidden || $("morebtn").getAttribute("aria-expanded") !== "true") throw new Error("the settings start closed");
+if (getComputedStyle($("banner")).display === "none") throw new Error("no banner");
+$("morebtn").click();
+if (!$("more").hidden || $("limitwrap").offsetParent) throw new Error("the settings did not close");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_wide_screen_opens_with_every_setting_shown(pages: list[Path]) -> None:
+    assert _result(pages[0], WIDE) == ['data-ok="ok"']
+
+
+# A link that lists its layers shows exactly those, even with a place in it: only a
+# link from before the layers were listed turns Where routes meet risk on for its place.
+PLACE_AND_LAYERS = """
+const boxes = [...document.querySelectorAll("header input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
+if (boxes !== "showflow") throw new Error("layers: " + boxes);
+if (!location.hash.endsWith(",walk-broach-2016,,trips")) throw new Error("address: " + location.hash);
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_place_in_a_link_does_not_add_to_the_layers_it_lists(pages: list[Path]) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    tag = re.search(r'"tag":"([A-Z][0-9]+)"', school.read_text())
+    assert tag is not None
+    link = f"0,0,3,walk-broach-2016,{tag[1]},trips"
+    assert _linked(school, link, PLACE_AND_LAYERS) == ['data-ok="ok"']
+
+
+# An older link pasted over an open map, by the browser's own event: its run and
+# position, and the layers a map starts with, whatever was ticked before. A fragment
+# that is no view changes nothing.
+PASTED_OLD_LINK = """
+const fail = why => { throw new Error(why); };
+const boxes = () => [...document.querySelectorAll("header input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
+const pasted = async fragment => { const shown = new Promise(done => addEventListener("hashchange", done, {once: true}));
+  location.hash = fragment; await shown; };
+for (const b of document.querySelectorAll("header input[type=checkbox]")) b.checked = b.id === "showexposure";
+draw();
+if (boxes() !== "showexposure") fail("before: " + boxes());
+await pasted("#39.75600,-104.99000,16,walk-broach-2016");
+if (run().id !== "walk-broach-2016" || map.getZoom() !== 16) fail("view: " + run().id + " at zoom " + map.getZoom());
+if (boxes() !== "showflow,showcells,showoutline") fail("layers: " + boxes());
+if (!location.hash.endsWith(",16,walk-broach-2016,,trips-time-outline")) fail("address: " + location.hash);
+$("showagree").checked = true; draw();
+await pasted("#39.75600,-104.99000,15");
+if (run().id !== "walk-broach-2016" || map.getZoom() !== 15) fail("position only: " + run().id + " at zoom " + map.getZoom());
+if (boxes() !== "showflow,showcells,showoutline") fail("position only, layers: " + boxes());
+$("showagree").checked = true; draw();
+await pasted("#sources");
+if (boxes() !== "showflow,showcells,showagree,showoutline" || map.getZoom() !== 15) fail("not a view: " + boxes());
+if (!location.hash.endsWith(",,trips-time-agreement-outline")) fail("address not tidied: " + location.hash);
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_an_older_link_pasted_over_an_open_map_shows_the_starting_layers(
+    pages: list[Path],
+) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    found = _linked(school, VIEW_LINK, PASTED_OLD_LINK, RUN_WAITING)
+    assert found == ['data-ok="ok"']

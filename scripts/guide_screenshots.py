@@ -3,7 +3,8 @@
     uv run --locked python scripts/guide_screenshots.py
 
 Needs Chrome or Chromium. Each layer gets two pictures: the controls with its
-checkbox boxed, and the map with that layer on. Run it again after the map
+checkbox boxed, and the map with that layer on. One more is of the map on a
+phone's screen. Run it again after the map
 page changes, look at the pictures, check the places and figures the guide
 quotes from them, and commit them.
 """
@@ -35,10 +36,12 @@ draw();
 """
 # Then, for a picture of the map: show a list row's place, as a click on it does.
 ROW = 'const row=document.querySelector("#panel tr[data-go]");if(row)row.click();'
-# Or, for a picture of the controls alone: nothing but the bar, one control boxed.
+# Or, for a picture of the controls alone: nothing but the bar and the named controls
+# in one row, one of them boxed.
 BAR = """
 const css=document.createElement("style");
-css.textContent="body>*:not(header),header>*%(others)s{display:none!important}header{width:max-content;border:0}"+
+css.textContent="body>*:not(header),header h1,#runnote,header :is(label,button)%(others)s{display:none!important}"+
+  "header{width:max-content;border:0}.grp{display:contents!important}"+
   "#%(box)s{outline:3px solid #c8102e;outline-offset:4px;border-radius:4px}";
 document.head.append(css);
 const r=document.querySelector("header").getBoundingClientRect();
@@ -46,8 +49,17 @@ document.body.setAttribute("data-size",Math.ceil(r.right)+"x"+Math.ceil(r.bottom
 """
 
 
-MENUS = ("modewrap", "runwrap", "limitwrap")
-LAYERS = ("flowwrap", "cellswrap", "exposurewrap", "screenwrap", "agreewrap", "overlapwrap")
+# The controls a map opens with, and the ones behind "More options".
+FIRST = ("destwrap", "modewrap", "exposurewrap", "screenwrap", "flowwrap", "cellswrap")
+TOOLS = ("copy", "morebtn")
+MORE = ("runwrap", "limitwrap", "agreewrap", "overlapwrap", "outlinewrap", "print")
+# A phone's screen. Headless Chrome will not open a window this narrow, so the page is
+# shown in a frame of this size.
+PHONE = (390, 700)
+FRAME = (
+    "<!doctype html><body style='margin:0;background:#fff'><iframe src='%s' width='%d' "
+    "height='%d' style='border:1px solid #999;display:block;margin:8px auto'></iframe></body>"
+)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -59,37 +71,47 @@ class Shot:
     mode: str = "walk"
     limit: str = ""  # "" for the full limit
     row: bool = False  # show the first listed place
-    keep: tuple[str, ...] = LAYERS  # the controls the close-up shows
+    keep: tuple[str, ...] = FIRST  # the controls the close-up shows
+    whole: bool = True  # take the picture of the map too
+    phone: bool = False  # the map's picture is of a phone's screen
 
 
 SHOTS = (
     Shot("destination", "all-destinations", ("showflow",), box="destwrap",
-         keep=("destwrap", "modewrap", "limitwrap")),
-    Shot("reading", "school", ("showflow", "showcells", "showoutline"), box="none",
-         keep=(*MENUS, "flowwrap", "cellswrap")),
+         keep=("destwrap", "modewrap")),
+    Shot("reading", "school", ("showflow", "showcells", "showoutline"), box="none"),
+    Shot("more", "school", ("showflow", "showcells", "showoutline"), box="morebtn",
+         keep=(*TOOLS, *MORE), whole=False),
     Shot("limit", "school", ("showflow", "showcells", "showoutline"), box="limitwrap", limit="10",
-         keep=MENUS),
+         keep=MORE),
     Shot("risk", "school", ("showflow", "showexposure", "showoutline"), box="exposurewrap", row=True),
-    Shot("car-overlap", "school", ("showflow", "showoverlap", "showoutline"), box="overlapwrap"),
+    Shot("car-overlap", "school", ("showflow", "showoverlap", "showoutline"), box="overlapwrap",
+         keep=MORE),
     Shot("barriers", "school", ("showflow", "showscreen", "showoutline"), box="screenwrap", row=True),
-    Shot("agreement", "school", ("showagree", "showoutline"), box="agreewrap"),
+    Shot("agreement", "school", ("showagree", "showoutline"), box="agreewrap", keep=MORE),
     Shot("all-destinations", "all-destinations", ("showflow", "showscreen"), row=True),
+    Shot("share", "school", ("showflow", "showexposure", "showoutline"), box="copy", keep=TOOLS,
+         whole=False),
+    Shot("phone", "school", ("showflow", "showexposure", "showoutline"), phone=True),
 )  # fmt: skip
 
 
-def _chrome(browser: str, page: Path, script: str, *args: str) -> str:
-    """Open a copy of ``page`` that runs ``script`` after its own; return Chrome's output."""
-    copy = page.with_name("_shot.html")
+def _chrome(browser: str, page: Path, script: str, *args: str, phone: bool = False) -> str:
+    """Open a copy of ``page`` that runs ``script`` after its own; return Chrome's output.
+    With ``phone``, the copy is shown in a frame the size of a phone's screen."""
+    copy, frame = page.with_name("_shot.html"), page.with_name("_frame.html")
     added = f"<script>try{{{script}}}catch(e){{document.body.setAttribute('data-err',String(e))}}</script></body>"
     copy.write_text(page.read_text().replace("</body>", added, 1))
+    frame.write_text(FRAME % (copy.name, *PHONE))
     try:
         done = subprocess.run(
             [browser, "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-             "--virtual-time-budget=8000", *args, copy.as_uri()],
+             "--virtual-time-budget=8000", *args, (frame if phone else copy).as_uri()],
             check=True, capture_output=True, text=True, timeout=120,
         )  # fmt: skip
     finally:
         copy.unlink()
+        frame.unlink()
     return done.stdout
 
 
@@ -113,9 +135,12 @@ def main() -> None:
             page = out / shot.page / "map.html"
             view = VIEW % {"mode": shot.mode, "limit": shot.limit, "on": list(shot.on)}
             whole = IMAGES / f"{shot.name}.png"
-            _chrome(browser, page, view + (ROW if shot.row else ""),
-                    f"--window-size={SIZE[0]},{SIZE[1]}", f"--screenshot={whole}")  # fmt: skip
-            print(whole.relative_to(ROOT))
+            size = (PHONE[0] + 110, PHONE[1] + 18) if shot.phone else SIZE
+            if shot.whole:
+                _chrome(browser, page, view + (ROW if shot.row else ""),
+                        f"--window-size={size[0]},{size[1]}", f"--screenshot={whole}",
+                        phone=shot.phone)  # fmt: skip
+                print(whole.relative_to(ROOT))
             if not shot.box:
                 continue
             others = "".join(f":not(#{name})" for name in shot.keep)
@@ -123,12 +148,12 @@ def main() -> None:
             dom = _chrome(browser, page, bar, "--dump-dom")
             if failed := re.search(r'data-err="([^"]*)"', dom):
                 raise SystemExit(f"{shot.name}: {failed[1]}")
-            size = re.search(r'data-size="(\d+)x(\d+)"', dom)
-            if size is None:
+            found = re.search(r'data-size="(\d+)x(\d+)"', dom)
+            if found is None:
                 raise SystemExit(f"{shot.name}: the controls were not measured")
             close = IMAGES / f"{shot.name}-controls.png"
             _chrome(browser, page, bar,
-                    f"--window-size={int(size[1]) + 12},{int(size[2]) + 8}", f"--screenshot={close}")  # fmt: skip
+                    f"--window-size={int(found[1]) + 12},{int(found[2]) + 8}", f"--screenshot={close}")  # fmt: skip
             print(close.relative_to(ROOT))
 
 
