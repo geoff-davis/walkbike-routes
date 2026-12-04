@@ -296,7 +296,10 @@ travel time only.
 - **Traffic counts.** With `area.traffic_counts: hpms` (the default), the
   annual average daily traffic each state reports to FHWA's Highway
   Performance Monitoring System is read for the area, from the latest year
-  FHWA publishes. HPMS covers federal-aid roads (arterials and major
+  FHWA publishes. FHWA's server is often down; when it fails, the same
+  data is read from the national HPMS layer FHWA publishes on ArcGIS
+  Online, which may be a year older, and each street's
+  `traffic_aadt_source` says which was used. HPMS covers federal-aid roads (arterials and major
   collectors and up) and few local streets. A street takes the count of the
   nearest HPMS section within 15 m of its midpoint running within 20° of
   its direction, so a cross street does not take the count of the road it
