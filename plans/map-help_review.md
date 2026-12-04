@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer, round 1
-- Review target: `5427880` -> `24bf9f1`
-- Open findings: none
+- Next action: reviewer, round 2 (verify the fixes)
+- Review target: `5427880` -> `119e897`; round 2 adds `24bf9f1` -> `119e897`
+- Open findings: MH-1 and MH-2, fixed in `119e897`, to verify
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `map-help-1`, round 1 of at most 2
+- Loop ID and round: `map-help-1`, round 2 of at most 2
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -83,3 +83,85 @@
     site is not part of this slice.
   - `aria-description` is newer than `aria-describedby`; older screen
     readers may ignore it.
+
+## Reviewer verdict, loop map-help-1, round 1
+
+- Loop `map-help-1`, round 1. Standard tier, unchanged.
+- Target `5427880ed42676b0b9b4c85c6b769576ddf72603` to
+  `24bf9f1bf88f595f6a11d9a189a8e7f24ade4b80`.
+- **Changes requested.** MH-1 and MH-2 block criteria 1 and 3.
+
+### MH-1. Layer help omits available controls
+
+- P2, blocking. `src/walkbike_routes/report/map.html:528`.
+- Open Layer help on a multi-destination map that has several modes
+  and an attendance outline. The help skips both pickers because it
+  searches only the layer and More options groups. It also skips the
+  outline checkbox because that label has no note. Criterion 1 calls
+  for help for every available layer and setting.
+- The same generated school map on both revisions had a checkbox
+  for an invented School attendance zone, plus Destination and
+  Getting there by. The base had no Layer help feature. In Chromium
+  at the target, none of these three controls appeared in the help
+  at desktop width or at 320 and 390 px. Other entries, including
+  Time limit and Car overlap, appeared as expected. This is an
+  acceptance failure in the new feature.
+- Include the available pickers and give the outline control help
+  that reflects whether it limits whose homes count or is only
+  drawn. Add a browser case with a configured outline.
+
+### MH-2. Touch leaves an open header note over the controls
+
+- P2, blocking. `src/walkbike_routes/report/map.html:540` and `:545`.
+- On a hybrid device, click Trips with the mouse so it has focus
+  and its note is visible. Tap that same checkbox without moving
+  the mouse away. The touch press updates the input mode, and future
+  hover or focus handlers return early, but the existing note
+  stays visible. Criterion 3 calls for header notes to stop after
+  touch while panel notes retain their behavior.
+- In identical Chromium input replays on base and target, a mouse
+  click focused Trips and opened its note. The browser delivered a
+  `pointerdown` with `pointerType: "touch"` for the next press.
+  It switched the checkbox back on. The Trips note was still
+  visible after the tap ended and the checkbox still had focus.
+  The target suppressed a new header note after the old one was
+  dismissed. Keyboard or mouse input restored it, and the panel
+  still showed its notes. The new suppression is incomplete.
+- Dismiss any existing header note when switching to touch, and
+  test a touch press that starts with the note already visible.
+
+### Verification
+
+- The offline Chromium probes used invented demo layers and a
+  fabricated attendance polygon. They confirmed that opening help
+  kept the checked layers and fit at 320 and 390 px. The adjacent
+  guide link was hidden at 320 px and shown at 390 px. Close and
+  Escape returned focus to Layer help. Both result lists showed
+  their methods and guide links once when enabled.
+- `uv sync --locked`, `git diff --check 5427880..24bf9f1`, `make check`
+  (1,229 tests, 95.93% coverage), and `make validation-check` (58 tests)
+  passed in the detached target snapshot. The suite reported six
+  existing fork deprecation warnings.
+
+## Handoff, round 2
+
+- Target: `24bf9f1` -> `119e897`, one commit, answering MH-1 and MH-2. The
+  handoff commit `b32a269` lies between them and changes only this file.
+- MH-1: confirmed. Layer help now lists the pickers a reader can see
+  (Destination, Getting there by, which gains a note) as well as the
+  layers and the settings under More options. The outline's checkbox
+  gets a note, set each time the map is drawn from the outlines' own
+  `served` flag: only homes inside count, drawn for reference, or both
+  for a map with some of each. Its `aria-description` follows.
+- MH-2: confirmed. A touch press hides a note that is showing over a
+  header control, as well as stopping later ones. Notes in the side
+  panel still show after a touch.
+- Tests, in `test_help_for_the_layers_is_its_own_action`: the two
+  pickers are in the help; an outline that limits the homes and one
+  that is only drawn each get their own words (the demo town has no
+  outline, so the test gives the page one); a touch press with a note
+  already showing hides it; a panel term still shows its note after.
+
+  | Command | Revision | Result | Run by |
+  | --- | --- | --- | --- |
+  | `make check` | `119e897` | 1229 passed, coverage 95.93% | implementer |
