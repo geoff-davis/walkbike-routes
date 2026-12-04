@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete, accepted at `63f88a2`
+- Next action: none
 - Review target: `0dde428` -> `63f88a2`
 - Open findings: none
 - Decisions needed from the user: none
@@ -51,3 +51,30 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+
+## Reviewer verdict, round 1
+
+- Loop: `sf-stations-1`, round 1.
+- Target: `0dde428b1f3541130496935735c426b2bb5e1e5a` ->
+  `63f88a2a8b1e79f98d75b0eb149df2cf823f1624`.
+- Tier: Small, unchanged.
+- Verdict: **accepted at `63f88a2a8b1e79f98d75b0eb149df2cf823f1624`**.
+- Findings: none. No blocking defects or confirmed regressions found.
+- Checks: `uv sync --locked`, `make check` (1,196 passed; coverage 95.93%), and
+  `git diff --check 0dde428..63f88a2` passed. Browser tests ran outside
+  the sandbox so Chromium could launch.
+- Independent config-load assertions verified 12 unique point destinations,
+  nine in the BART group and three in the Caltrain group; every destination
+  uses `purpose: work`, `min_age: 16`, and category station. BART destinations
+  have access points and Caltrain destinations use their station points.
+  All referenced presets load successfully.
+- The loaded config has no local layers, override file or crash-file paths.
+  Publication settings, city, walk/bike limits, shorter limit, time bands
+  and initial map view match the handoff. The change adds only this config;
+  no routing, source-loading or export code changed.
+- Review used an isolated local clone with its own `.git`. No private local
+  config, existing run outputs, downloaded datasets or real crash records
+  were read. No live-data run or independent entrance-location survey was
+  performed; the handoff's station-access convention remains a settled
+  decision.
+- Acceptance does not authorize commit, push, merge, tag or publication.
