@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete, accepted at `2014841`
+- Next action: none
 - Review target: `588560a` -> `2014841`
 - Open findings: none
 - Decisions needed from the user: none
@@ -78,3 +78,30 @@
     does not; the streets' `traffic_aadt_source` records which.
   - The national layer appears to carry fewer attributes per section than
     the state services; only the four fields above are read from either.
+
+## Reviewer verdict, round 1
+
+- Loop: `hpms-fallback-1`, round 1.
+- Target: `588560a271525a782796d4bc858e93e545f808d4` ->
+  `2014841dac7d2346a9013d3b4d3862956f7e32fe`.
+- Tier: Standard, unchanged.
+- Verdict: **accepted at `2014841dac7d2346a9013d3b4d3862956f7e32fe`**.
+- Findings: none. No blocking defects or confirmed regressions found.
+- Checks: `uv sync --locked`, `make check` (1,166 passed; coverage 95.92%),
+  `make validation-check` (58 passed), and `git diff --check` passed.
+  Browser tests ran outside the sandbox so Chromium could launch.
+- Identical independent mocked-service probes on base and target covered
+  failures in the state lookup, service listing, missing-state discovery,
+  a later page and a later state. The target returned only national rows
+  in all five cases, discarding partial state results; the base raised the
+  original error. Successful and empty state paths stayed identical and
+  made no national request. National empty results retained the expected
+  schema, null years produced source text without a year, and dual errors
+  included both reasons.
+- Read the national layer's public schema metadata only: it advertises
+  the required uppercase fields, GeoJSON, a 2,000-record maximum and support
+  for pagination and ordering. No live traffic records were downloaded.
+  [Layer metadata](https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/HPMS_National_Current/FeatureServer/0?f=json).
+- Review used isolated local clones with their own `.git` and small made-up
+  service responses; no private layers or existing run outputs were read.
+- Acceptance does not authorize commit, push, merge, tag or publication.
