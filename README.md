@@ -302,6 +302,8 @@ destination, mode and preset a folder `out/<destination>/<mode>-<preset>/`:
 Plus `out/summary.csv` with
 time bands for each destination, mode and preset, and `out/manifest.json`
 with the study's settings, a hash of every file and the data sources used.
+Run again into the same folder, a study keeps its routes unless something
+they depend on has changed ([Running it again](docs/adapting.md#running-it-again)).
 The report says whose homes each destination counts from those settings.
 
 Where routes meet risk, and where car flow meets walking or cycling flow, are
