@@ -2,22 +2,23 @@
 
 ## Current state
 
-- Status: loop `unusual-corners-1` ended with changes requested at `07ae46a`;
-  not accepted, not pushed
-- Next action: the user decides whether a second loop reviews `09d4f65`
-- Review target: `f2dbf6f` -> `07ae46a` (reviewed); `09d4f65` answers the
-  finding still open and has not been reviewed
+- Status: ready for reviewer
+- Next action: reviewer reviews loop `unusual-corners-2`, round 1
+- Review target: `f2dbf6f` -> `09d4f65`; the change to review is
+  `07ae46a..09d4f65`, the rest was reviewed in loop `unusual-corners-1`
 - Open findings: UC-1 (nullable Boolean in a table, byte order mark),
-  answered in `09d4f65`. UC-2 and UC-3 were verified in round 2
-- Decisions needed from the user: a second review loop for `07ae46a..09d4f65`
+  answered in `09d4f65`. UC-2 and UC-3 were verified in loop 1, round 2
+- Decisions needed from the user: none; the user opened this second loop
+  on 2026-12-04
 
 ## Loop
 
-- Loop ID and round: `unusual-corners-1`, round 2 of at most 2 (ended)
+- Loop ID and round: `unusual-corners-2`, round 1 of 1 (Small tier). Loop
+  `unusual-corners-1` ended after two rounds with changes requested
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): 2026-12-04 23:15
+- Expires (UTC): 2026-12-04 23:45
 
 ## Handoff, round 1
 
@@ -348,3 +349,18 @@ answered in `09d4f65`, which no review has seen.
   | --- | --- | --- | --- | --- |
   | `make check` | `09d4f65` | lint, format and mypy pass; 1257 tests pass | none | implementer |
   | `make validation-check` | `09d4f65` | 58 tests pass | none | implementer |
+
+## Handoff, loop unusual-corners-2, round 1
+
+- Tier: Small. One local fix to how a mark is read; it adds, removes and
+  loosens no guard. One round.
+- Base `07ae46aeb16f23bc684e7931579c6d99be306c75`, head
+  `09d4f65ed72d0da31b66f401adf6d8b17f9367d5`. For acceptance the whole change is `f2dbf6f..09d4f65`.
+- Acceptance criteria: those of round 1, unchanged. This loop asks whether
+  UC-1 is closed: a true mark survives beside a missing value in a table
+  that is not a GeoJSON, and in a GeoJSON that starts with a byte order
+  mark, while a number is still not a mark.
+- Evidence: the section "After loop unusual-corners-1" above, with each new
+  test's result on the `src/` of `07ae46a`.
+- Settled: UC-2 and UC-3, verified in loop 1, round 2.
+- Known limitations: as recorded in "Handoff, round 2".
