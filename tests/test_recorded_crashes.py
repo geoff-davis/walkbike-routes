@@ -17,6 +17,8 @@ from shapely.geometry import LineString, Point, box
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config, demo, layers, switrs
 from walkbike_routes.report import map as report
+from walkbike_routes.report import text as words
+from walkbike_routes.report.site_export import export_site
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 
@@ -203,3 +205,28 @@ def test_the_main_config_may_not_name_crash_records(key: str) -> None:
     raw = yaml.safe_load(DEMO.read_text())
     with pytest.raises(config.ConfigError, match=f"unknown setting '{key}'"):
         config.parse({**raw, key: "crashes.parquet"}, base=DEMO.parent)
+
+
+def test_recorded_crashes_are_exported_only_when_the_study_allows_it(tmp_path: Path) -> None:
+    path = _study(tmp_path, FILES)
+    raw = yaml.safe_load(path.read_text())
+    raw["site"] = {"publish": True, "crash_layers": True}
+    path.write_text(yaml.safe_dump(raw))
+    out = tmp_path / "out"
+    cli.build(config.load(path), out)
+    report.build_maps(out)
+    drawn = _drawn((out / "school" / "map.html").read_text())
+    assert len(drawn) == 2
+    export_site(out)
+    found = json.loads((out / "site" / "site.json").read_text())
+    assert found["crash_layers"] == ["recorded"]
+    assert words.CRASH_CREDITS["recorded"] in found["credits"]
+    assert _drawn((out / "site" / "school.html").read_text()) == drawn
+    # The same run, exported by a study that does not allow it.
+    manifest = json.loads((out / "manifest.json").read_text())
+    manifest["settings"]["site"]["crash_layers"] = False
+    (out / "manifest.json").write_text(json.dumps(manifest))
+    export_site(out)
+    found = json.loads((out / "site" / "site.json").read_text())
+    assert found["crash_layers"] == []
+    assert _drawn((out / "site" / "school.html").read_text()) == []

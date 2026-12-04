@@ -4,8 +4,8 @@
 it names, the joint map, each destination's, the plain-language methods
 pages, and the guide to using the maps with its pictures.  The format is ``docs/site-export.md``; a site reads only the files
 ``site.json`` names.  A study is exported only when its config sets
-``site.publish``, and the map leaves out the crash layers, which come from
-crash records.
+``site.publish``, and the maps leave out the crash layers, which come from
+crash records, unless it also sets ``site.crash_layers``.
 """
 
 from __future__ import annotations
@@ -55,9 +55,14 @@ class ExportError(ValueError):
     """A run that cannot be exported for a site."""
 
 
-def export_site(out: Path, *, offline: bool = False) -> Path:
+def export_site(out: Path, *, offline: bool = False, crash_layers: bool = False) -> Path:
     """Write ``site/site.json``, ``site/map.html`` and each destination's map for a
-    finished run; return the JSON path."""
+    finished run; return the JSON path.
+
+    The maps keep the run's crash layers only when the study's config set
+    ``site.crash_layers`` or ``crash_layers`` is given (for a run finished
+    before the setting existed): either is its author's say-so.
+    """
     manifest = json.loads((out / "manifest.json").read_text())
     settings = manifest.get("settings") or {}
     site = settings.get("site") or {}
@@ -77,7 +82,14 @@ def export_site(out: Path, *, offline: bool = False) -> Path:
     ]
     # The maps link to each other by these names (their Destination menus).
     files = {d["id"]: page_name(d["id"]) for d in destinations}
-    joint, own = site_maps(out, files, JOINT_MAP, offline=offline, scored=scored)
+    joint, own, crash_credits = site_maps(
+        out,
+        files,
+        JOINT_MAP,
+        offline=offline,
+        scored=scored,
+        crash_layers=crash_layers or bool(site.get("crash_layers")),
+    )
     folder = out / FOLDER
     folder.mkdir(exist_ok=True)
     (folder / JOINT_MAP).write_text(joint)
@@ -105,7 +117,9 @@ def export_site(out: Path, *, offline: bool = False) -> Path:
         "synthetic": bool(manifest.get("synthetic")),
         "destinations": destinations,
         "priority": priority(out, summary, scored),
-        "credits": [*manifest.get("sources", []), AS_PROVIDED],
+        # The crash layers the maps draw: "forecast", "recorded", both or neither.
+        "crash_layers": list(crash_credits),
+        "credits": [*manifest.get("sources", []), *crash_credits.values(), AS_PROVIDED],
         "files": {
             "map": JOINT_MAP,
             "destinations": names,

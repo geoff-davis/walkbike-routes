@@ -244,16 +244,23 @@ def site_maps(
     *,
     offline: bool = False,
     scored: Scored | None = None,
-) -> tuple[str, dict[str, str]]:
-    """The maps a site export publishes, with no crash layers (they come from
-    crash records, which stay private): every destination together, or the only
-    one; then each destination in ``files`` that has runs, by id.
+    crash_layers: bool = False,
+) -> tuple[str, dict[str, str], dict[str, str]]:
+    """The maps a site export publishes: every destination together, or the
+    only one; then each destination in ``files`` that has runs, by id; then
+    the credit of each crash layer the maps draw, by its name.
+
+    The crash layers come from crash records, so the maps leave them out
+    unless ``crash_layers`` says the study's author allows them; then each map
+    draws those the run has and credits them.
 
     ``files`` names each destination's page and ``joint`` the joint map's, all
     in one folder: the pages' Destination menus link to each other by them.
     """
     got = _inputs(out, scored)
-    no_crashes: dict[str, Any] = {"crash": [], "crashYears": None, "crashes": []}
+    crashes = _crash_layers(out, got) if crash_layers else NO_CRASH_LAYERS
+    credits = crash_credits(crashes)
+    manifest = _crediting(got.manifest, credits)
     run_ids = set(got.summary.destination_id.astype(str))
     shown = {d: name for d, name in files.items() if d in run_ids}
     data = combined_page_data(
@@ -262,8 +269,8 @@ def site_maps(
     menu = _menu(got, joint if data is not None else None, shown)
     own = {
         d: page(
-            {**_destination_data(out, got, d), **no_crashes, "pages": _pages(menu, d)},
-            got.manifest,
+            {**_destination_data(out, got, d), **crashes, "pages": _pages(menu, d)},
+            manifest,
             offline=offline,
         )
         for d in shown
@@ -271,10 +278,36 @@ def site_maps(
     if data is None:
         first = str(got.summary.destination_id.iloc[0])
         if first in own:
-            return own[first], own
+            return own[first], own, credits
         data = _destination_data(out, got, first)
-    together = {**data, **no_crashes, "pages": _pages(menu, ALL_DESTINATIONS)}
-    return page(together, got.manifest, offline=offline), own
+    together = {**data, **crashes, "pages": _pages(menu, ALL_DESTINATIONS)}
+    return page(together, manifest, offline=offline), own, credits
+
+
+# A page's crash layers when it draws none.
+NO_CRASH_LAYERS: dict[str, Any] = {"crash": [], "crashYears": None, "crashes": []}
+
+
+def _crash_layers(out: Path, got: _Inputs) -> dict[str, Any]:
+    """The crash layers a run's maps draw, as page data: empty where it has none."""
+    return {
+        "crash": crash_points(out, got.listed, got.to_degrees),
+        "crashYears": forecast_years(out, got.listed),
+        "crashes": recorded_points(out, got.listed, got.to_degrees),
+    }
+
+
+def crash_credits(layers: Mapping[str, Any]) -> dict[str, str]:
+    """The credit of each crash layer a page with these layers draws, by its name."""
+    drawn = {"forecast": layers["crash"], "recorded": layers["crashes"]}
+    return {name: text.CRASH_CREDITS[name] for name, rows in drawn.items() if rows}
+
+
+def _crediting(manifest: dict[str, Any], credits: Mapping[str, str]) -> dict[str, Any]:
+    """The manifest with the crash layers' credits after its own sources."""
+    if not credits:
+        return manifest
+    return {**manifest, "sources": [*manifest["sources"], *credits.values()]}
 
 
 def _menu(got: _Inputs, joint: str | None, own: Mapping[str, str]) -> list[tuple[str, str, str]]:
@@ -316,10 +349,10 @@ def build_maps(out: Path, *, offline: bool = False, scored: Scored | None = None
     the caller has it already.
     """
     got = _inputs(out, scored)
-    manifest, summary, listed, to_degrees = got.manifest, got.summary, got.listed, got.to_degrees
-    crash = crash_points(out, listed, to_degrees)
-    crash_years = forecast_years(out, listed)
-    crashes = recorded_points(out, listed, to_degrees)
+    summary, listed = got.summary, got.listed
+    crashes_too = _crash_layers(out, got)
+    # A map that draws a crash layer credits it.
+    manifest = _crediting(got.manifest, crash_credits(crashes_too))
     together = combined_page_data(
         out, summary, got.links, got.destinations, listed, got.outlines, got.scored
     )
@@ -330,7 +363,6 @@ def build_maps(out: Path, *, offline: bool = False, scored: Scored | None = None
         None if together is None else f"../{ALL_DESTINATIONS}/map.html",
         {d: f"../{d}/map.html" for d in ids},
     )
-    crashes_too = {"crash": crash, "crashYears": crash_years, "crashes": crashes}
     written = []
     for destination_id in ids:
         data = _destination_data(out, got, destination_id)

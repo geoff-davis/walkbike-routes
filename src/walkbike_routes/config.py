@@ -361,6 +361,7 @@ def _site(raw: Any) -> Site:
     return Site(
         publish=checks.flag(top.get("publish", False), "site.publish"),
         city=None if city is None else checks.text(city, "site.city"),
+        crash_layers=checks.flag(top.get("crash_layers", False), "site.crash_layers"),
     )
 
 
