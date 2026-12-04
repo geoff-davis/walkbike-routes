@@ -21,7 +21,7 @@ import pandas as pd
 
 from walkbike_routes.analysis.exposure_lists import ALL_DESTINATIONS
 from walkbike_routes.report import text
-from walkbike_routes.report.map import read_summary, site_maps
+from walkbike_routes.report.map import crash_credit_lines, read_summary, site_maps
 from walkbike_routes.report.scoring import Scored, score
 from walkbike_routes.report.tables import _first, _spots
 
@@ -126,7 +126,7 @@ def export_site(out: Path, *, offline: bool = False, crash_layers: bool = False)
         "priority": priority(out, summary, scored),
         # The crash layers the maps draw: "forecast", "recorded", both or neither.
         "crash_layers": list(crash_credits),
-        "credits": [*manifest.get("sources", []), *crash_credits.values(), AS_PROVIDED],
+        "credits": [*manifest.get("sources", []), *crash_credit_lines(crash_credits), AS_PROVIDED],
         "files": {
             "map": JOINT_MAP,
             "destinations": names,

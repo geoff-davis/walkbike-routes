@@ -56,6 +56,9 @@ def _study(folder: Path, *, forecast: bool) -> Path:
     return path
 
 
+RECORDS = list(words.CRASH_RECORD_CREDITS)
+
+
 def _credits(page: str) -> list[str]:
     found = re.search(r"const CREDITS=(\[.*?\]);const CREDIT_LINE=", page, re.S)
     assert found
@@ -193,7 +196,9 @@ def test_a_site_export_leaves_the_crash_layers_out(tmp_path: Path) -> None:
     out, found = _published(tmp_path, {"publish": True})
     private = (out / "school" / "map.html").read_text()
     assert _crash(private)  # the private map draws it, and credits it
-    assert _credits(private)[-1] == words.CRASH_CREDITS["forecast"]
+    # Its own credit, then whose records the forecast is made from.
+    assert _credits(private)[-3:] == [words.CRASH_CREDITS["forecast"], *RECORDS]
+    assert "TIMS" in RECORDS[0] and "CCRS" in RECORDS[1]
     pages = sorted((out / "site").glob("*.html"))
     assert "school.html" in [p.name for p in pages]
     for page in pages:  # the joint map and each destination's
@@ -222,10 +227,10 @@ def test_a_study_that_allows_it_exports_its_crash_layers_with_their_credit(
     for page in sorted((out / "site").glob("*.html")):
         published = page.read_text()
         assert _crash(published) == drawn
-        assert _credits(published)[-1] == credit
+        assert _credits(published)[-3:] == [credit, *RECORDS]
     # Only the layer the run has: no recorded crashes were given.
     assert found["crash_layers"] == ["forecast"]
-    assert found["credits"][-2:] == [credit, AS_PROVIDED]
+    assert found["credits"][-4:] == [credit, *RECORDS, AS_PROVIDED]
     assert words.CRASH_CREDITS["recorded"] not in found["credits"]
 
 
