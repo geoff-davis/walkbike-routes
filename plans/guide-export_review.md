@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer verifies the GE-1 fix (round 2)
+- Status: complete, accepted at `8991149`
+- Next action: none
 - Review target: `44e0230` -> `8991149` (round 2 change: `0b06e1e..8991149`, less the handoff commit)
 - Open findings: none
 - Decisions needed from the user: none
@@ -155,3 +155,31 @@ No commit, push, merge, tag or publication is authorized by this verdict.
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
 | GE-1 | P2 | yes | `report/site_export.py`, `guide_page.placed` | fixed | `8991149`; three added cases in `test_a_guide_picture_that_is_not_in_its_folder_is_refused`, failing on `0b06e1e` |
+
+## Reviewer verdict, round 2
+
+- Loop: `guide-export-1`, round 2.
+- Target: `44e02306d0058466dd7a253943f0d6dde3baf465` ->
+  `8991149093ae2f7f796f95dab3ab80b03a12ad72`.
+  Fix verification compared `0b06e1ee51bbd768e0870159700ab915d8345028`
+  with this head.
+- Tier: Standard, unchanged.
+- Verdict: **accepted at `8991149093ae2f7f796f95dab3ab80b03a12ad72`**.
+- Finding ledger: **GE-1 verified fixed**. No new blocking defects or
+  confirmed regressions found in the fix.
+- Checks: `uv sync --locked`, `make check` (1,178 passed; coverage 95.93%),
+  `make validation-check` (58 passed), and `git diff --check` passed.
+  Browser tests ran outside the sandbox so Chromium could launch.
+- Identical independent resource-fixture probes on round 1 and round 2
+  confirmed that HTTPS, HTTP and same-page-anchor picture targets, which
+  round 1 accepted, now raise `ExportError`. Missing local pictures and
+  parent-folder pictures remain refused.
+- The same probe confirmed valid local picture bytes and addresses remain
+  unchanged, ordinary HTTP/HTTPS links and same-page anchors remain
+  unchanged, and relative ordinary links still gain the docs address.
+  The current guide still loads with all 15 pictures. The full suite also
+  passed its normal export and package-resource tests.
+- Review used isolated local clones with their own `.git` and temporary
+  fixtures; no private layers or existing run outputs were read, and no
+  requests were made to the synthetic picture addresses.
+- Acceptance does not authorize commit, push, merge, tag or publication.
