@@ -18,7 +18,7 @@ from walkbike_routes import __main__ as cli
 from walkbike_routes import config, demo, layers, switrs
 from walkbike_routes.report import map as report
 from walkbike_routes.report import text as words
-from walkbike_routes.report.site_export import export_site
+from walkbike_routes.report.site_export import ExportError, export_site
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 
@@ -222,11 +222,19 @@ def test_recorded_crashes_are_exported_only_when_the_study_allows_it(tmp_path: P
     assert found["crash_layers"] == ["recorded"]
     assert words.CRASH_CREDITS["recorded"] in found["credits"]
     assert _drawn((out / "site" / "school.html").read_text()) == drawn
-    # The same run, exported by a study that does not allow it.
+    # The same run, exported by a study that does not allow it, and by one
+    # finished before the setting existed.
     manifest = json.loads((out / "manifest.json").read_text())
-    manifest["settings"]["site"]["crash_layers"] = False
+    for site in ({"publish": True, "crash_layers": False}, {"publish": True}):
+        manifest["settings"]["site"] = site
+        (out / "manifest.json").write_text(json.dumps(manifest))
+        export_site(out)
+        found = json.loads((out / "site" / "site.json").read_text())
+        assert found["crash_layers"] == []
+        assert words.CRASH_CREDITS["recorded"] not in found["credits"]
+        assert _drawn((out / "site" / "school.html").read_text()) == []
+    # Allowing crash layers does not publish a study that is not for publishing.
+    manifest["settings"]["site"] = {"publish": False, "crash_layers": True}
     (out / "manifest.json").write_text(json.dumps(manifest))
-    export_site(out)
-    found = json.loads((out / "site" / "site.json").read_text())
-    assert found["crash_layers"] == []
-    assert _drawn((out / "site" / "school.html").read_text()) == []
+    with pytest.raises(ExportError, match="site.publish is not set"):
+        export_site(out, crash_layers=True)
