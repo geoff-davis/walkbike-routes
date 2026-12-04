@@ -83,9 +83,8 @@ fields:
   near-best routes left; flows and the priority lists are worked out again.
   This uses the routes already found, so it adds little to a run, and gives
   the same results as a run at that limit. Barriers are searched for again
-  at each limit, counting only the homes within it; that search is the
-  slow part of a run, so each shorter limit adds about as much again as
-  the first. Each must be below both the walk and bike limits; the
+  at each limit, counting only the homes within it, which lengthens a
+  run: one study with one shorter limit took about a quarter longer. Each must be below both the walk and bike limits; the
   outputs go in a `limit-<minutes>` folder inside each run's folder.
 - **`map`** (optional): the view each map opens on, such as
   `{mode: bike, limit_min: 10}`. `limit_min` is the mode's limit or one of
