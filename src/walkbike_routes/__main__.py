@@ -106,6 +106,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="write site/ in a finished run's folder for a public site (docs/site-export.md)",
     )
     export.add_argument("--out", type=Path, required=True, help="the run's output folder")
+    export.add_argument(
+        "--crash-layers",
+        action="store_true",
+        help="keep the run's crash layers on the exported maps, as site.crash_layers in the "
+        "study config does (for a run finished before that setting)",
+    )
     for command in (run, report, export):
         command.add_argument(
             "--offline", action="store_true", help="build the map library into each map"
@@ -122,7 +128,10 @@ def main(argv: Sequence[str] | None = None) -> None:
             if args.command == "report":
                 _write_reports(args.out, maps=True, offline=args.offline)
             else:
-                logging.info("wrote %s", export_site(args.out, offline=args.offline))
+                written = export_site(
+                    args.out, offline=args.offline, crash_layers=args.crash_layers
+                )
+                logging.info("wrote %s", written)
         except (ExportError, scoring.OldRunError, settings.ConfigError) as err:
             parser.exit(2, f"{args.out}: {err}\n")
         return

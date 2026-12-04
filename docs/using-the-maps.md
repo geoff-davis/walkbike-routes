@@ -186,6 +186,10 @@ Neither is used in this map's routes or lists. They are there to compare
 against: a priority place with recorded crashes nearby is worth a closer
 look, and a place with none is not shown to be safe.
 
+A study has these checkboxes only if it was given crash data, and a map on
+a public site only if the study's author also allowed them there. A map
+without them is not saying that the area has no crashes.
+
 ## 7. Sharing and printing
 
 - **Sharing:** the page's address changes as you move the map and pick a

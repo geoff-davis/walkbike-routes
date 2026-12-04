@@ -16,7 +16,8 @@ from shapely.geometry import Point, box
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config, demo, layers
 from walkbike_routes.report import map as report
-from walkbike_routes.report.site_export import export_site
+from walkbike_routes.report import text as words
+from walkbike_routes.report.site_export import AS_PROVIDED, ExportError, export_site
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 
@@ -53,6 +54,25 @@ def _study(folder: Path, *, forecast: bool) -> Path:
         _forecast(folder / "forecast.geojson")
         (folder / "study.local.yaml").write_text("crash_forecast: forecast.geojson\n")
     return path
+
+
+def _credits(page: str) -> list[str]:
+    found = re.search(r"const CREDITS=(\[.*?\]);const CREDIT_LINE=", page, re.S)
+    assert found
+    return list(json.loads(found.group(1)))
+
+
+def _published(folder: Path, site: dict[str, Any], *args: str) -> tuple[Path, dict[str, Any]]:
+    """A demo run with a made-up forecast, exported: its folder and its site.json."""
+    path = _study(folder, forecast=True)
+    raw = yaml.safe_load(path.read_text())
+    raw["site"] = site
+    path.write_text(yaml.safe_dump(raw))
+    out = folder / "out"
+    cli.build(config.load(path), out)
+    report.build_maps(out)
+    cli.main(["site-export", "--out", str(out), *args])
+    return out, json.loads((out / "site" / "site.json").read_text())
 
 
 def _crash(page: str) -> list[list[Any]]:
@@ -170,18 +190,101 @@ def test_the_main_config_may_not_name_forecast_years() -> None:
 
 
 def test_a_site_export_leaves_the_crash_layers_out(tmp_path: Path) -> None:
-    path = _study(tmp_path, forecast=True)
-    raw = yaml.safe_load(path.read_text())
-    raw["site"] = {"publish": True}
-    path.write_text(yaml.safe_dump(raw))
-    out = tmp_path / "out"
-    cli.build(config.load(path), out)
-    report.build_maps(out)
-    assert _crash((out / "school" / "map.html").read_text())  # the private map draws it
-    export_site(out)
+    out, found = _published(tmp_path, {"publish": True})
+    private = (out / "school" / "map.html").read_text()
+    assert _crash(private)  # the private map draws it, and credits it
+    assert _credits(private)[-1] == words.CRASH_CREDITS["forecast"]
     pages = sorted((out / "site").glob("*.html"))
     assert "school.html" in [p.name for p in pages]
     for page in pages:  # the joint map and each destination's
         published = page.read_text()
         assert _crash(published) == []
         assert '"crashes":[]' in published and '"crashYears":null' in published
+        assert not any("rash" in line for line in _credits(published))
+    assert found["crash_layers"] == []
+    assert not any("rash" in line for line in found["credits"])
+
+
+@pytest.mark.parametrize(
+    ("site", "args"),
+    [
+        ({"publish": True, "crash_layers": True}, ()),
+        ({"publish": True}, ("--crash-layers",)),  # a run finished before the setting
+    ],
+)
+def test_a_study_that_allows_it_exports_its_crash_layers_with_their_credit(
+    site: dict[str, Any], args: tuple[str, ...], tmp_path: Path
+) -> None:
+    out, found = _published(tmp_path, site, *args)
+    drawn = _crash((out / "school" / "map.html").read_text())
+    assert len(drawn) == 2
+    credit = words.CRASH_CREDITS["forecast"]
+    for page in sorted((out / "site").glob("*.html")):
+        published = page.read_text()
+        assert _crash(published) == drawn
+        assert _credits(published)[-1] == credit
+    # Only the layer the run has: no recorded crashes were given.
+    assert found["crash_layers"] == ["forecast"]
+    assert found["credits"][-2:] == [credit, AS_PROVIDED]
+    assert words.CRASH_CREDITS["recorded"] not in found["credits"]
+
+
+def test_allowing_crash_layers_adds_none_to_a_run_without_them(tmp_path: Path) -> None:
+    path = _study(tmp_path, forecast=False)
+    raw = yaml.safe_load(path.read_text())
+    raw["site"] = {"publish": True, "crash_layers": True}
+    path.write_text(yaml.safe_dump(raw))
+    study = config.load(path)
+    assert study.site.crash_layers is True
+    out = tmp_path / "out"
+    cli.build(study, out)
+    export_site(out)
+    found = json.loads((out / "site" / "site.json").read_text())
+    assert found["crash_layers"] == []
+    assert not any("rash" in line for line in found["credits"])
+    assert _crash((out / "site" / "map.html").read_text()) == []
+
+
+def test_crash_layers_are_allowed_only_by_true_or_false(tmp_path: Path) -> None:
+    path = _study(tmp_path, forecast=False)
+    assert config.load(path).site.crash_layers is False
+    raw = yaml.safe_load(path.read_text())
+    raw["site"] = {"publish": True, "crash_layers": "yes"}
+    path.write_text(yaml.safe_dump(raw))
+    with pytest.raises(config.ConfigError, match="site.crash_layers: expected true or false"):
+        config.load(path)
+
+
+@pytest.mark.parametrize("value", ["false", "true", 1, 0, ["forecast"], None])
+def test_a_manifest_setting_that_is_not_true_or_false_grants_nothing(
+    value: Any, tmp_path: Path
+) -> None:
+    # Review CE-1: the export reads the run's manifest, not the checked config.
+    path = _study(tmp_path, forecast=True)
+    raw = yaml.safe_load(path.read_text())
+    raw["site"] = {"publish": True}
+    path.write_text(yaml.safe_dump(raw))
+    out = tmp_path / "out"
+    cli.build(config.load(path), out)
+    manifest = json.loads((out / "manifest.json").read_text())
+    manifest["settings"]["site"]["crash_layers"] = value
+    (out / "manifest.json").write_text(json.dumps(manifest))
+    for flag in (False, True):  # the flag does not excuse a manifest that cannot be read
+        with pytest.raises(ExportError, match="site.crash_layers must be true or false"):
+            export_site(out, crash_layers=flag)
+    assert not (out / "site").exists()
+
+
+@pytest.mark.parametrize("value", ["true", "false", 1, ["yes"]])
+def test_a_manifest_publish_setting_that_is_not_true_publishes_nothing(
+    value: Any, tmp_path: Path
+) -> None:
+    path = _study(tmp_path, forecast=False)
+    out = tmp_path / "out"
+    cli.build(config.load(path), out)
+    manifest = json.loads((out / "manifest.json").read_text())
+    manifest["settings"]["site"] = {"publish": value}
+    (out / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ExportError, match="site.publish is not set"):
+        export_site(out)
+    assert not (out / "site").exists()

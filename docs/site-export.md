@@ -43,6 +43,7 @@ A study is exported only if its config says so:
 site:
   publish: true        # without it, site-export refuses
   city: Example City   # the place a site files the study under
+  crash_layers: true   # optional: keep the run's crash layers on the maps
 ```
 
 Set `publish` only once you have checked that every source may be shared
@@ -59,9 +60,10 @@ local_layers:
 
 ## What is left out
 
-- **Crash layers.** The crash forecast and recorded crashes that the run's
-  own maps can draw come from crash records. The exported maps leave them out.
-  A site can link its own crash map instead.
+- **Crash layers, unless the study allows them.** The crash forecast and
+  recorded crashes that the run's own maps can draw come from crash
+  records, so the exported maps leave them out. See
+  [crash layers](#crash-layers) to keep them.
 - **Homes and routes.** Every home point is in `homes.parquet` and
   `routes.parquet`; neither is exported. The map shows homes only as 150 m
   squares, as the run's own maps do.
@@ -91,6 +93,7 @@ local_layers:
       "at": [37.0001, -122.0001]
     }
   ],
+  "crash_layers": [],
   "credits": ["Streets: © OpenStreetMap contributors (ODbL)", "..."],
   "files": {
     "map": "map.html",
@@ -132,6 +135,9 @@ local_layers:
   - `people`: how many people's routes use it, rounded. These are potential
     trips, not counts; say so wherever the number is shown.
   - `at`: latitude and longitude of a point on it, or null.
+- `crash_layers`: the crash layers the maps draw: `"forecast"`,
+  `"recorded"`, both or neither. Added within version 1; a missing key
+  means none.
 - `credits`: every data source, from the run's manifest, then a line saying
   the data is used as provided, without warranty. Show all of them with
   anything taken from the export.
@@ -161,6 +167,29 @@ Every link is an absolute address, so links between the pages go to the
 copies in this repository; a site that publishes them may rewrite those
 addresses to its own copies (`.../docs/methods/<key>.md` to the page made
 from `methods/<key>.md`).
+
+## Crash layers
+
+A run whose private config names a crash forecast or crash records draws
+them on its own maps as two layers, "Crash forecast" and "Recorded
+crashes". An export leaves them out unless the study's config sets
+`site.crash_layers: true`. Set it only when those records may be shown to
+the public at the detail the map gives: each recorded crash's place, year,
+severity and the rider's age group, and each forecast corner's expected and
+recorded crashes.
+
+With it, every exported map keeps the layers the run has, `crash_layers`
+in `site.json` names them, and each one's credit joins `credits` and the
+map's own list of sources. A run with no crash layers exports none, whatever
+the setting.
+
+The setting is read from the run, so it must be in the config when the
+study runs. For a run finished before the setting existed, give the same
+permission when exporting:
+
+```bash
+walkbike-routes site-export --out output/<study> --crash-layers
+```
 
 ## The guide
 

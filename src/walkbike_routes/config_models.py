@@ -198,11 +198,15 @@ class Site:
 
     ``publish`` must be set before a run's outputs can be exported for a
     public site: a study is private until its author says otherwise.
-    ``city`` is the place a site files the study under.
+    ``city`` is the place a site files the study under.  ``crash_layers``
+    lets the exported maps keep the crash layers the run drew (another
+    model's forecast and police-recorded crashes); without it they are left
+    out, as they come from crash records.
     """
 
     publish: bool = False
     city: str | None = None
+    crash_layers: bool = False
 
 
 @dataclass(frozen=True)
