@@ -540,3 +540,12 @@ def test_the_all_destinations_page_adds_up_each_barrier(pages: list[Path]) -> No
     found = {page.parent.name: _result(page, COMBINED_BARRIERS) for page in pages}
     assert found.pop("all-destinations") == ['data-ok="ok"']
     assert all(v == ['data-err="none"'] for v in found.values()), found
+
+
+def test_the_report_lists_the_destinations_barriers_together(pages: list[Path]) -> None:
+    # Issue #73: the report's all-destinations section has the barriers added up.
+    text = tables.build_report(pages[0].parent.parent)[0].read_text()
+    together = text.split("## All destinations together", 1)[1].split("\n## ", 1)[0]
+    assert "where a change would open new routes" in together
+    assert "Saved for each destination" in together
+    assert "added up over the destinations that list it" in together

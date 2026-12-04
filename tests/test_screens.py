@@ -621,3 +621,25 @@ def test_combining_no_screens_gives_an_empty_table() -> None:
 
     assert combined({}).empty
     assert combined({"a": _listing([])}).empty
+
+
+def test_the_report_lists_combined_barriers_with_each_destinations_minutes() -> None:
+    from shapely.geometry import Point
+
+    from walkbike_routes.analysis.screens import combined
+    from walkbike_routes.report.tables import screen_table
+
+    def placed(rows: list[tuple[str, str, float, float]]) -> gpd.GeoDataFrame:
+        frame = _listing(rows)
+        return gpd.GeoDataFrame(frame, geometry=[Point(i, 0) for i in range(len(frame))], crs=32610)
+
+    both = combined({
+        "north": placed([("signal", "N1", 10.0, 4.0)]),
+        "south": placed([("signal", "N1", 5.0, 3.0)]),
+    })  # fmt: skip
+    table = screen_table(both, labels={"north": "North School", "south": "South School"})
+    assert "Saved for each destination" in table.header
+    assert "Share of those counted" not in table.header
+    (row,) = table.rows
+    assert row[4] == "North School 10.0 min, South School 5.0 min"
+    assert row[5] == "15.0" and row[3] == "7"
