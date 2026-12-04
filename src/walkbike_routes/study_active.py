@@ -137,7 +137,10 @@ def active_run(
     frames: dict[str, pd.DataFrame] = {
         "routes": routes, "route_shares": shares, "flows": flows, "entrances": access
     }  # fmt: skip
-    if screen and context.study.screen_candidates and preset.objective == "generalized_cost_s":
+    screened = bool(
+        screen and context.study.screen_candidates and preset.objective == "generalized_cost_s"
+    )
+    if screened:
         # Weighted at today's route length.  Only homes within the limit today count.
         decayed = routes.assign(demand_weight=routes.demand_weight * routes.decay_factor)
         frames["screen"] = _screen(
@@ -168,11 +171,18 @@ def active_run(
         cut_row["decay_curve"] = curve_name or settings.NO_DECAY
         cut_row["expected_weight"] = float(cut.expected_weight.sum())
         pd.DataFrame([cut_row]).to_csv(sub / "summary.csv", index=False)
-        files += [
-            *write(sub, route_shares=cut_shares,
-                   flows=shared_route_flows(cut_shares, context.edges)),
-            sub / "summary.csv",
-        ]  # fmt: skip
+        cut_frames: dict[str, pd.DataFrame] = {
+            "route_shares": cut_shares, "flows": shared_route_flows(cut_shares, context.edges)
+        }  # fmt: skip
+        if screened:
+            # The limit's own barriers: only the homes within it today count, so a
+            # change that helps only homes past it is not listed.
+            near = cut.assign(demand_weight=cut.demand_weight * cut.decay_factor)
+            cut_frames["screen"] = _screen(
+                context, preset, links, near, access, core_mode, limit, built.nodes,
+                label=f"{destination.id} by {mode} ({preset.name}), {limit:g} min",
+            )  # fmt: skip
+        files += [*write(sub, **cut_frames), sub / "summary.csv"]
     return files, [row], flows.set_index("physical_edge_id").potential_flow
 
 

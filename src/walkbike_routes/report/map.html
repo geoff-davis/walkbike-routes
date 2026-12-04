@@ -74,7 +74,7 @@ body.printing .leaflet-control-attribution,body.printing #sources{display:none}
 <label id="destwrap" title="Open another destination's map, or the map of all of them together">Destination <select id="dest" autocomplete="off"></select></label>
 <label id="modewrap">Getting there by <select id="mode"></select></label>
 <label id="runwrap" title="The rules used to pick each route: how much extra each preset charges for busy streets, hills, crossings and turns">Route model <select id="run"></select></label>
-<label id="limitwrap" title="The longest trip counted. A shorter limit drops homes and routes past it and splits the trips again; barriers are worked out at the full limit only">Time limit <select id="limit"></select></label>
+<label id="limitwrap" title="The longest trip counted. A shorter limit drops homes and routes past it and splits the trips again, and the barriers count only the homes left">Time limit <select id="limit"></select></label>
 <label id="flowwrap" title="Line width: how many people would use each street (potential flow, not counts)"><input type="checkbox" id="showflow" checked> Trips</label>
 <label id="cellswrap" title="Shading: the median trip time from the homes in each area"><input type="checkbox" id="showcells" checked> Travel time</label>
 <label id="exposurewrap" title="Priority places, and places to watch"><input type="checkbox" id="showexposure"> Where routes meet risk</label>
@@ -295,8 +295,8 @@ const TIER_COL={"priority":css("--first")||"#111111",watch:css("--watch")||"#f0a
 const tierMark=e=>{const first=e.tier==="priority";return `<span class="tm" style="background:${first?TIER_COL["priority"]:TIER_COL.watch};color:${first?"#fff":"#1d2126"}">${esc(e.tag)}${first?" !":""}</span>`;};
 function treatments(rows){return [...new Set(rows.map(x=>x.treatment))];}
 // A shorter limit has no barriers of its own, so it shows the full limit's and says so.
-function fullRun(r){return limitKey(r)!==""?D.runs.find(x=>x.mode===r.mode&&x.preset===r.preset&&limitKey(x)==="")||null:null;}
-function screenOf(r){if(r.screen.length)return r.screen;const f=fullRun(r);return f?f.screen:[];}
+// Each time limit has its own barriers: only the homes within it count.
+function screenOf(r){return r.screen;}
 const screenTag=s=>`b:${s.key}:${s.rank}`;
 function heading(r,col){const cap=capOf(r),m=MODE[r.mode]||r.mode;
   $("banner").style.borderLeftColor=col;
@@ -324,7 +324,7 @@ function expectedTip(r){const s=r.summary,c=(D.curves||{})[s.decay_curve],u=r.un
 function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   let h=`<h2>${esc(MODE[r.mode]||r.mode)} to ${esc(TO)}</h2>`+figures(r),how="";
   const full=limitKey(r)!==""&&D.runs.find(x=>x.mode===r.mode&&x.preset===r.preset&&limitKey(x)==="");
-  if(full)h+=`<div class="note">Trips cut at ${dec(r.limit)} minutes: homes and routes past it are left out and the trips split again.${full.screen.length?` Barriers are worked out at the full ${dec(capOf(full))}-minute limit only.`:""}</div>`;
+  if(full)h+=`<div class="note">Trips cut at ${dec(r.limit)} minutes: homes and routes past it are left out and the trips split again.${r.screened?" Barriers count only the homes within it.":full.screen.length?` This run did not work barriers out at this limit; choose ${dec(capOf(full))} minutes to see them.`:""}</div>`;
   if(ALL)h+=`<div class="note">Every destination's routes added up: ${esc(D.combined.join(", "))}. Each place's figure is the sum over them; its priority is judged on that sum, and each place says how many come from each.</div>`;
   else{h+="<table>";
   for(const b of bands)h+=`<tr><td>Within ${dec(b)} minutes</td><td class="n">${num(s["within_"+String(b).replace(/\.0$/,"")+"_min_weight"]??s["within_"+b+"_min_weight"])}</td></tr>`;
@@ -341,10 +341,10 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
       h+=`<h2>${title}: ${num(nf)} priority${more?`, and the top ${more} to watch`:""}</h2><table><tr><th>#</th><th>Place</th><th class="n">${esc(r.flow_heading)}</th><th class="n">${tip("Points",GL["risk points"]||"")}</th></tr>`+
       rows.map(x=>`<tr data-go="${esc(x.tag)}" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}<div class="note">${x.tier==="priority"&&D.plain_rule?"":`<b>${gl(x.reason||x.tier)}</b> `}${gl(x.factors)}${x.from?`<br>From each destination: ${esc(x.from)}`:""}</div></td><td class="n">${esc(x.people)}</td><td class="n">${esc(x.points)}</td></tr>`).join("")+"</table>";}
     how+=`<p>${esc(D.exposure_note||"")} ${away(DOCS.risk,"How risk points and priority work")}</p>`;}
-  const S=screenOf(r),fr=S===r.screen?null:fullRun(r);
+  const S=screenOf(r);
   if(S.length&&$("showscreen").checked){for(const t of treatments(S)){const rows=S.filter(x=>x.treatment===t);
     const b=rows[0];
-    h+=`<h2>Barriers: where a ${esc(t)} would open new routes, top ${rows.length}</h2>${fr?`<div class="note">Worked out at the full ${dec(capOf(fr))}-minute limit, so the trips counted here are those up to ${dec(capOf(fr))} minutes.</div>`:""}${b.helped!==null&&b.counted!==null?`<div class="note">The best helps ${esc(b.helped_text)} of the ${esc(b.counted_text)} ${esc(r.flow_words)} counted${b.share!==null?` (${b.share}%)`:""}.</div>`:""}<table><tr><th class="n">#</th><th>Place</th><th class="n">${esc(r.flow_heading)} helped</th><th class="n" title="The drop in route cost, added up over everyone helped, in minutes. Route cost is travel time plus extra minutes for traffic stress, crossings and turns (often called generalized cost).">Route-cost min saved</th></tr>`+
+    h+=`<h2>Barriers: where a ${esc(t)} would open new routes, top ${rows.length}</h2>${b.helped!==null&&b.counted!==null?`<div class="note">The best helps ${esc(b.helped_text)} of the ${esc(b.counted_text)} ${esc(r.flow_words)} counted${b.share!==null?` (${b.share}%)`:""}.</div>`:""}<table><tr><th class="n">#</th><th>Place</th><th class="n">${esc(r.flow_heading)} helped</th><th class="n" title="The drop in route cost, added up over everyone helped, in minutes. Route cost is travel time plus extra minutes for traffic stress, crossings and turns (often called generalized cost).">Route-cost min saved</th></tr>`+
     rows.map(x=>`<tr data-go="${esc(screenTag(x))}" title="Show on the map"><td class="n">${x.rank}</td><td>${esc(x.label)}${x.part?`<div class="note">${esc(x.part)}</div>`:""}${x.from?`<div class="note">From each destination: ${esc(x.from)}</div>`:""}</td><td class="n">${esc(x.helped_text)}</td><td class="n">${dec(x.minutes)}</td></tr>`).join("")+"</table>";}
     how+=`<p>Barriers: route-cost minutes saved by each change on its own, added up over everyone helped: the route model's cost (often called generalized cost), in minutes, which counts stress and crossings as well as clock time (<a href="https://github.com/geoff-davis/walkbike-routes/blob/main/docs/routing-methods.md#route-cost-minutes" target="_blank" rel="noopener">more</a>). Helped: those whose route gets cheaper, many of whom would only switch to the place once it is treated. Each change is ranked on its own; a street is listed once, with the best of its three busiest sections; places that save nothing are left out. A screen of where to look, not a design.${ALL?" Here each change's minutes and people are added up over the destinations that list it; a destination that ranked it too low to list adds nothing, so the sums are at least what is shown.":""} ${away(DOCS.barriers,"How barriers are found")}</p>`;}
   if(r.source)how+=`<p>Route model: ${esc(r.title)}. ${esc(r.source)}</p>`;

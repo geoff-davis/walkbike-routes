@@ -143,8 +143,10 @@ would help 20 expected trips and save 4.7 route-cost minutes. Barriers are
 often on busy roads that few routes use today, because people go around
 them, so this list can differ a lot from the risk list.
 
-Barriers are worked out at the full time limit. At a shorter limit the map
-shows the same list and says so.
+Each time limit has its own barrier list, which counts only the homes
+within that limit. A change that helps only people farther away is on the
+longer limit's list and not the shorter one's. A map made before this was
+added has barriers at its full limit only, and says so.
 [How barriers are found](methods/barriers.md).
 
 ### Barriers across every destination

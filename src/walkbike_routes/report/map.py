@@ -49,6 +49,7 @@ from walkbike_routes.report.text import (
     SYNTHETIC,
     from_each,
 )
+from walkbike_routes.study_context import limit_folder
 
 WGS84 = "EPSG:4326"
 CELL_M = 150.0  # catchment grid squares: coarse enough not to show single buildings
@@ -540,9 +541,11 @@ def combined_page_data(
                 "summary": {"weight_unit": words["unit"], "time_cap_min": cap}, **words,
                 "flow": [[position[e], round(f, 2)] for e, f in sorted(totals[name].items())],
                 "cells": [],
-                # The full limit's, added up over the destinations; a shorter limit shows these.
-                "screen": _combined_screen(out, run.name, ids, listed, to_degrees, labels)
-                if limit is None else [],
+                # Each destination's barriers at this limit, added up.
+                "screen": _combined_screen(
+                    out, run.name, ids, listed, to_degrees, labels, limit
+                ),
+                "screened": any(p in listed for p in _screen_paths(out, run.name, ids, limit)),
                 **_exposure(where, to_degrees, scored, labels),
             }
         )  # fmt: skip
@@ -696,6 +699,8 @@ def page_data(
                 ],
                 "cells": catchment(routes[run.id], cell_index),
                 "screen": _screen(run.folder / "screen.parquet", to_degrees, found, flows[run.id]),
+                # Whether the run worked barriers out for this view (it may have found none).
+                "screened": found(run.folder / "screen.parquet"),
                 **_exposure(run.folder, to_degrees, scored),
             }
         )
@@ -1057,12 +1062,22 @@ def _screen(
     return _screen_rows(gpd.read_parquet(path), to_degrees, flows)
 
 
+def _screen_paths(out: Path, run: str, ids: list[str], limit: float | None) -> list[Path]:
+    """Where each destination's barriers for ``run`` are, at ``limit`` or the full one."""
+    folders = [out / d / run for d in ids]
+    return [
+        (folder if limit is None else limit_folder(folder, limit)) / "screen.parquet"
+        for folder in folders
+    ]
+
+
 def _combined_screen(
     out: Path, run: str, ids: list[str], listed: set[Path], to_degrees: Transformer,
-    labels: Mapping[str, str],
+    labels: Mapping[str, str], limit: float | None = None,
 ) -> list[dict[str, Any]]:  # fmt: skip
-    """The barriers of every destination's ``run`` at its full limit, as one list."""
-    paths = {d: out / d / run / "screen.parquet" for d in ids}
+    """The barriers of every destination's ``run`` as one list, at ``limit`` or
+    the full one: each limit's list counts only the homes within it."""
+    paths = dict(zip(ids, _screen_paths(out, run, ids, limit), strict=True))
     frames = {d: gpd.read_parquet(p) for d, p in paths.items() if p in listed}
     return _screen_rows(screens.combined(frames), to_degrees, None, labels)
 

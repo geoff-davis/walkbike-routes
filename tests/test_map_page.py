@@ -6,11 +6,13 @@ Skipped where no Chrome or Chromium is installed.
 from __future__ import annotations
 
 import dataclasses
+import json
 import re
 import shutil
 import subprocess
 from pathlib import Path
 
+import geopandas as gpd
 import pytest
 
 from walkbike_routes import __main__ as cli
@@ -480,34 +482,90 @@ def test_a_destination_in_the_key_opens_its_name_on_the_map(pages: list[Path]) -
         assert _result(page, DEST_KEY) == ['data-ok="ok"'], page.parent.name
 
 
-# At the shorter limit the map opens on, the full limit's barriers are offered,
-# said to be from the full limit, and a listed one opens on the map when clicked.
+# Issue #83: a shorter limit lists its own barriers, worked out for the homes within
+# it, never the full limit's; a listed one opens on the map when clicked.
 SHORT_BARRIERS = """
-const r = run(), full = D.runs.find(x => x.mode === r.mode && x.preset === r.preset && limitKey(x) === ""), S = full ? full.screen : [];
+const r = run(), full = D.runs.find(x => x.mode === r.mode && x.preset === r.preset && limitKey(x) === "");
 if (limitKey(r) === "") throw new Error("the map should open on a shorter limit");
-if (!S.length) throw new Error("none");
-{
-  if (r.screen.length) throw new Error("a shorter limit has no barriers of its own");
-  if ($("screenwrap").style.display === "none") throw new Error("the Barriers checkbox is hidden");
+if (!full || !full.screen.length) throw new Error("none");
+for (const v of D.runs.filter(x => limitKey(x) !== "")) {
+  const whole = D.runs.find(x => x.mode === v.mode && x.preset === v.preset && limitKey(x) === "");
+  if (!whole.screened) continue;
+  if (!v.screened) throw new Error(v.id + " has no barriers of its own");
+  const most = Object.fromEntries(whole.screen.map(s => [s.key + "|" + s.label, s.minutes]));
+  for (const s of v.screen) {
+    const was = most[s.key + "|" + s.label];
+    if (was !== undefined && s.minutes > was + 0.11) throw new Error(s.label + " saves more at " + v.limit + " minutes than at the full limit");
+  }
+  $("mode").value = v.mode; $("mode").dispatchEvent(new Event("change"));
+  $("limit").value = String(v.limit); $("limit").dispatchEvent(new Event("change"));
+  $("run").value = v.id; $("run").dispatchEvent(new Event("change"));
+  if (($("screenwrap").style.display === "none") !== !v.screen.length) throw new Error("the Barriers checkbox does not match " + v.id);
   $("showscreen").checked = true; draw();
   const panel = $("panel").textContent;
-  if (!panel.includes("Worked out at the full")) throw new Error("no note that barriers are from the full limit");
+  if (panel.includes("full")) throw new Error("the panel speaks of the full limit: " + v.id);
+  if (!panel.includes("Barriers count only the homes within it.")) throw new Error("no note on what the barriers count: " + v.id);
   const rows = [...document.querySelectorAll('#panel tr[data-go^="b:"]')];
-  if (rows.length !== S.length) throw new Error(rows.length + " rows for " + S.length + " barriers");
-  rows[0].click();
-  if (!document.querySelector(".leaflet-popup")) throw new Error("clicking a barrier opened nothing");
+  if (rows.length !== v.screen.length) throw new Error(rows.length + " rows for " + v.screen.length + " barriers: " + v.id);
+  if (rows.length) { rows[0].click(); if (!document.querySelector(".leaflet-popup")) throw new Error("clicking a barrier opened nothing"); }
 }
 """
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
-def test_a_shorter_limit_offers_the_full_limits_barriers(pages: list[Path]) -> None:
+def test_a_shorter_limit_lists_its_own_barriers(pages: list[Path]) -> None:
     with_barriers = 0
     for page in pages:
         found = _result(page, SHORT_BARRIERS)
         assert found in (['data-ok="ok"'], ['data-err="none"']), (page.parent.name, found)
         with_barriers += found == ['data-ok="ok"']
     assert with_barriers, "no demo map has barriers to check"
+
+
+# A run finished before each limit had its own barriers: its shorter views list
+# none, and say where to find them, instead of borrowing the full limit's.
+OLD_RUN = """
+const v = D.runs.find(x => limitKey(x) !== "" && D.runs.some(f => f.mode === x.mode && f.preset === x.preset && limitKey(f) === "" && f.screen.length));
+if (!v) throw new Error("no shorter view beside a full one with barriers");
+if (v.screened || v.screen.length) throw new Error("the shorter view has barriers");
+$("mode").value = v.mode; $("mode").dispatchEvent(new Event("change"));
+$("limit").value = String(v.limit); $("limit").dispatchEvent(new Event("change"));
+if ($("screenwrap").style.display !== "none") throw new Error("the Barriers checkbox is offered");
+if (!$("panel").textContent.includes("This run did not work barriers out at this limit; choose")) throw new Error("no note");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_run_without_a_limits_barriers_lists_none_there(
+    pages: list[Path], tmp_path: Path
+) -> None:
+    out = tmp_path / "out"
+    shutil.copytree(pages[0].parent.parent, out)
+    manifest = json.loads((out / "manifest.json").read_text())
+    kept = {k: v for k, v in manifest["files"].items() if "limit-" not in k or "screen" not in k}
+    assert len(kept) < len(manifest["files"])
+    manifest["files"] = kept
+    (out / "manifest.json").write_text(json.dumps(manifest))
+    for page in build_maps(out, offline=True):
+        assert _result(page, OLD_RUN) == ['data-ok="ok"'], page.parent.name
+
+
+def test_a_barrier_that_helps_only_homes_past_the_limit_is_not_listed(pages: list[Path]) -> None:
+    # Walking to the demo school: many places at the full limit, none within 5 minutes.
+    run = pages[0].parent.parent / "school" / "walk-broach-2016"
+    whole = gpd.read_parquet(run / "screen.parquet")
+    near = gpd.read_parquet(run / "limit-5" / "screen.parquet")
+    assert len(whole) > 0 and near.empty
+    # Cycling there, the 5-minute list counts fewer homes and saves no more in all.
+    run = pages[0].parent.parent / "school" / "bike-broach-2011"
+    whole = gpd.read_parquet(run / "screen.parquet")
+    near = gpd.read_parquet(run / "limit-5" / "screen.parquet")
+    assert 0 < len(near) <= len(whole)
+    assert near.analyzed_weight.max() < whole.analyzed_weight.max()
+    saved = "weighted_generalized_minutes_saved"
+    assert near[saved].sum() < whole[saved].sum()
+    both = near.merge(whole, on=["treatment", "section_id"], suffixes=("", "_whole"))
+    assert len(both) and (both[saved] <= both[f"{saved}_whole"] + 1e-6).all()
 
 
 # The all-destinations page lists barriers too: each change once, its minutes
@@ -522,16 +580,18 @@ for (const r of full) for (const s of r.screen) {
   const sum = parts.reduce((a, b) => a + b, 0);
   if (Math.abs(sum - s.minutes) > 0.05 * parts.length + 0.05) throw new Error(s.label + ": " + s.from + " is not " + s.minutes);
 }
-// Review BC-1: a shorter view showing them names the full limit as a number.
+// Issue #83: a shorter view adds up the destinations' barriers at that limit, not the full one's.
 const short = D.runs.find(x => limitKey(x) !== "" && full.some(f => f.mode === x.mode && f.preset === x.preset));
 if (!short) throw new Error("no shorter view to check");
+if (!short.screened) throw new Error("the shorter view has no barriers of its own");
+const whole = full.find(f => f.mode === short.mode && f.preset === short.preset);
+const total = rows => rows.reduce((a, s) => a + s.minutes, 0);
+if (total(short.screen) >= total(whole.screen)) throw new Error("the shorter view saves as much as the full one");
 $("mode").value = short.mode; $("mode").dispatchEvent(new Event("change"));
 $("limit").value = String(short.limit); $("limit").dispatchEvent(new Event("change"));
 $("showscreen").checked = true; draw();
-const cap = capOf(full.find(f => f.mode === short.mode && f.preset === short.preset));
-if (cap === null) throw new Error("the full view has no cap");
-const note = "Worked out at the full " + dec(cap) + "-minute limit, so the trips counted here are those up to " + dec(cap) + " minutes.";
-if (!$("panel").textContent.includes(note)) throw new Error("no note naming the full limit: " + $("panel").textContent.slice(0, 300));
+if ($("panel").textContent.includes("full")) throw new Error("the panel speaks of the full limit");
+if (document.querySelectorAll('#panel tr[data-go^="b:"]').length !== short.screen.length) throw new Error("rows do not match the shorter view's barriers");
 """
 
 
