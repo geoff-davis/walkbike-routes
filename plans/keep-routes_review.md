@@ -2,19 +2,19 @@
 
 ## Current state
 
-- Status: KR-2 fixed at `c0a3dd7`, not yet reviewed; the Standard tier's two rounds are used, so a third submission waits for the user
-- Next action: the user decides whether the KR-2 fix goes back to the reviewer
+- Status: ready for reviewer
+- Next action: reviewer verifies the KR-2 fix (loop `keep-routes-2`, round 1)
 - Review target: `0dde428` -> `c0a3dd7`
 - Open findings: KR-2 (fixed, not yet reviewed)
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `keep-routes-1`, round 2 of at most 2
+- Loop ID and round: `keep-routes-2`, round 1 of 1. The user authorized this third submission after loop `keep-routes-1` used the Standard tier's two rounds
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): 2026-12-04 18:20
+- Expires (UTC): 2026-12-04 18:45
 
 ## Handoff, round 1
 
@@ -239,7 +239,7 @@
   were read. Only this handoff was written in the implementer's tree.
 - This verdict does not authorize commit, push, merge, tag or publication.
 
-## Handoff, round 3
+## Handoff, loop keep-routes-2, round 1
 
 - Target: `0dde428` -> `c0a3dd7`. The fix is commit `c0a3dd7`, the only
   change to `src/` and `tests/` since `16025dd`.
