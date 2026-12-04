@@ -2,21 +2,23 @@
 
 ## Current state
 
-- Status: complete, accepted at `09d4f65`
-- Next action: none
-- Review target: `f2dbf6f` -> `09d4f65`
+- Status: ready for reviewer
+- Next action: reviewer reviews loop `unusual-corners-3`, round 1
+- Review target: `f2dbf6f` -> `839b4a3`; the change to review is
+  `2922099..839b4a3`, one test. `f2dbf6f..09d4f65` was accepted in loop 2
 - Open findings: none. UC-1 was verified in loop `unusual-corners-2`, UC-2
   and UC-3 in loop `unusual-corners-1`, round 2
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `unusual-corners-2`, round 1 of 1 (Small tier). Loop
-  `unusual-corners-1` ended after two rounds with changes requested
+- Loop ID and round: `unusual-corners-3`, round 1 of 1 (Small tier). Loop
+  `unusual-corners-2` accepted `09d4f65`; this loop is for a test fix made
+  after CI failed on pull request 102
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): 2026-12-04 23:45
+- Expires (UTC): 2026-12-05 00:08
 
 ## Handoff, round 1
 
@@ -398,3 +400,34 @@ produced the ordinary forecast and had no unusual layer.
   `make check` (1,257 tests, 95.92% coverage), and
   `make validation-check` (58 tests) passed in the detached target
   snapshot. The suite reported six existing fork deprecation warnings.
+
+## Handoff, loop unusual-corners-3, round 1
+
+- Tier: Small. One test changed, no source. One round.
+- Base `29220992d51e90e98e13f76ca24ef7c293d431c2` (the accepted `09d4f65` plus the review record), head
+  `839b4a348a7b3e6a1478c619e54e3117d9038d57`. For the pull request the whole change is `f2dbf6f..839b4a3`.
+- Why: on pull request 102 the two test jobs failed, on Python 3.12 and
+  3.14, in `test_a_phone_keeps_both_crash_layers_on_one_row[390]` alone:
+  "the second crash layer moves the map from 239 to 266 px down". The test
+  compared the map's position with and without the second crash layer and
+  allowed 8 px. On the runners' fonts the controls wrap one row later at
+  390 px. 266 px is inside the 280 px the phone test holds every map to, so
+  the layout was within its limit and the test was the fault: it counted
+  rows, and rows depend on the fonts. The 320 px case passed there.
+- The change, in `tests/test_map_page.py` only: the script `BESIDE` still
+  asks that the two crash layers share a row, that the short name is the
+  one shown and that nothing is wider than the screen. In place of the
+  comparison it takes off the made-up town's warning (a real study has
+  none; here it is 86 px deep at 320 px) and asks that the map open within
+  the upper 40% of the screen, the limit of
+  `test_the_map_fits_a_phone_and_opens_on_the_map`.
+- Evidence:
+  - Here the map opens 208 px down at 320 px and 173 px at 390 px, against
+    a limit of 280 px.
+  - With the `src/` of `36b8b63` (the long name only) both cases fail: at
+    320 px "the crash layers are on two rows", at 390 px on the short name
+    not being there.
+  - `make check` at `839b4a3`: lint, format and mypy pass; 1257 tests pass.
+- Known limitation: with the warning left on, the made-up town's school map
+  opens lower than 280 px at 320 px, with or without the new layer. That
+  is as recorded in "Handoff, round 2" and is not changed here.
