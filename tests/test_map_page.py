@@ -16,9 +16,10 @@ import geopandas as gpd
 import pytest
 
 from walkbike_routes import __main__ as cli
-from walkbike_routes import config
+from walkbike_routes import config, demo
 from walkbike_routes.report import tables
 from walkbike_routes.report.map import build_maps
+from walkbike_routes.report.text import DRAFT, SYNTHETIC
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 BROWSERS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser")
@@ -361,6 +362,183 @@ for (const said of ["top 1%: 0.2</div>", "top 25%: up to 0.1</div>", "the rest: 
   if (!key.includes(said)) throw new Error("legend lacks " + said + ": " + key);
 """
 )
+
+
+# The corners with unusually many crashes: a ring each when the box is ticked, with a
+# key entry, a pop-up giving the count beside the usual, and a name of its own in a link.
+UNUSUAL = (
+    EXERCISE
+    + """
+const fail = m => { throw new Error(m); };
+const box = $("showunusual");
+if (box.parentElement.style.display === "none") fail("unusual toggle hidden");
+if (box.checked) fail("unusual corners on before they are asked for");
+if ($("crashwrap").style.display !== "none") fail("forecast toggle shown with no forecast");
+box.checked = true; box.dispatchEvent(new Event("change"));
+if (!map.hasLayer(unusualLayer) || unusualLayer.getLayers().length !== 2) fail("unusual layer");
+const key = lg.getContainer().textContent;
+if (!key.includes("Unusually many bike crashes (bike-safety-ca)") || !key.includes("in 2014–2026"))
+  fail("unusual key: " + key);
+if (!lg.getContainer().querySelector('a[href$="#56-corners-with-unusually-many-crashes"]'))
+  fail("the key does not link how the corners are picked");
+const [far, near] = unusualLayer.getLayers();
+if (far.options.radius <= near.options.radius) fail("further above the usual not drawn larger");
+if (far.options.pane !== "unusual") fail("pane: " + far.options.pane);
+const shown = l => { l.openPopup(); return [...document.querySelectorAll(".leaflet-popup-content")].pop().textContent; };
+if (!shown(far).includes("5 bike crashes recorded in 2014–2026, where a corner like it would usually have about 0.2."))
+  fail("popup: " + shown(far));
+if (!shown(far).includes("Made-up Ave") || !shown(far).includes("Not used in this map's routes or lists"))
+  fail("popup notes: " + shown(far));
+if (!shown(near).includes("2 bike crashes recorded in 2014–2026, where a corner like it would usually have fewer than 0.1."))
+  fail("small usual: " + shown(near));
+if (!location.hash.split(",").pop().split("-").includes("unusual")) fail("address: " + location.hash);
+$("helpbtn").click();
+if (![...document.querySelectorAll("#help dt")].some(d => d.textContent.trim() === "Unusually many crashes"))
+  fail("the help lacks the layer");
+$("helpclose").click();
+box.checked = false; box.dispatchEvent(new Event("change"));
+if (map.hasLayer(unusualLayer)) fail("unusual layer not removed");
+if (lg.getContainer().textContent.includes("Unusually many")) fail("key entry left behind");
+"""
+)
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_unusual_corners_layer_toggles_with_a_key_and_popups(pages: list[Path]) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    text = page.read_text()
+    assert '"unusual":[]' in text and '"crashYears":null' in text
+    # Most extra crashes first, as the page is given them.
+    points = '[[0.0002,0.0002,5,0.2,3.1,"Made-up Ave"],[0.0004,0.0004,2,0.04,0.6,"Made-up St"]]'
+    given = text.replace('"crashYears":null', '"crashYears":[2014,2026]', 1)
+    given = given.replace('"unusual":[]', f'"unusual":{points}', 1)
+    page.with_name("unusual.html").write_text(given)
+    assert _result(page.with_name("unusual.html"), UNUSUAL) == ['data-ok="ok"']
+
+
+@pytest.fixture(scope="module")
+def marked(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The demo school's map from a run whose forecast, written by hand, marks two
+    corners: one whose usual figure is just under 0.05 and one whose is 0.05."""
+    folder = tmp_path_factory.mktemp("marked")
+    nodes = demo.build().nodes
+    inside = nodes[nodes.geometry.within(nodes.union_all().envelope.buffer(-100))]
+    there = inside.geometry.to_crs(4326)
+    every = list(zip(there.x, there.y, strict=True))
+    spots = [every[0], every[-1]]
+    features = [
+        {
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [float(spot[0]), float(spot[1])]},
+            "properties": {
+                "rank": rank, "streets": streets, "expected_bike_crashes": 2.0,
+                "observed_bike_crashes": 3, "background_bike_crashes": usual, "unusual": True,
+            },
+        }
+        for rank, (spot, streets, usual) in enumerate(
+            zip(spots, ("Under St", "At St"), (0.0499, 0.05), strict=True), 1
+        )
+    ]  # fmt: skip
+    (folder / "forecast.geojson").write_text(
+        json.dumps({"type": "FeatureCollection", "features": features})
+    )
+    study = dataclasses.replace(
+        config.load(DEMO),
+        shorter_limits_min=(5.0,),
+        map=config.MapStart("bike", 5.0),
+        crash_forecast=folder / "forecast.geojson",
+    )
+    out = folder / "out"
+    cli.build(study, out)
+    return next(p for p in build_maps(out, offline=True) if p.parent.name == "school")
+
+
+# The sentence turns at 0.05, on the figure as the forecast gave it.
+CUTOFF = (
+    EXERCISE
+    + """
+const fail = m => { throw new Error(m); };
+const said = {};
+$("showunusual").checked = true; draw();
+for (const l of unusualLayer.getLayers()) { l.openPopup();
+  const text = [...document.querySelectorAll(".leaflet-popup-content")].pop().textContent;
+  said[text.includes("Under St") ? "under" : "at"] = text; }
+if (!said.under.includes("would usually have fewer than 0.1.")) fail("just under 0.05: " + said.under);
+if (!said.at.includes("would usually have about 0.1.")) fail("at 0.05: " + said.at);
+"""
+)
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_popup_turns_at_the_usual_figure_as_given(marked: Path) -> None:
+    assert '"unusual":[[' in marked.read_text()
+    assert _result(marked, CUTOFF) == ['data-ok="ok"']
+
+
+# On a phone the two crash layers share a row, under a shorter name, and with both
+# the map still opens in the upper part of the screen: the limit the phone test
+# holds every map to.  How many rows the controls take depends on the fonts, so the
+# map is held to that limit, not to a count of rows.
+BESIDE = """
+const flunk = why => { throw new Error(why); };
+const at = id => $(id).getBoundingClientRect();
+if (!at("crasheswrap").width || !at("unusualwrap").width) flunk("a crash layer's box is not shown");
+if (Math.abs(at("crasheswrap").top - at("unusualwrap").top) > 2) flunk("the crash layers are on two rows");
+const shown = c => getComputedStyle($("unusualwrap").querySelector(c)).display !== "none";
+if (shown(".full") || !shown(".short") || $("unusualwrap").querySelector(".short").textContent !== "Unusual corners")
+  flunk("the phone's name for the layer");
+if (document.documentElement.scrollWidth > innerWidth) flunk("the page is " + document.documentElement.scrollWidth + " px wide");
+const notice = document.querySelector(".warn").textContent.trim();
+if (!notice || /Made-up town/.test(notice)) flunk("the notice a real study's map has: " + notice);
+const down = at("map").top;
+if (down > 0.4 * innerHeight) flunk("with both crash layers the map starts " + Math.round(down) + " px down");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("width", [320, 390])
+def test_a_phone_keeps_both_crash_layers_on_one_row(marked: Path, width: int) -> None:
+    text = marked.read_text()
+    crashes = '[[0.0002,0.0002,[[2023,"killed","child (under 13)"]]]]'
+    assert '"crashes":[]' in text and '"unusual":[[' in text
+    inner, outer = marked.with_name("_phone.html"), marked.with_name("_frame.html")
+    # The notice over the map is a real study's: the draft notice every map has,
+    # without the made-up town's own sentence, which only this town's maps carry.
+    notice = f'<div class="warn">{SYNTHETIC} {DRAFT}</div>'
+    assert text.count(notice) == 1
+    text = text.replace(notice, f'<div class="warn">{DRAFT}</div>', 1)
+    both = text.replace('"crashes":[]', f'"crashes":{crashes}', 1)
+    width_is = f'if (innerWidth !== {width}) throw new Error("the frame is " + innerWidth);'
+    inner.write_text(both.replace("</body>", TELL % (width_is + BESIDE), 1))
+    outer.write_text(FRAME % (inner.name, width, 700))
+    try:
+        assert _dump(outer) == ['data-ok="ok"']
+    finally:
+        inner.unlink()
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_wide_screen_gives_the_layer_its_full_name(marked: Path) -> None:
+    wide = (
+        EXERCISE
+        + """
+const shown = c => getComputedStyle($("unusualwrap").querySelector(c)).display !== "none";
+if (!shown(".full") || shown(".short")) throw new Error("the wide name for the layer");
+"""
+    )
+    assert _result(marked, wide) == ['data-ok="ok"']
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_map_without_unusual_corners_hides_their_box(pages: list[Path]) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    hidden = (
+        EXERCISE
+        + """
+if ($("unusualwrap").style.display !== "none") throw new Error("unusual toggle shown with no corners");
+"""
+    )
+    assert _result(page, hidden) == ['data-ok="ok"']
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")

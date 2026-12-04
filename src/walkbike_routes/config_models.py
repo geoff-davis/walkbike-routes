@@ -200,8 +200,9 @@ class Site:
     public site: a study is private until its author says otherwise.
     ``city`` is the place a site files the study under.  ``crash_layers``
     lets the exported maps keep the crash layers the run drew (another
-    model's forecast and police-recorded crashes); without it they are left
-    out, as they come from crash records.
+    model's forecast, the corners it marks as having unusually many crashes,
+    and police-recorded crashes); without it they are left out, as they come
+    from crash records.
     """
 
     publish: bool = False
@@ -258,7 +259,8 @@ class Study:
     network_flows: NetworkFlows | None = None
     # Another model's forecast of crashes at intersections (points with ``rank``
     # and ``expected_bike_crashes``, as bike-safety-ca writes them), drawn as a
-    # map layer only; it changes no route or list.  Set in the private file.
+    # map layer only; it changes no route or list.  The corners it marks
+    # ``unusual`` are drawn as a second layer.  Set in the private file.
     crash_forecast: Path | None = None
     # The years the forecast's expected crashes cover (first, last), if given.
     crash_forecast_years: tuple[int, int] | None = None

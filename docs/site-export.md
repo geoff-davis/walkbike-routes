@@ -68,9 +68,10 @@ local_layers:
 
 ## What is left out
 
-- **Crash layers, unless the study allows them.** The crash forecast and
-  recorded crashes that the run's own maps can draw come from crash
-  records, so the exported maps leave them out. See
+- **Crash layers, unless the study allows them.** The crash forecast, the
+  corners with unusually many crashes and the recorded crashes that the
+  run's own maps can draw come from crash records, so the exported maps
+  leave them out. See
   [crash layers](#crash-layers) to keep them.
 - **Homes and routes.** Every home point is in `homes.parquet` and
   `routes.parquet`; neither is exported. The map shows homes only as 150 m
@@ -143,9 +144,10 @@ local_layers:
   - `people`: how many people's routes use it, rounded. These are potential
     trips, not counts; say so wherever the number is shown.
   - `at`: latitude and longitude of a point on it, or null.
-- `crash_layers`: the crash layers the maps draw: `"forecast"`,
-  `"recorded"`, both or neither. Added within version 1; a missing key
-  means none.
+- `crash_layers`: the crash layers the maps draw: any of `"forecast"`,
+  `"recorded"` and `"unusual"` (the corners with unusually many crashes),
+  or none. Added within version 1; a missing key means none, and a reader
+  should pass over a name it does not know.
 - `credits`: every data source, from the run's manifest, then a line saying
   the data is used as provided, without warranty. Show all of them with
   anything taken from the export.
@@ -179,12 +181,14 @@ from `methods/<key>.md`).
 ## Crash layers
 
 A run whose private config names a crash forecast or crash records draws
-them on its own maps as two layers, "Crash forecast" and "Recorded
-crashes". An export leaves them out unless the study's config sets
+them on its own maps as layers: "Crash forecast", "Recorded crashes" and,
+when the forecast marks them, "Unusually many crashes". An export leaves
+them out unless the study's config sets
 `site.crash_layers: true`. Set it only when those records may be shown to
 the public at the detail the map gives: each recorded crash's place, year,
 severity and the rider's age group, and each forecast corner's expected and
-recorded crashes.
+recorded crashes, with what a corner like it would usually have for the
+corners with unusually many.
 
 With it, every exported map keeps the layers the run has, `crash_layers`
 in `site.json` names them, and each one's credit joins `credits` and the
