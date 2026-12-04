@@ -61,8 +61,17 @@ destination has a single map and no Destination menu.
   where a study has it, **Recorded crashes** are first: they are the ones to
   tick when you are looking into a street or a crossing.
 
+- **Layer help**, after the layers, opens a list of what each layer and
+  setting shows. It turns nothing on or off. **Close**, or the Esc key,
+  puts it away. **How to use this map**, beside it, opens this guide.
+
 A menu or checkbox appears only when the study has something to show for
 it, so your map may have fewer than these pictures.
+
+Under the headline figures the list says whose homes they count: for a
+school, the children living in its attendance area where the study has
+one. Each list that is on starts with a line on how its places are chosen
+or ranked, and links to the method and to this guide's section on it.
 
 ### More options
 
@@ -88,6 +97,10 @@ On a narrow screen the map comes first. The page opens with
 **More options** and the **Key** closed; tap either to open it. The list
 is under the map: scroll down to read it, and tap a row to see its place
 on the map.
+
+A tap on a checkbox turns its layer on or off and shows no note. Tap
+**Layer help** to read what each layer shows. On the narrowest screens
+the link to this guide is at the top of that list.
 
 ### A shorter time limit
 
@@ -197,13 +210,36 @@ top places, so a destination that ranked a place lower adds nothing.
 ![Streets busy under every route model in grey, under only some in orange](images/guide/agreement.png)
 
 When a study ran more than one route model, tick **Model agreement**, under
-**More options**, to see how sure the map is about its busiest streets.
+**More options**, to see where those models agree. It compares the route
+models the study tested for the way of getting there and the time limit
+the map is showing.
 
-- **Grey:** among the busiest 10% of streets under every route model.
-- **Orange dashes:** busy under only some of them.
+- **Grey:** among the busiest 10% of streets under every one of those
+  route models. The busiest 10% are taken from the streets that carry any
+  trips, for each model on its own.
+- **Orange dashes:** among them under only some of the models.
 
-A place on a grey street is a safer bet than one on an orange street.
-The list on the right also compares the route models.
+A grey street is busy whichever of the tested rules chooses the routes. An
+orange street is busy only under some of them, so its place on the map
+depends on which model is used. Neither colour says which model is right,
+and a model the study did not test might differ.
+
+### Model details
+
+**Model details**, below the lists, holds the figures used to check a run.
+Click it to open it, as in the picture above.
+
+- **The route model in use**, by the name the study gives it, with a link
+  to how it works.
+- **How many people can get there** within each band of minutes, and how
+  many have a street or path there at all.
+- **Routes per starting point, on average.** The model can give one
+  starting point several likely routes and split its trips among them. A
+  starting point is a home, or a group of residents counted at one place.
+- **Expected trips**, with the name of the national trip-length curve used
+  to weight them, where a study uses one.
+- **A comparison of the route models**, when the study tested more than
+  one: how many people can get there under each, and the median time.
 
 ## 6. Crash layers
 
