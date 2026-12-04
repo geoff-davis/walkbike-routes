@@ -1,8 +1,8 @@
 """A run's outputs, made safe to publish on a public site.
 
 ``export_site`` writes ``site/`` in a run folder: ``site.json`` and the files
-it names, the joint map, each destination's, and the plain-language methods
-pages.  The format is ``docs/site-export.md``; a site reads only the files
+it names, the joint map, each destination's, the plain-language methods
+pages, and the guide to using the maps with its pictures.  The format is ``docs/site-export.md``; a site reads only the files
 ``site.json`` names.  A study is exported only when its config sets
 ``site.publish``, and the map leaves out the crash layers, which come from
 crash records.
@@ -11,7 +11,9 @@ crash records.
 from __future__ import annotations
 
 import json
+import re
 from importlib import resources
+from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +39,16 @@ RESERVED_NAMES = ("map", "index")
 # not); a test checks the copies match.  A site publishes them as Markdown.
 METHODS = "methods"
 METHODS_PAGES = ("index", "routes", "risk", "barriers", "data")
+# The guide to using the maps and its pictures, docs/using-the-maps.md and
+# docs/images/guide/: a built package carries them under report/guide/ in the
+# same layout (pyproject.toml), and a checkout reads them where they are, so
+# the pictures are kept once.
+GUIDE = "using-the-maps.md"
+GUIDE_PICTURES = "images/guide"
+_SHIPPED_GUIDE = "guide"
+_CHECKOUT_DOCS = Path(__file__).resolve().parents[3] / "docs"
+# A Markdown link or picture: its "!" if a picture, its text, its address.
+_LINK = re.compile(r"(!?)\[([^\]]*)\]\(([^)\s]+)\)")
 
 
 class ExportError(ValueError):
@@ -79,6 +91,11 @@ def export_site(out: Path, *, offline: bool = False) -> Path:
         file = f"{METHODS}/{key}.md"
         (folder / file).write_text(page, encoding="utf-8")
         methods[key] = {"file": file, "title": page_title(page)}
+    guide, pictures = guide_page()
+    (folder / GUIDE).write_text(guide, encoding="utf-8")
+    (folder / GUIDE_PICTURES).mkdir(parents=True, exist_ok=True)
+    for name, picture in pictures.items():
+        (folder / name).write_bytes(picture)
     found = {
         "version": VERSION,
         "study": manifest.get("study"),
@@ -89,7 +106,12 @@ def export_site(out: Path, *, offline: bool = False) -> Path:
         "destinations": destinations,
         "priority": priority(out, summary, scored),
         "credits": [*manifest.get("sources", []), AS_PROVIDED],
-        "files": {"map": JOINT_MAP, "destinations": names, "methods": methods},
+        "files": {
+            "map": JOINT_MAP,
+            "destinations": names,
+            "methods": methods,
+            "guide": {"file": GUIDE, "title": page_title(guide), "images": sorted(pictures)},
+        },
     }
     path = folder / "site.json"
     path.write_text(json.dumps(found, indent=2, ensure_ascii=False) + "\n")
@@ -105,11 +127,54 @@ def methods_page(key: str) -> str:
     )
 
 
+def guide_folder() -> Traversable:
+    """Where the guide and its pictures are: the package's own copy when it was
+    built with one, else the docs folder of the checkout the code runs from."""
+    shipped = _shipped_guide()
+    return shipped if shipped.joinpath(GUIDE).is_file() else _CHECKOUT_DOCS
+
+
+def _shipped_guide() -> Traversable:
+    return resources.files("walkbike_routes.report").joinpath(_SHIPPED_GUIDE)
+
+
+def guide_page() -> tuple[str, dict[str, bytes]]:
+    """The guide as a site gets it, and its pictures by their file in ``site/``.
+
+    The Markdown is ``docs/using-the-maps.md`` with every link made an absolute
+    address, as the methods pages' are, so a site can point them at its own
+    copies; the pictures keep their relative addresses, which hold in ``site/``.
+    """
+    folder = guide_folder()
+    if not folder.joinpath(GUIDE).is_file():
+        raise ExportError(
+            f"the guide to using the maps ({GUIDE}) is not in this installation: "
+            "export from a checkout of walkbike-routes or a package built from one"
+        )
+    pictures: dict[str, bytes] = {}
+
+    def placed(found: re.Match[str]) -> str:
+        picture, label, target = found.groups()
+        if picture:
+            # Every picture is a file the export lists, wherever its address points.
+            source = folder.joinpath(target)
+            if Path(target).parent.as_posix() != GUIDE_PICTURES or not source.is_file():
+                raise ExportError(f"the guide shows {target}, which is not one of its pictures")
+            pictures[target] = source.read_bytes()
+            return found.group(0)
+        if target.startswith(("https://", "http://", "#")):
+            return found.group(0)
+        return f"[{label}]({text.DOCS}/{target})"
+
+    page = _LINK.sub(placed, folder.joinpath(GUIDE).read_text(encoding="utf-8"))
+    return page, pictures
+
+
 def page_title(page: str) -> str:
     """A Markdown page's title: its first line, a ``# `` heading."""
     first = page.split("\n", 1)[0]
     if not first.startswith("# "):
-        raise ExportError(f"a methods page must start with its # title, not {first!r}")
+        raise ExportError(f"a page must start with its # title, not {first!r}")
     return first[2:].strip()
 
 

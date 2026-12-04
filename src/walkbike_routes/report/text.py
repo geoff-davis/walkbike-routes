@@ -207,10 +207,12 @@ def count(n: int, one: str, many: str | None = None) -> str:
 
 ROUTE_COST_SAVED = "Route-cost min saved"
 REPO = "https://github.com/geoff-davis/walkbike-routes"
-METHODS_DOC = f"{REPO}/blob/main/docs/routing-methods.md"
+# The docs folder as GitHub shows it; a page there is f"{DOCS}/<file>".
+DOCS = f"{REPO}/blob/main/docs"
+METHODS_DOC = f"{DOCS}/routing-methods.md"
 ROUTE_COST_DOC = f"{METHODS_DOC}#route-cost-minutes"
 # The plain-language methods pages (docs/methods/), which a site also publishes.
-METHODS_PAGES = f"{REPO}/blob/main/docs/methods"
+METHODS_PAGES = f"{DOCS}/methods"
 HOW_MAPS_DOC = f"{METHODS_PAGES}/index.md"
 RISK_DOC = f"{METHODS_PAGES}/risk.md"
 PRIORITY_DOC = f"{RISK_DOC}#step-3-priority-and-watch"
@@ -219,7 +221,7 @@ EXPECTED_TRIPS_DOC = f"{METHODS_PAGES}/routes.md#step-3-adding-it-up"
 # How bike-safety-ca makes the crash forecast a map can draw.
 FORECAST_DOC = "https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md"
 # How to read a map and its lists, with pictures (docs/using-the-maps.md).
-GUIDE_DOC = f"{REPO}/blob/main/docs/using-the-maps.md"
+GUIDE_DOC = f"{DOCS}/using-the-maps.md"
 # The links a map's page reads from its data (``D.docs``), by name.
 MAP_DOCS = {
     "guide": GUIDE_DOC,
