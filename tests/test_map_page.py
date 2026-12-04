@@ -998,7 +998,7 @@ if (help.hidden || btn.getAttribute("aria-expanded") !== "true") fail("the butto
 if (boxes() !== before) fail("opening the help changed the layers");
 const terms = [...help.querySelectorAll("dt")];
 const said = name => { const t = terms.find(t => t.textContent.startsWith(name)); return t ? t.nextElementSibling.textContent : fail("the help lacks " + name); };
-for (const name of ["Barriers", "Trips", "Travel time"]) said(name);
+for (const name of ["Destination", "Getting there by", "Barriers", "Trips", "Travel time"]) said(name);
 if (!said("Where routes meet risk").includes("Priority places")) fail("the note on risk: " + said("Where routes meet risk"));
 if (!terms.some(t => t.textContent === "Time limit (under More options)")) fail("settings under More options: " + terms.map(t => t.textContent));
 if (terms.some(t => !t.textContent.trim())) fail("a control with no name in the help");
@@ -1022,7 +1022,20 @@ if (!tip.hidden) fail("a tap left a note over the controls");
 label.dispatchEvent(new PointerEvent("pointerdown", {pointerType: "mouse", bubbles: true}));
 label.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
 if (tip.hidden) fail("no note for a mouse after a touch");
-label.dispatchEvent(new MouseEvent("mouseout", {bubbles: true}));
+label.dispatchEvent(new PointerEvent("pointerdown", {pointerType: "touch", bubbles: true}));
+if (!tip.hidden) fail("a tap left the note that was showing over the controls");
+const term = document.querySelector("#panel .gl");
+term.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
+if (tip.hidden) fail("a touch stops the notes in the list too");
+term.dispatchEvent(new MouseEvent("mouseout", {bubbles: true}));
+// An outline's help says whether it limits whose homes count.
+const outline = served => { D.outlines = [{name: "School attendance zone", served, rings: []}];
+  $("outlinelab").textContent = "School attendance zone"; draw(); btn.click();
+  const row = [...help.querySelectorAll("dt")].find(t => t.textContent.startsWith("School attendance zone"));
+  const note = row ? row.nextElementSibling.textContent : fail("the help lacks the outline"); $("helpclose").click(); return note; };
+if (!outline(true).includes("only homes inside it count")) fail("an outline that limits the homes: " + outline(true));
+if (!outline(false).includes("homes outside it still count")) fail("an outline that is only drawn: " + outline(false));
+if ($("showoutline").getAttribute("aria-description") !== noteOf($("outlinewrap"))) fail("the outline's description");
 // Each control is described for a screen reader, hovered or not.
 for (const id of ["showexposure", "showscreen", "showflow", "run", "limit", "copy", "morebtn", "helpbtn"])
   if (!($(id).getAttribute("aria-description") || "").trim()) fail("no description for " + id);
