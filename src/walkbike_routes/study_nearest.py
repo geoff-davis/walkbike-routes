@@ -49,6 +49,7 @@ def nearest_origins(
         return list(origins)
     preset = presets.load("walk", NEAREST_PRESET)
     result = list(origins)
+    empty: list[str] = []
     for group, members in groups.items():
         every = pd.concat([origins[i] for i in members]).drop_duplicates("origin_id")
         shared = replace(context, origins=gpd.GeoDataFrame(every, crs=origins[members[0]].crs))
@@ -76,35 +77,40 @@ def nearest_origins(
             log.info(
                 "%s: %d homes nearest it in group %s", destinations[i].id, len(result[i]), group
             )
-    check_every_member_has_homes(destinations, groups, result)
-    return result
-
-
-def check_every_member_has_homes(
-    destinations: Sequence[settings.Destination],
-    groups: dict[str, list[int]],
-    origins: Sequence[pd.DataFrame],
-) -> None:
-    """Stop, before any routing, if a nearest group left a member with no homes.
-
-    Members at one place (two schools on one campus, say) are the same
-    distance from every home, so one of them gets them all.
-    """
-    empty = []
-    for group, members in groups.items():
-        winners = ", ".join(destinations[j].id for j in members if len(origins[j]))
-        empty += [
-            f"{destinations[i].id} has no homes nearest it in nearest group '{group}'"
-            + (f" (they all went to {winners})" if winners else "")
-            for i in members
-            if not len(origins[i])
-        ]
+        names = {i: destinations[i].id for i in members}
+        eligible = {i: set(origins[i].origin_id.astype(str)) for i in members}
+        empty += members_without_homes(group, names, eligible, choice)
     if empty:
         raise settings.ConfigError(
             "; ".join(empty) + ". A nearest group splits homes by distance, so it cannot split "
             "them between destinations at one place, such as two schools on one campus: "
             "give each its own area instead of a shared nearest group"
         )
+    return result
+
+
+def members_without_homes(
+    group: str, names: dict[int, str], eligible: dict[int, set[str]], choice: pd.Series
+) -> list[str]:
+    """A line for each member of ``group`` that ``choice`` left with no homes.
+
+    ``eligible`` holds each member's homes before the split (those its area
+    holds); ``choice`` gives each home's member.  Each line names the members
+    that took the homes that member could have had.  Members at one place
+    (two schools on one campus, say) are the same distance from every home,
+    so one of them gets them all.
+    """
+    lines = []
+    for i, name in names.items():
+        if choice.eq(i).any():
+            continue
+        took = choice[choice.index.isin(eligible[i])].unique()
+        went = ", ".join(names[j] for j in names if j in set(took))
+        lines.append(
+            f"{name} has no homes nearest it in nearest group '{group}'"
+            + (f" (they all went to {went})" if went else "")
+        )
+    return lines
 
 
 def _street_lengths(

@@ -10,7 +10,7 @@ import yaml
 
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config, study_nearest
-from walkbike_routes.study_nearest import choose_nearest, route_lengths
+from walkbike_routes.study_nearest import choose_nearest, members_without_homes, route_lengths
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 
@@ -67,6 +67,21 @@ def test_a_member_left_with_no_homes_stops_the_run_before_routing(
     ):
         cli.build(config.load(_config(tmp_path, nearest="town")), out)
     assert not list(out.glob("*/walk-shortest/routes*.parquet"))
+
+
+def test_the_message_names_only_who_took_the_empty_members_homes() -> None:
+    # "annex" shares the west with "school", which takes it all; "downtown" has
+    # the east, which annex's area doesn't hold, so it is not named (NH-1).
+    names = {0: "school", 1: "annex", 2: "downtown"}
+    eligible = {0: {"w1", "w2"}, 1: {"w1", "w2"}, 2: {"e1"}}
+    choice = pd.Series([0, 0, 2], index=["w1", "w2", "e1"])
+    assert members_without_homes("town", names, eligible, choice) == [
+        "annex has no homes nearest it in nearest group 'town' (they all went to school)"
+    ]
+    assert (
+        members_without_homes("town", names, eligible, pd.Series([0, 1, 2], index=choice.index))
+        == []
+    )
 
 
 def test_a_nearest_group_needs_two_destinations(tmp_path: Path) -> None:
