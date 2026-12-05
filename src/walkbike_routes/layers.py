@@ -427,7 +427,7 @@ def recorded_crashes(study: settings.Study, crs: str, bounds: BaseGeometry) -> g
         return gpd.GeoDataFrame(columns=switrs.COLUMNS, geometry="geometry", crs=crs)
     read = switrs.bike_crashes(study.recorded_crashes, study.crash_parties).to_crs(crs)
     read = read[read.intersects(bounds)]
-    logging.info("recorded crashes: %d bike crashes within the streets", len(read))
+    logging.info("recorded crashes: %d bike crashes in the area drawn", len(read))
     return gpd.GeoDataFrame(read, geometry="geometry", crs=crs)
 
 

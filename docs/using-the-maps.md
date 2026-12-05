@@ -247,7 +247,9 @@ Click it to open it, as in the picture above.
 Some studies add up to three more checkboxes, all for bicycle crashes:
 
 - **Recorded crashes:** crashes in police reports. It is with the first
-  layers, beside **Barriers**.
+  layers, beside **Barriers**. Where every destination has its own area,
+  such as a school's attendance area, it shows the crashes in those areas
+  and up to 500 m outside them, not the whole map.
 - **Unusually many crashes:** the corners with more crashes on record than
   a corner like them would usually have, each drawn as a ring. It is beside
   **Recorded crashes**, and on a phone it is named **Unusual corners**.

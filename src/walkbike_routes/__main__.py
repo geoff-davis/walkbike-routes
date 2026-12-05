@@ -28,6 +28,7 @@ import geopandas as gpd
 import pandas as pd
 import shapely
 from shapely.geometry import box
+from shapely.geometry.base import BaseGeometry
 
 from walkbike_routes import __version__, demo, layers, network_flows
 from walkbike_routes import config as settings
@@ -258,11 +259,13 @@ def build(
     else:
         (out / "outlines.parquet").unlink(missing_ok=True)
     # Likewise the crash layers (another model's forecast, and police
-    # records), drawn within the streets' extent.
+    # records), drawn within the streets' extent; the records only near the
+    # destinations' own areas, where every destination has one.
     extent = box(*town.links.total_bounds)
+    near = crash_area(study, crs, extent)
     for name, layer in [
         ("crash_forecast.parquet", layers.crash_forecast(study, crs, extent)),
-        ("recorded_crashes.parquet", layers.recorded_crashes(study, crs, extent)),
+        ("recorded_crashes.parquet", layers.recorded_crashes(study, crs, near)),
     ]:
         if not layer.empty:
             layer.to_parquet(out / name)
@@ -373,6 +376,22 @@ def _routed(recorded: Mapping[str, Any]) -> dict[str, Any]:
             for d in destinations
         ]
     return kept
+
+
+CRASH_MARGIN_M = 500.0  # recorded crashes this far outside the destinations' areas are drawn
+
+
+def crash_area(study: settings.Study, crs: str, extent: BaseGeometry) -> BaseGeometry:
+    """Where recorded crashes are drawn: within ``extent``, and within
+    ``CRASH_MARGIN_M`` of the destinations' own areas (``study.served_area``)
+    when every destination has one.  Without that, a study's streets, which
+    reach a time limit past every destination, would draw the crashes of
+    neighbouring places the study does not cover.  ``crs`` is in metres.
+    """
+    found = [study_runs.served_area(d, crs) for d in study.destinations]
+    if not found or any(area is None for area in found):
+        return extent
+    return shapely.union_all(found).buffer(CRASH_MARGIN_M).intersection(extent)
 
 
 def _areas(study: settings.Study, crs: str) -> dict[str, str]:
