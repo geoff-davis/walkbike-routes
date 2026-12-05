@@ -470,7 +470,7 @@ def _kept(
 def sources(study: settings.Study, town: Town) -> list[str]:
     """Credit lines for the data a run used, as maps and reports print them."""
     if study.area.source == "demo":
-        return ["Made-up demo town (walkbike_routes.demo): no real streets, homes or people"]
+        return ["Made-up demo town: no real streets, homes or people"]
     found = [
         "Streets: \u00a9 OpenStreetMap contributors (ODbL)",
         "Population: US Census Bureau, 2020 Census, Demographic and Housing Characteristics",

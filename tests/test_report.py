@@ -335,9 +335,7 @@ def test_report_refuses_a_folder_that_is_not_a_run(tmp_path: Path) -> None:
 def test_sources_name_the_data_a_real_run_used() -> None:
     town = demo.build()
     study = config.load(DEMO)
-    assert cli.sources(study, town) == [
-        "Made-up demo town (walkbike_routes.demo): no real streets, homes or people"
-    ]
+    assert cli.sources(study, town) == ["Made-up demo town: no real streets, homes or people"]
     real = replace(
         study,
         area=replace(study.area, source="place"),
@@ -415,9 +413,7 @@ def test_outlines_are_drawn_only_on_their_destinations_map(out: Path, tmp_path: 
 
 def test_the_manifest_lists_its_sources(out: Path) -> None:
     manifest = json.loads((out / "manifest.json").read_text())
-    assert manifest["sources"] == [
-        "Made-up demo town (walkbike_routes.demo): no real streets, homes or people"
-    ]
+    assert manifest["sources"] == ["Made-up demo town: no real streets, homes or people"]
 
 
 def test_basemap_classes_and_labels() -> None:
@@ -591,7 +587,8 @@ def test_each_link_to_a_methods_page_goes_to_a_page_and_section_that_exist() -> 
         words.EXPECTED_TRIPS_DOC, *words.MAP_DOCS.values(),
     ]  # fmt: skip
     for link in links:
-        if link in (words.FORECAST_DOC, words.UNUSUAL_DOC, words.GUIDE_DOC):  # not a methods page
+        if link in (words.FORECAST_DOC, words.UNUSUAL_DOC, words.GUIDE_DOC, words.ASSUMPTIONS_DOC):
+            # not a methods page
             continue
         assert link.startswith(words.METHODS_PAGES + "/"), link
         name, _, section = link.removeprefix(words.METHODS_PAGES + "/").partition("#")
@@ -659,6 +656,25 @@ def test_the_map_links_the_route_model_and_the_repository(out: Path) -> None:
     page = (out / "school" / "map.html").read_text()
     assert "How this route model works" in page and "Route model code" in page
     assert "Source code" not in page  # a site's own bar has a link of that name
+
+
+def test_what_a_reader_sees_names_no_module_or_repository_path(out: Path) -> None:
+    """The model's text sends the reader to the list of assumptions, which is linked beside it."""
+    page = report.build_maps(out)[0].read_text()
+    assert _data(page)["docs"]["assumptions"] == words.ASSUMPTIONS_DOC
+    assert f'away(DOCS.assumptions,"{words.ASSUMPTIONS_LINK}")' in page
+    assert any("the list of assumptions" in r["source"] for r in _data(page)["runs"])
+    from walkbike_routes.report.tables import build_report
+
+    build_report(out)
+    md = (out / "report.md").read_text()
+    assert f"[{words.ASSUMPTIONS_LINK}]({words.ASSUMPTIONS_DOC})" in md
+    for shown in (page, md, (out / "report.html").read_text()):
+        # An address is not something a reader reads.
+        shown = re.sub(re.escape(words.REPO) + r"[^\s\"'<>)\\]*", "", shown)
+        shown = shown.replace("Made with walkbike-routes", "")  # the report's link to the tool
+        assert "walkbike_routes." not in shown and "walkbike-routes" not in shown
+        assert "docs/assumptions.md" not in shown
 
 
 def test_the_map_links_the_methods_pages_and_the_forecast(out: Path) -> None:

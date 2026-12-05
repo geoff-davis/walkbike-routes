@@ -2,6 +2,8 @@ name: broach-2016
 mode: walk
 kind: broach_walk_2016
 title: Portland walking route choice (Broach 2016)
+# Not in the text a map shows its readers: the code is walkbike_routes.network.broach_walk; the list of
+# assumptions is docs/assumptions.md.
 source: >-
   Broach, J. (2016), "Travel mode choice framework incorporating realistic
   bike and walk routes", PhD dissertation, Portland State University, Table
@@ -11,8 +13,7 @@ source: >-
   commercial frontage is not known here and is left out; the traveling
   together term applies only with together: true. The model's expanded path
   size is approximated by the ordinary path size. The model has no sidewalk
-  or signal-delay term (see walkbike_routes.network.broach_walk and
-  docs/assumptions.md). Walking speed (a flat 3 mph), signal waits and slowing
+  or signal-delay term (see the list of assumptions). Walking speed (a flat 3 mph), signal waits and slowing
   on hills are for travel time only. Signal waits across and along a main road (primary, trunk or
   secondary) use the Highway Capacity Manual's average pedestrian delay,
   (C - g)^2 / 2C, with an assumed 120 s cycle: crossing the main road,

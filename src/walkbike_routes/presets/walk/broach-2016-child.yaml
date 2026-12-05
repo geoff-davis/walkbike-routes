@@ -2,6 +2,8 @@ name: broach-2016-child
 mode: walk
 kind: broach_walk_2016
 title: Children's walking after the Portland route-choice model, with twice its busy-street, crossing and sidewalk penalties (uncalibrated)
+# Not in the text a map shows its readers: the code is walkbike_routes.network.broach_walk; the list of
+# assumptions is docs/assumptions.md.
 source: >-
   An assumption, not estimated from observed route choice: no route-choice
   model estimated for children was found. As walk/broach-2016, with its
@@ -25,8 +27,7 @@ source: >-
   commercial frontage is not known here and is left out; the traveling
   together term applies only with together: true. The model's expanded path
   size is approximated by the ordinary path size. The model has no sidewalk
-  or signal-delay term (see walkbike_routes.network.broach_walk and
-  docs/assumptions.md). Walking speed, signal waits and slowing on hills
+  or signal-delay term (see the list of assumptions). Walking speed, signal waits and slowing on hills
   are for travel time only. Signal waits across and along a main road (primary, trunk or
   secondary) use the Highway Capacity Manual's average pedestrian delay,
   (C - g)^2 / 2C, with an assumed 120 s cycle: crossing the main road,
