@@ -118,7 +118,8 @@ class Destination:
     and paths (high schools whose attendance areas are not known, say).  With
     ``serves`` or a limiting outline as well (the school district, say), a
     member draws only on the homes inside its own area, and each home goes to
-    the nearest member whose area holds it.
+    the nearest member whose area holds it.  A run that leaves a member with
+    no homes (two members at one place, say) stops before routing.
 
     ``category`` is what the destination is for readers (school, downtown,
     library); it changes nothing in the run and is passed to a site export

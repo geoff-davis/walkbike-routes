@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 from walkbike_routes import __main__ as cli
-from walkbike_routes import config
+from walkbike_routes import config, study_nearest
 from walkbike_routes.study_nearest import choose_nearest, route_lengths
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
@@ -48,6 +48,25 @@ def test_each_home_goes_only_to_its_nearest_destination(tmp_path: Path) -> None:
     assert set(written.nearest_group) == {"town"}
     written = pd.read_parquet(alone / "out" / "destinations.parquet")
     assert set(written.nearest_group) == {""}
+
+
+def test_a_member_left_with_no_homes_stops_the_run_before_routing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # As if both were on one campus: every home is as near the first as the second,
+    # and the split gives them all to the first.
+    def all_to_the_first(street: pd.DataFrame, *_: object) -> pd.Series:
+        return pd.Series(street.columns[0], index=street.index)
+
+    monkeypatch.setattr(study_nearest, "choose_nearest", all_to_the_first)
+    out = tmp_path / "out"
+    with pytest.raises(
+        config.ConfigError,
+        match=r"downtown has no homes nearest it in nearest group 'town' \(they all went to "
+        r"school\).*two schools on one campus",
+    ):
+        cli.build(config.load(_config(tmp_path, nearest="town")), out)
+    assert not list(out.glob("*/walk-shortest/routes*.parquet"))
 
 
 def test_a_nearest_group_needs_two_destinations(tmp_path: Path) -> None:

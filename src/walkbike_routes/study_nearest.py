@@ -76,7 +76,35 @@ def nearest_origins(
             log.info(
                 "%s: %d homes nearest it in group %s", destinations[i].id, len(result[i]), group
             )
+    check_every_member_has_homes(destinations, groups, result)
     return result
+
+
+def check_every_member_has_homes(
+    destinations: Sequence[settings.Destination],
+    groups: dict[str, list[int]],
+    origins: Sequence[pd.DataFrame],
+) -> None:
+    """Stop, before any routing, if a nearest group left a member with no homes.
+
+    Members at one place (two schools on one campus, say) are the same
+    distance from every home, so one of them gets them all.
+    """
+    empty = []
+    for group, members in groups.items():
+        winners = ", ".join(destinations[j].id for j in members if len(origins[j]))
+        empty += [
+            f"{destinations[i].id} has no homes nearest it in nearest group '{group}'"
+            + (f" (they all went to {winners})" if winners else "")
+            for i in members
+            if not len(origins[i])
+        ]
+    if empty:
+        raise settings.ConfigError(
+            "; ".join(empty) + ". A nearest group splits homes by distance, so it cannot split "
+            "them between destinations at one place, such as two schools on one campus: "
+            "give each its own area instead of a shared nearest group"
+        )
 
 
 def _street_lengths(
