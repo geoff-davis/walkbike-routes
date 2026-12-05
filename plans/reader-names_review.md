@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer, round 2 (verify the fixes)
-- Review target: `45259ab` -> `f6b4bc9`; round 2 adds `8882c86` -> `f6b4bc9`
-- Open findings: RN-1 and RN-2, fixed in `f6b4bc9`, to verify
+- Status: complete, accepted at `f6b4bc9`
+- Next action: none
+- Review target: `45259ab` -> `f6b4bc9`
+- Open findings: none (RN-1 and RN-2 fixed and verified)
 - Decisions needed from the user: none
 
 ## Loop
@@ -152,3 +152,33 @@ key notes, keeping the shortened headings, to satisfy acceptance criterion 1.
   | same | `f6b4bc9` | 4 passed | implementer |
   | `make check` | `f6b4bc9` | 1265 passed, coverage 95.93% | implementer |
   | `make validation-check` | `f6b4bc9` | 58 passed | implementer |
+
+## Reviewer verdict, loop reader-names-1, round 2
+
+**Accepted at `f6b4bc9e82ac226ceb128808012da8cf7ae07ab9`.** Standard
+review of `45259abda0418cdb3f70190131696807c3d80c98` ->
+`f6b4bc9e82ac226ceb128808012da8cf7ae07ab9`, verifying the fixes since
+`8882c8657209c39e0ea28e392378e2222dd19ed5`.
+
+**RN-1 fixed.** I built a synthetic demo run at `45259ab` and ran
+`report` and `site-export` on copies of it at `8882c86` and `f6b4bc9`.
+The earlier revision reproduced the module name in the local and exported
+maps, HTML and Markdown reports, and `site.json`. The target showed the
+new demo credit in every regenerated artifact. The two route files and the
+original manifest kept their checksums. The other layer credits and the
+short map credit matched across the revisions.
+
+**RN-2 fixed.** With both synthetic crash layers enabled, the target's
+forecast and unusual-corner key notes both identify “the crash model” in
+headless Chrome. I checked a local destination map and the exported combined
+map. Both key headings omit the parenthetical repository name. Both pop-ups
+retain their model attribution, and the route-model paragraph retains the
+“List of assumptions” link.
+
+### Verification
+
+- Four focused regression tests passed across `test_site_export.py`,
+  `test_crash_forecast.py`, and `test_map_page.py`.
+- `uv sync --locked` and `make check` passed (1,265 tests, 95.93% coverage).
+- `git diff --check` passed for both the full slice and the fix range.
+- `make validation-check` passed (58 validation tests).
