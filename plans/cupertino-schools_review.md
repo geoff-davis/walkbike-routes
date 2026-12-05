@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete
+- Next action: open the PR
 - Review target: `58fc417` -> `79e3cb9`
 - Open findings: none
 - Decisions needed from the user: none
@@ -59,3 +59,38 @@
   checking on the ground; school names and TK sites come from search
   extracts and Wikipedia because the district's site refuses automated
   reading.
+
+## Reviewer verdict, loop cupertino-schools-1, round 1
+
+- Loop `cupertino-schools-1`, round 1. Small tier, unchanged.
+- Target `58fc41790666178ea60e211a9f5fb039e8c9a858` to
+  `79e3cb979b94a03172e34b7f14fe6f9605baaa3b`.
+- **Accepted at `79e3cb979b94a03172e34b7f14fe6f9605baaa3b`.**
+
+### Verification
+
+- The same loader probe confirmed the base lacks the Cupertino config
+  and the target adds it without local file references. The config
+  contains six neighbourhood elementary schools for ages 4–10, Faria
+  for ages 5–10, three middle schools for ages 11–13, and three high
+  schools for ages 14–17. Every entry supplies walk and car access.
+  The probe counted 52 walk points and 16 car points.
+- The neighbourhood elementary and middle schools have the two
+  expected `nearest` groups. Faria and all three high schools are
+  outside those groups. In the temporary overlay, a common fabricated
+  area for the grouped schools, a separate district area for Faria,
+  and distinct high school areas loaded as 13 limiting outlines. Each
+  fabricated outline covered its configured school location.
+- The routing modes, models, time caps and bands, shorter limits, map
+  view and demand match Mountain View. Both configs opt into site
+  publication with crash layers. The header explains the assignment
+  and its city-edge effects, the sources and the draft entrances.
+  The implementer's handoff records the real-study run and export.
+  This review used fabricated outlines to verify the configuration path.
+
+### Repository checks
+
+- `uv sync --locked`, `git diff --check 58fc417..79e3cb9`,
+  `make check` (1,258 tests, 95.92% coverage), and
+  `make validation-check` (58 tests) passed in the detached target
+  snapshot. The suite reported six existing fork deprecation warnings.
