@@ -1,0 +1,230 @@
+# Sunnyvale schools, from public data only (OpenStreetMap, Census, Overture,
+# USGS): every Sunnyvale School District elementary and middle school (eight
+# elementary, TK to grade 5; two middle, grades 6 to 8), and Fremont High of
+# the Fremont Union High School District. Each school has the age group that
+# attends it. The school list is the district's eight elementary and two
+# middle schools as given by its "Our schools" page (www.sesd.org, which
+# refuses automated reading, so taken from search extracts) and Wikipedia;
+# TK at every elementary is from the district's own description ("eight
+# elementary schools serving transitional kindergarten through fifth grade"),
+# confirmed by OpenStreetMap only for San Miguel (grades=TK-5).
+# No choice or magnet school without an attendance area was found, so no
+# school here counts the whole district; this is unconfirmed.
+#
+# Locations are the centroids of the OpenStreetMap school outlines
+# (amenity=school, read 2026-12-04 through the Overpass API), which match the
+# district addresses where OpenStreetMap has one. Fremont High is tagged in
+# OpenStreetMap with 575 West Fremont Avenue; the school's published address is
+# 1279 Sunnyvale-Saratoga Road (same campus, corner of the two roads).
+#
+# Entrances began as a draft from OpenStreetMap only: gates, footways and
+# driveways that cross the school outline, and marked crosswalks at its edge.
+# Those at Bishop, Cherry Chase, Cumberland and Vargas were then redrawn from
+# Esri World Imagery (read 2026-12-04, OpenStreetMap paths as a guide), and
+# some "assumed" ones elsewhere were checked against it; every such point ends
+# "(imagery)". They are still drafts that need checking on the ground.
+# "(OSM gate)" marks an OpenStreetMap barrier=gate; several are tagged
+# access=private, which on a school usually means closed outside school
+# hours. "Assumed" means OpenStreetMap shows a path or crosswalk but not
+# that it is a school gate. Drop-off loop directions are unknown unless the
+# comment says what the imagery shows ("direction assumed" otherwise).
+# All of it needs checking on the ground, and better data is wanted from the
+# schools or the city's Safe Routes to School programme. The new
+# Lakewood library (760 Lakechime Dr) has OpenStreetMap entrances just east of
+# the school; they are the library's and are not used.
+#
+#
+# Attendance areas are local files (sunnyvale_schools.local.yaml, under
+# `outlines:`) and are not distributed here: the NCES School Attendance
+# Boundary Survey's 2015-16 polygons, the newest published. The district's
+# own boundary map (2021) is an image only; its areas may have changed since
+# 2015-16. Better boundaries are needed: ask the district for its boundary file.
+study: Sunnyvale schools
+site:
+  # Exported for public sites by `walkbike-routes site-export`.
+  publish: true
+  city: Sunnyvale
+  # The maps keep their crash layers when exported (docs/site-export.md).
+  crash_layers: true
+destinations:
+  - id: bishop
+    name: Bishop Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.024094, 37.386489]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.025008, 37.387667]  # N Sunnyvale Ave at E Maude Ave: corner plaza, curved walkway to the front courtyard (imagery)
+      - [-122.025232, 37.387078]  # N Sunnyvale Ave: walkway east into the front courtyard (imagery)
+      - [-122.023986, 37.385652]  # Hazelton Ave: path north between the blacktop and the field (imagery)
+      - [-122.023092, 37.385454]  # Hazelton Ave at N Bayview Ave: worn path to the field's SE corner, gate assumed (imagery)
+    car_access_points:
+      - [-122.025361, 37.386690]  # N Sunnyvale Ave: west lot/drop-off loop, north driveway, exits at the south driveway near 37.38619 (direction assumed); E Maude Ave lot is private (staff) (imagery)
+  - id: cherry-chase
+    name: Cherry Chase Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.056622, 37.365978]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.056866, 37.366983]  # Heatherstone Way: walkway south beside the small west lot to the main corridor (imagery)
+      - [-122.056116, 37.366992]  # Heatherstone Way: crosswalks over the drop-off loop to the office wing, east end (imagery)
+      - [-122.055529, 37.366621]  # Grape Ave: walkway at the north end of the east parking strip into the classroom rows (imagery)
+      - [-122.055670, 37.365538]  # Grape Ave at Hudson Way: blacktop opens to the sidewalk by the marked crosswalk (OSM crossing) (imagery)
+    car_access_points:
+      - [-122.056641, 37.366968]  # Heatherstone Way: drop-off loop, west end (direction assumed); angled parking along Grape Ave too (imagery)
+  - id: cumberland
+    name: Cumberland Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.043728, 37.366526]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.043814, 37.367463]  # Cumberland Ave (OSM name; district address 824 Cumberland): main walkway between the two front lots to the office (imagery)
+      - [-122.042614, 37.366566]  # Quetta Ave at Danforth Dr: paved path from the blacktop, by the marked crosswalks (imagery)
+      - [-122.042614, 37.365738]  # Quetta Ave: worn path along the south edge of the field reaches the street, gate assumed (imagery)
+      # No way in from Piper Ave seen: houses back onto the west side of the field.
+    car_access_points:
+      - [-122.043709, 37.367440]  # Cumberland Ave: east lot is the drop-off loop ("passenger loading"), enters at the west end, exits east; the west lot drive at -122.044399 is parking (imagery)
+  - id: ellis
+    name: Ellis Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.023991, 37.369171]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.024284, 37.369942]  # E Olive Ave: marked crosswalk at the front (OSM crossing), walkway through the drop-off loop island to the front (imagery)
+      - [-122.023446, 37.369754]  # E Olive Ave: walkway beside the west entrance of the east lot (imagery)
+      - [-122.025362, 37.369277]  # Central Ave: walkway beside the exit of the drop-off lane from E Olive Ave, to the office wing (imagery)
+    car_access_points:
+      - [-122.023379, 37.369745]  # E Olive Ave: east drop-off loop, entrance at its west end, where the imagery shows cars enter (was at the east end) (imagery)
+  - id: fairwood
+    name: Fairwood Explorer Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-121.990493, 37.396391]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-121.991291, 37.395923]  # Fairwood Ave: footway into campus near the Sandia Ave corner
+      - [-121.990372, 37.395708]  # Sandia Ave: cycle path from the east ending at the SE corner
+      - [-121.990525, 37.395555]  # Sandia Ave: east driveway of the drop-off lot; a path from it runs NE toward the field (imagery)
+    car_access_points:
+      - [-121.991023, 37.395717]  # Sandia Ave: drop-off loop, west end (direction unknown); Fairwood Ave lot is private (staff)
+  - id: lakewood
+    name: Lakewood Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.003036, 37.397477]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.002535, 37.398230]  # Lakechime Dr: front lot footway to the gate (OSM gate at -122.002576, 37.398121)
+      - [-122.003782, 37.397948]  # Meadowlake Dr: footway and steps into campus, north
+      - [-122.003757, 37.397550]  # Meadowlake Dr: steps into campus, middle
+      - [-122.003732, 37.397154]  # Meadowlake Dr: footway into campus, south
+    car_access_points:
+      - [-122.002607, 37.398319]  # Lakechime Dr: front parking/drop-off aisle entrance
+  - id: san-miguel
+    name: San Miguel Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.009153, 37.391256]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.008121, 37.391187]  # San Miguel Ave: footway to the front gate, by the crosswalk (OSM gate)
+      - [-122.008535, 37.392265]  # Alvarado Ave: footway to the north gate (OSM gate)
+      - [-122.009933, 37.392218]  # Alvarado Ave: path along the west side, NW corner
+      - [-122.010310, 37.391165]  # Cycle path from the west meeting the west-side path
+      - [-122.008175, 37.390299]  # San Miguel Ave (SE corner): path along the south side (OSM gate on it at -122.008614)
+    car_access_points:
+      - [-122.008099, 37.391684]  # San Miguel Ave: drop-off loop, north end (direction unknown); Alvarado Ave driveway at -122.009515
+  - id: vargas
+    name: Vargas Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.048196, 37.380682]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.049128, 37.381499]  # Leota Ave: walkway to the corner building, north of the drop-off lane (imagery)
+      - [-122.049310, 37.380810]  # Leota Ave: walkway from the drop-off lane to the kindergarten yard (imagery)
+      - [-122.048191, 37.381463]  # Carson Dr: walkway between the corner building and the north classroom wing (imagery)
+      - [-122.047645, 37.381394]  # Carson Dr: service drive south to the blacktop and field, walk alongside assumed (imagery)
+    car_access_points:
+      - [-122.049210, 37.381228]  # Leota Ave: drop-off lane beside the street, north end; runs about 45 m south to 37.38086 (direction assumed) (imagery)
+  - id: columbia-middle
+    name: Columbia Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.020225, 37.393904]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    access_points:
+      - [-122.018923, 37.393177]  # Morse Ave: marked crosswalk at the front (OSM crossing), crosswalks over the front lot to the plaza (imagery)
+      - [-122.018413, 37.394699]  # Morse Ave: north end of the front lot, walkway assumed
+      - [-122.019165, 37.392457]  # Morse Ave (south): drive joining the footway along the south side
+      - [-122.021708, 37.394144]  # San Diego Ave: cycle path into the campus path network
+      - [-122.020052, 37.394859]  # North edge: footway north toward the neighbouring site
+    car_access_points:
+      - [-122.018625, 37.394067]  # Morse Ave: front lot/drop-off aisle, south end (direction unknown); the drive at 37.393556 is private
+  - id: sunnyvale-middle
+    name: Sunnyvale Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.052132, 37.360815]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    access_points:
+      - [-122.051951, 37.359571]  # W Remington Dr: footway to the south gate (OSM gate)
+      - [-122.053298, 37.362409]  # Mango Ave: north driveway, sidewalk alongside assumed (OSM gate further in, access=private)
+      - [-122.053873, 37.360726]  # Mango Ave: south driveway of the front loop, sidewalk alongside assumed
+    car_access_points:
+      - [-122.053298, 37.362409]  # Mango Ave: front loop, north driveway (loop exits at the south driveway; direction unknown)
+  - id: fremont-high
+    name: Fremont High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.034892, 37.353921]
+    min_age: 14  # grades 9 to 12
+    max_age: 17
+    access_points:
+      - [-122.033820, 37.352435]  # W Fremont Ave: main entrance (OSM entrance=main)
+      - [-122.034628, 37.352266]  # W Fremont Ave: footway into campus west of the front loop
+      - [-122.035436, 37.352321]  # W Fremont Ave: footway to a gate (OSM gate, access=private), near the district office
+      - [-122.032594, 37.352468]  # Sunnyvale-Saratoga Rd near W Fremont Ave: footway to the SE gate (OSM gate, access=private)
+      - [-122.032527, 37.353226]  # Sunnyvale-Saratoga Rd: footway into campus by the east lot driveway
+    car_access_points:
+      - [-122.033841, 37.352261]  # W Fremont Ave: front loop, east end (direction unknown)
+      - [-122.032521, 37.353323]  # Sunnyvale-Saratoga Rd: east lot driveway
+modes: [walk, bike, car]
+presets:
+  walk: [broach-2016-child, broach-2016, broach-2016-sidewalks, shortest]
+  bike: [broach-2011-child, broach-2011, shortest]
+  car: [central]
+time_caps_min:
+  walk: 20
+  bike: 20
+time_bands_min: [5, 10, 15, 20]
+shorter_limits_min: [10, 15]  # the map can switch to 10- or 15-minute trips
+map:  # the view each map opens on
+  mode: bike
+  limit_min: 10
+demand:
+  weight: residents
