@@ -242,3 +242,30 @@ def test_recorded_crashes_are_exported_only_when_the_study_allows_it(tmp_path: P
     (out / "manifest.json").write_text(json.dumps(manifest))
     with pytest.raises(ExportError, match="site.publish is not set"):
         export_site(out, crash_layers=True)
+
+
+def test_recorded_crashes_are_drawn_only_near_the_destinations_own_areas(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Streets run 1,440 m east from x = 500,000. The school's outline is the
+    # western 300 m: a crash 400 m east of it is within the margin, one 1,000 m
+    # east is on the streets but not near the area.
+    study = config.load(_study(tmp_path, FILES))
+    west = box(500_000, 4_400_000, 500_300, 4_401_440)
+    gpd.GeoDataFrame(geometry=[west], crs=demo.CRS).to_file(tmp_path / "west.geojson")
+    outline = config.Outline(file=tmp_path / "west.geojson", name="West")
+    limited = replace(study, destinations=(replace(study.destinations[0], outline=outline),))
+    streets = box(500_000, 4_400_000, 501_440, 4_401_440)
+    y = 4_400_700.0
+    points = [Point(500_150, y), Point(500_700, y), Point(501_300, y)] + [Point(500_150, y)] * 2
+    _crashes(points, demo.CRS).to_crs(4326).to_parquet(tmp_path / "crashes.parquet")
+    near = cli.crash_area(limited, demo.CRS, streets)
+    drawn = layers.recorded_crashes(limited, demo.CRS, near)
+    assert sorted(drawn.year.tolist()) == [2019, 2020, 2021]  # 2023, 1,000 m out, is left out
+    assert near.within(streets)  # never past the streets
+    # With a destination that counts every home in reach, all the streets.
+    assert cli.crash_area(study, demo.CRS, streets).equals(streets)
+    # And a run draws within crash_area.
+    monkeypatch.setattr(cli, "crash_area", lambda *_: box(0, 0, 1, 1))
+    cli.build(study, tmp_path / "out")
+    assert not (tmp_path / "out" / "recorded_crashes.parquet").exists()
