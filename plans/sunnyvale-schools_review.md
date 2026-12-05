@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete
+- Next action: open the PR
 - Review target: `58fc417` -> `0a4a3ad`
 - Open findings: none
 - Decisions needed from the user: none
@@ -53,3 +53,35 @@
   checking on the ground; the school list and TK grades come from search
   extracts and Wikipedia because the district's site refuses automated
   reading.
+
+## Reviewer verdict, loop sunnyvale-schools-1, round 1
+
+- Loop `sunnyvale-schools-1`, round 1. Small tier, unchanged.
+- Target `58fc41790666178ea60e211a9f5fb039e8c9a858` to
+  `0a4a3addcb12fd9dae7d4df28f9bc679098a8fae`.
+- **Accepted at `0a4a3addcb12fd9dae7d4df28f9bc679098a8fae`.**
+
+### Verification
+
+- The committed config loads through the public loader. It contains
+  eight entries for ages 4–10, two for ages 11–13, and Fremont High
+  for ages 14–17. Each entry has walk and car access points.
+  The probe counted 43 walk points and 12 car points.
+- The same probe confirmed that the base has neither the config nor
+  its README entry. The target has both. Modes, presets, time caps
+  and bands, shorter limits, opening map view and demand match the
+  Mountain View config. Both studies opt into publication and crash
+  layers. The public Sunnyvale config references no local files.
+- A temporary overlay with eleven fabricated polygons loaded as
+  eleven limiting outlines and resolved into the destination areas.
+  The header identifies the documented sources and flags the draft
+  entrances and age of the attendance boundaries. The implementer's
+  handoff records the real-study run and site export. This review
+  used the fabricated overlay to verify the configuration path.
+
+### Repository checks
+
+- `uv sync --locked`, `git diff --check 58fc417..0a4a3ad`,
+  `make check` (1,258 tests, 95.92% coverage), and
+  `make validation-check` (58 tests) passed in the detached target
+  snapshot. The suite reported six existing fork deprecation warnings.
