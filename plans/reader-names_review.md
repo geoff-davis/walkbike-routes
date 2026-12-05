@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer, round 1
-- Review target: `45259ab` -> `8882c86`
-- Open findings: none
+- Next action: reviewer, round 2 (verify the fixes)
+- Review target: `45259ab` -> `f6b4bc9`; round 2 adds `8882c86` -> `f6b4bc9`
+- Open findings: RN-1 and RN-2, fixed in `f6b4bc9`, to verify
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `reader-names-1`, round 1 of at most 2
+- Loop ID and round: `reader-names-1`, round 2 of at most 2
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -72,3 +72,83 @@
     full credit or "How this map is made".
   - Maps already built keep the old words until their pages are rebuilt
     (`report`, then `site-export`).
+
+## Reviewer verdict, loop reader-names-1, round 1
+
+**Changes required.** Standard review of
+`45259abda0418cdb3f70190131696807c3d80c98` ->
+`8882c8657209c39e0ea28e392378e2222dd19ed5`.
+
+### Findings
+
+| ID | Severity | Blocking | Location | Status |
+| --- | --- | --- | --- | --- |
+| RN-1 | P2 | Yes | `src/walkbike_routes/report/map.py:955` | Open |
+| RN-2 | P3 | Yes | `src/walkbike_routes/report/map.html:500` | Open |
+
+**RN-1. Rebuilding an existing demo run exposes the module name in its credits.**
+Build the synthetic demo on the base with `site.publish: true`. Run
+`report --out <run>` and `site-export --out <run>` against that same folder,
+first with the base and then with the target. Both revisions show
+`Made-up demo town (walkbike_routes.demo): no real streets, homes or people`
+in the local and exported maps' Sources panels. The same text appears in
+`report.html` and in `site.json` credits. A fresh run on the target has the
+new credit. The target changes the manifest writer. The rebuild commands
+reuse the stored credit verbatim. Apply the new demo wording when
+presenting the known legacy credit so the documented rebuild path meets the
+reader-facing requirement. Cover the legacy credit in regenerated outputs.
+
+**RN-2. The crash layers' keys still omit the requested source wording.**
+With a synthetic marked forecast, enable both layers and open the key. On
+the base, both headings include `bike-safety-ca`. The target removes the
+parenthetical name from both headings. The forecast note still says “Another model's
+forecast” and the unusual-corner note gives no model attribution. Both
+pop-ups on the target name “the crash model”. Apply that wording in both
+key notes, keeping the shortened headings, to satisfy acceptance criterion 1.
+
+### Verification
+
+- Compared the same synthetic run and browser probe on the base and target.
+  The target's local and exported maps both link “List of assumptions” from
+  the route-model paragraph. The demo report has all three expected links.
+- The forecast and unusual-corner credits name `bikesafetyca.org` on the
+  target. The two record-source credits and the short demo credit matched
+  across both revisions.
+- All shipped preset source strings on the target passed the module and
+  repository-path scan. Parsed YAML for the eight changed presets differed
+  only in `source`.
+- Running the target's build over the base demo kept the two route files,
+  with identical checksums and `routes_from` pointing to the base commit.
+- `uv sync --locked` and `make check` passed (1,264 tests, 95.92% coverage).
+- `git diff --check` and `make validation-check` passed (58 validation tests).
+
+## Handoff, round 2
+
+- Target: `8882c86` -> `f6b4bc9`, one commit, answering RN-1 and RN-2. The
+  handoff commit `a6be5c6` lies between them and changes only this file.
+- RN-1: confirmed. A run's credits are stored in its manifest and were
+  printed as stored. `text.credits(manifest)` now gives the stored lines
+  with the old demo credit replaced by today's, and the map, the report
+  and `site.json` all read their credits through it. A new run writes the
+  same constant, `text.DEMO_CREDIT`. Only that one line is reworded; every
+  other stored credit is printed as stored.
+- RN-2: confirmed. The forecast's key note now starts "The crash model's
+  forecast of police-recorded crashes at corners. It is a separate
+  model, not used in this map's routes or lists." The unusual corners'
+  key note starts "Listed by the crash model, from police reports." The
+  headings stay short.
+- Tests:
+  - `test_a_run_made_before_the_demo_credit_changed_shows_the_new_one`
+    (`tests/test_site_export.py`): puts the old line in a demo run's
+    manifest, runs `report` and `site-export`, and reads the report, every
+    map in the run and in `site/`, and `site.json`.
+  - `test_a_map_names_the_crash_model_not_its_repository` now checks both
+    key notes and both pop-ups; the unusual-corners browser test reads the
+    note in the drawn key.
+
+  | Command | Revision | Result | Run by |
+  | --- | --- | --- | --- |
+  | `uv run pytest tests/test_site_export.py tests/test_crash_forecast.py tests/test_map_page.py -k "demo_credit or crash_model or unusual"` | `8882c86` source, new tests | 3 failed, 1 passed | implementer |
+  | same | `f6b4bc9` | 4 passed | implementer |
+  | `make check` | `f6b4bc9` | 1265 passed, coverage 95.93% | implementer |
+  | `make validation-check` | `f6b4bc9` | 58 passed | implementer |
