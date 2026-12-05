@@ -186,8 +186,9 @@ drawn, and every home within reach still counts:
 
 [`config/los_altos_schools.yaml`](config/los_altos_schools.yaml),
 [`config/mountain_view_schools.yaml`](config/mountain_view_schools.yaml),
-[`config/palo_alto_schools.yaml`](config/palo_alto_schools.yaml) and
-[`config/sunnyvale_schools.yaml`](config/sunnyvale_schools.yaml) list each
+[`config/palo_alto_schools.yaml`](config/palo_alto_schools.yaml),
+[`config/sunnyvale_schools.yaml`](config/sunnyvale_schools.yaml) and
+[`config/cupertino_schools.yaml`](config/cupertino_schools.yaml) list each
 district's schools with their entrances and drop-off points.
 
 Optional settings, each with a default that suits most studies:

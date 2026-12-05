@@ -1,0 +1,294 @@
+# Cupertino schools, from public data only (OpenStreetMap, Esri World
+# Imagery): every public school whose campus is inside the City of Cupertino.
+# Cupertino Union School District (CUSD): seven elementary schools and three
+# middle schools (grades 6 to 8); Fremont Union High School District (FUHSD):
+# three high schools (grades 9 to 12). Each school has the age group that
+# attends it. The list is the OpenStreetMap schools inside the city boundary
+# (Overpass API, 2026-12-04), checked against Wikipedia's CUSD list and the
+# district's 2026-27 open-enrollment page as seen in search extracts
+# (www.cusdk8.org refuses automated reading). William Regnart Elementary
+# (1170 Yorkshire Dr) closed in 2022; its site is now a private school.
+# TK: the district's TK page (2025-26, from search extracts) says TK is at all
+# neighbourhood elementary schools and not at Faria, CLIP or Murdock-Portal;
+# 2026-27 sites are unconfirmed.
+# Faria is one of CUSD's four alternative schools (McAuliffe, CLIP, Faria,
+# Murdock-Portal: enrolment by application and waitlist): it has no
+# attendance area and counts the whole district. It is K to 5, without TK.
+#
+# Locations are the centroids of the OpenStreetMap school outlines
+# (amenity=school, read 2026-12-04 through the Overpass API), which match the
+# addresses OpenStreetMap records (Collins: 10300 N Blaney Ave, confirmed
+# against the district's directory entry). Stevens Creek has no address in
+# OpenStreetMap (district: 10300 Ainsworth Dr). The Lawson outline takes in a
+# bus and maintenance yard south of the track, which pulls its centroid south
+# of the buildings; the Homestead outline runs down to I-280.
+#
+# Entrances began as a draft from OpenStreetMap only: gates, footways and
+# driveways that cross the school outline, and marked crosswalks at its edge.
+# Where OpenStreetMap gave fewer than two plausible walk entrances (Eaton,
+# Faria, Garden Gate, Sedgwick, and the front walkways at Hyde, Homestead and
+# Monta Vista) they were read from Esri World Imagery (2026-12-04, OpenStreetMap
+# paths as a guide); every such point ends "(imagery)". They are still
+# drafts that need checking on the ground.
+# "(OSM gate)" marks an OpenStreetMap barrier=gate. "Assumed" means the
+# imagery or OpenStreetMap shows a path, crosswalk or opening but not that it
+# is a school gate. Drop-off loop directions are unknown unless the comment
+# says what the imagery shows ("direction assumed" otherwise).
+# All of it needs checking on the ground, and better data is wanted from the
+# schools or the city's Safe Routes to School programme.
+#
+# Left out: CUSD schools just outside the city line: Stocklmeir and West
+# Valley elementary and Cupertino Middle (Sunnyvale); De Vargas, Dilworth,
+# Muir (with CLIP K to 5), Murdock-Portal (alternative) and Miller Middle
+# (with CLIP 6 to 8) (San Jose); Blue Hills and Christa McAuliffe (TK to 8,
+# alternative) (Saratoga). Farther off: Nimitz (Sunnyvale), Eisenhower (Santa
+# Clara), Montclaire (Los Altos). FUHSD: Lynbrook High (San Jose) and Fremont
+# High (Sunnyvale). Also left out: FUHSD Middle College on the De Anza
+# College campus in Cupertino (an application programme on a college
+# campus, not checked) and the FUHSD Adult School (Sunnyvale). Private schools
+# are not included.
+#
+# Homes: CUSD publishes no attendance-area file, so its neighbourhood schools
+# share homes by distance: each home counts for the nearest elementary
+# school (`nearest: elementary`) and the nearest middle school (`nearest:
+# middle`) along streets and paths, among homes in both CUSD and the City of
+# Cupertino (Census TIGER 2025). Some homes near the city line really attend
+# the CUSD schools just outside it, and about 3.5% of the city lies outside
+# CUSD. Faria counts the whole district. The high schools use the NCES School
+# Attendance Boundary Survey's 2015-16 areas, the newest published. These
+# areas are local files (cupertino_schools.local.yaml, under `outlines:`)
+# and are not distributed here. Better boundaries are wanted from the districts.
+study: Cupertino schools
+site:
+  # Exported for public sites by `walkbike-routes site-export`.
+  publish: true
+  city: Cupertino
+  # The maps keep their crash layers when exported (docs/site-export.md).
+  crash_layers: true
+destinations:
+  - id: collins
+    name: Collins Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.021466, 37.327150]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.023136, 37.326513]  # N Blaney Ave at Forest Ave: footway east along the south fence to the classrooms, by the marked crosswalk (OSM footway)
+      - [-122.023157, 37.327335]  # N Blaney Ave: footway east to the office wing, north of the drop-off lot (OSM footway)
+      - [-122.020963, 37.326469]  # Park to the south: footway north into the field (OSM footway), gate assumed
+      - [-122.019993, 37.326477]  # N Portal Ave (SE corner): footways from the street and the park meet the south fence path (OSM footways)
+    car_access_points:
+      - [-122.023195, 37.327232]  # N Blaney Ave: west drop-off lot, north driveway, exits at the south driveway near 37.32654 (direction assumed); the N Portal Ave lot may be staff parking
+  - id: eaton
+    name: Eaton Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.025815, 37.314389]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.026081, 37.315245]  # Suisun Dr: walkway to the office between the two front lots (imagery)
+      - [-122.027131, 37.314876]  # Farallone Dr: marked crosswalk (OSM crossing), walkway east to the lawn and the north wing (imagery)
+      - [-122.027152, 37.313932]  # Farallone Dr: south driveway of the west lot, to the gate (OSM gate at -122.026864, 37.313965) and the path round the field
+      # No way in from the south or east seen: houses back onto the field.
+    car_access_points:
+      - [-122.025702, 37.315259]  # Suisun Dr: east front lot/drop-off loop, west driveway, exits at -122.024838 (direction assumed); the small west lot is parking (imagery)
+  - id: faria
+    name: Faria Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.040128, 37.320830]
+    min_age: 5  # K to grade 5; no TK. Alternative school with no attendance area: counts the whole district
+    max_age: 10
+    access_points:
+      - [-122.038865, 37.321162]  # Barbara Ln: marked crosswalk (OSM crossing), walkway west to the office at the north end of the drop-off lot (imagery)
+      - [-122.038874, 37.320616]  # Barbara Ln: sidewalk along the drop-off lot; gaps between the classroom wings lead in, assumed (imagery)
+      - [-122.038853, 37.320172]  # Barbara Ln: south driveway of the drop-off lot, walkway west along the portables, walk alongside assumed (imagery)
+      # No way in from S Stelling Rd seen: a row of trees along the field. The drive along the north edge from S Stelling Rd is private, with gates (OSM gates).
+    car_access_points:
+      - [-122.038859, 37.321078]  # Barbara Ln: drop-off lot beside the street, north driveway, exits at the south driveway (direction assumed) (imagery)
+  - id: garden-gate
+    name: Garden Gate Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.044839, 37.331343]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.045567, 37.330391]  # Greenleaf Dr at Ann Arbor Ave: marked crosswalk (OSM crossing) into the front lot, walkway to the office assumed (imagery)
+      - [-122.044847, 37.330391]  # Greenleaf Dr: walkway north beside the front lot's east driveway (imagery)
+      - [-122.043848, 37.330779]  # Greenleaf Dr (east, on the bend): driveway to the blacktop (OSM gate)
+      # No way in from Ann Arbor Ave or the north seen: houses back onto the campus.
+    car_access_points:
+      - [-122.045774, 37.330396]  # Greenleaf Dr: front lot, west driveway, exits at the east driveway near -122.04489 (direction assumed)
+  - id: lincoln
+    name: Lincoln Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.053927, 37.314607]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.054615, 37.315534]  # McClellan Rd: marked crosswalk (OSM crossing) to the NW front lot and the west wing
+      - [-122.054122, 37.315383]  # McClellan Rd: crosswalk over the front drop-off lane to the main entrance (OSM crossing)
+      - [-122.055030, 37.314514]  # Path from Presidio Dr between Lincoln and Monta Vista High (OSM path, cycle barrier at 37.313708) reaches the blacktop by the portables, gate assumed (imagery)
+    car_access_points:
+      - [-122.054450, 37.315529]  # McClellan Rd: drop-off lane beside the street, west end, exits at -122.053353 (direction assumed) (imagery)
+  - id: sedgwick
+    name: Sedgwick Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.008867, 37.315190]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.008322, 37.315956]  # Phil Ln: drop-off loop island and walkway to the main building (imagery)
+      - [-122.008718, 37.316029]  # Phil Ln: front walkway between the west lot and the drop-off loop, assumed (imagery)
+      - [-122.007674, 37.315884]  # S Tantau Ave at Phil Ln: curved path into the kindergarten yard, by the crossings (OSM crossings) (imagery)
+      - [-122.007637, 37.315593]  # S Tantau Ave: marked crosswalk (OSM crossing), walkway west into campus
+    car_access_points:
+      - [-122.008541, 37.316016]  # Phil Ln: drop-off loop, west end, exits at -122.008104 (direction assumed); a lot off S Tantau Ave at 37.315188 too (imagery)
+  - id: stevens-creek
+    name: Stevens Creek Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.063365, 37.327885]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.064336, 37.328833]  # Ainsworth Dr at Bahl St: marked crosswalk (OSM crossing), footway east to the north wing
+      - [-122.064317, 37.328265]  # Ainsworth Dr at Kendle St: marked crosswalk (OSM crossing), main walkway to the office
+      - [-122.064287, 37.327805]  # Ainsworth Dr: footway across the drop-off loop to the classroom wings (OSM footway, marked crossings)
+      - [-122.064252, 37.326962]  # Ainsworth Dr at Varian Way: footway north along the west side of the field (OSM footway)
+      - [-122.063357, 37.326936]  # Varian Way: path from the south side of the field, by the marked crosswalk to Varian Park (OSM crossing), gate assumed (imagery)
+    car_access_points:
+      - [-122.064314, 37.328175]  # Ainsworth Dr: drop-off loop, north driveway, exits at the south driveway near 37.32737 (direction assumed)
+  - id: hyde-middle
+    name: Hyde Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.011707, 37.312001]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    nearest: middle
+    access_points:
+      - [-122.011537, 37.310582]  # Bollinger Rd: front lot, walkways north between the buildings assumed (imagery)
+      - [-122.010637, 37.310687]  # Hyde Ave at Bollinger Rd: marked crosswalk at the SE corner (OSM crossing), walk along the front lot
+      - [-122.010588, 37.311418]  # Hyde Ave at Willowgrove Ln: crosswalk (OSM crossing) and opening into the east wing (imagery)
+      - [-122.012965, 37.311540]  # West gate from the lot off Miller Ave (OSM gate)
+      - [-122.012892, 37.313219]  # Disney Ln: footway to the NW gate by the track (OSM gate)
+    car_access_points:
+      - [-122.011963, 37.310572]  # Bollinger Rd: front lot, west driveway; east driveway at -122.010858 (direction unknown)
+  - id: kennedy-middle
+    name: Kennedy Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.052765, 37.310801]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    nearest: middle
+    access_points:
+      - [-122.050554, 37.310804]  # Bubb Rd: footway west into the classroom wings (OSM footway)
+      - [-122.050845, 37.311893]  # Hyannisport Dr at Bubb Rd: footway into the NE corner (OSM footway)
+      - [-122.052287, 37.311880]  # Hyannisport Dr: footway south past the north lot (OSM footway)
+      - [-122.050546, 37.309792]  # Bubb Rd (SE corner): footway along the south edge to the fields (OSM footway)
+      - [-122.054839, 37.311738]  # Hyannisport Dr at Fort Baker Dr: marked crosswalks (OSM crossings), footway into the NW corner by the fields (imagery)
+    car_access_points:
+      - [-122.050559, 37.311468]  # Bubb Rd: front lots, north driveway; south lot at 37.310732 and the Hyannisport Dr lot (direction unknown)
+  - id: lawson-middle
+    name: Lawson Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.027852, 37.328391]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    nearest: middle
+    access_points:
+      - [-122.027370, 37.330035]  # Merritt Dr at Larry Way: marked crosswalks over the street and the front lot (OSM crossings) to the main buildings
+      - [-122.026836, 37.329608]  # Vista Dr at Apple Tree Ln: marked crosswalk (OSM crossing) at the north driveway of the east drop-off loop, walk alongside assumed
+      - [-122.026879, 37.328446]  # Vista Dr: gate by the north end of the track (OSM gate)
+      - [-122.026877, 37.327128]  # Vista Dr: gate by the south end of the track (OSM gate)
+    car_access_points:
+      - [-122.026836, 37.329608]  # Vista Dr: east drop-off loop (OSM), north driveway, exits at 37.328925 (direction assumed); the Merritt Dr front lot (-122.028059, -122.027450) is another
+  - id: cupertino-high
+    name: Cupertino High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.009104, 37.319480]
+    min_age: 14  # grades 9 to 12
+    max_age: 17
+    access_points:
+      - [-122.010389, 37.320801]  # Finch Ave: crosswalk over the front loop's north driveway (OSM crossing) to the main buildings
+      - [-122.010385, 37.320231]  # Finch Ave: crosswalk over the front loop's south driveway (OSM crossing)
+      - [-122.010372, 37.318065]  # Finch Ave: pedestrian way east between the baseball field and the west lot (OSM, by a marked crosswalk)
+      - [-122.009132, 37.316945]  # Tilson Ave: pedestrian way north to the fields (OSM gate, foot=permissive, bicycle=no)
+      - [-122.007924, 37.316898]  # Tilson Ave (SE corner): driveway north along the east side of the track (OSM gate, foot=permissive)
+      # An east gate (OSM, access=permissive) at -122.007881, 37.318656 faces Muriel Ln; a way through to the street is not shown.
+    car_access_points:
+      - [-122.010410, 37.320805]  # Finch Ave: front loop, north driveway, exits at the south driveway near 37.32023 (direction assumed)
+      - [-122.010384, 37.318690]  # Finch Ave: west lot driveway (direction unknown)
+  - id: homestead-high
+    name: Homestead High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.048333, 37.335847]
+    min_age: 14  # grades 9 to 12
+    max_age: 17
+    access_points:
+      - [-122.050063, 37.337375]  # W Homestead Rd at S Mary Ave: signalised crosswalks (OSM crossings); the Mary Ave cycle path continues south along the west lot (OSM cycleway)
+      - [-122.049154, 37.337372]  # W Homestead Rd: walkway south to the main quad, west end of the front drop-off lane (imagery)
+      - [-122.048315, 37.337372]  # W Homestead Rd: walkway south between the front buildings, east end of the drop-off lane (imagery)
+      - [-122.050536, 37.335627]  # Mary Ave path (from the I-280 bicycle bridge to the south): crossing into the west side of campus (OSM cycleway)
+    car_access_points:
+      - [-122.049300, 37.337396]  # W Homestead Rd: front drop-off lane, west end, exits at -122.048349 (direction assumed)
+      - [-122.047328, 37.337399]  # W Homestead Rd: east lot, west driveway; second driveway at -122.046103 (direction unknown)
+  - id: monta-vista-high
+    name: Monta Vista High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.056743, 37.313732]
+    min_age: 14  # grades 9 to 12
+    max_age: 17
+    access_points:
+      - [-122.058352, 37.315495]  # McClellan Rd at Byrne Ave: marked crosswalk (OSM crossing), walk along the west lot
+      - [-122.056729, 37.315498]  # McClellan Rd: front drop-off loop, walkway south to the main plaza (imagery)
+      - [-122.055463, 37.315540]  # McClellan Rd at Orange Ave: marked crosswalk (OSM crossing) to the east front lot
+      - [-122.055125, 37.313851]  # Path from Presidio Dr / Fort Baker Dr into the east service lot by the gym (OSM path, bollards)
+    car_access_points:
+      - [-122.056948, 37.315517]  # McClellan Rd: front drop-off loop, west driveway, exits at -122.056482 (direction assumed) (imagery)
+      - [-122.057820, 37.315504]  # McClellan Rd: west lot driveway (direction unknown)
+modes: [walk, bike, car]
+presets:
+  walk: [broach-2016-child, broach-2016, broach-2016-sidewalks, shortest]
+  bike: [broach-2011-child, broach-2011, shortest]
+  car: [central]
+time_caps_min:
+  walk: 20
+  bike: 20
+time_bands_min: [5, 10, 15, 20]
+shorter_limits_min: [10, 15]  # the map can switch to 10- or 15-minute trips
+map:  # the view each map opens on
+  mode: bike
+  limit_min: 10
+demand:
+  weight: residents
