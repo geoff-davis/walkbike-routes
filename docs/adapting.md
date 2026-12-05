@@ -69,8 +69,10 @@ fields:
     secondary and unified district boundaries): it then draws only on homes
     inside that area, and each home goes to the nearest member whose area
     holds it. Charter, magnet and private schools have no such area; leave
-    them out of a group. `destinations.parquet` records each one's group
-    in `nearest_group`.
+    them out of a group. Leave out, too, schools at one place, such as two
+    on one campus: distance cannot split homes between them, and a run
+    that would leave a member with no homes stops before routing and says
+    so. `destinations.parquet` records each one's group in `nearest_group`.
 - **`modes`** and **`presets`**: which modes to run, and one or more
   route-choice presets for each. The first preset of a mode is its main one.
   See step 6.
