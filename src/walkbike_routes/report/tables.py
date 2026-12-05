@@ -280,7 +280,7 @@ def report_blocks(out: Path, manifest: dict[str, Any], scored: Scored | None = N
         blocks.append(_fold(rules_blocks(rules)))
     has_screen = any(path.name == "screen.parquet" for path in listed)
     blocks.append(_fold(method_blocks(summary, screen=has_screen)))
-    sources = [str(s) for s in manifest["sources"]]
+    sources = text.credits(manifest)
     layers_line = local_layers_line(manifest)
     credits: list[Block] = [Bullets(tuple(sources))]
     if layers_line:

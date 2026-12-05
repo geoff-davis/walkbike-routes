@@ -222,6 +222,20 @@ EXPECTED_TRIPS_DOC = f"{METHODS_PAGES}/routes.md#step-3-adding-it-up"
 FORECAST_DOC = "https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md"
 # And how it picks the corners with unusually many crashes.
 UNUSUAL_DOC = f"{FORECAST_DOC}#56-corners-with-unusually-many-crashes"
+# The demo town's credit.  A run made before the line lost its module's name stored
+# the old one in its manifest; a map, report or export rebuilt from that run shows
+# the line as it is written now (:func:`credits`).
+DEMO_CREDIT = "Made-up demo town: no real streets, homes or people"
+_REWORDED_CREDITS = {
+    "Made-up demo town (walkbike_routes.demo): no real streets, homes or people": DEMO_CREDIT,
+}
+
+
+def credits(manifest: dict[str, Any]) -> list[str]:
+    """A run's stored credit lines, as readers see them now."""
+    return [_REWORDED_CREDITS.get(str(s), str(s)) for s in manifest.get("sources", [])]
+
+
 # The credit of each crash layer a map draws, by the layer's name in a site export.
 # A reader of a map does not know the repository's name (bike-safety-ca), so what a
 # map shows calls it the crash model and credits it by its site.

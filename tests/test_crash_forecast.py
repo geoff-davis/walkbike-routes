@@ -345,7 +345,11 @@ def test_a_map_names_the_crash_model_not_its_repository(tmp_path: Path) -> None:
     assert "bike-safety-ca" not in page.replace(words.FORECAST_DOC, "")
     for layer in ("forecast", "unusual"):
         assert "the crash model on bikesafetyca.org" in words.CRASH_CREDITS[layer]
-    assert "Listed by the crash model" in page and "The crash model's forecast" in page
+    # Each layer's pop-up and its note in the key say whose it is.
+    assert page.count("Listed by the crash model, from police reports.") == 2
+    assert "The crash model's forecast of police-recorded crashes: a count" in page
+    assert "The crash model's forecast of police-recorded crashes at corners." in page
+    assert "Another model's forecast of police-recorded" not in page
 
 
 def test_a_forecast_without_the_mark_has_no_such_layer(tmp_path: Path) -> None:

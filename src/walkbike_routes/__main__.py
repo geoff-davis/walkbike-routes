@@ -42,6 +42,7 @@ from walkbike_routes.report import scoring
 from walkbike_routes.report.map import build_maps
 from walkbike_routes.report.site_export import ExportError, export_site
 from walkbike_routes.report.tables import build_report
+from walkbike_routes.report.text import DEMO_CREDIT
 
 LAYERS = ("nodes", "links", "homes", "destinations", "access_points")
 # Destinations routed at once by default: three, or fewer on a machine with fewer cores.
@@ -470,7 +471,7 @@ def _kept(
 def sources(study: settings.Study, town: Town) -> list[str]:
     """Credit lines for the data a run used, as maps and reports print them."""
     if study.area.source == "demo":
-        return ["Made-up demo town: no real streets, homes or people"]
+        return [DEMO_CREDIT]
     found = [
         "Streets: \u00a9 OpenStreetMap contributors (ODbL)",
         "Population: US Census Bureau, 2020 Census, Demographic and Housing Characteristics",
