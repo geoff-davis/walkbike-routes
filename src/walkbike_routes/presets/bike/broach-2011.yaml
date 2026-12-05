@@ -2,6 +2,8 @@ name: broach-2011
 mode: bike
 kind: broach_2011
 title: Portland cycling route choice, everyday trips (Broach, Gliebe and Dill 2011)
+# Not in the text a map shows its readers: the code is walkbike_routes.network.broach; the list of
+# assumptions is docs/assumptions.md.
 source: >-
   Broach, J., Gliebe, J. and Dill, J. (2011), "Bicycle route choice model
   developed using revealed preference GPS data", 90th Annual Meeting of the
@@ -11,7 +13,7 @@ source: >-
   published version (Transportation Research Part A 46(10), 1730-1740,
   2012) was not available to check and may differ. Traffic volumes come
   from counts where matched, else road class; the bridge terms are not used (see
-  walkbike_routes.network.broach and docs/assumptions.md). Speed (a flat 10 mph)
+  the list of assumptions). Speed (a flat 10 mph)
   and signal waits are for travel time only. Signal waits across and along a main road (primary, trunk or
   secondary) use the Highway Capacity Manual's average delay, (C - g)^2 /
   2C, with an assumed 120 s cycle: crossing the main road, about 25 s of
@@ -21,7 +23,7 @@ source: >-
   times the same street with a painted lane that does the same, after Fosgerau, M., Łukawska, M., Paulsen, M. and Rasmussen, T. K.
   (2023), "Bikeability and the induced demand for cycling", PNAS 120(16),
   e2220515120, Table 4 (Copenhagen GPS trips: a protected lane on a large
-  road against a painted one, 0.772/1.080); see docs/assumptions.md.
+  road against a painted one, 0.772/1.080); see the list of assumptions.
 objective: generalized_cost_s
 parameters:
   trip: noncommute

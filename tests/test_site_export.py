@@ -213,6 +213,24 @@ def test_a_methods_page_without_a_title_is_refused() -> None:
         page_title("How it works\n")
 
 
+def test_a_run_made_before_the_demo_credit_changed_shows_the_new_one(tmp_path: Path) -> None:
+    """Pages are rebuilt on finished runs, whose manifests keep the credit as first written."""
+    old = "Made-up demo town (walkbike_routes.demo): no real streets, homes or people"
+    out = _run(tmp_path, {"publish": True, "city": "Demo Town"})
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["sources"] == [words.DEMO_CREDIT]
+    (out / "manifest.json").write_text(json.dumps({**manifest, "sources": [old]}))
+    cli.main(["report", "--out", str(out)])
+    cli.main(["site-export", "--out", str(out)])
+    assert json.loads((out / "site" / "site.json").read_text())["credits"][0] == words.DEMO_CREDIT
+    made = [out / "report.html", out / "report.md", out / "site" / "site.json"]
+    made += [*out.glob("*/map.html"), *(out / "site").glob("*.html")]
+    assert len(made) > 6
+    for path in made:
+        assert "walkbike_routes.demo" not in path.read_text(), path
+        assert words.DEMO_CREDIT in path.read_text(), path
+
+
 def test_the_site_map_credits_like_every_other_map(published: Path) -> None:
     page = (published / "map.html").read_text()
     found = re.search(r"const CREDITS=(\[.*?\]);const CREDIT_LINE=(\".*?\");", page, re.S)

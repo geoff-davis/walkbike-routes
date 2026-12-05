@@ -335,6 +335,23 @@ def test_the_marked_corners_are_drawn_as_their_own_layer(tmp_path: Path) -> None
     ]
 
 
+def test_a_map_names_the_crash_model_not_its_repository(tmp_path: Path) -> None:
+    """A map's readers do not know what bike-safety-ca is: only link addresses hold the name."""
+    out = tmp_path / "out"
+    cli.build(config.load(_study(tmp_path, forecast=True, marked=True)), out)
+    report.build_maps(out)
+    page = (out / "school" / "map.html").read_text()
+    assert words.FORECAST_DOC in page and words.UNUSUAL_DOC.startswith(words.FORECAST_DOC)
+    assert "bike-safety-ca" not in page.replace(words.FORECAST_DOC, "")
+    for layer in ("forecast", "unusual"):
+        assert "the crash model on bikesafetyca.org" in words.CRASH_CREDITS[layer]
+    # Each layer's pop-up and its note in the key say whose it is.
+    assert page.count("Listed by the crash model, from police reports.") == 2
+    assert "The crash model's forecast of police-recorded crashes: a count" in page
+    assert "The crash model's forecast of police-recorded crashes at corners." in page
+    assert "Another model's forecast of police-recorded" not in page
+
+
 def test_a_forecast_without_the_mark_has_no_such_layer(tmp_path: Path) -> None:
     out = tmp_path / "out"
     cli.build(config.load(_study(tmp_path, forecast=True)), out)

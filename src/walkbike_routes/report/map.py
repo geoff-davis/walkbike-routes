@@ -952,7 +952,7 @@ def _curves(data: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
 def page(data: dict[str, Any], manifest: dict[str, Any], *, offline: bool = False) -> str:
     """Fill the page template with one destination's data."""
     template = resources.files("walkbike_routes.report").joinpath("map.html").read_text()
-    credits = [str(s) for s in manifest["sources"]]
+    credits = text.credits(manifest)
     warn = " ".join([SYNTHETIC, DRAFT] if manifest.get("synthetic") else [DRAFT])
     rules = run_rules(manifest)
     fills = {

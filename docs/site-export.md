@@ -229,6 +229,13 @@ headings, or the links open the top of the page. The lists' links to the
 methods (`docs.risk` and `docs.barriers` in the data block) have no
 fragment.
 
+Under "How this map is made", the route model's text is followed by
+"List of assumptions", a link to `docs/assumptions.md` in this repository
+(`docs.assumptions`). It is not exported, so a site leaves that address as
+it is. What a map shows names no code module or file path, and calls the
+source of its crash layers "the crash model", credited as "the crash model
+on bikesafetyca.org".
+
 ## The maps
 
 `map.html` and each destination's map are built the same way. Each is a single page that works on its own. Its data and its code are in separate

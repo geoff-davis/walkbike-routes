@@ -27,6 +27,15 @@ def test_every_shipped_preset_loads_and_names_its_source(mode: str) -> None:
         assert preset.mode == mode and preset.name == name and len(preset.source) > 40
 
 
+@pytest.mark.parametrize("mode", presets.MODES)
+def test_a_presets_text_names_no_code_or_repository_path(mode: str) -> None:
+    """A map shows a model's source to readers, who cannot follow a module or a file path."""
+    for name in presets.names(mode):
+        source = presets.load(mode, name).source
+        assert "walkbike_routes" not in source, name
+        assert "docs/" not in source and ".md" not in source, name
+
+
 def test_the_presets_carry_their_settings() -> None:
     bike = presets.load("bike", "furth").profile()
     assert isinstance(bike, BicycleProfile)

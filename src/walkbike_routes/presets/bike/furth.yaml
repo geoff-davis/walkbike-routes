@@ -2,6 +2,8 @@ name: furth
 mode: bike
 kind: lts_factors
 title: Low-stress cycling profile on Furth's LTS criteria v2.2, slowed uphill (uncalibrated)
+# Not in the text a map shows its readers: the code is walkbike_routes.network.furth; the list of
+# assumptions is docs/assumptions.md.
 source: >-
   Traffic stress levels come from Furth, P. G.
   (2022), "Level of Traffic Stress Criteria for Road Segments, version 2.2"
@@ -9,7 +11,7 @@ source: >-
   mixed traffic by lanes, daily traffic and speed; bike lanes by lanes,
   width, parking and speed. Where a street's traffic count, centre line,
   parking or widths are not known, stated defaults are used (see
-  walkbike_routes.network.furth); they lean to the more stressful reading.
+  the list of assumptions); they lean to the more stressful reading.
   Distance is multiplied by 1, 1.25, 3 or 8 for levels 1 to 4, a hand-set
   judgment, not
   estimated from observed route choice; a crossing without a signal adds

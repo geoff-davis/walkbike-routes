@@ -222,13 +222,29 @@ EXPECTED_TRIPS_DOC = f"{METHODS_PAGES}/routes.md#step-3-adding-it-up"
 FORECAST_DOC = "https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md"
 # And how it picks the corners with unusually many crashes.
 UNUSUAL_DOC = f"{FORECAST_DOC}#56-corners-with-unusually-many-crashes"
+# The demo town's credit.  A run made before the line lost its module's name stored
+# the old one in its manifest; a map, report or export rebuilt from that run shows
+# the line as it is written now (:func:`credits`).
+DEMO_CREDIT = "Made-up demo town: no real streets, homes or people"
+_REWORDED_CREDITS = {
+    "Made-up demo town (walkbike_routes.demo): no real streets, homes or people": DEMO_CREDIT,
+}
+
+
+def credits(manifest: dict[str, Any]) -> list[str]:
+    """A run's stored credit lines, as readers see them now."""
+    return [_REWORDED_CREDITS.get(str(s), str(s)) for s in manifest.get("sources", [])]
+
+
 # The credit of each crash layer a map draws, by the layer's name in a site export.
+# A reader of a map does not know the repository's name (bike-safety-ca), so what a
+# map shows calls it the crash model and credits it by its site.
 CRASH_CREDITS = {
-    "forecast": "Crash forecast: bike-safety-ca, another model's forecast of police-recorded "
-    "bike crashes",
+    "forecast": "Crash forecast: the crash model on bikesafetyca.org, another model's forecast "
+    "of police-recorded bike crashes",
     "recorded": "Recorded crashes: bike crashes in police reports",
-    "unusual": "Unusually many crashes: bike-safety-ca, the corners with more police-recorded "
-    "bike crashes than a corner like them would usually have",
+    "unusual": "Unusually many crashes: the crash model on bikesafetyca.org, the corners with "
+    "more police-recorded bike crashes than a corner like them would usually have",
 }
 # Whose records the crash layers are made from, credited after the layers on any map
 # that draws one: the crash files a study names are exports of these two (the layout
@@ -241,9 +257,14 @@ CRASH_RECORD_CREDITS = (
 )
 # How to read a map and its lists, with pictures (docs/using-the-maps.md).
 GUIDE_DOC = f"{DOCS}/using-the-maps.md"
+# Every number the routing rests on (docs/assumptions.md): a route model's own text
+# calls it "the list of assumptions", and a map or report links it beside that text.
+ASSUMPTIONS_DOC = f"{DOCS}/assumptions.md"
+ASSUMPTIONS_LINK = "List of assumptions"
 # The links a map's page reads from its data (``D.docs``), by name.
 MAP_DOCS = {
     "guide": GUIDE_DOC,
+    "assumptions": ASSUMPTIONS_DOC,
     "maps": HOW_MAPS_DOC,
     "risk": RISK_DOC,
     "barriers": BARRIERS_DOC,

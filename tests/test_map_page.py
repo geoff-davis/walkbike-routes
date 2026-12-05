@@ -377,7 +377,8 @@ if ($("crashwrap").style.display !== "none") fail("forecast toggle shown with no
 box.checked = true; box.dispatchEvent(new Event("change"));
 if (!map.hasLayer(unusualLayer) || unusualLayer.getLayers().length !== 2) fail("unusual layer");
 const key = lg.getContainer().textContent;
-if (!key.includes("Unusually many bike crashes (bike-safety-ca)") || !key.includes("in 2014–2026"))
+if (!key.includes("Unusually many bike crashes") || key.includes("bike-safety-ca") || !key.includes("in 2014–2026")
+    || !key.includes("Listed by the crash model, from police reports."))
   fail("unusual key: " + key);
 if (!lg.getContainer().querySelector('a[href$="#56-corners-with-unusually-many-crashes"]'))
   fail("the key does not link how the corners are picked");

@@ -48,7 +48,8 @@ from walkbike_routes.report.text import (
 )
 
 TOP_STREETS = 10
-ASSUMPTIONS = "docs/assumptions.md"
+# The link a paragraph that sends the reader to the list of assumptions carries.
+ASSUMED = ((text.ASSUMPTIONS_LINK, text.ASSUMPTIONS_DOC),)
 # How the maps are made, where the tool lives and how its route models work,
 # under the report's title.
 ABOUT = (
@@ -279,7 +280,7 @@ def report_blocks(out: Path, manifest: dict[str, Any], scored: Scored | None = N
         blocks.append(_fold(rules_blocks(rules)))
     has_screen = any(path.name == "screen.parquet" for path in listed)
     blocks.append(_fold(method_blocks(summary, screen=has_screen)))
-    sources = [str(s) for s in manifest["sources"]]
+    sources = text.credits(manifest)
     layers_line = local_layers_line(manifest)
     credits: list[Block] = [Bullets(tuple(sources))]
     if layers_line:
@@ -816,12 +817,13 @@ def rules_blocks(rules: ExposureRules) -> list[Block]:
     rows = tuple((factor, points) for factor, points in points_rows(rules.points))
     return [
         Heading(2, "Risk points used"),
-        Para(
+        Away(
             "Each place's risk points are the sum of these factors. The values are "
             "hand-set from the systemic safety guides (FHWA-SA-13-019; NCHRP Report 893) "
             "and the level of traffic stress (Mekuria, Furth & Nixon 2012), and can be "
-            f"changed under exposure in the study config. See “Where routes meet traffic "
-            f"today” in {ASSUMPTIONS}."
+            "changed under exposure in the study config. See “Where routes meet traffic "
+            "today” in the list of assumptions.",
+            ASSUMED,
         ),
         Table(("Factor", "Points"), rows, (False, False), text.tips(("Factor", "Points"))),
     ]
@@ -1156,10 +1158,10 @@ def method_blocks(summary: pd.DataFrame, *, screen: bool = False) -> list[Block]
             " give, not a forecast."
         )
     bullets += [counts, *([SCREEN_NOTE] if screen else [])]
-    bullets.append(f"Every assumption and its source: {ASSUMPTIONS}.")
     blocks: list[Block] = [
         Heading(2, "Method"),
         Bullets(tuple(bullets)),
+        Away("Every assumption and its source is in the list of assumptions.", ASSUMED),
         Heading(3, "Route-choice presets"),
     ]
     sections = shipped_sections()
@@ -1171,10 +1173,10 @@ def method_blocks(summary: pd.DataFrame, *, screen: bool = False) -> list[Block]
             blocks.append(Para(f"{key}: not a shipped preset; no description."))
             continue
         where = sections.get(key) or sections.get(f"{mode}/*")
-        see = f" See {ASSUMPTIONS}, “{where}”." if where else ""
+        see = f" See the list of assumptions, “{where}”." if where else ""
         blocks.append(
             Away(f"{key}: {found.title}. {' '.join(found.source.split())}{see}",
-                 (("How it works", text.model_doc(str(mode), str(preset))),))
+                 (("How it works", text.model_doc(str(mode), str(preset))), *(ASSUMED if where else ())))
         )  # fmt: skip
     curves = [
         str(c)

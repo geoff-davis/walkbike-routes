@@ -2,6 +2,8 @@ name: broach-2011-child
 mode: bike
 kind: broach_2011
 title: Children's cycling after the Portland route-choice model, with twice its traffic and crossing penalties (uncalibrated)
+# Not in the text a map shows its readers: the code is walkbike_routes.network.broach; the list of
+# assumptions is docs/assumptions.md.
 source: >-
   An assumption, not estimated from observed route choice: no route-choice
   model estimated for children was found. As bike/broach-2011, with its
@@ -30,7 +32,7 @@ source: >-
   published version (Transportation Research Part A 46(10), 1730-1740,
   2012) was not available to check and may differ. Traffic volumes come
   from counts where matched, else road class; the bridge terms are not used (see
-  walkbike_routes.network.broach and docs/assumptions.md). Speed and signal
+  the list of assumptions). Speed and signal
   waits are for travel time only. Signal waits across and along a main road (primary, trunk or
   secondary) use the Highway Capacity Manual's average delay, (C - g)^2 /
   2C, with an assumed 120 s cycle: crossing the main road, about 25 s of
@@ -40,7 +42,7 @@ source: >-
   times the same street with a painted lane that does the same, after Fosgerau, M., Łukawska, M., Paulsen, M. and Rasmussen, T. K.
   (2023), "Bikeability and the induced demand for cycling", PNAS 120(16),
   e2220515120, Table 4 (Copenhagen GPS trips: a protected lane on a large
-  road against a painted one, 0.772/1.080); see docs/assumptions.md.
+  road against a painted one, 0.772/1.080); see the list of assumptions.
 objective: generalized_cost_s
 parameters:
   trip: noncommute

@@ -126,7 +126,7 @@ def export_site(out: Path, *, offline: bool = False, crash_layers: bool = False)
         "priority": priority(out, summary, scored),
         # The crash layers the maps draw: any of "forecast", "recorded" and "unusual".
         "crash_layers": list(crash_credits),
-        "credits": [*manifest.get("sources", []), *crash_credit_lines(crash_credits), AS_PROVIDED],
+        "credits": [*text.credits(manifest), *crash_credit_lines(crash_credits), AS_PROVIDED],
         "files": {
             "map": JOINT_MAP,
             "destinations": names,
