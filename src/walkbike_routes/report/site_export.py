@@ -55,13 +55,22 @@ class ExportError(ValueError):
     """A run that cannot be exported for a site."""
 
 
-def export_site(out: Path, *, offline: bool = False, crash_layers: bool = False) -> Path:
+def export_site(
+    out: Path,
+    *,
+    offline: bool = False,
+    crash_layers: bool = False,
+    scored: Scored | None = None,
+) -> Path:
     """Write ``site/site.json``, ``site/map.html`` and each destination's map for a
     finished run; return the JSON path.
 
     The maps keep the run's crash layers only when the study's config set
     ``site.crash_layers`` or ``crash_layers`` is given (for a run finished
     before the setting existed): either is its author's say-so.
+
+    ``scored`` is the run's :func:`~walkbike_routes.report.scoring.score`, when the
+    caller worked it out from the same run a moment ago (``report --site``).
     """
     manifest = json.loads((out / "manifest.json").read_text())
     settings = manifest.get("settings") or {}
@@ -82,7 +91,8 @@ def export_site(out: Path, *, offline: bool = False, crash_layers: bool = False)
     if summary.empty:
         raise ExportError("the run has no destinations to export")
     # Worked out from this run's own files, not read from any left in the folder.
-    scored = score(out, manifest)
+    if scored is None:
+        scored = score(out, manifest)
     destinations = [
         {"id": str(d["id"]), "name": str(d["name"]), "kind": d.get("category")}
         for d in settings.get("destinations", [])

@@ -440,7 +440,8 @@ They end with a method note that quotes each preset's and decay curve's
 source. The figures come only from the run's own outputs.
 
 To write the maps and report again from a finished run, use
-`walkbike-routes report --out out/`.
+`walkbike-routes report --out out/`. Add `--site` to write the site export
+(below) in the same pass, in about half the time of running both.
 
 For a public site, `walkbike-routes site-export --out out/` writes a small
 export of the run (its maps and a `site.json` that names them), without

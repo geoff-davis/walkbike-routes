@@ -9,6 +9,9 @@ does not know.
 uv run --locked walkbike-routes site-export --out output/<study>
 ```
 
+To write the maps and report again too, `walkbike-routes report --site --out
+output/<study>` does both from one scoring of the routes.
+
 The command writes `site/` inside the run's folder:
 
 ```text
