@@ -1,0 +1,381 @@
+# Redwood City schools, from public data only (OpenStreetMap, Esri World
+# Imagery): every public school whose campus is inside the City of Redwood
+# City. A DRAFT: the school list, the grades and every entrance need checking.
+# Redwood City School District (RCSD): four TK to 5 schools (Henry Ford,
+# Orion, Roosevelt, Taft), two TK to 8 schools (Hoover, Roy Cloud), two middle
+# schools (Kennedy and McKinley Institute of Technology, grades 6 to 8) and
+# North Star Academy (grades 3 to 8). Belmont-Redwood Shores School District
+# (BRSSD), which serves Redwood Shores: Sandpiper (K to 8) and Redwood Shores
+# Elementary (K to 5), both inside the city. Sequoia Union High School
+# District (SUHSD): Sequoia High (grades 9 to 12), and Woodside High, just
+# outside the city (see below). Each school has the age group that attends it.
+# The list is the OpenStreetMap schools inside the city boundary (OpenStreetMap
+# relation 112309, read through Nominatim and the OpenStreetMap API,
+# 2026-12-05; the Overpass API refused connections that day), checked against
+# rcsd.info's 2025-26 school table (an independent community site compiled
+# from RCSD documents: twelve district-run schools) and search extracts of
+# rcsdk8.net (www.rcsdk8.net refuses automated reading). The 2026-27 list was
+# not found; RCSD's February 2026 budget cuts closed no school.
+# Closures and mergers since 2019: Hawes (closed 2019, site leased to early
+# learning providers), Fair Oaks (closed 2019, merged into Taft; its site in
+# North Fair Oaks now houses Connect Community Charter), Adelante (merged
+# with Selby Lane as Adelante Selby), John Gill (merged with Orion on the Gill
+# campus, 555 Avenue del Ora). Orion's old campus at 815 Allerton St is now a
+# private special-education school; OpenStreetMap still names it "Orion
+# Alternative Elementary School". Roosevelt (formerly K to 8) dropped its
+# middle grades and is TK to 5. The "Lincoln School" point on Whipple Ave is a
+# long-closed school.
+# Choice schools, enrolled through RCSD's School of Choice lottery with no
+# attendance area (they count the whole district): Orion (Mandarin immersion
+# and parent cooperative, "non-boundary"), North Star Academy (lottery for
+# qualified applicants, grades 3 to 8) and McKinley Institute of Technology
+# (grades 6 to 8; a magnet school in the state directory, admitting by
+# application and lottery with no attendance boundary). North Star and
+# McKinley share one campus (400 Duane St) and one OpenStreetMap outline, so
+# they share a location and entrances.
+# TK: rcsd.info lists TK at every RCSD elementary and TK to 8 school here.
+# BRSSD's TK sites were not checked; Sandpiper and Redwood Shores Elementary
+# are given as from K.
+#
+# Locations are the centroids of the OpenStreetMap school outlines
+# (amenity=school, read 2026-12-05), which match the district addresses
+# except as noted. Hoover: the named outline (701 Charter St) is the main
+# building; the campus is the unnamed school outline around it (way
+# 40778763). Taft (903 10th Ave): OpenStreetMap has only a building outline,
+# so its location is the middle of the campus as seen in imagery, between the
+# field on 8th Ave and 10th Ave. Sandpiper: the outline leaves out the playing
+# field to the west and some buildings to the south-east. Henry Ford's outline
+# leaves out its field to the north-west, shared with Kennedy.
+#
+# Entrances are a draft from OpenStreetMap first: gates, footways and
+# driveways that cross the school outline, and marked crosswalks at its edge.
+# Where OpenStreetMap gave fewer than two plausible walk entrances (Henry
+# Ford, Hoover, Kennedy, Roosevelt, Roy Cloud, Taft, Sandpiper, Redwood Shores
+# Elementary, Woodside High, and the front walkways at Orion) they were read
+# from Esri World Imagery (2026-12-05, OpenStreetMap paths as a guide); every
+# such point ends "(imagery)".
+# "(OSM gate)" marks an OpenStreetMap barrier=gate. "Assumed" means the
+# imagery or OpenStreetMap shows a path, crosswalk, lot or opening but not
+# that it is a school gate. Drop-off loop directions are unknown unless the
+# comment says what the imagery shows ("direction assumed" otherwise).
+# All of it needs checking on the ground, and better data is wanted from the
+# schools or the city's Safe Routes to School programme.
+#
+# Left out: RCSD schools just outside the city line: Adelante Selby (TK to 5,
+# Spanish dual immersion, a choice school; 170 Selby Ln, unincorporated
+# Atherton area, about 40 m outside the line), Clifford (TK to 8; Palomar
+# Park, unincorporated) and Garfield (K to 5; 3600 Middlefield Rd, North Fair
+# Oaks, unincorporated). RCSD-authorized charters, all enrolled by lottery:
+# Rocketship Redwood City Prep (909 Roosevelt Ave, inside the city), KIPP
+# Excelencia (2950 Fair Oaks Ave) and Connect Community Charter (635 Oakside
+# Ave, North Fair Oaks). SUHSD: Redwood High (continuation school, inside the
+# city), the SUHSD Adult School (Menlo Park), and the lottery charters Summit
+# Preparatory (890 Broadway, inside the city), Design Tech High (Oracle
+# campus, Redwood Shores, inside the city) and Everest Public High (North Fair
+# Oaks). Carlmont High (Belmont), the SUHSD school for Redwood Shores, and
+# Menlo-Atherton High (Atherton), which may serve parts of the city's east
+# side (not checked). Woodside High is in the Town of Woodside, about 300 m
+# outside the line, but it is kept: with Sequoia it is one of the two
+# comprehensive high schools whose areas cover most of Redwood City (the
+# western and southern neighbourhoods). Other elementary districts reach
+# edges of the city (BRSSD in Redwood Shores; Las Lomitas, Menlo Park City,
+# San Carlos and Woodside districts near the west and south edges, not
+# checked); none of their campuses except BRSSD's two are inside the city.
+# Private schools are not included.
+#
+# Homes: the Redwood City School District and Sequoia Union High School District
+# publish no attendance-area files, so their neighbourhood schools share homes
+# by distance: each home counts for the nearest elementary school (`nearest:
+# elementary`), the nearest middle grades (`nearest: middle`) and the nearest
+# high school (`nearest: high`) along streets and paths, among homes in both
+# the district and the City of Redwood City (Census TIGER 2025). Hoover and Roy
+# Cloud (TK to 8) appear twice, once for TK to 5 and once for 6 to 8, so their
+# older pupils are not counted twice. Some homes near the city line really
+# attend schools just outside it, and the high-school split between Sequoia
+# and Woodside follows distance, not the district's real lines. Orion, North
+# Star and McKinley count the whole Redwood City School District, so Kennedy
+# and the TK to 8 schools share the district's middle grades by distance.
+# Belmont-Redwood Shores' two schools in Redwood Shores share its homes the
+# same way (`nearest:
+# shores`), within that district's part of the city, and Sandpiper's grades 6
+# to 8 count all of them (assumed; some may attend Ralston in Belmont). These areas
+# are local files (redwood_city_schools.local.yaml, under `outlines:`) and are
+# not distributed here. Better boundaries are wanted from the districts.
+study: Redwood City schools
+site:
+  # Exported for public sites by `walkbike-routes site-export`.
+  publish: true
+  city: Redwood City
+  # The maps keep their crash layers when exported (docs/site-export.md).
+  crash_layers: true
+destinations:
+  - id: henry-ford
+    name: Henry Ford Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.234195, 37.456591]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.233884, 37.455993]  # Massachusetts Ave: marked crosswalk (OSM crossing), walkway into campus by the playground (imagery)
+      - [-122.233283, 37.456327]  # Massachusetts Ave: front lot, east driveway (OSM service), walk alongside assumed (imagery)
+      - [-122.234241, 37.455717]  # Massachusetts Ave: south lot driveway (OSM service), walk alongside assumed (imagery)
+      - [-122.234800, 37.457196]  # Field to the north-west, shared with Kennedy: path from the field to the blacktop, gate assumed (imagery)
+    car_access_points:
+      - [-122.233283, 37.456327]  # Massachusetts Ave: front lot, east driveway, exits at the west driveway near -122.233773 (direction assumed)
+  - id: hoover-elementary
+    name: Hoover School (TK to 5)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.215728, 37.481696]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.215761, 37.480825]  # Stambaugh St: service drive into campus (OSM gate, access=private)
+      - [-122.216350, 37.481036]  # Stambaugh St: marked crosswalk to the multi-use building, walk in assumed (imagery)
+      - [-122.214746, 37.481533]  # Charter St: east lot, south driveway (OSM service), walk alongside assumed (imagery)
+      - [-122.215974, 37.482438]  # Hoover Park (north): opening from the park, assumed (imagery)
+      - [-122.216965, 37.481669]  # Laurel St: west lot, walk in assumed (imagery)
+    car_access_points:
+      - [-122.214746, 37.481533]  # Charter St: east lot, south driveway; north driveway at 37.481891 (direction unknown); a west lot off Laurel St too (imagery)
+  - id: hoover-middle
+    name: Hoover School (6 to 8)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.215728, 37.481696]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    nearest: middle
+    access_points:
+      - [-122.215761, 37.480825]  # Stambaugh St: service drive into campus (OSM gate, access=private)
+      - [-122.216350, 37.481036]  # Stambaugh St: marked crosswalk to the multi-use building, walk in assumed (imagery)
+      - [-122.214746, 37.481533]  # Charter St: east lot, south driveway (OSM service), walk alongside assumed (imagery)
+      - [-122.215974, 37.482438]  # Hoover Park (north): opening from the park, assumed (imagery)
+      - [-122.216965, 37.481669]  # Laurel St: west lot, walk in assumed (imagery)
+    car_access_points:
+      - [-122.214746, 37.481533]  # Charter St: east lot, south driveway; north driveway at 37.481891 (direction unknown); a west lot off Laurel St too (imagery)
+  - id: orion
+    name: Orion Alternative School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.240800, 37.474460]
+    min_age: 4  # TK to grade 5. Choice school (School of Choice, no attendance area): counts the whole district
+    max_age: 10
+    access_points:
+      - [-122.242019, 37.473989]  # Avenue del Ora: west driveway of the front drive (OSM gate)
+      - [-122.241229, 37.473737]  # Avenue del Ora: front lot, walkway north between the buildings assumed (imagery)
+      - [-122.240492, 37.473701]  # Avenue del Ora: east lot driveway by the marked crosswalk (OSM crossing), walk alongside assumed
+      - [-122.240101, 37.475001]  # Myrtle St: emergency-access drive (OSM gate, access=private), may be closed at school times
+      - [-122.239494, 37.474823]  # Myrtle St near Jefferson Ave: OpenStreetMap entrance=main, by the marked crosswalk (OSM crossing)
+    car_access_points:
+      - [-122.242071, 37.473929]  # Avenue del Ora: front drive, west driveway (OSM, access=private), exits east along the front (direction assumed) (imagery)
+  - id: roosevelt
+    name: Roosevelt Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.244117, 37.466318]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.244175, 37.467196]  # Vera Ave at Windsor Way: marked crosswalk (OSM crossing), walkway into the north corner by Arroyo Ojo de Agua Park (imagery)
+      - [-122.245013, 37.466667]  # Vera Ave: front of the west wing, walk in assumed (imagery)
+      - [-122.242859, 37.466615]  # Euclid Ave: marked crosswalk (OSM crossing), opening at the east end of the blacktop, assumed (imagery)
+      - [-122.243850, 37.465436]  # South lot (from McGarvey Ave): walkway north from the lot, assumed (imagery)
+    car_access_points:
+      - [-122.243645, 37.464701]  # McGarvey Ave at Connecticut Dr: south lot driveway (direction unknown); drop-off may be at the Vera Ave kerb (imagery)
+  - id: roy-cloud-elementary
+    name: Roy Cloud School (TK to 5)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.256258, 37.459912]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.256766, 37.460559]  # Jefferson Ave at Seminole Way: front lot driveway by the marked crosswalk (OSM crossing); gate from the lot into campus at -122.256352, 37.460420 (OSM gate)
+      - [-122.257105, 37.459503]  # Emerald Hill Rd: "Roy Cloud Access" drive with a bollard (OSM, motor_vehicle=no)
+      - [-122.256247, 37.459058]  # Red Oak Way: south lot (OSM parking aisle), walk alongside assumed (imagery)
+    car_access_points:
+      - [-122.256887, 37.460428]  # Jefferson Ave: front lot, south driveway, exits at the north driveway near 37.460559 (direction assumed) (imagery)
+  - id: roy-cloud-middle
+    name: Roy Cloud School (6 to 8)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.256258, 37.459912]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    nearest: middle
+    access_points:
+      - [-122.256766, 37.460559]  # Jefferson Ave at Seminole Way: front lot driveway by the marked crosswalk (OSM crossing); gate from the lot into campus at -122.256352, 37.460420 (OSM gate)
+      - [-122.257105, 37.459503]  # Emerald Hill Rd: "Roy Cloud Access" drive with a bollard (OSM, motor_vehicle=no)
+      - [-122.256247, 37.459058]  # Red Oak Way: south lot (OSM parking aisle), walk alongside assumed (imagery)
+    car_access_points:
+      - [-122.256887, 37.460428]  # Jefferson Ave: front lot, south driveway, exits at the north driveway near 37.460559 (direction assumed) (imagery)
+  - id: taft
+    name: Taft Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.194500, 37.481000]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.193492, 37.480780]  # 10th Ave: front walkway to the office building, assumed (imagery)
+      - [-122.193272, 37.481244]  # 10th Ave: north lot driveway, walk alongside assumed (imagery)
+      - [-122.194518, 37.480195]  # Bay Rd: south frontage, walk in assumed (imagery)
+      - [-122.195020, 37.480600]  # Bay Rd: gate at the south-east corner of the field (OSM gate)
+    car_access_points:
+      - [-122.193272, 37.481244]  # 10th Ave: north lot driveway (direction unknown); a south lot off Bay Rd near -122.194103, 37.480060 too (imagery)
+  - id: north-star
+    name: North Star Academy
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.236142, 37.480717]
+    min_age: 8  # grades 3 to 8. Choice school (School of Choice lottery for qualified applicants, no attendance area): counts the whole district. Shares the McKinley campus and outline
+    max_age: 13
+    access_points:
+      - [-122.235353, 37.481460]  # Duane St: footway into campus by the front lawn (OSM footway)
+      - [-122.234977, 37.481161]  # Duane St: east driveway of the service loop (OSM driveway), walk alongside assumed
+      - [-122.234980, 37.480414]  # Harrison Ave: footway through a gate (OSM gate), by the marked crosswalk (OSM crossing)
+      - [-122.235380, 37.480065]  # Harrison Ave: gate to the blacktop (OSM gate)
+    car_access_points:
+      - [-122.235751, 37.481776]  # Duane St: service loop, west driveway, exits at -122.234977 (direction assumed); east lot driveway at -122.234624, 37.480880
+  - id: kennedy-middle
+    name: Kennedy Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.238243, 37.459383]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    nearest: middle
+    access_points:
+      - [-122.237646, 37.460270]  # Connecticut Dr at Oregon Ave: marked crosswalk (OSM crossing), service drive south between the front buildings (OSM service)
+      - [-122.236972, 37.459065]  # Washington Ave: east lot driveway (OSM driveway), walk alongside assumed
+      - [-122.237327, 37.458450]  # Maddux Dr at Washington Ave: marked crosswalks (OSM crossings) at the south-east corner of the field, gate assumed (imagery)
+      - [-122.239292, 37.459766]  # Goodwin Ave: west lot, walk in assumed (imagery)
+    car_access_points:
+      - [-122.238943, 37.460278]  # Connecticut Dr at Goodwin Ave: front lot driveway (OSM service) (direction unknown); a west lot off Goodwin Ave too (imagery)
+  - id: mckinley-middle
+    name: McKinley Institute of Technology
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.236142, 37.480717]
+    min_age: 11  # grades 6 to 8. Choice school (magnet, admits by application and lottery, no attendance area): counts the whole district
+    max_age: 13
+    access_points:
+      - [-122.235353, 37.481460]  # Duane St: footway into campus by the front lawn (OSM footway)
+      - [-122.234977, 37.481161]  # Duane St: east driveway of the service loop (OSM driveway), walk alongside assumed
+      - [-122.234980, 37.480414]  # Harrison Ave: footway through a gate (OSM gate), by the marked crosswalk (OSM crossing)
+      - [-122.235380, 37.480065]  # Harrison Ave: gate to the blacktop (OSM gate)
+    car_access_points:
+      - [-122.235751, 37.481776]  # Duane St: service loop, west driveway, exits at -122.234977 (direction assumed); east lot driveway at -122.234624, 37.480880
+  - id: redwood-shores-elementary
+    name: Redwood Shores Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.246418, 37.543414]
+    min_age: 5  # K to grade 5 (BRSSD); TK site not checked
+    max_age: 10
+    nearest: shores
+    access_points:
+      - [-122.246902, 37.542644]  # Shearwater Pkwy near Marine Pkwy: sidewalk into the front drive's west driveway (OSM footway)
+      - [-122.245358, 37.543157]  # Shearwater Pkwy (east end of the front drive): footway into campus by the crosswalk (OSM footway, crossing)
+      - [-122.245314, 37.543848]  # Bremerton Circle: east lot, walk in assumed (imagery)
+    car_access_points:
+      - [-122.246818, 37.542665]  # Shearwater Pkwy: front drive, west driveway, exits at the east driveway near -122.245197 (direction assumed) (imagery)
+  - id: sandpiper-elementary
+    name: Sandpiper School (K to 5)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.236166, 37.537966]
+    min_age: 5  # K to grade 5 (BRSSD); TK site not checked
+    max_age: 10
+    nearest: shores
+    access_points:
+      - [-122.236880, 37.537457]  # Egret Ln / Columbia Way turnaround: walkway north into the south-west of campus (imagery)
+      - [-122.234950, 37.537825]  # Redwood Shores Pkwy: east lot, north driveway (OSM parking aisle), walk alongside assumed (imagery)
+      - [-122.235301, 37.537231]  # Redwood Shores Pkwy: east lot, south driveway (OSM parking aisle), walk alongside assumed
+    car_access_points:
+      - [-122.234950, 37.537825]  # Redwood Shores Pkwy: east lot, north driveway; south driveway at 37.537231 (direction unknown)
+      - [-122.236812, 37.537150]  # Egret Ln / Columbia Way: turnaround south of campus, may be a drop-off loop (imagery)
+  - id: sandpiper-middle
+    name: Sandpiper School (6 to 8)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.236166, 37.537966]
+    min_age: 11  # grades 6 to 8 (BRSSD)
+    max_age: 13
+    access_points:
+      - [-122.236880, 37.537457]  # Egret Ln / Columbia Way turnaround: walkway north into the south-west of campus (imagery)
+      - [-122.234950, 37.537825]  # Redwood Shores Pkwy: east lot, north driveway (OSM parking aisle), walk alongside assumed (imagery)
+      - [-122.235301, 37.537231]  # Redwood Shores Pkwy: east lot, south driveway (OSM parking aisle), walk alongside assumed
+    car_access_points:
+      - [-122.234950, 37.537825]  # Redwood Shores Pkwy: east lot, north driveway; south driveway at 37.537231 (direction unknown)
+      - [-122.236812, 37.537150]  # Egret Ln / Columbia Way: turnaround south of campus, may be a drop-off loop (imagery)
+  - id: sequoia-high
+    name: Sequoia High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.236516, 37.484338]
+    min_age: 14  # grades 9 to 12
+    max_age: 17
+    nearest: high
+    access_points:
+      - [-122.237382, 37.485920]  # Brewster Ave at Broadway: front drive to the main building, by the signalised crosswalks (OSM gates, crossings)
+      - [-122.237719, 37.485718]  # Brewster Ave: footway through a gate to the front lawn (OSM gate)
+      - [-122.238467, 37.485127]  # Brewster Ave at Clinton St: footway into campus by the marked crosswalks (OSM footway, crossings)
+      - [-122.235181, 37.486049]  # Broadway near El Camino Real: footway through a gate (OSM gate), by the signalised crosswalks
+      - [-122.234048, 37.483819]  # James Ave near El Camino Real: driveway with a gate (OSM gate), walk alongside assumed
+    car_access_points:
+      - [-122.237382, 37.485920]  # Brewster Ave: front drive (OSM, gates) (direction unknown)
+      - [-122.235034, 37.483032]  # James Ave: south lot driveway (OSM parking aisle); lots off Elwood St too (direction unknown)
+  - id: woodside-high
+    name: Woodside High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.231322, 37.445317]
+    min_age: 14  # grades 9 to 12. In the Town of Woodside, about 300 m outside the city line; serves much of western and southern Redwood City
+    max_age: 17
+    nearest: high
+    access_points:
+      - [-122.233026, 37.443893]  # Churchill Ave near Woodside Rd: west driveway to the front lot and drop-off circle (OSM gate)
+      - [-122.231744, 37.443375]  # Churchill Ave: east driveway of the front lot, walk alongside assumed (imagery)
+      - [-122.230122, 37.447584]  # Alameda de las Pulgas at Hull Ave: signalised crosswalks (OSM crossings) at the north corner by the fields, gate assumed (imagery)
+      - [-122.228443, 37.446346]  # Alameda de las Pulgas: driveway to the east lot by the tennis courts (OSM service, access=private), by the marked crosswalk (OSM crossing)
+    car_access_points:
+      - [-122.233026, 37.443893]  # Churchill Ave: front lot and drop-off circle, west driveway (direction unknown) (imagery)
+      - [-122.231744, 37.443375]  # Churchill Ave: front lot, east driveway (direction unknown) (imagery)
+modes: [walk, bike, car]
+presets:
+  walk: [broach-2016-child, broach-2016, broach-2016-sidewalks, shortest]
+  bike: [broach-2011-child, broach-2011, shortest]
+  car: [central]
+time_caps_min:
+  walk: 20
+  bike: 20
+time_bands_min: [5, 10, 15, 20]
+shorter_limits_min: [10, 15]  # the map can switch to 10- or 15-minute trips
+map:  # the view each map opens on
+  mode: bike
+  limit_min: 10
+demand:
+  weight: residents

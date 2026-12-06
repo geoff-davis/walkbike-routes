@@ -1,0 +1,368 @@
+# Berkeley schools, from public data only (OpenStreetMap, Esri World
+# Imagery): every public school whose campus is inside the City of Berkeley.
+# Berkeley Unified School District (BUSD), whose area is the city: eleven
+# elementary schools (TK to grade 5), three middle schools (grades 6 to 8) and
+# Berkeley High School (grades 9 to 12). Each school has the age group that
+# attends it. The list is the OpenStreetMap schools in and around the city
+# (Overpass API, 2026-12-05), checked against the district's school pages
+# (berkeleyschools.net/schools/, elementary-schools/ and middle-schools/, read
+# 2026-12-05). The usual Overpass servers (overpass-api.de,
+# overpass.kumi.systems) were down that day; the maps.mail.ru Overpass mirror
+# was used instead. No charter school authorized by BUSD was found.
+#
+# Temporary sites: Longfellow Middle School has been at the Berkeley Adult
+# School campus, 1701 San Pablo Ave, since 2024-25, while its own campus at
+# 1500 Derby St is rebuilt after dry rot was found; the school's site
+# (longfellowberkeley.org, mission-and-history) hopes to return for 2028-29.
+# The entry below is the San Pablo Ave campus (OpenStreetMap way 167517384,
+# which notes the move); the district's middle-school page still gives the
+# Derby St address. Oxford Elementary has been at West Campus, 1222
+# University Ave, since its Oxford St site closed for seismic risk in 2020;
+# the district's page and 2025 SARC give 1222 University Ave.
+# TK: the district says Malcolm X runs TK to grade 5; TK at every elementary
+# school is assumed. A parent site (Berkeley Parents Network) says Oxford had
+# no TK in 2025-26 while the staff directory lists a TK teacher there: check.
+#
+# Assignment (berkeleyschools.net/admissions/find-your-busd-zone/ and
+# .../admissions/enrollment/faq/, read 2026-12-05): elementary students are
+# placed by lottery within three zones adopted 1994, by family preference,
+# with sibling priority, so no school has an attendance area of its own.
+# Northwest zone: Berkeley Arts Magnet, Ruth Acty, Rosa Parks, Thousand Oaks.
+# Central zone: Berkeley Arts Magnet, Cragmont, Malcolm X, Oxford, Washington.
+# Southeast zone: Emerson, John Muir, Malcolm X. Berkeley Arts Magnet and
+# Malcolm X have served two zones since 2010. Sylvia Mendez (Two-Way
+# Immersion, Spanish/English) takes incoming kindergartners from all three
+# zones by choice: it has no zone and counts the whole district. Middle
+# school: a three-zone plan (board vote 2022-06-15, from fall 2023) assigns
+# each student to the King, Longfellow or Willard zone they live in, except
+# that all Sylvia Mendez students go to Longfellow (district FAQ, "New Middle
+# School Assignment Plan", 2022-12). Transfers are by space available.
+# Zone boundaries: no GIS file was found. The district publishes street-by-
+# street address lists (find-your-busd-zone/<letter>-addresses/), links an
+# outside lookup tool (http://friendofberkeley.com/BusdZone.html), and the
+# middle-school FAQ links a zone map as Google Slides
+# (https://docs.google.com/presentation/d/1EBCj1QgLv-TlL3zj_bJhjZKfb-9lDBZzhkfya-FtxqM/).
+#
+# The NCES School Attendance Boundary Survey (2015-16) names Cragmont,
+# Emerson, Jefferson, John Muir, Leconte, Malcolm X, Oxford, Rosa Parks
+# Environmental Science Magnet, Thousand Oaks and Washington elementary, King
+# and Willard middle, and Berkeley High. Matching here: Cragmont, Emerson,
+# John Muir, Malcolm X, Oxford (now on another site), Rosa Parks, Thousand
+# Oaks, Washington, Martin Luther King Jr. Middle, Willard and Berkeley High.
+# Renamed since: Jefferson is now Ruth Acty Elementary (same site, 1400 Ada
+# St) and Le Conte is now Sylvia Mendez Elementary (same site, Russell St at
+# Ellsworth St; the district gives 2840 Ellsworth St). Not in the survey:
+# Berkeley Arts Magnet at Whittier and Longfellow Middle (both then
+# district-wide choices; Longfellow has had its own zone since 2023).
+#
+# Locations are the centroids of the OpenStreetMap school outlines
+# (amenity=school, read 2026-12-05), which match the district's addresses
+# (OpenStreetMap carries the address for Rosa Parks, Berkeley Arts Magnet,
+# Thousand Oaks, Washington, King, Willard, Longfellow and Berkeley High; the
+# others lie on the street of the district's address). Outlines to note:
+# Oxford's is the whole West Campus block, with the district offices, a pool
+# and the large lot south of Addison St, so its centroid sits mid-block near
+# the pool; Washington's has a second part across McKinley Ave (a hall and
+# lot); King's takes in the fields, pool and tennis courts north of the
+# buildings; the Longfellow (San Pablo Ave) outline takes in a building site
+# at its SW corner by San Pablo Ave. John Muir's outline leaves out the
+# building along Ashby Ave north of the yard.
+#
+# Entrances began as a draft from OpenStreetMap: gates, footways and
+# driveways that cross the school outline, and marked crosswalks at its edge.
+# Berkeley High, Sylvia Mendez, Willard and Thousand Oaks are mapped in
+# detail there. Where OpenStreetMap gave fewer than two plausible walk
+# entrances, or a point would be assumed, they were read from Esri World
+# Imagery (2026-12-05, OpenStreetMap crossings as a guide); every such point
+# ends "(imagery)". Most Berkeley schools have no drop-off loop: drop-off is
+# at the curb, and those car points say "curbside drop-off assumed".
+# "(OSM gate)" marks an OpenStreetMap barrier=gate. "Assumed" means the
+# imagery or OpenStreetMap shows a path, crosswalk or opening but not that it
+# is a school gate. All of it needs checking on the ground, and better data
+# is wanted from the schools or the city's Safe Routes to School programme.
+#
+# Left out: Berkeley Technology Academy (continuation high school, 2701
+# Martin Luther King Jr Way), Berkeley Independent Study (high school and K-8
+# assisted home school), Home and Hospital Instruction, Berkeley Adult School
+# (now at 1939 Ward St while Longfellow uses its campus), and the district's
+# preschools (Early Childhood Education sites, e.g. Hopkins Early Childhood
+# Center on Hopkins St). Longfellow's Derby St campus (closed for rebuilding)
+# and Oxford's old Oxford St site are not entries. BUSD has no schools just
+# outside the city. Albany, El Cerrito and Oakland district schools near the
+# city line, and private schools, are not included.
+#
+# Homes: BUSD assigns elementary pupils by lottery within three zones, using
+# family choice, and middle-school pupils by three zones; it publishes no
+# boundary file. As the nearest stand-in, the neighbourhood schools share homes
+# by distance: each home counts for the nearest elementary school (`nearest:
+# elementary`) and the nearest middle school (`nearest: middle`) along streets
+# and paths, within the district (Census TIGER 2025). Real enrolment spreads
+# wider, since families choose among a zone's schools. Sylvia Mendez and
+# Berkeley High count the whole district. These areas are local files
+# (berkeley_schools.local.yaml, under `outlines:`) and are not distributed
+# here. Better boundaries are wanted from the district.
+study: Berkeley schools
+site:
+  # Exported for public sites by `walkbike-routes site-export`.
+  publish: true
+  city: Berkeley
+  # The maps keep their crash layers when exported (docs/site-export.md).
+  crash_layers: true
+destinations:
+  - id: berkeley-arts-magnet
+    name: Berkeley Arts Magnet at Whittier
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.270437, 37.876891]
+    min_age: 4  # TK to grade 5. Serves two zones (Northwest and Central)
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.270312, 37.876528]  # Virginia St: gate into the yard (OSM gate)
+      - [-122.270707, 37.876459]  # Virginia St: front of the main building, entrance assumed (imagery)
+      - [-122.271176, 37.876737]  # Milvia St: courtyard on the west side, by the marked crossings at Virginia St (OSM crossings), gate assumed (imagery)
+      - [-122.270297, 37.877279]  # Lincoln St: north side of the yard by the portables, gate assumed (imagery)
+    car_access_points:
+      - [-122.270707, 37.876430]  # Virginia St: curbside drop-off assumed; no lot or loop seen (imagery)
+  - id: cragmont
+    name: Cragmont Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.267396, 37.893946]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.267415, 37.894437]  # Regal Rd: opening between the front buildings, main entrance assumed (imagery)
+      - [-122.267703, 37.893251]  # Spruce St at Marin Ave (S corner): marked crossings (OSM crossings), path to the field assumed (imagery)
+      - [-122.266258, 37.894276]  # Marin Ave at Cragmont Ave (E corner): marked crossings (OSM crossings), opening to the blacktop assumed (imagery)
+      # No way in from Spruce St along the west side seen: a steep bank.
+    car_access_points:
+      - [-122.267679, 37.894291]  # Regal Rd: curbside drop-off by the front building assumed (imagery)
+  - id: emerson
+    name: Emerson Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.250557, 37.861216]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.250259, 37.861515]  # Forest Ave: front of the north building, main entrance assumed (imagery)
+      - [-122.251036, 37.861457]  # Forest Ave at Piedmont Ave: marked crossings (OSM crossings), NW corner of the yard, gate assumed (imagery)
+      - [-122.250699, 37.860900]  # Garber St: south side by the garden, near the crossings at Piedmont Ave (OSM crossings), gate assumed (imagery)
+    car_access_points:
+      - [-122.250259, 37.861536]  # Forest Ave: curbside drop-off assumed (imagery)
+  - id: john-muir
+    name: John Muir Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.245098, 37.857260]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.245456, 37.857704]  # Claremont Ave: driveway to the yard (OSM gate), near the Ashby Ave signals
+      - [-122.245918, 37.857133]  # Claremont Ave: marked crosswalk (OSM crossing), walkway east past the field to the classrooms (imagery)
+      - [-122.246171, 37.856818]  # Claremont Ave (SW corner): Oakridge Path runs east along the south fence (OSM footway), gate assumed
+    car_access_points:
+      - [-122.245456, 37.857704]  # Claremont Ave: driveway (OSM gate) to a small yard; curbside drop-off on Claremont Ave assumed
+  - id: malcolm-x
+    name: Malcolm X Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.273628, 37.853055]
+    min_age: 4  # TK to grade 5 (district page). Serves two zones (Central and Southeast)
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.273528, 37.852245]  # Prince St: front of the main building, entrance assumed (imagery)
+      - [-122.273191, 37.852918]  # Ellis St: side of the blacktop, gate assumed (imagery)
+      - [-122.274026, 37.852977]  # King St at Tyler St: marked crosswalk (OSM crossing), gate into the yard assumed (imagery)
+      - [-122.273290, 37.853879]  # Ashby Ave at Ellis St: marked crossings (OSM crossings), NE corner of the yard, gate assumed (imagery)
+    car_access_points:
+      - [-122.273528, 37.852215]  # Prince St: curbside drop-off assumed (imagery)
+  - id: oxford
+    name: Oxford Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.288573, 37.868649]
+    min_age: 4  # TK to grade 5 (TK unconfirmed, see header). At West Campus, 1222 University Ave
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.289221, 37.869349]  # University Ave: OpenStreetMap entrance=main node sits across the street; moved to the campus edge by the field, assumed
+      - [-122.289349, 37.868822]  # Curtis St: footway east into campus (OSM footway)
+      - [-122.289270, 37.868423]  # Curtis St at Addison St: path east through campus to Browning St (OSM footway, marked crossing)
+      - [-122.288137, 37.868748]  # Addison St (east of Browning St): gate into the north campus (OSM gate)
+    car_access_points:
+      - [-122.287781, 37.868763]  # Addison St: driveway north (OSM gate), direction unknown; curbside drop-off on University Ave or Addison St assumed
+  - id: rosa-parks
+    name: Rosa Parks Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.294631, 37.865213]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.294756, 37.865599]  # Allston Way at Eighth St: marked crossings (OSM crossings), main entrance assumed (imagery)
+      - [-122.294565, 37.865130]  # Eighth St (south of Allston Way): opening to the round courtyard, assumed (imagery)
+      - [-122.295517, 37.864998]  # Seventh St: classroom wing, by a marked crosswalk, gate assumed (imagery)
+      - [-122.293511, 37.865438]  # Ninth St: corner of the track field, gate assumed (imagery)
+    car_access_points:
+      - [-122.294492, 37.864998]  # Eighth St (south of Allston Way): curb and lot along the east side, direction unknown (imagery)
+  - id: ruth-acty
+    name: Ruth Acty Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.284467, 37.878863]
+    min_age: 4  # TK to grade 5. Formerly Jefferson Elementary
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.284429, 37.879291]  # Ada St: gap between the two front buildings, main entrance assumed (imagery)
+      - [-122.285161, 37.878983]  # Acton St at Ada St (NW corner): marked crossings (OSM crossings), entrance assumed (imagery)
+      - [-122.285140, 37.878236]  # Acton St at Rose St (SW corner): marked crossings (OSM crossings), path to the yard assumed (imagery)
+      - [-122.284004, 37.878661]  # Rose St: play area, by the crossing at Keoncrest Dr (OSM crossing), gate assumed (imagery)
+    car_access_points:
+      - [-122.285190, 37.878485]  # Acton St: curbside drop-off by the small lot, assumed (imagery)
+  - id: sylvia-mendez
+    name: Sylvia Mendez Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.262601, 37.857717]
+    min_age: 4  # TK to grade 5. Two-Way Immersion school by choice with no zone: counts the whole district. Formerly Le Conte Elementary
+    max_age: 10
+    access_points:
+      - [-122.261738, 37.857883]  # Ellsworth St: footway to the main entrance (OSM footway, entrance=main)
+      - [-122.261790, 37.858138]  # Ellsworth St at Oregon St (NE corner): footway in, by the marked crossings (OSM footway, crossings)
+      - [-122.262837, 37.858060]  # Oregon St: gate (OSM gate)
+      - [-122.263742, 37.857945]  # Oregon St near Fulton St: gate to the west yard (OSM gate)
+      - [-122.263045, 37.857282]  # Russell St: entrance by the field (OSM entrance=main)
+    car_access_points:
+      - [-122.262464, 37.857355]  # Russell St: driveway (OSM service driveway), direction unknown; curbside drop-off on Ellsworth St assumed
+  - id: thousand-oaks
+    name: Thousand Oaks Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.280993, 37.892285]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.280187, 37.892510]  # Colusa Ave: footway west to the classroom wings (OSM footway)
+      - [-122.280160, 37.892372]  # Colusa Ave: footway and steps west (OSM footway, steps)
+      - [-122.281623, 37.892542]  # Tacoma Ave: gate (OSM gate)
+      - [-122.282068, 37.892309]  # Tacoma Ave near Ensenada Ave: footway into the field, by the marked crossings (OSM footway, crossings)
+      - [-122.281869, 37.891956]  # Ensenada Ave: gate to the field paths (OSM gate)
+    car_access_points:
+      - [-122.280151, 37.892602]  # Colusa Ave: curbside drop-off assumed (imagery)
+  - id: washington
+    name: Washington Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.273244, 37.866303]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.272605, 37.866637]  # Martin Luther King Jr Way: front of the main building, entrance assumed (imagery)
+      - [-122.273659, 37.866726]  # McKinley Ave at Bancroft Way (NW corner): bollards (OSM bollard), by the marked crossings
+      - [-122.273614, 37.866324]  # McKinley Ave: gate into the yard (OSM swing gate)
+    car_access_points:
+      - [-122.273676, 37.865856]  # McKinley Ave: lot beside the hall across the street (OSM parking aisle), direction unknown; curbside drop-off on MLK Jr Way assumed
+  - id: king-middle
+    name: Martin Luther King Jr. Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.277566, 37.882462]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    nearest: middle
+    access_points:
+      - [-122.277462, 37.881043]  # Rose St: front walkway to the main buildings (imagery)
+      - [-122.277782, 37.880926]  # Rose St at Edith St: driveway (OSM gate) by the marked crossings
+      - [-122.276458, 37.881994]  # Grant St: driveway to the blacktop (OSM gate, private), walk alongside assumed
+      - [-122.276005, 37.883025]  # Berryman St (east end): path into the garden and fields (OSM gate, foot=yes)
+      - [-122.278335, 37.883370]  # Hopkins St: footway south into the park and fields (OSM footway)
+    car_access_points:
+      - [-122.276459, 37.882004]  # Grant St: driveway to the inner lot (OSM, private), direction unknown; curbside drop-off on Rose St and Grant St assumed
+  - id: longfellow-middle
+    name: Longfellow Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.291725, 37.873293]
+    min_age: 11  # grades 6 to 8. Temporary campus at 1701 San Pablo Ave (see header); all Sylvia Mendez students are assigned here
+    max_age: 13
+    nearest: middle
+    access_points:
+      - [-122.291791, 37.873583]  # Virginia St at Stannage Ave: marked crosswalk (OSM crossing), front entrance assumed (imagery)
+      - [-122.292533, 37.873487]  # Virginia St at Kains Ave: crosswalk (OSM crossing), opening by the west wing, assumed (imagery)
+      - [-122.290073, 37.873405]  # Curtis St: lot entrance (OSM parking aisle), walk alongside assumed
+      - [-122.291309, 37.872902]  # Francisco St: lot exit (OSM parking aisle), walk alongside assumed
+    car_access_points:
+      - [-122.290073, 37.873405]  # Curtis St: lot through to Francisco St at -122.291309, 37.872902 (direction unknown)
+  - id: willard-middle
+    name: Willard Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.258060, 37.860553]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    nearest: middle
+    access_points:
+      - [-122.258016, 37.859772]  # Stuart St: steps and gate to the central courtyard (OSM footway, steps, gate)
+      - [-122.257525, 37.859806]  # Stuart St (east): footway north (OSM footway, gate)
+      - [-122.258794, 37.859672]  # Stuart St (west, near Telegraph Ave): footway north (OSM footway)
+      - [-122.259010, 37.859900]  # Telegraph Ave: footway east into campus (OSM footway)
+      - [-122.258230, 37.861418]  # Derby St: service drive south past the field (OSM gate, private), walk alongside assumed
+    car_access_points:
+      - [-122.258100, 37.859740]  # Stuart St: curbside drop-off assumed; no lot or loop seen (imagery)
+  - id: berkeley-high
+    name: Berkeley High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.271312, 37.867102]
+    min_age: 14  # grades 9 to 12
+    max_age: 17
+    access_points:
+      - [-122.270774, 37.868941]  # Allston Way: Visitor Entrance (OSM entrance, footway)
+      - [-122.272121, 37.868768]  # Allston Way near MLK Jr Way: H Gate (OSM gate, footway)
+      - [-122.272485, 37.867894]  # Martin Luther King Jr Way: G/H Gate (OSM entrance, footway)
+      - [-122.270385, 37.867202]  # Milvia St at Bancroft Way: M Gate (OSM gate, footway), by the marked crossings
+      - [-122.271163, 37.865409]  # Channing Way: Channing Gate (OSM gate)
+      # Also mapped: Kittredge Doors and Durant Gate on Milvia St, MLK Gate on the service road.
+    car_access_points:
+      - [-122.270800, 37.868960]  # Allston Way: curbside drop-off by the Visitor Entrance assumed
+      - [-122.272389, 37.867005]  # Martin Luther King Jr Way at Bancroft Way: service road through campus to Milvia St (OSM, private, MLK Gate), direction unknown
+modes: [walk, bike, car]
+presets:
+  walk: [broach-2016-child, broach-2016, broach-2016-sidewalks, shortest]
+  bike: [broach-2011-child, broach-2011, shortest]
+  car: [central]
+time_caps_min:
+  walk: 20
+  bike: 20
+time_bands_min: [5, 10, 15, 20]
+shorter_limits_min: [10, 15]  # the map can switch to 10- or 15-minute trips
+map:  # the view each map opens on
+  mode: bike
+  limit_min: 10
+demand:
+  weight: residents

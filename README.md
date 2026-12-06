@@ -190,6 +190,12 @@ drawn, and every home within reach still counts:
 [`config/sunnyvale_schools.yaml`](config/sunnyvale_schools.yaml) and
 [`config/cupertino_schools.yaml`](config/cupertino_schools.yaml) list each
 district's schools with their entrances and drop-off points.
+[`config/menlo_park_schools.yaml`](config/menlo_park_schools.yaml),
+[`config/redwood_city_schools.yaml`](config/redwood_city_schools.yaml),
+[`config/san_mateo_schools.yaml`](config/san_mateo_schools.yaml),
+[`config/berkeley_schools.yaml`](config/berkeley_schools.yaml) and
+[`config/oakland_schools.yaml`](config/oakland_schools.yaml) are drafts from
+public data only, not yet checked on the ground.
 
 Optional settings, each with a default that suits most studies:
 
