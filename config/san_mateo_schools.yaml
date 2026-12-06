@@ -1,0 +1,422 @@
+# San Mateo schools, from public data only (OpenStreetMap, Esri World
+# Imagery, the California Department of Education school directory): every
+# public school whose campus is inside the City of San Mateo. San
+# Mateo-Foster City School District (SMFCSD): nine elementary schools (TK to
+# 5), four TK-to-8 schools and two middle schools (grades 6 to 8); San Mateo Union
+# High School District (SMUHSD): three high schools (grades 9 to 12). Each
+# school has the age group that attends it. The list is the CDE public school
+# directory (pubschls.txt, downloaded 2026-12-05: active schools, none
+# charter), checked against the OpenStreetMap schools inside the OpenStreetMap
+# city boundary (Overpass API, 2026-12-05) and Wikipedia's SMFCSD list.
+# www.smfcsd.net refuses automated reading, so the district pages were seen
+# only in search extracts. Draft: needs checking against the districts' own
+# 2026-27 lists.
+# Names: the high schools are "San Mateo High", "Aragon High" and "Hillsdale
+# High", as in the CDE directory and the NCES 2015-16 attendance survey.
+# Cottage Grove Elementary (949 Ocean View Ave) is the former LEAD Elementary
+# (Horrall before 2014), renamed for 2026-27 when it changed from an art and
+# design magnet to a neighbourhood school (San Mateo Daily Journal, search
+# extract); the CDE directory still marks it a magnet.
+# Choice schools (district-wide magnets, entry by transfer request and
+# lottery, no attendance area; the SMFCSD enrolment FAQ, search extract):
+# College Park (Mandarin immersion), Fiesta Gardens International (Spanish
+# immersion), North Shoreview Montessori and Parkside Montessori. Each gives
+# some priority to its historic neighbourhood, which is not an attendance
+# area. Bayside Academy is in doubt: its grades 6 to 8 look to be the
+# neighbourhood middle school for east San Mateo, with a Mandarin immersion
+# strand, but district pages list it among the transfer-request magnets and
+# its K-5 STEAM grades may be choice only. Abbott and Borel (CDE: magnet) are
+# neighbourhood middle schools with a magnet strand (Abbott: Spanish
+# immersion). San Mateo Park and Sunnybrae (CDE: magnet; Sunnybrae has an IB
+# programme) are taken as neighbourhood schools.
+# Grades: the CDE lists K-5, K-8 or 6-8 and counts TK under K. TK is assumed
+# at every elementary and TK-to-8 school (the transfer page mentions TK in the
+# immersion and Montessori programmes); not checked school by school. Fiesta
+# Gardens, North Shoreview, Parkside and Bayside are TK to 8 in the CDE list.
+#
+# Locations are the centroids of the OpenStreetMap school outlines
+# (amenity=school, read 2026-12-05), within 30 to 120 m of the CDE address
+# points (Hillsdale High: 280 m, a large campus addressed on Del Monte St).
+# The Abbott, Baywood, Borel and Laurel outlines carry no name in
+# OpenStreetMap; the Sunnybrae outline used is way 604254198 (the named way is
+# one building). Five schools have no OpenStreetMap outline, only a point:
+# Beresford, Cottage Grove, San Mateo Park and San Mateo High take the centre
+# of the campus as read from the imagery; Fiesta Gardens takes the
+# OpenStreetMap school point (10 m from the CDE point), because its block is
+# shared with the SMUHSD Adult School and The Bridge Academy and where one
+# campus ends and the next begins was not worked out.
+#
+# Entrances began as a draft from OpenStreetMap only: gates, footways and
+# driveways that cross the school outline, and marked crosswalks at its edge.
+# OpenStreetMap gave two or more plausible walk entrances only at Aragon,
+# Hillsdale and San Mateo High; most points elsewhere were read from Esri
+# World Imagery (2026-12-05, OpenStreetMap ways as a guide), and every such
+# point ends "(imagery)". "(OSM gate)" marks an OpenStreetMap barrier=gate.
+# "Assumed" means the imagery or OpenStreetMap shows a path, crosswalk or
+# opening but not that it is a school gate. Drop-off loop directions are
+# unknown unless the comment says otherwise ("direction assumed"). All of it
+# needs checking on the ground, and better data is wanted from the schools or
+# the city's Safe Routes to School programme.
+#
+# Left out: SMFCSD's Highlands Elementary (2320 Newport St, in the
+# unincorporated San Mateo Highlands, just outside the city line) and its
+# Foster City schools (Audubon, Beach Park, Brewer Island, Foster City
+# Elementary, Bowditch Middle); the SMFCSD special education preschool (Foster
+# City). SMUHSD: Burlingame High (Burlingame), Mills (Millbrae), Capuchino (San
+# Bruno); Peninsula High (continuation, Burlingame); the San Mateo Adult and
+# Career Education school (789 E Poplar Ave, San Mateo); The Bridge Academy
+# (798 E Poplar Ave, San Mateo, a small alternative school of choice, grades 9
+# to 12); Design Tech High (charter, Redwood City). County office schools in
+# San Mateo (Gateway Center, the juvenile court schools) and private schools
+# are not included.
+# Other districts: Census TIGER 2025 school district areas put about 3.4% of
+# the city in Belmont-Redwood Shores Elementary and Sequoia Union High (the
+# Sugarloaf area south of SR 92, around Sugarloaf Dr, Parkwood Dr and De Anza
+# Blvd, and a small piece by the bay at the south-east corner, near 37.532,
+# -122.282) and about 0.4% in Hillsborough City Elementary (a hillside area on
+# the west edge, around 37.538, -122.337); slivers along the north edge fall
+# in Burlingame and Millbrae Elementary. None of those districts has a campus
+# inside San Mateo, so none is listed. To check against the districts' maps.
+#
+# Homes: the San Mateo-Foster City School District publishes no attendance-area
+# file, so its neighbourhood schools share homes by distance: each home counts
+# for the nearest elementary school (`nearest: elementary`) and the nearest
+# middle grades (`nearest: middle`) along streets and paths, among homes in
+# both the district and the City of San Mateo (Census TIGER 2025). Bayside
+# Academy (TK to 8) appears twice, once for TK to 5 and once for 6 to 8, so its
+# older pupils are not counted twice; whether its TK to 5 takes neighbourhood
+# pupils is unconfirmed. Some homes near the city line really attend schools
+# just outside it, and about 4% of the city lies in other elementary
+# districts. The four choice schools count the whole district. The high
+# schools use the NCES School Attendance Boundary Survey's 2015-16 areas, the
+# newest published. These areas are local files (san_mateo_schools.local.yaml,
+# under `outlines:`) and are not distributed here. Better boundaries are wanted
+# from the districts.
+study: San Mateo schools
+site:
+  # Exported for public sites by `walkbike-routes site-export`.
+  publish: true
+  city: San Mateo
+  # The maps keep their crash layers when exported (docs/site-export.md).
+  crash_layers: true
+destinations:
+  - id: baywood
+    name: Baywood Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.331528, 37.552327]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.331331, 37.552933]  # Alameda de las Pulgas at Kentucky Ave: marked crosswalk (OSM crossing) to the front of the main building, door assumed (imagery)
+      - [-122.331931, 37.553046]  # Alameda de las Pulgas: west lot driveway (OSM), walk alongside assumed
+      - [-122.330472, 37.552349]  # Alameda de las Pulgas at Woodland Dr: marked crosswalk (OSM crossing), walk along the east lot to the blacktop, assumed (imagery)
+      - [-122.331253, 37.551724]  # Woodland Dr: south end of the east lot, by a marked crosswalk, walk in assumed (imagery)
+      # No way in from Bucknell Dr or the west seen: houses back onto the campus.
+    car_access_points:
+      - [-122.330976, 37.552743]  # Alameda de las Pulgas: east lot along Woodland Dr, north driveway, exits on Woodland Dr at -122.331211, 37.551724 (direction assumed)
+  - id: beresford
+    name: Beresford Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.309239, 37.539710]  # no OpenStreetMap outline: campus centre from the imagery
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.309114, 37.539163]  # 28th Ave at Juniper St: marked crosswalks (OSM crossings), front walkway to the office assumed (imagery)
+      - [-122.309514, 37.539023]  # 28th Ave: west lot driveway (OSM service), walk alongside assumed
+      - [-122.308676, 37.539413]  # 28th Ave: east side by the playground and field, gate assumed (imagery)
+    car_access_points:
+      - [-122.309636, 37.540163]  # 27th Ave: lot driveway (OSM service), through the west lot to 28th Ave at -122.309514 (direction assumed)
+  - id: college-park
+    name: College Park Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.299330, 37.551676]
+    min_age: 4  # TK to grade 5 (TK assumed). Choice school (Mandarin immersion magnet) with no attendance area: counts the whole district
+    max_age: 10
+    access_points:
+      - [-122.300325, 37.551263]  # Bermuda Dr: footway north along the east side of the west lot (OSM footway), by a marked crosswalk (imagery)
+      - [-122.299571, 37.551276]  # Bermuda Dr at Sullivan St: marked crosswalk, front walkway to the main building, assumed (imagery)
+      - [-122.300285, 37.552208]  # 19th Ave: footway south to the west lot and the classrooms (OSM footway)
+    car_access_points:
+      - [-122.300435, 37.551264]  # Bermuda Dr: west lot driveway (OSM); its north end reaches 19th Ave through a gate (OSM gate at -122.300511, 37.552200) (direction unknown)
+  - id: cottage-grove
+    name: Cottage Grove Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.301800, 37.569250]  # no OpenStreetMap outline: campus centre from the imagery
+    min_age: 4  # TK to grade 5; LEAD Elementary until 2025-26
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.302722, 37.569227]  # Ocean View Ave: walkway from the drop-off lane to the entrance plaza (imagery)
+      - [-122.303019, 37.569755]  # Ocean View Ave: service drive along the north edge to the blacktop (OSM gate)
+      - [-122.302653, 37.568783]  # Ocean View Ave: service drive at the south end of the drop-off lane to the south lot (OSM gate)
+      # No way in from the north, east or south seen: houses back onto the campus.
+    car_access_points:
+      - [-122.302950, 37.569624]  # Ocean View Ave: drop-off lane between the Shoreview Park lot and the school (OSM service), north end, exits at the south gate (direction assumed)
+  - id: george-hall
+    name: George Hall Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.290237, 37.536979]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.290884, 37.537829]  # San Miguel Ave at Meadow Ct: marked crosswalks (OSM crossings) to the front lot and the office, walk in assumed
+      - [-122.290525, 37.537885]  # San Miguel Ave: walkway at the east end of the front lot to the north blacktop (imagery)
+      - [-122.290149, 37.536148]  # Curtiss St: marked crosswalk (OSM crossing), opening to the blacktop, gate assumed (imagery)
+      - [-122.289274, 37.535585]  # Curtiss St at E 39th Ave (SE corner): marked crosswalks (OSM crossings), by the track, gate assumed (imagery)
+      # No way in from the east seen: houses back onto the field.
+    car_access_points:
+      - [-122.290542, 37.537918]  # San Miguel Ave: front lot, east driveway, exits at -122.291033 (direction assumed); a west driveway at -122.291609, 37.537318 too (OSM)
+  - id: laurel
+    name: Laurel Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.304569, 37.532314]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.304134, 37.532977]  # Hacienda St: gate by the track and blacktop (OSM gate)
+      - [-122.303403, 37.531883]  # 36th Ave at Hacienda St: marked crosswalks, walk along the east lot, assumed (imagery)
+      - [-122.304169, 37.531639]  # 36th Ave: walkway between the classroom wings and the east lot (imagery)
+      # No way in from the west or north seen: houses and trees back onto the campus.
+    car_access_points:
+      - [-122.303593, 37.532215]  # Hacienda St: east lot driveway (OSM), exits on 36th Ave at -122.303772, 37.531686 (direction assumed)
+  - id: meadow-heights
+    name: Meadow Heights Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.315995, 37.539181]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.315564, 37.538881]  # Parkside Way: marked crosswalk from the park (OSM crossing), walk in front of the classroom wings, door assumed (imagery)
+      - [-122.315142, 37.539156]  # Parkside Way: entrance by the east building, assumed (imagery)
+      - [-122.316220, 37.538475]  # Dolores St: walkway by the south-west building, assumed (imagery)
+      - [-122.316829, 37.538765]  # Dolores St (west corner): by the yard, gate assumed (imagery)
+      # No way in from the north seen: houses back onto the campus.
+    car_access_points:
+      - [-122.315345, 37.539044]  # Parkside Way: kerbside drop-off, no lot seen (imagery)
+  - id: san-mateo-park
+    name: San Mateo Park Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.342633, 37.569125]  # no OpenStreetMap outline: campus centre from the imagery
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.342945, 37.569600]  # Clark Dr: walkway to the main building by the street, assumed (imagery)
+      - [-122.343351, 37.569359]  # Clark Dr at Crescent Ave: marked crosswalk by the front lot, walk in assumed (imagery)
+      - [-122.343367, 37.568969]  # Crescent Ave: west side by the west building, opening assumed (imagery)
+    car_access_points:
+      - [-122.343226, 37.569437]  # Clark Dr: front lot, one driveway (imagery)
+  - id: sunnybrae
+    name: Sunnybrae Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.312858, 37.561633]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.313036, 37.560905]  # S Delaware St: front walkway to the south building, assumed (imagery)
+      - [-122.312942, 37.560764]  # S Delaware St at Birch Ave (S corner): marked crosswalks, walk in assumed (imagery)
+      - [-122.313916, 37.561640]  # S Delaware St: north driveway of the front lot (OSM driveway), walk alongside assumed
+      # No way in from the north-east or south-east seen: houses back onto the field.
+    car_access_points:
+      - [-122.313916, 37.561640]  # S Delaware St: front lot, north driveway, exits at the south driveway at -122.313254, 37.561028 (direction assumed)
+  - id: fiesta-gardens
+    name: Fiesta Gardens International School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.327060, 37.576750]  # no OpenStreetMap outline: the OpenStreetMap school point
+    min_age: 4  # TK to grade 8 (TK assumed). Choice school (Spanish immersion magnet) with no attendance area: counts the whole district
+    max_age: 13
+    access_points:
+      - [-122.326644, 37.576461]  # Indian Ave at N Fremont St: marked crosswalk, walkway in at the west end of the front lot, assumed (imagery)
+      - [-122.326081, 37.576820]  # Indian Ave: walkway into the north-east courtyard buildings, assumed (imagery)
+      # The block is shared with the SMUHSD Adult School and The Bridge Academy; ways in from E Poplar Ave not worked out.
+    car_access_points:
+      - [-122.326206, 37.576726]  # Indian Ave: front lot driveway (imagery), direction unknown
+  - id: north-shoreview
+    name: North Shoreview Montessori School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.316370, 37.575368]
+    min_age: 4  # TK to grade 8. Choice school (Montessori magnet) with no attendance area: counts the whole district
+    max_age: 13
+    access_points:
+      - [-122.317273, 37.575680]  # N Kingston St: gate at the NW corner by the field (OSM gate)
+      - [-122.317058, 37.575218]  # N Kingston St: walkway to the office by the front lot, assumed (imagery)
+      - [-122.315767, 37.574849]  # Cypress Ave at Lindbergh St: marked crosswalk, opening by the east wing, assumed (imagery)
+      - [-122.316433, 37.574499]  # Cypress Ave near N Kingston St: south lot driveway (OSM), walk alongside assumed
+    car_access_points:
+      - [-122.317039, 37.575077]  # N Kingston St: lot along the south-west side, north driveway, exits on Cypress Ave at -122.316332, 37.574543 (direction assumed) (imagery)
+  - id: parkside
+    name: Parkside Montessori School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.296632, 37.561444]
+    min_age: 4  # TK to grade 8. Choice school (Montessori magnet) with no attendance area: counts the whole district
+    max_age: 13
+    access_points:
+      - [-122.297523, 37.561043]  # Eisenhower St: north driveway of the front lot (OSM), walkway to the main building alongside, assumed
+      - [-122.296998, 37.560457]  # Eisenhower St: south driveway of the front lot, by a crossing (OSM crossing), walk to the hall assumed (imagery)
+      - [-122.297888, 37.561481]  # Eisenhower St (north): small lot by the north-west building, walk in assumed (imagery)
+      # No way in from the other three sides seen: houses back onto the campus.
+    car_access_points:
+      - [-122.297523, 37.561043]  # Eisenhower St: front lot, north driveway, exits at the south driveway near -122.297043, 37.560526 (direction assumed)
+  - id: bayside-academy-elementary
+    name: Bayside Academy (TK to 5)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.295588, 37.566586]
+    min_age: 4  # TK to grade 5 (TK assumed)
+    max_age: 10
+    nearest: elementary
+    access_points:
+      - [-122.296785, 37.565958]  # Kehoe Ave: drive north along the west side to the gate by the gym (OSM gate), by marked crosswalks (imagery)
+      - [-122.295588, 37.565639]  # Kehoe Ave: walkway north between the west lot and the central building, assumed (imagery)
+      - [-122.294913, 37.565639]  # Kehoe Ave: walkway between the central building and the east lot, assumed (imagery)
+      - [-122.294282, 37.565639]  # Kehoe Ave: marked crosswalk at the east end, walk along the east lot to the east wing, assumed (imagery)
+      # The north side is a creek; the east side meets a park road (not checked).
+    car_access_points:
+      - [-122.296167, 37.565622]  # Kehoe Ave: west lot, west driveway, exits at -122.295607 (direction assumed); east lot driveways at -122.294875 and -122.294316 (OSM)
+  - id: bayside-academy-middle
+    name: Bayside Academy (6 to 8)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.295588, 37.566586]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    nearest: middle
+    access_points:
+      - [-122.296785, 37.565958]  # Kehoe Ave: drive north along the west side to the gate by the gym (OSM gate), by marked crosswalks (imagery)
+      - [-122.295588, 37.565639]  # Kehoe Ave: walkway north between the west lot and the central building, assumed (imagery)
+      - [-122.294913, 37.565639]  # Kehoe Ave: walkway between the central building and the east lot, assumed (imagery)
+      - [-122.294282, 37.565639]  # Kehoe Ave: marked crosswalk at the east end, walk along the east lot to the east wing, assumed (imagery)
+      # The north side is a creek; the east side meets a park road (not checked).
+    car_access_points:
+      - [-122.296167, 37.565622]  # Kehoe Ave: west lot, west driveway, exits at -122.295607 (direction assumed); east lot driveways at -122.294875 and -122.294316 (OSM)
+  - id: abbott-middle
+    name: Abbott Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.309135, 37.530356]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    nearest: middle
+    access_points:
+      - [-122.308808, 37.529934]  # 36th Ave: footway north into campus between the front lot and the gym (OSM footway)
+      - [-122.307455, 37.530229]  # 36th Ave at Alameda de las Pulgas (SE corner): marked crosswalks (OSM crossings), walk in past the gym assumed (imagery)
+      - [-122.307669, 37.530679]  # Alameda de las Pulgas: gate to the field and blacktop (OSM gate)
+      - [-122.310109, 37.529839]  # 36th Ave: west driveway of the front lot (OSM), walk alongside to the classroom wings assumed
+      # No way in from the north or west seen: trees and houses back onto the campus.
+    car_access_points:
+      - [-122.310109, 37.529839]  # 36th Ave: front lot, west driveway, exits at -122.309172 (direction assumed)
+  - id: borel-middle
+    name: Borel Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.321400, 37.549614]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    nearest: middle
+    access_points:
+      - [-122.321969, 37.550573]  # Barneson Ave at Quince St: marked crosswalks (OSM crossings), walkway to the main building assumed (imagery)
+      - [-122.322656, 37.550064]  # Barneson Ave at Rhus St: marked crosswalk (OSM crossing), walk to the west wing assumed (imagery)
+      - [-122.321484, 37.550761]  # Barneson Ave at Edinburgh St (N corner): front lot driveway (OSM), by a crossing (OSM crossing), walk alongside assumed
+      - [-122.321234, 37.548448]  # Borel Ave: by the gym lot, near the marked crosswalk (OSM crossing at -122.321032, 37.548420), gate assumed (imagery)
+      # The park on the south-west side has paths (OSM); a gate from it was not seen.
+    car_access_points:
+      - [-122.321484, 37.550761]  # Barneson Ave at Edinburgh St: front lot driveway (OSM); second driveway at -122.321404, 37.550688 (direction unknown)
+  - id: aragon-high
+    name: Aragon High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.329340, 37.550477]
+    min_age: 14  # grades 9 to 12
+    max_age: 17
+    access_points:
+      - [-122.328132, 37.551398]  # Alameda de las Pulgas at Aragon Blvd: signalised crosswalks (OSM crossings), footway south into campus (OSM footway)
+      - [-122.329189, 37.551822]  # Alameda de las Pulgas: driveway to the central lot (OSM, access=permissive), by marked crosswalks (OSM crossings); walk alongside assumed
+      - [-122.330853, 37.551388]  # Woodland Dr: west lot, walkway to the main building, assumed (imagery)
+      - [-122.328947, 37.548629]  # Woodland Dr (south): steps up to the tennis courts (OSM steps)
+      - [-122.326569, 37.550304]  # Alameda de las Pulgas near Avila Rd: service road into the east side of campus (OSM, access=permissive)
+    car_access_points:
+      - [-122.330620, 37.552053]  # Woodland Dr: west lot, north driveway; further driveways near 37.55153 (OSM) (direction unknown)
+      - [-122.329189, 37.551822]  # Alameda de las Pulgas: central lot driveway (OSM) (direction unknown)
+  - id: hillsdale-high
+    name: Hillsdale High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.311974, 37.532259]
+    min_age: 14  # grades 9 to 12
+    max_age: 17
+    access_points:
+      - [-122.314982, 37.532391]  # Del Monte St near 31st Ave: footway into the north-west wing (OSM footway)
+      - [-122.314629, 37.531212]  # Del Monte St: footway to the front, one of five from the street (OSM footways)
+      - [-122.314010, 37.530692]  # Del Monte St near W Hillsdale Blvd: gate (OSM gate, access=permissive)
+      - [-122.313891, 37.532831]  # 31st Ave at Lansdale St: west driveway of the north lot (OSM), walk alongside assumed
+      - [-122.308876, 37.532580]  # Alameda de las Pulgas at Stephen Rd: crosswalk with pedestrian signals (OSM crossing), footway into the east side (OSM)
+    car_access_points:
+      - [-122.315022, 37.531998]  # Del Monte St: west lot driveway; second at -122.314266, 37.530614 (OSM) (direction unknown)
+      - [-122.312346, 37.533456]  # 31st Ave: north lot, east driveway; west driveway at Lansdale St (OSM) (direction unknown)
+  - id: san-mateo-high
+    name: San Mateo High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.329285, 37.578457]  # no OpenStreetMap outline: campus centre from the imagery (N Delaware St to E Poplar Ave)
+    min_age: 14  # grades 9 to 12
+    max_age: 17
+    access_points:
+      - [-122.331146, 37.577435]  # N Delaware St: front plaza to the main building (imagery)
+      - [-122.330475, 37.576779]  # N Delaware St near E Bellevue Ave: gate (OSM gate), by a crossing (OSM crossing)
+      - [-122.332459, 37.578282]  # N Delaware St (north-west): gate by the stadium lot (OSM gate)
+      - [-122.328124, 37.577206]  # E Poplar Ave: gate (OSM gate), by a crossing (OSM crossing)
+    car_access_points:
+      - [-122.331382, 37.577650]  # N Delaware St: front loop by the plaza (OSM service) (direction assumed)
+      - [-122.327500, 37.577800]  # E Poplar Ave: east lot driveway (OSM crossings over the sidewalk) (direction unknown)
+modes: [walk, bike, car]
+presets:
+  walk: [broach-2016-child, broach-2016, broach-2016-sidewalks, shortest]
+  bike: [broach-2011-child, broach-2011, shortest]
+  car: [central]
+time_caps_min:
+  walk: 20
+  bike: 20
+time_bands_min: [5, 10, 15, 20]
+shorter_limits_min: [10, 15]  # the map can switch to 10- or 15-minute trips
+map:  # the view each map opens on
+  mode: bike
+  limit_min: 10
+demand:
+  weight: residents

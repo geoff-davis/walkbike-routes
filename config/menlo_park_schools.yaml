@@ -1,0 +1,264 @@
+# Menlo Park schools, from public data only (OpenStreetMap, Esri World
+# Imagery, Census TIGERweb): the public schools that serve the City of Menlo
+# Park. DRAFT: not yet checked on the ground or with the districts.
+# Menlo Park City School District (MPCSD): Oak Knoll Elementary, Laurel School
+# (one TK to 5 school on two campuses, listed separately) and Hillview Middle
+# (grades 6 to 8, all of the district). Ravenswood City School District:
+# Belle Haven Elementary (Belle Haven neighbourhood). Las Lomitas Elementary
+# School District: La Entrada Middle (grades 4 to 8). Sequoia Union High
+# School District (SUHSD): Menlo-Atherton High.
+# Which side of the city line each campus is on was checked by its centroid
+# against the Census TIGERweb incorporated places layer (2026-12-05). Inside
+# the City of Menlo Park: Laurel Upper Campus, Oak Knoll, Hillview, La Entrada,
+# Belle Haven. Just outside it, but included because each is its district's
+# only school for those grades in a Menlo Park neighbourhood: Encinal
+# Elementary (Atherton; MPCSD's elementary for its Menlo Park blocks; in
+# January 2024 some downtown blocks moved from Encinal to Oak Knoll), Laurel
+# Lower Campus (Atherton; the only TK to 2 campus for Laurel's area, the
+# Willows), Las Lomitas Elementary (Atherton; the Las Lomitas district's only
+# TK to 3 school, serving Sharon Heights and West Menlo), Cesar Chavez
+# Ravenswood Middle (East Palo Alto; Ravenswood's only middle school, so
+# Belle Haven's grade 6 to 8) and Menlo-Atherton High (Atherton, just over the
+# line; the comprehensive high school for most of Menlo Park).
+# Grades are from district and state pages as seen in search extracts
+# (2026-12-05; district.mpcsd.org refuses automated reading). Laurel Lower
+# Campus: the school's page and its 2025 report card say TK to 2, the district
+# profile says TK to 3. Las Lomitas is TK to 3 and La Entrada 4 to 8
+# (district). Belle Haven is TK to 5 on its report card (K to 5 on the state
+# profile). TK at Encinal and Oak Knoll is assumed and needs checking.
+# Names in the NCES School Attendance Boundary Survey (2015-16): Encinal,
+# Laurel, Oak Knoll, Hillview Middle, Belle Haven, Las Lomitas and La Entrada
+# all match a school here (Laurel had one campus then; the Upper Campus opened
+# in October 2016). Willow Oaks Elementary closed in 2020 and its students
+# moved to Belle Haven; Costano Elementary (East Palo Alto) is left out (see
+# below).
+#
+# Locations are the centroids of the OpenStreetMap school outlines
+# (amenity=school, read 2026-12-05 through the Overpass API). They match the
+# addresses seen in search extracts where one was found: Laurel Upper Campus,
+# 275 Elliott Dr (also in OpenStreetMap); Laurel Lower Campus, 95 Edge Rd;
+# Encinal, 195 Encinal Ave; Belle Haven, 415 Ivy Dr; Cesar Chavez, 2450 Ralmar
+# Ave (OpenStreetMap). The outlines of the others face the streets of their
+# usual addresses (Oak Knoll Ln, Elder Ave, Sharon Rd, Alameda de las Pulgas,
+# Middlefield Rd), not checked against a district directory. The La Entrada
+# outline leaves out the east lot along Sharon Rd. The Cesar Chavez outline is
+# the whole Ravenswood campus on Ralmar Ave and Bay Rd (shared with Cesar
+# Chavez Academy, and with building work in its east half in the imagery), so
+# its centroid falls east of the middle-school buildings. The Belle Haven
+# outline takes in the drop-off lanes along Ivy Dr.
+#
+# Entrances began as a draft from OpenStreetMap only: gates, footways and
+# driveways that cross the school outline, and marked crosswalks at its edge.
+# Where OpenStreetMap gave fewer than two plausible walk entrances (Laurel
+# Lower Campus, and single points at Hillview, La Entrada, Las Lomitas and
+# Belle Haven) they were read from Esri World Imagery (2026-12-05,
+# OpenStreetMap paths as a guide); every such point ends "(imagery)". They
+# are still drafts that need checking on the ground.
+# "(OSM gate)" marks an OpenStreetMap barrier=gate. "Assumed" means the
+# imagery or OpenStreetMap shows a path, crosswalk or opening but not that it
+# is a school gate. Drop-off directions come from OpenStreetMap oneway tags
+# where the comment says "(OSM oneway)"; otherwise "direction assumed" or
+# "direction unknown".
+# All of it needs checking on the ground, and better data is wanted from the
+# schools or the city's Safe Routes to School programme (it publishes
+# Walk and Roll maps for some schools).
+#
+# Left out: TIDE Academy (SUHSD, 150 Jefferson Dr, Menlo Park): a lottery
+# school with no attendance area, closed by the board in January 2026, last
+# day of instruction 4 June 2026 (Wikipedia, from search extracts; confirm
+# with the district). Willow Oaks Elementary (Ravenswood, 620 Willow Rd,
+# Menlo Park): closed in 2020; OpenStreetMap still has a school node there.
+# James Flood Magnet School (Ravenswood, Menlo Park): closed. Ravenswood
+# schools in East Palo Alto: Costano Elementary and Los Robles-Ronald McNair
+# Academy (elementary; Belle Haven is the district's school for Menlo Park's
+# Belle Haven neighbourhood), and KIPP Valiant Community Prep (charter with an
+# admission lottery). SUHSD's other high schools (Woodside, Sequoia, Carlmont,
+# East Palo Alto Academy), Redwood High (continuation) and Sequoia Adult
+# School, all outside the city. MPCSD's Early Learning Center (preschool).
+# Private schools (Menlo School, Sacred Heart, Nativity, St. Raymond, Phillips
+# Brooks, Beechwood, Mid-Peninsula High, Alto International and others) are
+# not included.
+#
+# Homes: the Menlo Park City schools use the NCES School Attendance Boundary
+# Survey's 2015-16 areas, the newest published (Laurel's two campuses share
+# Laurel's area, split by grade; Hillview takes the whole district). The Las
+# Lomitas district has one school for each age, so each takes the whole
+# district (Census TIGER 2025). Belle Haven takes the Ravenswood district's part
+# of Menlo Park, since its 2015-16 area predates the closure of Willow Oaks,
+# and Cesar Chavez Middle the whole Ravenswood district. Menlo-Atherton High
+# takes the Sequoia Union district's part of Menlo Park only: it also serves
+# Atherton, East Palo Alto and other towns, which are left out here. These
+# areas are local files (menlo_park_schools.local.yaml, under `outlines:`) and
+# are not distributed here. Better boundaries are wanted from the districts.
+study: Menlo Park schools
+site:
+  # Exported for public sites by `walkbike-routes site-export`.
+  publish: true
+  city: Menlo Park
+  # The maps keep their crash layers when exported (docs/site-export.md).
+  crash_layers: true
+destinations:
+  - id: encinal
+    name: Encinal Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.186464, 37.464499]
+    min_age: 4  # TK to grade 5 (TK assumed). Campus in Atherton, just outside the city: MPCSD's elementary for its Menlo Park blocks
+    max_age: 10
+    access_points:
+      - [-122.186437, 37.465771]  # Middlefield Rd at Prior Ln: marked crosswalk (OSM crossing), north lot driveway (OSM gate), walk through the lot to the front wing assumed
+      - [-122.184990, 37.465040]  # Middlefield Rd at Encinal Ave (east corner): crosswalks (OSM crossings); a way in by the east wing and turning circle assumed (imagery)
+      - [-122.186245, 37.463383]  # Encinal Ave: marked crosswalk (OSM crossing) at the south lot driveway, walk through the lot assumed
+      - [-122.187480, 37.464681]  # Prior Ln (west side): gate into the playground (OSM gate); access along Prior Ln assumed
+    car_access_points:
+      - [-122.185901, 37.463750]  # Encinal Ave: drop-off lane north-east along the east lot to the turning circle, enters at the east driveway, exits at the west one near -122.18599 (OSM oneway); the Middlefield Rd lot (gates) is another
+  - id: laurel-lower-campus
+    name: Laurel School Lower Campus
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.171486, 37.467009]
+    min_age: 4  # TK to grade 2 (school page and report card; the district profile says TK to 3). Campus in Atherton (95 Edge Rd): the only TK to 2 campus for Laurel's Menlo Park area
+    max_age: 7
+    access_points:
+      - [-122.170650, 37.466230]  # Ringwood Ave: sidewalk inside the campus edge by the east blacktop (OSM footway), from the beaconed crosswalk at Edge Rd (OSM crossing); gate assumed
+      - [-122.170306, 37.466977]  # Ringwood Ave (NE corner): gate on the back drive along the north edge (OSM gate; the drive is access=private)
+      - [-122.171212, 37.466440]  # Edge Rd: walkway from the front lot to the office building, assumed (imagery)
+      - [-122.172246, 37.466776]  # Edge Rd (west end): walkway into the west classroom wings by the curve of the front drive, assumed (imagery)
+    car_access_points:
+      - [-122.171382, 37.466264]  # Edge Rd: front lot between the road and the campus (OSM, access=private), drop-off along it assumed (direction unknown) (imagery)
+  - id: laurel-upper-campus
+    name: Laurel School Upper Campus
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.148349, 37.459725]
+    min_age: 8  # grades 3 to 5
+    max_age: 10
+    access_points:
+      - [-122.149607, 37.459850]  # Elliott Dr (end of the street): marked crosswalks (OSM crossings) over the drop-off loop to the main building (OSM footway)
+      - [-122.149232, 37.459415]  # Oak Ct: footway north beside the south lot to the SW corner (OSM footway)
+      - [-122.146976, 37.459460]  # Falk Ct: path west along the field (OSM footway), gate assumed
+    car_access_points:
+      - [-122.149619, 37.459839]  # Elliott Dr: drop-off loop at the end of the street (direction assumed); the lot off Oak Ct (oneway aisles in OSM) is another
+  - id: las-lomitas
+    name: Las Lomitas Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.212597, 37.438176]
+    min_age: 4  # TK to grade 3. Campus in Atherton: the Las Lomitas district's only TK to 3 school, for Sharon Heights and West Menlo
+    max_age: 8
+    access_points:
+      - [-122.212151, 37.437198]  # Alameda de las Pulgas at Camino Al Lago (S corner): marked crosswalks (OSM crossings), sidewalk north-east along the drop-off lane (OSM footway)
+      - [-122.211855, 37.437492]  # Camino Al Lago: walkway from the drop-off lane between the classroom wings, assumed (imagery)
+      - [-122.211277, 37.438225]  # Camino Al Lago at Barney Ave: yellow marked crosswalks (OSM crossings) at the north end of the drop-off lane, into the east wings
+      - [-122.214016, 37.437882]  # Alameda de las Pulgas: front lot driveway, walk through the lot to the office assumed
+    car_access_points:
+      - [-122.211116, 37.438348]  # Camino Al Lago at Barney Ave: drop-off lane south-west along the campus, leaving by the front lot onto Alameda de las Pulgas near -122.214016 (OSM oneway)
+  - id: oak-knoll
+    name: Oak Knoll Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.191964, 37.430148]
+    min_age: 4  # TK to grade 5 (TK assumed)
+    max_age: 10
+    access_points:
+      - [-122.192230, 37.431070]  # Oak Knoll Ln: marked crosswalk (OSM crossing) at the drop-off loop's east driveway, footway into the front court (OSM footway)
+      - [-122.192904, 37.430930]  # Oak Knoll Ln: marked crosswalk (OSM crossing) at the west lot driveway, walk through the lot assumed
+      - [-122.192012, 37.431348]  # Oak Knoll Ln near Oak Ave (north tip): footway south along the east wing (OSM footway)
+      - [-122.191095, 37.429018]  # Vine St: gate by the south lot (OSM gate)
+    car_access_points:
+      - [-122.192899, 37.430937]  # Oak Knoll Ln: front drop-off loop, enters at the west driveway, exits at the east one near -122.19224 (OSM oneway)
+  - id: belle-haven
+    name: Belle Haven Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.161168, 37.476702]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.160787, 37.476116]  # Ivy Dr: walkway north between the two drop-off lanes to the office (OSM footway) (imagery)
+      - [-122.159840, 37.476050]  # Chilco St at Ivy Dr: marked crosswalks (OSM crossings), footway west along the front of the buildings (OSM footway)
+      - [-122.160193, 37.476622]  # Chilco St: gate on the driveway into the east yard (OSM gate)
+      - [-122.162105, 37.477753]  # Hamilton Ave at Almanor Ave (NW corner): marked crosswalks (OSM crossings), footway into the north classroom wing (OSM footway)
+    car_access_points:
+      - [-122.162020, 37.475824]  # Almanor Ave at Ivy Dr: west drop-off lane, enters on the south lane, exits on the north lane at 37.475948 (OSM oneway); the east lane off Chilco St is another
+  - id: hillview-middle
+    name: Hillview Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.195443, 37.439908]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    access_points:
+      - [-122.194010, 37.440380]  # Santa Cruz Ave at Olive St: marked crosswalk (OSM crossing), gate into the north lot and the main buildings (OSM gate)
+      - [-122.194743, 37.439564]  # Santa Cruz Ave at Seymour Ln: marked crosswalk (OSM crossing); a way in by the gym assumed (imagery)
+      - [-122.195500, 37.438590]  # Santa Cruz Ave at Elder Ave (south corner): marked crosswalks (OSM crossings), gate to the field assumed
+      - [-122.196880, 37.439340]  # Elder Ave: footway north-east beside the access drive to the front entrance and bus circle (OSM footway, marked crosswalk)
+    car_access_points:
+      - [-122.196896, 37.439304]  # Elder Ave: access drive to the front circle and west lot; it carries on through the north lot to Santa Cruz Ave at the gates (direction assumed)
+  - id: la-entrada-middle
+    name: La Entrada Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.201758, 37.427654]
+    min_age: 9  # grades 4 to 8
+    max_age: 13
+    access_points:
+      - [-122.200820, 37.428748]  # Sharon Rd at Altschul Ave (NE corner): marked crosswalks (OSM crossings), footway south-west by the gym (OSM footway)
+      - [-122.200846, 37.427621]  # Sharon Rd: front drop-off loop, walkway west to the office, assumed (imagery)
+      - [-122.200574, 37.427411]  # Sharon Rd: sidewalk at the drop-off loop's south driveway (OSM footway)
+      - [-122.201233, 37.428898]  # Path along the north side from Altschul Ave (OSM footway) to the tennis courts, gate assumed
+    car_access_points:
+      - [-122.200798, 37.427736]  # Sharon Rd: front drop-off loop, enters at the north driveway, exits at the south one near 37.42741 (OSM oneway); the east lot off Sharon Rd (oneway in OSM, entry at 37.42842) is another
+  - id: cesar-chavez-middle
+    name: Cesar Chavez Ravenswood Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.145320, 37.472961]
+    min_age: 11  # grades 6 to 8. Campus in East Palo Alto: Ravenswood's only middle school, so Belle Haven's
+    max_age: 13
+    access_points:
+      - [-122.146530, 37.473800]  # Ralmar Ave: marked crosswalk at the main driveway (OSM crossing), sidewalk south along the west lot to the classroom wings (OSM footway)
+      - [-122.145488, 37.471052]  # Bay Rd at Dumbarton Ave: driveway north along the east side of the field (OSM service), walk alongside and gate assumed
+    car_access_points:
+      - [-122.146520, 37.473780]  # Ralmar Ave: main driveway into the west lot (direction unknown)
+  - id: menlo-atherton-high
+    name: Menlo-Atherton High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.174648, 37.462248]
+    min_age: 14  # grades 9 to 12. Campus in Atherton, just over the line: the comprehensive high school for most of Menlo Park
+    max_age: 17
+    access_points:
+      - [-122.175300, 37.460420]  # Middlefield Rd at Ravenswood Ave: crosswalk over the front drive (OSM crossing), walkway north to the main buildings
+      - [-122.173950, 37.459680]  # Middlefield Rd at Ringwood Ave (S corner): signalised crosswalks (OSM crossings), into the east lot
+      - [-122.173535, 37.460515]  # Ringwood Ave: footway into the east lot by the turning circle (OSM footway)
+      - [-122.173017, 37.461580]  # Ringwood Ave: driveway west by the tennis courts and gym (OSM service), walk alongside assumed
+      - [-122.178008, 37.462313]  # Oak Grove Ave at Middlefield Rd (W corner): footway south-east inside the Middlefield Rd edge of campus (OSM footway)
+    car_access_points:
+      - [-122.173556, 37.460473]  # Ringwood Ave: east lot and turning circle, enters at the north driveway, exits at the south one near 37.46040 (OSM oneway)
+      - [-122.178036, 37.462277]  # Oak Grove Ave: west lot driveway along Middlefield Rd (direction unknown)
+modes: [walk, bike, car]
+presets:
+  walk: [broach-2016-child, broach-2016, broach-2016-sidewalks, shortest]
+  bike: [broach-2011-child, broach-2011, shortest]
+  car: [central]
+time_caps_min:
+  walk: 20
+  bike: 20
+time_bands_min: [5, 10, 15, 20]
+shorter_limits_min: [10, 15]  # the map can switch to 10- or 15-minute trips
+map:  # the view each map opens on
+  mode: bike
+  limit_min: 10
+demand:
+  weight: residents

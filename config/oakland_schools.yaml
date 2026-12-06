@@ -1,0 +1,1196 @@
+# Oakland schools, from public data only: Oakland Unified School District's
+# district-run elementary, middle and high schools. Charter schools are left
+# out. Drafted in three parts (elementary A to K, elementary L to Z, middle and
+# high); each part's notes follow.
+#
+# Oakland schools, part A (elementary schools A to K), from public data only
+# (OpenStreetMap, Esri World Imagery, Oakland Unified's own GIS): every
+# district-run Oakland Unified School District (OUSD) elementary school whose
+# current name starts with A to K. That is 26 TK-5 or K-5 schools and two K-8
+# schools on 26 campuses. Other drafts cover elementary schools L to Z and the
+# middle and high schools. OUSD's area is the City of Oakland, so no OUSD
+# school lies outside the city.
+#
+# School list: OUSD's ArcGIS layer "OUSD Public Schools 2026_2027"
+# (https://services.arcgis.com/U40mlB625LyOsvdX/arcgis/rest/services/OUSD_Public_Schools_2026_2027_WFL1/FeatureServer,
+# owner data_OUSD, last edited 2026-09-08, read 2026-12-05). Its layers are
+# 2 (elementary, TK-5 and K-5), 5 (combined grades) and 0 (schools with TK).
+# The list was checked against figure 3 of OUSD's 2026 Facilities Master Plan
+# ("All Schools and Grade Offerings, SY 2025-26"). Grades follow the 2026-27
+# layer: ACORN Woodland, Chabot and Crocker Highlands are K to 5, without TK.
+# Greenleaf and Hillcrest are K to 8. The 2025-26 plan has Greenleaf as TK to 8.
+# ousd.org refused automated reading (403).
+#
+#
+# Homes: OUSD's own attendance areas (2023-24, from its 2026-27 schools map
+# service). Where schools on separate campuses share an area (such as Chabot
+# and Thornhill, or Castlemont, CCPA and Madison Park), they share its homes by
+# distance (`nearest:`), each home going to the nearest school whose area holds
+# it. Schools on one campus, or next door to each other, can't be told apart
+# by distance, so each counts the whole shared area: ACORN Woodland, EnCompass
+# and Highland; Esperanza and Korematsu; International Community and Think
+# College Now; Manzanita Community and Manzanita SEED. TK to 8 and 6 to 12 schools appear once for each stage, each with
+# that stage's area. Melrose Leadership Academy, MetWest, Oakland International
+# and LIFE Academy's high school have no area and count the whole district
+# (Census TIGER 2025). These areas are local files (oakland_schools.local.yaml,
+# under `outlines:`) and are not distributed here.
+study: Oakland schools
+site:
+  # Exported for public sites by `walkbike-routes site-export`.
+  publish: true
+  city: Oakland
+  # The maps keep their crash layers when exported (docs/site-export.md).
+  crash_layers: true
+destinations:
+  - id: acorn-woodland
+    name: ACORN Woodland Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.186730, 37.753484]
+    min_age: 5  # K to grade 5; no TK. Shares the 1025 81st Ave campus with EnCompass Academy
+    max_age: 10
+    access_points:
+      - [-122.185942, 37.753030]  # 81st Ave: opening into the central yard between the south classroom wing and the gym, assumed (imagery)
+      - [-122.185646, 37.753782]  # Rudsdale St: north lot driveway (OSM service), walk alongside assumed; marked crosswalk over Rudsdale St at the lot (imagery)
+      - [-122.187071, 37.752374]  # 81st Ave (SW corner): driveway north along the west side (OSM service), walk alongside to the garden assumed
+    car_access_points:
+      - [-122.186019, 37.754151]  # Rudsdale St: north lot, north driveway (OSM service), exits at the south driveway near 37.75378 (direction assumed)
+  - id: allendale
+    name: Allendale Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.204440, 37.788579]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.204899, 37.788449]  # Penniman Ave: front of the main building, by the marked crosswalk at Short St, door assumed (imagery)
+      - [-122.204421, 37.788010]  # Penniman Ave at Viola St (south corner): opening to the south yard by the marked crosswalk, assumed (imagery)
+      - [-122.204484, 37.789250]  # Hageman Ave: lot driveway along the north side (OSM parking aisle), walk alongside assumed
+    car_access_points:
+      - [-122.204840, 37.788391]  # Penniman Ave: kerbside outside the main building, no drop-off lot seen; the Hageman Ave lot looks like staff parking (imagery)
+  - id: bella-vista
+    name: Bella Vista Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.237476, 37.800120]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.237234, 37.800312]  # E 28th St: front of the main building, door assumed (imagery)
+      - [-122.237911, 37.800315]  # 10th Ave: gate to the yard and lot (OSM gate)
+      - [-122.237278, 37.799759]  # 11th Ave: gate to the south yard (OSM gate)
+    car_access_points:
+      - [-122.237234, 37.800312]  # E 28th St: kerbside at the front, no drop-off lot seen (imagery)
+  - id: bridges-academy
+    name: Bridges Academy
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.207624, 37.767364]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.207308, 37.767123]  # 53rd Ave: front of the main building, door assumed (imagery)
+      - [-122.207829, 37.767688]  # 52nd Ave: driveway into the yard (OSM service), walk alongside assumed
+      - [-122.207493, 37.767953]  # 52nd Ave (NE end): opening to the play yard, assumed (imagery)
+    car_access_points:
+      - [-122.207308, 37.767123]  # 53rd Ave: kerbside at the front, no drop-off lot seen (imagery)
+  - id: brookfield
+    name: Brookfield Village Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.190053, 37.735318]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.189077, 37.734665]  # Jones Ave at Ashton Ave: marked crosswalk, walkway in between the front building and the south wing (imagery)
+      - [-122.188889, 37.735229]  # Jones Ave: walkway beside the north lot to the office, assumed (imagery)
+      - [-122.188963, 37.736179]  # North side: gate from the park path (OSM gate)
+      - [-122.189199, 37.734020]  # South side: footway towards the I-880 footbridge (OSM footway), gate into the south yard assumed
+    car_access_points:
+      - [-122.188806, 37.735486]  # Jones Ave: north lot driveway (OSM service), direction unknown
+  - id: burckhalter
+    name: Burckhalter Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.167036, 37.774968]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.166233, 37.775103]  # Sunnymere Ave at Edwards Ave: marked crosswalk (OSM crossing), NE corner of the main building, door assumed (imagery)
+      - [-122.166799, 37.774634]  # Edwards Ave at Greenly Dr: signalised crosswalk (OSM crossing), opening to the yard assumed (imagery)
+      - [-122.166906, 37.775450]  # Burckhalter Ave: front of the main building, door assumed (imagery)
+    car_access_points:
+      - [-122.166643, 37.774780]  # Edwards Ave: lot between the building and the yard, driveway assumed (imagery)
+  - id: carl-munck
+    name: Carl B. Munck Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.174372, 37.795130]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.173869, 37.794656]  # Campus Dr: walkway up from the street across the front loop to the main building, assumed (imagery)
+      - [-122.174150, 37.794558]  # Campus Dr: west driveway of the front loop (OSM parking aisle), walk alongside assumed
+      - [-122.175509, 37.794861]  # Campus Dr near Redwood Rd (signalised crosswalks, OSM): sidewalk to the west end of the yard, gate assumed (imagery)
+    car_access_points:
+      - [-122.174150, 37.794558]  # Campus Dr: front loop, west driveway (OSM), exits at the east driveway -122.173519, 37.794632 (direction assumed)
+  - id: chabot
+    name: Chabot Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.242856, 37.850028]
+    min_age: 5  # K to grade 5; no TK
+    max_age: 10
+    nearest: chabot-thornhill
+    access_points:
+      - [-122.242529, 37.850645]  # Chabot Rd: marked crosswalks (OSM crossings), opening to the yard between the portables, assumed (imagery)
+      - [-122.243098, 37.850505]  # Chabot Rd: covered entrance of the main building, assumed (imagery)
+      - [-122.243786, 37.850237]  # Chabot Rd at Patton St: marked crosswalks (OSM crossings), front yard at the west corner, assumed (imagery)
+    car_access_points:
+      - [-122.243098, 37.850505]  # Chabot Rd: kerbside at the main building, no drop-off lot seen (imagery)
+  - id: cleveland
+    name: Cleveland Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.243914, 37.803807]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.243644, 37.804168]  # Cleveland St: walkway between the two main buildings, assumed (imagery)
+      - [-122.244104, 37.804362]  # Cleveland St: driveway to the west lot (OSM service), walk alongside assumed
+      - [-122.244303, 37.803224]  # Brooklyn Ave: steps up into the lower yard (OSM steps), by the marked crosswalks at Van Dyke Ave
+    car_access_points:
+      - [-122.243644, 37.804168]  # Cleveland St: kerbside at the front, no drop-off lot seen; the west lot looks like staff parking (imagery)
+  - id: crocker-highlands
+    name: Crocker Highlands Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.227617, 37.811111]
+    min_age: 5  # K to grade 5; no TK
+    max_age: 10
+    access_points:
+      - [-122.226985, 37.810803]  # Sunnyhills Rd: main entrance court on the south side, assumed (imagery)
+      - [-122.227707, 37.810715]  # Hubert Rd at Sunnyhills Rd (OSM crossings): west end of the south building, opening assumed (imagery)
+      - [-122.228391, 37.811242]  # Hubert Rd at Longridge Rd (OSM crossings): corner of the yard, gate assumed (imagery)
+    car_access_points:
+      - [-122.226985, 37.810803]  # Sunnyhills Rd: kerbside at the main entrance, no drop-off lot seen (imagery)
+  - id: east-oakland-pride
+    name: East Oakland PRIDE Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.175445, 37.759571]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.174787, 37.759071]  # 81st Ave: walkway into the front courtyard, assumed (imagery)
+      - [-122.174380, 37.759261]  # 81st Ave: driveway gate into the front lot (OSM gate, OSM service)
+      - [-122.176897, 37.759196]  # Plymouth St (west corner): by the west building and the courts, gate assumed (imagery)
+    car_access_points:
+      - [-122.174357, 37.759227]  # 81st Ave: front lot driveway (OSM service), direction unknown
+  - id: emerson
+    name: Emerson Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.258126, 37.834348]
+    min_age: 4  # TK to grade 5. The imagery shows the buildings under construction
+    max_age: 10
+    access_points:
+      - [-122.257403, 37.834423]  # Lawton Ave: front lot driveway (OSM driveway), walk alongside assumed
+      - [-122.258845, 37.834352]  # Shafter Ave at 48th St: marked crosswalk (OSM crossing) and footway (OSM), opening on the west side assumed
+      - [-122.257930, 37.835081]  # 49th St: gap between the field and the hard courts, gate assumed (imagery)
+    car_access_points:
+      - [-122.257403, 37.834423]  # Lawton Ave: front lot, one driveway seen (OSM driveway), direction unknown
+  - id: encompass
+    name: EnCompass Academy
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.186730, 37.753484]
+    min_age: 4  # TK to grade 5. Shares the 1025 81st Ave campus with ACORN Woodland
+    max_age: 10
+    access_points:
+      - [-122.185942, 37.753030]  # 81st Ave: opening into the central yard between the south classroom wing and the gym, assumed (imagery)
+      - [-122.185646, 37.753782]  # Rudsdale St: north lot driveway (OSM service), walk alongside assumed; marked crosswalk over Rudsdale St at the lot (imagery)
+      - [-122.187071, 37.752374]  # 81st Ave (SW corner): driveway north along the west side (OSM service), walk alongside to the garden assumed
+    car_access_points:
+      - [-122.186019, 37.754151]  # Rudsdale St: north lot, north driveway (OSM service), exits at the south driveway near 37.75378 (direction assumed)
+  - id: esperanza
+    name: Esperanza Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.174486, 37.736888]
+    min_age: 4  # TK to grade 5. Shares the 10315 E St campus with Fred T. Korematsu
+    max_age: 10
+    access_points:
+      - [-122.173661, 37.737479]  # E St at 103rd Ave: marked crosswalk, front plaza with the round planter, assumed (imagery)
+      - [-122.173286, 37.736995]  # E St at 104th Ave: marked crosswalk, opening at the south end of the front, assumed (imagery)
+      - [-122.173856, 37.737826]  # E St: north lot driveway (OSM service), walk alongside assumed
+    car_access_points:
+      - [-122.173856, 37.737826]  # E St: north lot driveway (OSM service), direction unknown
+  - id: franklin
+    name: Franklin Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.248572, 37.793265]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.248471, 37.793773]  # Foothill Blvd: gap between the front buildings, assumed (imagery)
+      - [-122.247800, 37.793230]  # Foothill Blvd at 10th Ave: driveway into the yard (OSM service, access=private), walk alongside assumed
+      - [-122.248803, 37.792875]  # E 15th St near 10th Ave: opening to the south yard, assumed (imagery)
+    car_access_points:
+      - [-122.248471, 37.793773]  # Foothill Blvd: kerbside at the front, no drop-off lot seen; the 10th Ave driveway is private (imagery)
+  - id: fred-korematsu
+    name: Fred T. Korematsu Discovery Academy
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.174486, 37.736888]
+    min_age: 4  # TK to grade 5. Shares the 10315 E St campus with Esperanza
+    max_age: 10
+    access_points:
+      - [-122.173661, 37.737479]  # E St at 103rd Ave: marked crosswalk, front plaza with the round planter, assumed (imagery)
+      - [-122.173286, 37.736995]  # E St at 104th Ave: marked crosswalk, opening at the south end of the front, assumed (imagery)
+      - [-122.173856, 37.737826]  # E St: north lot driveway (OSM service), walk alongside assumed
+    car_access_points:
+      - [-122.173856, 37.737826]  # E St: north lot driveway (OSM service), direction unknown
+  - id: fruitvale
+    name: Fruitvale Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.213098, 37.795784]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.214103, 37.796193]  # Boston Ave: front of the main building across the lawn, door assumed (imagery)
+      - [-122.214209, 37.795665]  # Boston Ave at School St (SW corner): front plaza, assumed (imagery)
+      - [-122.213523, 37.795375]  # School St: gate by the small building at the yard, assumed (imagery)
+      - [-122.213802, 37.796760]  # Boston Ave (NW corner): gate (OSM gate)
+    car_access_points:
+      - [-122.213594, 37.796676]  # Off Boston Ave: north lot driveway (OSM driveway), likely staff parking, direction unknown
+  - id: garfield
+    name: Garfield Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.235220, 37.786255]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.236034, 37.786301]  # 22nd Ave at Foothill Blvd: signalised crosswalks (OSM crossings), front corner of the main building, door assumed (imagery)
+      - [-122.235481, 37.785931]  # Foothill Blvd: gate into the yard by the parked cars, assumed (imagery)
+      - [-122.234999, 37.786516]  # E 17th St: gap between the two north buildings, assumed (imagery)
+    car_access_points:
+      - [-122.235481, 37.785931]  # Foothill Blvd: yard gate used by cars, direction unknown; otherwise kerbside (imagery)
+  - id: glenview
+    name: Glenview Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.219731, 37.805870]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.218938, 37.805323]  # La Cresta Ave at Hampel St: marked crosswalks, entrance plaza at the SE corner, assumed (imagery)
+      - [-122.219304, 37.805347]  # Hampel St: opening at the step in the south fence, assumed (imagery)
+      - [-122.220640, 37.806348]  # West side: alley to the yard (OSM service, alley), gate assumed
+    car_access_points:
+      - [-122.218718, 37.805591]  # La Cresta Ave: kerbside along the front, no drop-off lot seen (imagery)
+  - id: global-family
+    name: Global Family School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.212962, 37.779965]
+    min_age: 4  # TK to grade 5. On the former Jefferson Elementary campus
+    max_age: 10
+    access_points:
+      - [-122.214111, 37.779415]  # 40th Ave at Mera St: crosswalks (OSM crossings), front plaza at the west corner, assumed (imagery)
+      - [-122.213377, 37.779209]  # 40th Ave: driveway in front of the main building (OSM service), walk alongside assumed
+      - [-122.212251, 37.780045]  # 40th Ave: front of the east building, door assumed (imagery)
+      - [-122.213307, 37.780181]  # 39th Ave: driveway to the yard (OSM service), walk alongside assumed
+    car_access_points:
+      - [-122.213377, 37.779209]  # 40th Ave: driveway (OSM service), direction unknown
+  - id: grass-valley
+    name: Grass Valley Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.124722, 37.752590]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.124909, 37.753021]  # Dunkirk Ave: east end of the main building, opening to the yard, assumed (imagery)
+      - [-122.124118, 37.753240]  # Dunkirk Ave at Glen Artney St: marked crosswalk, corner of the field, gate assumed (imagery)
+      - [-122.125858, 37.752618]  # Golf Links Rd: driveway into the west lot (OSM service), walk alongside assumed
+      - [-122.124792, 37.751805]  # Golf Links Rd at Shetland Ave: marked crosswalk, south corner of the yard, gate assumed (imagery)
+    car_access_points:
+      - [-122.125858, 37.752618]  # Golf Links Rd: west lot driveway (OSM service), direction unknown
+  - id: greenleaf-elementary
+    name: Greenleaf Elementary School (K to 5)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.194742, 37.764897]
+    min_age: 5  # K to grade 5
+    max_age: 10
+    access_points:
+      - [-122.194929, 37.764540]  # E 17th St: walkway through the front garden to the main building, assumed (imagery)
+      - [-122.195212, 37.764697]  # E 17th St: front of the north wing, door assumed (imagery)
+      - [-122.194870, 37.765497]  # 62nd Ave: opening into the north lot and yard, assumed (imagery)
+    car_access_points:
+      - [-122.194929, 37.764540]  # E 17th St: kerbside at the front, no drop-off lot seen (imagery)
+  - id: greenleaf-middle
+    name: Greenleaf Elementary School (6 to 8)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.194742, 37.764897]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    nearest: east-middle
+    access_points:
+      - [-122.194929, 37.764540]  # E 17th St: walkway through the front garden to the main building, assumed (imagery)
+      - [-122.195212, 37.764697]  # E 17th St: front of the north wing, door assumed (imagery)
+      - [-122.194870, 37.765497]  # 62nd Ave: opening into the north lot and yard, assumed (imagery)
+    car_access_points:
+      - [-122.194929, 37.764540]  # E 17th St: kerbside at the front, no drop-off lot seen (imagery)
+  - id: highland-community
+    name: Highland Community School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.179692, 37.751618]
+    min_age: 4  # TK to grade 5. Merged from New Highland Academy and RISE Community
+    max_age: 10
+    access_points:
+      - [-122.178799, 37.752087]  # A St: main entrance on the east side, assumed (imagery)
+      - [-122.179811, 37.751964]  # 85th Ave: gap between the north buildings to the sculpture court, assumed (imagery)
+      - [-122.178635, 37.751732]  # 86th Ave at A St: marked crosswalks, SE corner, opening assumed (imagery)
+      - [-122.180509, 37.751664]  # 85th Ave: drop-off drive at the west end (OSM service, access=private), walk alongside assumed
+    car_access_points:
+      - [-122.180509, 37.751664]  # 85th Ave: drop-off drive (OSM service), exits at 86th Ave -122.179419, 37.751304 (direction assumed)
+  - id: hillcrest-elementary
+    name: Hillcrest School (K to 5)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.232516, 37.840996]
+    min_age: 5  # K to grade 5
+    max_age: 10
+    access_points:
+      - [-122.232829, 37.840482]  # Marguerite Dr: front walk to the main building by the lawn, assumed (imagery)
+      - [-122.232204, 37.840521]  # Marguerite Dr at Hermosa Ave: marked crosswalks, SE corner, opening assumed (imagery)
+      - [-122.233073, 37.840951]  # Mandalay Rd: opening to the yard by the parking, assumed (imagery)
+      - [-122.232126, 37.840990]  # Hermosa Ave: by the gym, opening assumed (imagery)
+    car_access_points:
+      - [-122.232829, 37.840482]  # Marguerite Dr: kerbside at the front, no drop-off lot seen (imagery)
+  - id: hillcrest-middle
+    name: Hillcrest School (6 to 8)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.232516, 37.840996]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    access_points:
+      - [-122.232829, 37.840482]  # Marguerite Dr: front walk to the main building by the lawn, assumed (imagery)
+      - [-122.232204, 37.840521]  # Marguerite Dr at Hermosa Ave: marked crosswalks, SE corner, opening assumed (imagery)
+      - [-122.233073, 37.840951]  # Mandalay Rd: opening to the yard by the parking, assumed (imagery)
+      - [-122.232126, 37.840990]  # Hermosa Ave: by the gym, opening assumed (imagery)
+    car_access_points:
+      - [-122.232829, 37.840482]  # Marguerite Dr: kerbside at the front, no drop-off lot seen (imagery)
+  - id: hoover
+    name: Hoover Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.274273, 37.823274]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.274566, 37.823113]  # Brockhurst St: covered entrance of the main building, assumed (imagery)
+      - [-122.275181, 37.823230]  # Brockhurst St (west end): front plaza with tables, gate assumed (imagery)
+      - [-122.273702, 37.823406]  # 33rd St: path south into the blacktop, gate assumed (imagery)
+    car_access_points:
+      - [-122.274566, 37.823113]  # Brockhurst St: kerbside at the main entrance, no drop-off lot seen (imagery)
+  - id: horace-mann
+    name: Horace Mann Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.202359, 37.774174]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.202565, 37.773615]  # Ygnacio Ave: walkway between the two buildings, assumed (imagery)
+      - [-122.202844, 37.774373]  # Vicksburg Ave: service lane into the yard (OSM service), gate assumed
+      - [-122.201969, 37.774250]  # Congress Ave: east side of the yard, gate assumed (imagery)
+    car_access_points:
+      - [-122.202043, 37.773576]  # Ygnacio Ave: service lane to the small lot (OSM service), likely staff parking, direction unknown
+  - id: international-community
+    name: International Community School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.230819, 37.779450]
+    min_age: 4  # TK to grade 5. Shares the campus with Think College Now
+    max_age: 10
+    access_points:
+      - [-122.231582, 37.780647]  # International Blvd: gate by the gym (OSM gate)
+      - [-122.231416, 37.780511]  # International Blvd: driveway gate (OSM gate, OSM service)
+      - [-122.230275, 37.779771]  # International Blvd at 28th Ave: signalised crosswalk (OSM crossings), gap between the classroom buildings, assumed (imagery)
+      - [-122.229395, 37.779273]  # International Blvd at 29th Ave: signalised crosswalks (OSM crossings), corner plaza, assumed (imagery)
+      - [-122.232198, 37.779716]  # E 12th St: gate to the west lot (OSM gate)
+    car_access_points:
+      - [-122.231940, 37.779459]  # E 12th St: campus road past the lots (OSM service), other end on 29th Ave at -122.229819, 37.778748 (direction unknown)
+  - id: joaquin-miller
+    name: Joaquin Miller Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.202627, 37.819254]
+    min_age: 4  # TK to grade 5
+    max_age: 10
+    access_points:
+      - [-122.201797, 37.818613]  # Ascot Dr: walkway to the office at the south end, by the marked crosswalk (imagery)
+      - [-122.201435, 37.819125]  # Ascot Dr: footway into the front lot (OSM footway)
+    car_access_points:
+      - [-122.201497, 37.818933]  # Ascot Dr: front lot (OSM parking aisle), north driveway, exits at -122.201591, 37.818820 (direction assumed)
+  - id: la-escuelita
+    name: La Escuelita Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.257733, 37.795563]
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: La Escuelita Elementary
+    max_age: 10
+    access_points:
+      - [-122.257364, 37.795805]  # 3rd Ave at E 11th St: street end with bollards (OSM bollard), walkway into the courtyard; inner gate at -122.257498, 37.795622 (OSM gate)
+      - [-122.257821, 37.795046]  # E 10th St: gate between the south buildings (OSM gate)
+      - [-122.256660, 37.795191]  # 4th Ave: parking lot driveway gate (OSM gate), walk alongside assumed
+    car_access_points:
+      - [-122.256660, 37.795191]  # 4th Ave: parking lot gate (OSM gate, OSM parking aisle); drop-off arrangement unknown
+  - id: laurel
+    name: Laurel Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.196219, 37.792808]
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Laurel Elementary
+    max_age: 10
+    access_points:
+      - [-122.196808, 37.792776]  # Brown Ave: gap between the gym and the main building, assumed (imagery)
+      - [-122.196295, 37.793060]  # Brown Ave: gap between the main building and the north classroom wing, assumed (imagery)
+      - [-122.196075, 37.792453]  # Patterson Ave: opening into the yard, assumed (imagery)
+      - [-122.195226, 37.793186]  # California St: by the field at the east end, near the marked crosswalks, assumed (imagery)
+    car_access_points:
+      - [-122.197050, 37.792227]  # Kansas St: staff/drop-off lot driveway (OSM parking aisle) (direction unknown)
+  - id: lincoln
+    name: Lincoln Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.267348, 37.799819]
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Lincoln Elementary
+    max_age: 10
+    access_points:
+      - [-122.267548, 37.800198]  # 11th St: gate at the private service drive (OSM gate)
+      - [-122.267323, 37.799518]  # 10th St: gate (OSM gate)
+      - [-122.266797, 37.799678]  # Jackson St: east side of the building, by the signalised crosswalks at 10th and 11th, assumed (imagery)
+      - [-122.268101, 37.799942]  # Alice St side: lawn west of the buildings, assumed (imagery)
+    car_access_points:
+      - [-122.267544, 37.800204]  # 11th St: private service drive (OSM, access=private), likely staff; drop-off at the kerb assumed
+  - id: lockwood-steam
+    name: Lockwood STEAM Academy
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.192581, 37.760733]  # centroid of the whole Lockwood campus, shared with CCPA (grades 6 to 12)
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: no area of this name in the L to Z list
+    max_age: 10
+    access_points:
+      - [-122.192196, 37.761413]  # International Blvd near 67th Ave: walk between the two front buildings to the courtyard, assumed (imagery)
+      - [-122.191447, 37.760906]  # International Blvd near 68th Ave: front of the east building, near the signalised crosswalk (OSM crossing), assumed (imagery)
+      - [-122.191006, 37.760487]  # 69th Ave: plaza at the east corner of the campus, assumed (imagery)
+      # Which buildings are Lockwood's and which CCPA's was not confirmed; the playground and elementary-looking yard are in the east half.
+    car_access_points:
+      - [-122.192346, 37.761554]  # International Blvd: driveway to the central lot (OSM service) (direction unknown); more driveways from 66th Ave and 69th Ave
+  - id: madison-park-elementary
+    name: Madison Park Academy Elementary
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.176640, 37.727867]
+    min_age: 4  # TK to grade 5. Survey: Madison Park Academy TK-5
+    max_age: 10
+    access_points:
+      - [-122.177460, 37.728041]  # El Paseo Dr at Topanga Dr: front of the main building, by the marked crosswalk (OSM crossing), assumed (imagery)
+      - [-122.177519, 37.727519]  # El Paseo Dr (SW corner): plaza by the playground, beside Sobrante Park, assumed (imagery)
+      - [-122.177102, 37.728364]  # North lot gate, reached by the driveway from El Paseo Dr (OSM gate)
+    car_access_points:
+      - [-122.177437, 37.728369]  # El Paseo Dr: driveway east along the north edge to the lot (OSM service, access=private) (direction unknown) (imagery)
+  - id: manzanita-community
+    name: Manzanita Community School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.225041, 37.791804]  # campus shared with Manzanita SEED
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Manzanita Community
+    max_age: 10
+    access_points:
+      - [-122.224817, 37.792551]  # E 27th St: front of the main building, assumed (imagery)
+      - [-122.223983, 37.792111]  # E 27th St at 25th Ave: corner by the marked crosswalks (OSM crossings), assumed (imagery)
+      - [-122.224437, 37.791554]  # 25th Ave: opening between the classroom wings, assumed (imagery)
+      - [-122.225140, 37.791056]  # E 26th St: garden at the south side, assumed (imagery)
+    car_access_points:
+      - [-122.224926, 37.792673]  # E 27th St: driveway to the lot along the west side (OSM driveway) (direction unknown); a second driveway from E 26th St at -122.225719, 37.791280
+  - id: manzanita-seed
+    name: Manzanita SEED Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.225041, 37.791804]  # campus shared with Manzanita Community
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Manzanita SEED Elementary. Dual-language programme; enrolment by application not confirmed
+    max_age: 10
+    access_points:
+      - [-122.224437, 37.791554]  # 25th Ave (SEED's address): opening between the classroom wings, assumed (imagery)
+      - [-122.223983, 37.792111]  # E 27th St at 25th Ave: corner by the marked crosswalks (OSM crossings), assumed (imagery)
+      - [-122.224817, 37.792551]  # E 27th St: front of the main building, assumed (imagery)
+      - [-122.225140, 37.791056]  # E 26th St: garden at the south side, assumed (imagery)
+    car_access_points:
+      - [-122.224926, 37.792673]  # E 27th St: driveway to the lot along the west side (OSM driveway) (direction unknown)
+  - id: markham
+    name: Markham Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.179199, 37.766045]
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Markham Elementary
+    max_age: 10
+    access_points:
+      - [-122.179180, 37.765716]  # Krause Ave: front of the main building, assumed (imagery)
+      - [-122.179575, 37.766170]  # Krause Ave: yard by the blacktop, assumed (imagery)
+      - [-122.178550, 37.765115]  # Krause Ave at 73rd Ave: lawn at the south corner, by the signalised crosswalks (OSM crossings), assumed (imagery)
+      - [-122.180058, 37.766668]  # Krause Ave (north end): by the field, assumed (imagery)
+    car_access_points:
+      - [-122.179180, 37.765716]  # Krause Ave: kerb by the main building; no drop-off lot seen (imagery)
+  - id: martin-luther-king-jr
+    name: Martin Luther King Jr. Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.282809, 37.806330]
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Martin Luther King Jr. Elementary
+    max_age: 10
+    access_points:
+      - [-122.283422, 37.805918]  # 10th St: walkway between the west wing and the octagonal buildings, assumed (imagery)
+      - [-122.282631, 37.805728]  # 10th St: garden walk east of the octagonal buildings, assumed (imagery)
+      - [-122.282558, 37.807017]  # 12th St: by the marked crosswalk (OSM crossing), lawn between the old houses and the portable, assumed (imagery)
+    car_access_points:
+      - [-122.283763, 37.806417]  # Filbert St: west parking lot driveway (OSM service) (direction unknown); a second driveway at -122.283554, 37.806997
+  - id: melrose-leadership
+    name: Melrose Leadership Academy
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.197788, 37.780785]  # Maxwell Park campus, 4730 Fleming Ave
+    min_age: 4  # TK to grade 8 (TK assumed; CDE: K-8). Survey: Melrose Leadership Academy (then on another campus). Dual-language; enrolment by application not confirmed
+    max_age: 13
+    access_points:
+      - [-122.197931, 37.780394]  # Fleming Ave: front of the main building, assumed (imagery)
+      - [-122.197462, 37.780057]  # Fleming Ave at Monticello Ave: corner by the marked crosswalks (OSM crossings), assumed (imagery)
+      - [-122.197066, 37.780263]  # Monticello Ave: opening by the small lot, assumed (imagery)
+      - [-122.198399, 37.780907]  # Fleming Ave: north yard, assumed (imagery)
+    car_access_points:
+      - [-122.197052, 37.780277]  # Monticello Ave: small lot behind the main building (direction unknown) (imagery)
+  - id: montclair
+    name: Montclair Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.212279, 37.830202]
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Montclair Elementary
+    max_age: 10
+    access_points:
+      - [-122.211891, 37.830435]  # Mountain Blvd: by the marked crosswalk (OSM crossing), walkway into the front buildings, assumed (imagery)
+      - [-122.212290, 37.830603]  # Mountain Blvd: walkway into the yard (painted path), assumed (imagery)
+      - [-122.211360, 37.830010]  # Mountain Blvd: north lot gate (OSM gate), walk alongside assumed
+      - [-122.212448, 37.829698]  # Montclair Park footway from the south (OSM footway), gate assumed
+    car_access_points:
+      - [-122.211354, 37.830015]  # Mountain Blvd: lot, north driveway (OSM gate), exits at the south driveway (OSM gate, -122.211103, 37.829609) (direction assumed)
+  - id: oakland-academy-of-knowledge
+    name: Oakland Academy of Knowledge
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.152400, 37.762169]
+    min_age: 4  # TK to grade 5 (district page: TK-5). Survey: none in the L to Z list (campus of Howard Elementary)
+    max_age: 10
+    access_points:
+      - [-122.151526, 37.761802]  # Fontaine St: east driveway to the lots, walk alongside assumed (imagery)
+      - [-122.151702, 37.761465]  # Fontaine St: south driveway up to the playground, walk alongside assumed (imagery)
+      - [-122.153044, 37.762943]  # Footway from the park to the west (OSM gate)
+    car_access_points:
+      - [-122.151460, 37.761766]  # Fontaine St: east driveway to the lots and drop-off loop (OSM service) (direction assumed)
+  - id: peralta
+    name: Peralta Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.258891, 37.849721]
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Peralta Elementary
+    max_age: 10
+    nearest: peralta-sankofa
+    access_points:
+      - [-122.259006, 37.850275]  # Alcatraz Ave: yard gate, assumed (imagery)
+      - [-122.258338, 37.849683]  # Dana St at North St: by the marked crosswalk (OSM crossing), opening into the yard, assumed (imagery)
+      - [-122.258361, 37.849419]  # Dana St: front of the south building, assumed (imagery)
+      - [-122.258749, 37.849043]  # 63rd St (the address): driveway to the small lot (OSM driveway), walk alongside assumed
+    car_access_points:
+      - [-122.258749, 37.849043]  # 63rd St: small lot driveway (OSM driveway), likely staff; drop-off at the kerb assumed
+  - id: piedmont-avenue
+    name: Piedmont Avenue Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.248274, 37.828313]
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Piedmont Avenue Elementary
+    max_age: 10
+    access_points:
+      - [-122.249015, 37.828476]  # Echo Ave near Piedmont Ave: footway into the front lawn (OSM footway)
+      - [-122.248908, 37.828967]  # Piedmont Ave: marked crosswalk (OSM crossing) at the front lawn, entrance assumed
+      - [-122.248779, 37.828332]  # Echo Ave: gate at the service drive (OSM gate)
+      - [-122.248371, 37.827840]  # Echo Ave near Glen Ave: ramp and steps up into the yard (OSM footway, steps)
+    car_access_points:
+      - [-122.248835, 37.828298]  # Echo Ave: service drive (OSM, access=private), likely staff; drop-off at the kerb assumed
+  - id: prescott
+    name: Prescott Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.297597, 37.807972]
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Preparatory Literary Academy of Cultural Excellence (PLACE, on this campus)
+    max_age: 10
+    access_points:
+      - [-122.298045, 37.808355]  # Campbell St (the address): front of the main building, assumed (imagery)
+      - [-122.297064, 37.808648]  # 10th St: steps between the two north buildings, assumed (imagery)
+      - [-122.296785, 37.808062]  # Peralta St at 9th St: by the marked crosswalk (OSM crossing), assumed (imagery)
+    car_access_points:
+      - [-122.298237, 37.808078]  # Campbell St: parking lot driveway (OSM service) (direction unknown)
+  - id: reach-academy
+    name: REACH Academy
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.161759, 37.747174]  # campus shared with Cox Academy (charter)
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Reach Academy
+    max_age: 10
+    access_points:
+      - [-122.162380, 37.748081]  # 98th Ave: yard by the playground, near the marked crosswalks at Sunnyside St (OSM crossings), assumed (imagery)
+      - [-122.161208, 37.747158]  # Bancroft Ave (the address): mid-block marked crosswalk (OSM crossing), walkway between the buildings, assumed (imagery)
+      - [-122.162052, 37.746815]  # Sunnyside St at Warner Ave: by the marked crosswalks (OSM crossings), assumed (imagery)
+    car_access_points:
+      - [-122.162052, 37.746815]  # Sunnyside St at Warner Ave: driveway into the inner lot, assumed (direction unknown) (imagery)
+  - id: redwood-heights
+    name: Redwood Heights Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.186239, 37.797542]
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Redwood Heights Elementary
+    max_age: 10
+    access_points:
+      - [-122.185961, 37.797382]  # 39th Ave: main entrance between the gym and the classroom wing, assumed (imagery)
+      - [-122.186327, 37.797036]  # 39th Ave: front walkway of the west wing, assumed (imagery)
+      - [-122.185278, 37.797762]  # 39th Ave at Aliso Ave: corner of the yard by the marked crosswalks (OSM crossings), assumed (imagery)
+      - [-122.186742, 37.796805]  # 39th Ave at Reinhardt Dr: lot driveway (OSM service, bollard inside), walk alongside assumed
+    car_access_points:
+      - [-122.186742, 37.796805]  # 39th Ave at Reinhardt Dr: small lot (OSM service), likely staff; drop-off at the kerb assumed
+  - id: sankofa-united
+    name: Sankofa United Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.264189, 37.846662]
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Sankofa Academy (merged with Kaiser)
+    max_age: 10
+    nearest: peralta-sankofa
+    access_points:
+      - [-122.263713, 37.847203]  # 61st St: drop-off circle (OSM gate), walk to the main entrance; inner gate at -122.263718, 37.846845 (OSM gate)
+      - [-122.264587, 37.847108]  # 61st St: front of the main building, assumed (imagery)
+      - [-122.265213, 37.846937]  # Shattuck Ave at 61st St: corner by the marked crosswalks (OSM crossings), assumed (imagery)
+      - [-122.265187, 37.846179]  # Shattuck Ave: path into the yard, assumed (imagery)
+    car_access_points:
+      - [-122.263713, 37.847203]  # 61st St: drop-off circle (OSM driveway, gate) (direction assumed)
+  - id: sequoia
+    name: Sequoia Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.210507, 37.802068]
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Sequoia Elementary
+    max_age: 10
+    access_points:
+      - [-122.211264, 37.802443]  # Lincoln Ave (the address): front of the main building, assumed (imagery)
+      - [-122.210625, 37.802502]  # Hearst Ave: courtyard walk between the two north buildings, assumed (imagery)
+      - [-122.210361, 37.802305]  # Hearst Ave: yard opening by the portables, assumed (imagery)
+      - [-122.210303, 37.801632]  # Scenic Ave: opening into the yard, assumed (imagery)
+    car_access_points:
+      - [-122.209775, 37.801974]  # Hearst Ave: driveway to the parking at the east end of the yard, assumed (direction unknown) (imagery)
+  - id: think-college-now
+    name: Think College Now
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.230823, 37.779451]  # Cesar Chavez Education Center, shared with International Community School
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Think College Now
+    max_age: 10
+    access_points:
+      - [-122.230773, 37.780146]  # International Blvd at Mitchell St: marked crosswalk (OSM crossing), walk in between the gym and the classroom wing, assumed (imagery)
+      - [-122.230170, 37.779828]  # International Blvd at 28th Ave: signalised crosswalks (OSM crossings), walk in between the classroom wings, assumed (imagery)
+      - [-122.231416, 37.780511]  # 27th Ave at International Blvd: lot gate (OSM gate), walk alongside assumed
+      - [-122.229819, 37.778748]  # 29th Ave: inner drive along the field (OSM service), walk alongside assumed
+    car_access_points:
+      - [-122.231394, 37.780535]  # 27th Ave: west lot, north gate (OSM gate); south gate on E 12th St at -122.232198, 37.779716 (OSM gate) (direction unknown)
+  - id: thornhill
+    name: Thornhill Elementary School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.211331, 37.835652]
+    min_age: 4  # TK to grade 5 (TK assumed; CDE: K-5). Survey: Thornhill Elementary
+    max_age: 10
+    nearest: chabot-thornhill
+    access_points:
+      - [-122.211425, 37.836346]  # Thornhill Dr at Alhambra Ln: north end by the office, assumed (imagery)
+      - [-122.211644, 37.835901]  # Thornhill Dr: yard gate by the play structure, assumed (imagery)
+      - [-122.211820, 37.835212]  # Thornhill Dr: south yard, near the marked crosswalk at Grisborne Ave (OSM crossing), assumed (imagery)
+      # No way in from the east seen: wooded slope.
+    car_access_points:
+      - [-122.211557, 37.836164]  # Thornhill Dr: kerb by the north buildings; no drop-off lot seen (imagery)
+  - id: bret-harte-middle
+    name: Bret Harte Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.206580, 37.799246]
+    min_age: 11  # grades 6 to 8 (NCES lists 6-9). 2015-16 area: Bret Harte Middle
+    max_age: 13
+    access_points:
+      - [-122.206978, 37.800160]  # Coolidge Ave (north corner): drive along the main building, walk alongside assumed (OSM service road)
+      - [-122.207250, 37.799772]  # Coolidge Ave: between the main building and the field, opening assumed (imagery)
+      - [-122.207871, 37.799256]  # Coolidge Ave (south end): walkway along the west side of the field, gate assumed (imagery)
+      - [-122.205875, 37.798870]  # Florida St: gate at the east end of the drive (OSM gate)
+      # No way in from MacArthur Blvd seen except through the gym; houses back onto the south side.
+    car_access_points:
+      - [-122.207002, 37.800116]  # Coolidge Ave: north driveway of the drive along the building, back out at -122.207360, 37.799767 (direction assumed)
+  - id: claremont-middle
+    name: Claremont Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.250836, 37.845865]
+    min_age: 11  # grades 6 to 8. 2015-16 area: Claremont Middle
+    max_age: 13
+    access_points:
+      - [-122.251766, 37.845642]  # College Ave: front of the classroom wing, between the marked crosswalks at Birch Ct and Miles Ave (OSM crossings), doors assumed (imagery)
+      - [-122.250857, 37.846215]  # Birch Ct: opening between the gym and the north building into the yard, assumed (imagery)
+      - [-122.250271, 37.846481]  # Birch Ct (east): opening by the portables, assumed (imagery)
+      - [-122.250550, 37.845586]  # Miles Ave: from the strip lot along the south side to the field, assumed (imagery)
+    car_access_points:
+      - [-122.251389, 37.845251]  # Miles Ave: strip lot along the south side, west end; may be staff only, drop-off may be the College Ave kerb (direction unknown) (imagery)
+  - id: edna-brewer-middle
+    name: Edna M. Brewer Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.228659, 37.803474]
+    min_age: 11  # grades 6 to 8. 2015-16 area: Edna Brewer Middle
+    max_age: 13
+    access_points:
+      - [-122.229540, 37.803736]  # 13th Ave: front of the main building, doors assumed (imagery)
+      - [-122.229075, 37.804135]  # 13th Ave (north corner): by the crosswalk (OSM crossing), walk into the yard assumed (imagery)
+      - [-122.228842, 37.803022]  # Excelsior Ave: by the crosswalk (OSM crossing), between the classroom block and the field, opening assumed (imagery)
+      - [-122.227581, 37.803803]  # Beaumont Ave at E 38th St: marked crosswalk (OSM crossing) at the north end of the east lot, walk alongside assumed (imagery)
+      - [-122.227813, 37.802800]  # Beaumont Ave at Excelsior Ave (SE corner): signalised crosswalks (OSM crossings), gate to the field assumed
+    car_access_points:
+      - [-122.227564, 37.803603]  # Beaumont Ave: east lot along the street (direction unknown) (imagery)
+  - id: elmhurst-united-middle
+    name: Elmhurst United Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.165556, 37.745621]
+    min_age: 11  # grades 6 to 8. 2015-16 areas: Alliance Academy and Elmhurst Community Prep (merged 2019)
+    max_age: 13
+    access_points:
+      - [-122.165815, 37.746422]  # 98th Ave: front of the main building, doors assumed, near the crosswalks at Cherry St (OSM crossings) (imagery)
+      - [-122.164550, 37.745996]  # Birch St: driveway gate (OSM gate)
+      - [-122.164127, 37.745122]  # 99th Ave at Birch St (SE corner): footway into the field (OSM footway)
+      - [-122.166658, 37.745264]  # Plymouth St: south driveway gate (OSM gate)
+      - [-122.166972, 37.745694]  # Plymouth St: north driveway gate (OSM gate)
+    car_access_points:
+      - [-122.165041, 37.746657]  # Birch St: lot at the north corner (OSM gate and parking aisle) (direction unknown)
+  - id: frick-united-middle
+    name: Frick United Academy of Language
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.184810, 37.771589]
+    min_age: 11  # grades 6 to 8. 2015-16 area: Frick Middle (merged with Oakland School of Language)
+    max_age: 13
+    access_points:
+      - [-122.184013, 37.771323]  # 64th Ave: front of the classroom wing, doors assumed (imagery)
+      - [-122.184235, 37.772302]  # Brann St: opening into the courtyard, assumed (imagery)
+      - [-122.184585, 37.770917]  # Foothill Blvd at 64th Ave: signalised crosswalks (OSM crossings), gate to the yard assumed (imagery)
+      - [-122.185434, 37.771896]  # 62nd Ave: into the yard, gate assumed (imagery)
+    car_access_points:
+      - [-122.184659, 37.772542]  # 62nd Ave at Brann St: north lot (OSM parking) (direction unknown) (imagery)
+  - id: montera-middle
+    name: Montera Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.202568, 37.820310]
+    min_age: 11  # grades 6 to 8. 2015-16 area: Montera Middle
+    max_age: 13
+    access_points:
+      - [-122.201435, 37.819125]  # Ascot Dr: footway into the south end of campus, by the crossings (OSM footway)
+      - [-122.201241, 37.819280]  # Ascot Dr: path through the front drop-off loop (OSM path)
+      - [-122.201118, 37.819554]  # Ascot Dr: north driveway of the front loop, walk alongside assumed (OSM service road)
+      - [-122.201650, 37.821245]  # Scout Rd: drive into the upper lot at the NE end, walk alongside assumed (OSM service road)
+    car_access_points:
+      - [-122.201118, 37.819554]  # Ascot Dr: front loop, north driveway, exits at -122.201329, 37.819171 (direction assumed); the Scout Rd upper lot is another
+  - id: roosevelt-middle
+    name: Roosevelt Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.237439, 37.790211]
+    min_age: 11  # grades 6 to 8. 2015-16 area: Roosevelt Middle
+    max_age: 13
+    access_points:
+      - [-122.237744, 37.789827]  # E 19th St: footway on the closed block of 19th Ave through the campus (OSM footway, OSM gate)
+      - [-122.237047, 37.790541]  # E 20th St: the same footway's north end (OSM footway, OSM gate)
+      - [-122.238402, 37.790775]  # 18th Ave: west side of the older buildings, gate assumed (imagery)
+      - [-122.236485, 37.789652]  # 20th Ave: front of the new building, doors assumed (imagery)
+    car_access_points:
+      - [-122.237744, 37.789827]  # E 19th St kerb at the footway: drop-off assumed; no lot entrance seen (imagery)
+  - id: united-for-success-middle
+    name: United for Success Academy
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.217422, 37.784951]
+    min_age: 11  # grades 6 to 8. 2015-16 area: United for Success Academy. Shares the campus with LIFE Academy
+    max_age: 13
+    nearest: east-middle
+    access_points:
+      - [-122.216484, 37.784568]  # 35th Ave: front walkway between the lawns (imagery)
+      - [-122.217251, 37.784071]  # 35th Ave (south corner): gate (OSM gate)
+      - [-122.218257, 37.785173]  # 34th Ave: gate from the west lot (OSM gate)
+      - [-122.216099, 37.784777]  # 35th Ave (east corner): east lot driveway, walk alongside assumed (imagery)
+    car_access_points:
+      - [-122.216082, 37.784759]  # 35th Ave: east lot (OSM parking aisle) (direction unknown); a west lot off 34th Ave too
+  - id: urban-promise-middle
+    name: Urban Promise Academy
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.224880, 37.782344]
+    min_age: 11  # grades 6 to 8. 2015-16 area: Urban Promise Academy
+    max_age: 13
+    nearest: east-middle
+    access_points:
+      - [-122.224485, 37.782197]  # E 18th St (dead end west of Fruitvale Ave): front of the main building, doors assumed (imagery)
+      - [-122.223841, 37.781933]  # Fruitvale Ave at E 18th St: corner of the main building, assumed (imagery)
+      - [-122.224058, 37.781657]  # Fruitvale Ave: gate to the drive behind the main building (OSM gate)
+      - [-122.224919, 37.782441]  # E 18th St: north side, by the gym, assumed (imagery)
+    car_access_points:
+      - [-122.224334, 37.782156]  # E 18th St: driveway on the dead end (OSM driveway) (direction unknown)
+  - id: west-oakland-middle
+    name: West Oakland Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.282136, 37.807867]
+    min_age: 11  # grades 6 to 8. 2015-16 area: West Oakland Middle
+    max_age: 13
+    access_points:
+      - [-122.282038, 37.808559]  # 14th St: by the marked crosswalk (OSM crossing), front entrance assumed (imagery)
+      - [-122.281189, 37.807954]  # Market St: east building, by the signalised crosswalks at 14th St, doors assumed (imagery)
+      - [-122.282513, 37.807264]  # 12th St: by the marked crosswalk (OSM crossing), gate to the yard assumed (imagery)
+      - [-122.282868, 37.807385]  # 12th St: gate at the west side (OSM gate)
+    car_access_points:
+      - [-122.283002, 37.808717]  # 14th St: west lot driveway (OSM gate) (direction unknown)
+  - id: westlake-middle
+    name: Westlake Middle School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.261205, 37.814727]
+    min_age: 11  # grades 6 to 8. 2015-16 area: Westlake Middle
+    max_age: 13
+    access_points:
+      - [-122.260416, 37.814206]  # Harrison St: front walkway by the lawn, assumed (imagery)
+      - [-122.260633, 37.813974]  # Harrison St (south corner): signalised crosswalk (OSM crossing), south driveway of the front loop, walk alongside assumed
+      - [-122.260107, 37.814547]  # Harrison St (north): by the north driveway of the front loop, assumed (imagery)
+    car_access_points:
+      - [-122.260260, 37.814337]  # Harrison St: front loop, north driveway, exits at -122.260741, 37.813979 (direction assumed) (OSM driveway)
+  - id: coliseum-college-prep-middle
+    name: Coliseum College Prep Academy (6 to 8)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.192581, 37.760733]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    access_points:
+      - [-122.193714, 37.761696]  # 66th Ave: front of the main building, doors assumed (imagery)
+      - [-122.193369, 37.761890]  # 66th Ave at International Blvd: crosswalks (OSM crossing), corner entrance assumed (imagery)
+      - [-122.192346, 37.761554]  # International Blvd: lot driveway, walk alongside assumed (OSM service road)
+      - [-122.191860, 37.761287]  # International Blvd: lawn in front of the east wing, path assumed (imagery)
+      - [-122.193205, 37.759380]  # Hamilton St side (south corner): gate (OSM gate)
+    car_access_points:
+      - [-122.194347, 37.761279]  # 66th Ave: lot driveway (OSM service road) (direction unknown)
+      - [-122.192346, 37.761554]  # International Blvd: lot driveway (OSM service road) (direction unknown)
+  - id: coliseum-college-prep-high
+    name: Coliseum College Prep Academy (9 to 12)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.192581, 37.760733]
+    min_age: 14  # grades 9 to 12
+    max_age: 17
+    nearest: east-high
+    access_points:
+      - [-122.193714, 37.761696]  # 66th Ave: front of the main building, doors assumed (imagery)
+      - [-122.193369, 37.761890]  # 66th Ave at International Blvd: crosswalks (OSM crossing), corner entrance assumed (imagery)
+      - [-122.192346, 37.761554]  # International Blvd: lot driveway, walk alongside assumed (OSM service road)
+      - [-122.191860, 37.761287]  # International Blvd: lawn in front of the east wing, path assumed (imagery)
+      - [-122.193205, 37.759380]  # Hamilton St side (south corner): gate (OSM gate)
+    car_access_points:
+      - [-122.194347, 37.761279]  # 66th Ave: lot driveway (OSM service road) (direction unknown)
+      - [-122.192346, 37.761554]  # International Blvd: lot driveway (OSM service road) (direction unknown)
+  - id: life-academy-middle
+    name: LIFE Academy (6 to 8)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.217422, 37.784951]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    access_points:
+      - [-122.216484, 37.784568]  # 35th Ave: front walkway between the lawns (imagery)
+      - [-122.217251, 37.784071]  # 35th Ave (south corner): gate (OSM gate)
+      - [-122.218257, 37.785173]  # 34th Ave: gate from the west lot (OSM gate)
+      - [-122.216099, 37.784777]  # 35th Ave (east corner): east lot driveway, walk alongside assumed (imagery)
+    car_access_points:
+      - [-122.216082, 37.784759]  # 35th Ave: east lot (OSM parking aisle) (direction unknown); a west lot off 34th Ave too
+  - id: life-academy-high
+    name: LIFE Academy (9 to 12)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.217422, 37.784951]
+    min_age: 14  # grades 9 to 12
+    max_age: 17
+    access_points:
+      - [-122.216484, 37.784568]  # 35th Ave: front walkway between the lawns (imagery)
+      - [-122.217251, 37.784071]  # 35th Ave (south corner): gate (OSM gate)
+      - [-122.218257, 37.785173]  # 34th Ave: gate from the west lot (OSM gate)
+      - [-122.216099, 37.784777]  # 35th Ave (east corner): east lot driveway, walk alongside assumed (imagery)
+    car_access_points:
+      - [-122.216082, 37.784759]  # 35th Ave: east lot (OSM parking aisle) (direction unknown); a west lot off 34th Ave too
+  - id: madison-park-6-12-middle
+    name: Madison Park Academy 6-12 (6 to 8)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.178798, 37.726662]
+    min_age: 11  # grades 6 to 8
+    max_age: 13
+    access_points:
+      - [-122.179478, 37.727938]  # Capistrano Dr: west driveway of the front lot, walk alongside assumed (OSM)
+      - [-122.178500, 37.727920]  # Capistrano Dr: across the front lot to the main building, walkway assumed (imagery)
+      - [-122.177558, 37.727558]  # El Paseo Dr side (east corner): plaza between the school and Madison Park elementary, by the lot aisle (OSM parking aisle) (imagery)
+      - [-122.180267, 37.725925]  # School Path along the creek (SW corner) (OSM path), gate assumed
+    car_access_points:
+      - [-122.179329, 37.727954]  # Capistrano Dr: front lot, west driveway, exits at the east end near -122.177630 (direction assumed)
+  - id: madison-park-6-12-high
+    name: Madison Park Academy 6-12 (9 to 12)
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.178798, 37.726662]
+    min_age: 14  # grades 9 to 12
+    max_age: 17
+    nearest: east-high
+    access_points:
+      - [-122.179478, 37.727938]  # Capistrano Dr: west driveway of the front lot, walk alongside assumed (OSM)
+      - [-122.178500, 37.727920]  # Capistrano Dr: across the front lot to the main building, walkway assumed (imagery)
+      - [-122.177558, 37.727558]  # El Paseo Dr side (east corner): plaza between the school and Madison Park elementary, by the lot aisle (OSM parking aisle) (imagery)
+      - [-122.180267, 37.725925]  # School Path along the creek (SW corner) (OSM path), gate assumed
+    car_access_points:
+      - [-122.179329, 37.727954]  # Capistrano Dr: front lot, west driveway, exits at the east end near -122.177630 (direction assumed)
+  - id: castlemont-high
+    name: Castlemont High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.164535, 37.759222]
+    min_age: 14  # grades 9 to 12. 2015-16 area: Castlemont High
+    max_age: 17
+    nearest: east-high
+    access_points:
+      - [-122.162868, 37.759351]  # MacArthur Blvd: front walkway across the lawn, assumed (imagery)
+      - [-122.163328, 37.760627]  # MacArthur Blvd: north driveway, walk alongside assumed (OSM service road)
+      - [-122.162536, 37.758447]  # MacArthur Blvd: south driveway, walk alongside assumed (OSM service road)
+      - [-122.166469, 37.760359]  # 83rd Ave: footway gate at the NW corner (OSM gate, OSM footway)
+      - [-122.166311, 37.759983]  # 83rd Ave: second footway, by the track (OSM footway, OSM gate)
+      - [-122.164413, 37.757914]  # Hillside St: gate (OSM gate)
+    car_access_points:
+      - [-122.163328, 37.760627]  # MacArthur Blvd: north driveway (direction unknown)
+      - [-122.162536, 37.758447]  # MacArthur Blvd: south driveway (direction unknown)
+  - id: fremont-high
+    name: Fremont High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.209616, 37.774415]
+    min_age: 14  # grades 9 to 12. 2015-16 area: Fremont High
+    max_age: 17
+    access_points:
+      - [-122.209634, 37.773863]  # Foothill Blvd: walkway between the gym and the front building, by two marked crosswalks (imagery)
+      - [-122.210678, 37.774165]  # Foothill Blvd at 45th Ave: west end of the stadium, gate assumed (imagery)
+      - [-122.208438, 37.773803]  # 47th Ave: gate (OSM gate)
+      - [-122.208031, 37.774252]  # 47th Ave: drive into the east yard, walk alongside assumed (OSM service road)
+    car_access_points:
+      - [-122.209943, 37.775062]  # Ygnacio Ave: north lot, west driveway, exits at -122.209287, 37.774748 (OSM, access=private; direction assumed)
+      - [-122.207895, 37.774440]  # 47th Ave: east driveway (direction unknown)
+  - id: mcclymonds-high
+    name: McClymonds High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.279898, 37.818899]
+    min_age: 14  # grades 9 to 12. 2015-16 area: McClymonds High
+    max_age: 17
+    access_points:
+      - [-122.279254, 37.819511]  # 28th St: driveway gate by the marked crosswalk (OSM gate, OSM crossing); footways to the front plaza
+      - [-122.280043, 37.819702]  # 28th St at Linden St: by the crosswalk (OSM crossing), into the yard, gate assumed (imagery)
+      - [-122.278267, 37.819237]  # Myrtle St at 28th St: crosswalks (OSM crossings), north end of the east building, assumed (imagery)
+      - [-122.278433, 37.818529]  # Myrtle St: east building, doors assumed (imagery)
+      - [-122.279681, 37.818134]  # 26th St: by the crosswalk, between the courts and the buildings, assumed (imagery)
+    car_access_points:
+      - [-122.279254, 37.819511]  # 28th St: driveway to the inner lot (OSM gate) (direction unknown)
+  - id: metwest-high
+    name: MetWest High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.257733, 37.795563]
+    min_age: 14  # grades 9 to 12. Choice school, enrolment by application: counts the whole district. 2015-16 area: MetWest High. Location is the shared La Escuelita Education Center campus
+    max_age: 17
+    access_points:
+      - [-122.257821, 37.795046]  # E 10th St: gate (OSM gate)
+      - [-122.256660, 37.795191]  # 4th Ave: lot gate (OSM gate)
+      - [-122.257364, 37.795805]  # 3rd Ave: bollards at the path into campus (OSM bollard)
+    car_access_points:
+      - [-122.256666, 37.795196]  # 4th Ave: lot (OSM parking aisle), out to 3rd Ave at -122.257372, 37.795812 (direction assumed)
+  - id: oakland-high
+    name: Oakland High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.236068, 37.804162]
+    min_age: 14  # grades 9 to 12. 2015-16 area: Oakland High
+    max_age: 17
+    access_points:
+      - [-122.235518, 37.803382]  # Park Blvd: steps up into campus (OSM steps)
+      - [-122.235757, 37.803356]  # Park Blvd: second set of steps (OSM steps)
+      - [-122.234324, 37.804124]  # Park Blvd at MacArthur Blvd (east end): gate (OSM gate)
+      - [-122.235540, 37.804737]  # MacArthur Blvd: footway gate (OSM gate, access=private)
+      - [-122.236565, 37.805238]  # MacArthur Blvd: driveway gate, walk alongside assumed (OSM gate)
+      - [-122.237235, 37.804056]  # Home Place East: driveway gate (OSM gate)
+    car_access_points:
+      - [-122.237236, 37.804051]  # Home Place East: driveway (OSM, access=private) (direction unknown)
+      - [-122.236553, 37.805259]  # MacArthur Blvd: driveway (OSM, access=private) (direction unknown); drop-off may be the Park Blvd kerb
+  - id: oakland-international-high
+    name: Oakland International High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.261471, 37.833810]
+    min_age: 14  # grades 9 to 12. Newcomer school, enrolled by referral, no attendance area: counts the whole district. No 2015-16 area
+    max_age: 17
+    access_points:
+      - [-122.260261, 37.833885]  # Webster St: walkway between the buildings, assumed (imagery)
+      - [-122.260226, 37.833620]  # Webster St: lot driveway, walk alongside assumed (OSM driveway)
+      - [-122.260278, 37.834230]  # Webster St at 48th St: marked crosswalks (OSM crossings), corner entrance assumed (imagery)
+      - [-122.260901, 37.833370]  # 45th St: between the buildings, assumed (imagery)
+    car_access_points:
+      - [-122.260226, 37.833620]  # Webster St: lot driveway (OSM driveway) (direction unknown)
+  - id: oakland-tech-high
+    name: Oakland Technical High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.255476, 37.832275]
+    min_age: 14  # grades 9 to 12. 2015-16 area: Oakland Technical High
+    max_age: 17
+    access_points:
+      - [-122.254070, 37.832073]  # Broadway: main walkway up to the front of the main building (OSM pedestrian way)
+      - [-122.254347, 37.831629]  # Broadway (south): footway across the front lawn (OSM footway)
+      - [-122.254899, 37.831315]  # 42nd St: footway north between the buildings (OSM footway), by the marked crosswalks at Broadway (OSM crossings)
+      - [-122.253622, 37.833130]  # 45th St at Broadway: footway into the north lawn (OSM footway)
+      - [-122.256832, 37.832892]  # 45th St: gate (OSM gate)
+    car_access_points:
+      - [-122.254804, 37.833176]  # 45th St: lot (OSM gate, parking aisle, access=private) (direction unknown)
+      - [-122.257058, 37.831219]  # 42nd St: west lot (OSM gate, access=private) (direction unknown); drop-off may be the Broadway kerb
+  - id: skyline-high
+    name: Skyline High School
+    kind: point
+    category: school
+    purpose: school
+    location: [-122.161881, 37.798526]
+    min_age: 14  # grades 9 to 12. 2015-16 area: Skyline High
+    max_age: 17
+    access_points:
+      - [-122.164554, 37.798301]  # Skyline Blvd at Balmoral Dr: signalised crosswalks (OSM crossings), main drive (OSM gate, foot=yes)
+      - [-122.164104, 37.800186]  # Skyline Blvd (north): driveway to the upper lots, walk alongside assumed (OSM driveway)
+      # No other way in seen: wooded slopes on the other sides.
+    car_access_points:
+      - [-122.164554, 37.798301]  # Skyline Blvd at Balmoral Dr: main drive (OSM) (direction unknown)
+      - [-122.164104, 37.800186]  # Skyline Blvd: north driveway to the upper lots (direction unknown)
+modes: [walk, bike, car]
+presets:
+  walk: [broach-2016-child, broach-2016, broach-2016-sidewalks, shortest]
+  bike: [broach-2011-child, broach-2011, shortest]
+  car: [central]
+time_caps_min:
+  walk: 20
+  bike: 20
+time_bands_min: [5, 10, 15, 20]
+shorter_limits_min: [10, 15]  # the map can switch to 10- or 15-minute trips
+map:  # the view each map opens on
+  mode: bike
+  limit_min: 10
+demand:
+  weight: residents
