@@ -15,6 +15,7 @@ import yaml
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config, study
 from walkbike_routes.analysis import exposure_factors, exposure_rules, screens
+from walkbike_routes.report import cache as render_cache
 from walkbike_routes.report import map as report
 from walkbike_routes.report import scoring, site_export, text
 
@@ -49,7 +50,7 @@ def _hashes(out: Path) -> dict[str, str]:
     return {
         str(p.relative_to(out)): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(out.rglob("*"))
-        if p.is_file() and p.suffix in (".parquet", ".csv")
+        if p.is_file() and p.suffix in (".parquet", ".csv") and ".render-cache" not in p.parts
     }
 
 
@@ -78,8 +79,8 @@ def test_report_alone_shows_new_words_and_a_new_default_rule(
     words = exposure_factors.factor_words
     monkeypatch.setattr(exposure_factors, "factor_words", lambda f: f"made-up {words(f)}")
     monkeypatch.setattr(exposure_rules, "FixFirst", _LooserRule)
-    cli.main(["report", "--out", str(out)])
-    cli.main(["site-export", "--out", str(out)])
+    cli.main(["report", "--fresh", "--out", str(out)])
+    cli.main(["site-export", "--fresh", "--out", str(out)])
     after = (out / "report.md").read_text()
     assert "made-up " not in before and "made-up " in after
     assert "**Priority:** A place with 1 or more traffic danger points" in after
@@ -125,8 +126,8 @@ def test_report_alone_rewords_the_screen_and_whose_homes_count(
         monkeypatch.setattr(screens, f"{kind}_label", lambda *a, o=old, k=kind: f"New{k} {o(*a)}")
     counted = text.homes_counted
     monkeypatch.setattr(text, "homes_counted", lambda s, d: f"made-up {counted(s, d)}")
-    cli.main(["report", "--out", str(out)])
-    cli.main(["site-export", "--out", str(out)])
+    cli.main(["report", "--fresh", "--out", str(out)])
+    cli.main(["site-export", "--fresh", "--out", str(out)])
     after = (out / "report.md").read_text()
     page = (out / "school" / "map.html").read_text()
     for found in (after, page):
@@ -201,9 +202,9 @@ def test_report_with_site_writes_the_same_export_from_one_scoring(
         scorings.append(1)
         return real(*args, **kwargs)
 
-    for module in (scoring, site_export, report):
+    for module in (scoring, site_export, report, render_cache):
         monkeypatch.setattr(module, "score", counted)
-    cli.main(["report", "--site", "--out", str(out)])
+    cli.main(["report", "--site", "--fresh", "--out", str(out)])
     assert len(scorings) == 1
     assert _site_files(out) == apart
     assert {p: (out / p).read_bytes() for p in pages} == pages
