@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
+import re
 import shutil
 import tempfile
 from collections.abc import Callable
@@ -30,6 +32,10 @@ import pandas as pd
 from walkbike_routes.report.scoring import Scored, score
 
 FOLDER = ".render-cache"
+# Each key's folder is named by this many hex digits of the key and holds MARK.
+KEY_LENGTH = 20
+_KEY = re.compile(f"[0-9a-f]{{{KEY_LENGTH}}}")
+MARK = "walkbike-routes-cache"
 # Files that only draw the figures: a change to them keeps the saved ones.
 DRAWING_ONLY = ("report/map.html", "report/guide/")
 
@@ -72,41 +78,59 @@ class RenderCache:
         self.out = out
         self.fresh = fresh
         key = hashlib.sha256((code_fingerprint() + run_fingerprint(out)).encode()).hexdigest()
-        self.folder = out / FOLDER / key[:20]
+        self.root = out / FOLDER
+        self.folder = self.root / key[:KEY_LENGTH]
+        self.usable = _plain_folder(self.root) and _plain_folder(self.folder)
+        if not self.usable:
+            logging.warning(
+                "%s is not a plain folder: working every figure out, saving none", self.root
+            )
         self._scored: Scored | None = None
-        # What this rebuild has already read or worked out, by name.
-        self._held: dict[str, Any] = {}
+        # The page data this rebuild has worked out and saved: read back from the saved
+        # file when asked again, even with ``fresh``, rather than held in memory.
+        self._written: set[str] = set()
 
     def scored(self, manifest: dict[str, Any] | None = None) -> Scored:
         """The run's lists: saved ones if there are any for this key, else worked out."""
         if self._scored is None:
-            self._scored = self._load_scored() if not self.fresh else None
+            self._scored = self._load_scored() if self.usable and not self.fresh else None
             if self._scored is None:
                 self._scored = score(self.out, manifest)
-                self._save_scored(self._scored)
+                if self.usable:
+                    self._save_scored(self._scored)
         return self._scored
 
     def data(self, name: str, compute: Callable[[], Any]) -> Any:
         """Page data called ``name``: saved if there is any for this key, else worked out."""
-        if name not in self._held:
-            path = self.folder / "pages" / f"{name}.json"
-            if not self.fresh and path.exists():
-                self._held[name] = json.loads(path.read_text())
-            else:
-                found = compute()
-                self._write(path, json.dumps(found, separators=(",", ":"), allow_nan=False))
-                # Held as read back, so this rebuild draws what the next one will.
-                self._held[name] = json.loads(path.read_text())
-        return self._held[name]
+        if not self.usable:
+            return compute()
+        # A bounded file name, whatever the length of the destination's ID.
+        path = self.folder / "pages" / f"{hashlib.sha256(name.encode()).hexdigest()[:32]}.json"
+        if name in self._written or not self.fresh:
+            found = _read_json(path)
+            if found is not None:
+                return found[1]
+        text = json.dumps(compute(), separators=(",", ":"), allow_nan=False)
+        self._write(path, text)
+        self._written.add(name)
+        # As read back, so this rebuild draws what the next one will.
+        return json.loads(text)
 
     def _load_scored(self) -> Scored | None:
-        index = self.folder / "scored" / "index.json"
-        if not index.exists():
+        """The saved lists, or None if any part of them is missing or unreadable."""
+        index = _read_json(self.folder / "scored" / "index.json")
+        if index is None:
             return None
         found: dict[Path, Any] = {}
-        for i, (relative, geo) in enumerate(json.loads(index.read_text())):
-            path = self.folder / "scored" / f"{i}.parquet"
-            found[self.out / relative] = gpd.read_parquet(path) if geo else pd.read_parquet(path)
+        try:
+            for i, (relative, geo) in enumerate(index[1]):
+                path = self.folder / "scored" / f"{i}.parquet"
+                found[self.out / relative] = (
+                    gpd.read_parquet(path) if geo else pd.read_parquet(path)
+                )
+        except (OSError, ValueError, TypeError) as error:
+            logging.info("saved lists unreadable (%s): working them out again", error)
+            return None
         return found
 
     def _save_scored(self, scored: Scored) -> None:
@@ -119,7 +143,8 @@ class RenderCache:
             names.append([path.relative_to(self.out).as_posix(), geo])
         (staging / "index.json").write_text(json.dumps(names))
         target = self.folder / "scored"
-        shutil.rmtree(target, ignore_errors=True)
+        if target.is_dir() and not target.is_symlink():
+            shutil.rmtree(target)
         staging.rename(target)
 
     def _write(self, path: Path, text: str) -> None:
@@ -130,10 +155,31 @@ class RenderCache:
         staging.replace(path)
 
     def _claim(self) -> None:
-        """Make this key's folder, and remove any other key's."""
+        """Make this key's folder, and remove other keys' folders this package made:
+        only plain folders named as a key and holding its mark, nothing else."""
         if self.folder.exists():
             return
-        for other in (self.out / FOLDER).glob("*") if (self.out / FOLDER).exists() else []:
-            if other.is_dir() and other != self.folder:
-                shutil.rmtree(other)
+        if self.root.exists():
+            for other in self.root.iterdir():
+                if (
+                    _KEY.fullmatch(other.name)
+                    and _plain_folder(other)
+                    and (other / MARK).is_file()
+                    and not (other / MARK).is_symlink()
+                ):
+                    shutil.rmtree(other)
         self.folder.mkdir(parents=True)
+        (self.folder / MARK).write_text("saved figures of walkbike-routes; safe to delete\n")
+
+
+def _plain_folder(path: Path) -> bool:
+    """A real folder, or nothing yet: not a link, and not a file."""
+    return not path.is_symlink() and (path.is_dir() or not path.exists())
+
+
+def _read_json(path: Path) -> tuple[bool, Any] | None:
+    """(True, the file's JSON), or None if it is missing or unreadable."""
+    try:
+        return True, json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None

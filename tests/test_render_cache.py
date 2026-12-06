@@ -109,3 +109,71 @@ def test_the_code_fingerprint_ignores_the_templates_only(
         (package / name).write_text((package / name).read_text() + "# changed\n")
         assert cache.code_fingerprint() != before
         before = cache.code_fingerprint()
+
+
+def test_a_new_key_removes_only_the_old_keys_folders(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RC-1: anything else under .render-cache, or behind a link, is left alone."""
+    out = _build(tmp_path)
+    _rebuild(out)
+    old = next(p for p in (out / cache.FOLDER).iterdir() if p.is_dir())
+    notes = out / cache.FOLDER / "review-notes"
+    notes.mkdir()
+    (notes / "keep.txt").write_text("keep")
+    lookalike = out / cache.FOLDER / ("0" * cache.KEY_LENGTH)  # a key's name, no mark
+    lookalike.mkdir()
+    (lookalike / "keep.txt").write_text("keep")
+    monkeypatch.setattr(cache, "code_fingerprint", lambda: "new code")
+    _rebuild(out)
+    assert not old.exists()
+    assert (notes / "keep.txt").exists() and (lookalike / "keep.txt").exists()
+
+
+def test_a_linked_cache_folder_is_neither_used_nor_cleared(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = _build(tmp_path)
+    elsewhere = tmp_path / "elsewhere"
+    (elsewhere / ("a" * cache.KEY_LENGTH)).mkdir(parents=True)
+    (elsewhere / ("a" * cache.KEY_LENGTH) / cache.MARK).write_text("")
+    (out / cache.FOLDER).symlink_to(elsewhere)
+    counts = _Counts(monkeypatch)
+    _rebuild(out)
+    _rebuild(out)
+    assert counts.scored == 2  # nothing saved, nothing reused
+    assert sorted(p.name for p in elsewhere.iterdir()) == ["a" * cache.KEY_LENGTH]
+
+
+def test_page_data_is_read_back_not_held(tmp_path: Path) -> None:
+    """RC-2: a rebuild keeps no page data in memory between pages."""
+    out = _build(tmp_path)
+    saved = cache.RenderCache(out, fresh=True)
+    first = saved.data("destination-x", lambda: {"rows": [1, 2]})
+    again = saved.data("destination-x", lambda: pytest.fail("worked out twice"))
+    assert first == again == {"rows": [1, 2]} and first is not again
+
+
+def test_a_long_destination_id_has_a_short_file(tmp_path: Path) -> None:
+    """RC-3: the file's name does not grow with the destination's ID."""
+    out = _build(tmp_path)
+    saved = cache.RenderCache(out)
+    name = "destination-" + "x" * 250
+    assert saved.data(name, lambda: [1]) == [1]
+    assert cache.RenderCache(out).data(name, lambda: pytest.fail("not saved")) == [1]
+
+
+def test_a_missing_saved_table_works_the_lists_out_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RC-4: an incomplete cache is a miss, not an error."""
+    out = _build(tmp_path)
+    counts = _Counts(monkeypatch)
+    _rebuild(out)
+    first = _written(out)
+    next((out / cache.FOLDER).glob("*/scored/0.parquet")).unlink()
+    _rebuild(out)
+    assert counts.scored == 2
+    assert _written(out) == first
+    _rebuild(out)  # and the lists saved again are whole
+    assert counts.scored == 2
