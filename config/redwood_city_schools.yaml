@@ -27,11 +27,12 @@
 # long-closed school.
 # Choice schools, enrolled through RCSD's School of Choice lottery with no
 # attendance area (they count the whole district): Orion (Mandarin immersion
-# and parent cooperative, "non-boundary") and North Star Academy (lottery for
-# qualified applicants, grades 3 to 8). McKinley Institute of Technology also
-# takes School of Choice applicants; whether it has an attendance area as well
-# was not found: check. North Star and McKinley share one campus (400 Duane St)
-# and one OpenStreetMap outline, so they share a location and entrances.
+# and parent cooperative, "non-boundary"), North Star Academy (lottery for
+# qualified applicants, grades 3 to 8) and McKinley Institute of Technology
+# (grades 6 to 8; a magnet school in the state directory, admitting by
+# application and lottery with no attendance boundary). North Star and
+# McKinley share one campus (400 Duane St) and one OpenStreetMap outline, so
+# they share a location and entrances.
 # TK: rcsd.info lists TK at every RCSD elementary and TK to 8 school here.
 # BRSSD's TK sites were not checked; Sandpiper and Redwood Shores Elementary
 # are given as from K.
@@ -91,9 +92,11 @@
 # Cloud (TK to 8) appear twice, once for TK to 5 and once for 6 to 8, so their
 # older pupils are not counted twice. Some homes near the city line really
 # attend schools just outside it, and the high-school split between Sequoia
-# and Woodside follows distance, not the district's real lines. Orion and North
-# Star count the whole Redwood City School District. Belmont-Redwood Shores'
-# two schools in Redwood Shores share its homes the same way (`nearest:
+# and Woodside follows distance, not the district's real lines. Orion, North
+# Star and McKinley count the whole Redwood City School District, so Kennedy
+# and the TK to 8 schools share the district's middle grades by distance.
+# Belmont-Redwood Shores' two schools in Redwood Shores share its homes the
+# same way (`nearest:
 # shores`), within that district's part of the city, and Sandpiper's grades 6
 # to 8 count all of them (assumed; some may attend Ralston in Belmont). These areas
 # are local files (redwood_city_schools.local.yaml, under `outlines:`) and are
@@ -271,9 +274,8 @@ destinations:
     category: school
     purpose: school
     location: [-122.236142, 37.480717]
-    min_age: 11  # grades 6 to 8. Also takes School of Choice applicants; whether it has an attendance area was not found: check
+    min_age: 11  # grades 6 to 8. Choice school (magnet, admits by application and lottery, no attendance area): counts the whole district
     max_age: 13
-    nearest: middle
     access_points:
       - [-122.235353, 37.481460]  # Duane St: footway into campus by the front lawn (OSM footway)
       - [-122.234977, 37.481161]  # Duane St: east driveway of the service loop (OSM driveway), walk alongside assumed

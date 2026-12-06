@@ -1,7 +1,11 @@
 # Oakland schools, from public data only: Oakland Unified School District's
 # district-run elementary, middle and high schools. Charter schools are left
-# out. Drafted in three parts (elementary A to K, elementary L to Z, middle and
-# high); each part's notes follow.
+# out. A DRAFT: not yet checked on the ground or with the district. The
+# grades, the walk entrances and the drop-off points are provisional: they
+# come from OpenStreetMap and aerial imagery, and many gates and loop
+# directions are assumed (each point's comment says which). Drafted in three
+# parts (elementary A to K, elementary L to Z, middle and high); each part's
+# notes follow.
 #
 # Oakland schools, part A (elementary schools A to K), from public data only
 # (OpenStreetMap, Esri World Imagery, Oakland Unified's own GIS): every
@@ -29,8 +33,8 @@
 # it. Schools on one campus, or next door to each other, can't be told apart
 # by distance, so each counts the whole shared area: ACORN Woodland, EnCompass
 # and Highland; Esperanza and Korematsu; International Community and Think
-# College Now; Manzanita Community and Manzanita SEED. TK to 8 and 6 to 12 schools appear once for each stage, each with
-# that stage's area. Melrose Leadership Academy, MetWest, Oakland International
+# College Now; Manzanita Community and Manzanita SEED. TK to 8 and 6 to 12
+# schools appear once for each stage, each with that stage's area. Melrose Leadership Academy, MetWest, Oakland International
 # and LIFE Academy's high school have no area and count the whole district
 # (Census TIGER 2025). These areas are local files (oakland_schools.local.yaml,
 # under `outlines:`) and are not distributed here.
