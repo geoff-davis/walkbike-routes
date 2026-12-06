@@ -237,7 +237,7 @@ map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===OPEN){OPEN
 const NARROW=matchMedia("(max-width:760px)").matches;
 if(NARROW)L_.Popup.mergeOptions({maxWidth:Math.max(180,Math.min(300,innerWidth-70))});
 function showMore(on){$("more").hidden=!on;$("morebtn").setAttribute("aria-expanded",String(on));}
-$("morebtn").addEventListener("click",()=>showMore($("more").hidden));showMore(!NARROW);
+$("morebtn").addEventListener("click",()=>showMore($("more").hidden));showMore(false);
 // The controls take more or less room as they open, close and wrap: size the map again.
 if(window.ResizeObserver)new ResizeObserver(()=>map.invalidateSize({animate:false})).observe($("map"));
 // A bar the site puts above the page takes room from the map: size the map again
@@ -276,9 +276,13 @@ for(const [p,z] of [["dest",430],["crash",440],["unusual",442],["crashes",445],[
 const cellR=cv,flowR=cv,overR=cv;
 const cellLayer=L_.layerGroup().addTo(map),agreeLayer=L_.layerGroup().addTo(map),overlapLayer=L_.layerGroup().addTo(map),flowLayer=L_.layerGroup().addTo(map),screenLayer=L_.layerGroup().addTo(map),exposureLayer=L_.layerGroup().addTo(map);
 // Outlines such as an attendance area: drawn under the destination, toggled as one.
+// More outlines than this are counted in the key, not listed one a line.
+const OUTLINES_BY_NAME=3;
 const OUTLINE_COL="#6b5300",outlineLayer=L_.layerGroup().addTo(map);
 for(const o of D.outlines)for(const ring of o.rings)L_.polygon(ring,{pane:"dest",color:OUTLINE_COL,weight:3,opacity:.85,fill:false,dashArray:o.served?null:"10 6",interactive:false}).addTo(outlineLayer);
-$("outlinelab").textContent=D.outlines.map(o=>o.name).join(", ")||"outlines";
+// One outline goes by its name; several by their count, the names under the key.
+const outlineLabel=()=>D.outlines.length===1?D.outlines[0].name:D.outlines.length?`Boundaries (${D.outlines.length})`:"outlines";
+$("outlinelab").textContent=outlineLabel();
 // The crash model's risky intersections: its expected bike crashes at each corner, over the
 // years of crash data it was fitted to (D.crashYears) and shown per 10 years.  Drawn as
 // given, used for nothing else.
@@ -428,10 +432,12 @@ function treatments(rows){return [...new Set(rows.map(x=>x.treatment))];}
 // Each trip limit has its own barriers: only the homes within it count.
 function screenOf(r){return r.screen;}
 const screenTag=s=>`b:${s.key}:${s.rank}`;
+// The all-destinations map's places in a few words: the menu above lists them by name.
+const allOf=()=>{const n=D.combined.length;return n===1?"the routes to the 1 destination":n===2?"the routes to both destinations":`the routes to all ${n} destinations`;};
 function heading(r,col){const cap=capOf(r),m=MODE[r.mode]||r.mode;
   $("banner").style.borderLeftColor=col;
   $("btitle").textContent=`${m} to ${TO}`;
-  if(ALL){$("bsub").textContent=`Route model: ${r.label||r.preset} · every destination's routes added up: ${D.combined.join(", ")}`;
+  if(ALL){$("bsub").textContent=`Route model: ${r.label||r.preset} · ${allOf()}, added up`;
     $("flowwrap").title="Modelled potential trips to every destination, added up. Not counts";return;}
   $("bsub").textContent=`Route model: ${r.label||r.preset} · `+(cap!==null?`trips from homes within ${dec(cap)} minutes`:"trips from every home, there and back");
   const decayed=r.summary.decay_curve&&r.summary.decay_curve!=="none";
@@ -467,7 +473,7 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   let barHelp=`<div class="note">Each change is scored on its own by the route-cost minutes it would save: travel time plus the route model’s extra minutes for traffic stress, crossings and turns, added up over everyone helped. ${away(DOCS.barriers,"How are barrier improvements ranked?")}${guideAt("barriers")}</div>`;
   const full=limitKey(r)!==""&&D.runs.find(x=>x.mode===r.mode&&x.preset===r.preset&&limitKey(x)==="");
   if(full)h+=`<div class="note">Trips cut at ${dec(r.limit)} minutes: homes and routes past it are left out and the trips split again.${r.screened?" Barriers count only the homes within it.":full.screen.length?` This run did not work barriers out at this limit; choose ${dec(capOf(full))} minutes to see them.`:""}</div>`;
-  if(ALL)h+=`<div class="note">Every destination's routes added up: ${esc(D.combined.join(", "))}. Each place's figure is the sum over them; its priority is judged on that sum, and each place says how many come from each.</div>`;
+  if(ALL)h+=`<div class="note">${esc(allOf()[0].toUpperCase()+allOf().slice(1))}, added up. Each place's figure is the sum over them; its priority is judged on that sum, and each place says how many come from each.<details class="places"><summary>The ${D.combined.length} destination${D.combined.length===1?"":"s"}</summary>${esc(D.combined.join(", "))}</details></div>`;
   // Model details: the figures a reviewer checks a run by, below the results a reader came for.
   const ag=D.agreement[r.agree||r.mode],mode=esc(MODE[r.mode]||r.mode);
   let det=`<p class="note">Route model in use: <b>${esc(r.label||r.preset)}</b>${r.main?" (the study’s main choice)":""}${r.title?`: ${esc(r.title)}`:""}.${r.doc?` ${away(r.doc,"How this route model works")}`:""}</p>`;
@@ -532,9 +538,14 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb"),col=mode
   if(LS.length&&$("showscreen").checked){h+=`<b>Barriers: where a change would open new routes</b>`;
     for(const t of treatments(LS)){const c=treatColour(LS.find(x=>x.treatment===t).key),at=LS.some(x=>x.treatment===t&&x.points.length);
       h+=`<div><span class="sw" style="${at?`border:3px solid ${c};border-radius:50%;width:8px;height:8px;background:none`:`background:repeating-linear-gradient(90deg,${c} 0 2px,transparent 2px 6px)`}"></span>${esc(t)}, numbered by rank</div>`;}}
-  if(D.outlines.length&&$("showoutline").checked){h+="<b>Outlines</b>";for(const o of D.outlines)h+=`<div><span class="sw" style="background:${o.served?OUTLINE_COL:`repeating-linear-gradient(90deg,${OUTLINE_COL} 0 8px,transparent 8px 12px)`};height:3px"></span>${esc(o.name)}</div>`;
-    if(D.outlines.some(o=>o.served))h+=`<div class="note" style="color:#5d646c">Solid: only homes inside count.</div>`;
-    if(D.outlines.some(o=>!o.served))h+=`<div class="note" style="color:#5d646c">Dashed: shown only; homes outside still count.</div>`;}
+  if(D.outlines.length&&$("showoutline").checked){h+="<b>Outlines</b>";
+    const line=served=>`<span class="sw" style="background:${served?OUTLINE_COL:`repeating-linear-gradient(90deg,${OUTLINE_COL} 0 8px,transparent 8px 12px)`};height:3px"></span>`;
+    if(D.outlines.length<=OUTLINES_BY_NAME)for(const o of D.outlines)h+=`<div>${line(o.served)}${esc(o.name)}</div>`;
+    else{for(const served of [true,false]){const n=D.outlines.filter(o=>!o.served!==served).length;
+        if(n)h+=`<div>${line(served)}${n} ${served?"where only homes inside count":"drawn for reference"}</div>`;}
+      h+=`<details class="names"><summary>Their names</summary>${esc(D.outlines.map(o=>o.name).join(", "))}</details>`;}
+    if(D.outlines.length<=OUTLINES_BY_NAME&&D.outlines.some(o=>o.served))h+=`<div class="note" style="color:#5d646c">Solid: only homes inside count.</div>`;
+    if(D.outlines.length<=OUTLINES_BY_NAME&&D.outlines.some(o=>!o.served))h+=`<div class="note" style="color:#5d646c">Dashed: shown only; homes outside still count.</div>`;}
   // Each key draws a few round values at the size and colour the map gives them.
   if(CRASH.length&&$("showcrash").checked)h+=`<b>Risky intersections</b><div>${EXPECTED} at a corner like this${crashSpan?`, from crashes recorded in ${crashSpan}`:""}; bigger and deeper is more:</div>${keyRefs(CMAX,crashR,crashStyle)}<div class="note" style="color:#5d646c">From the crash model on bikesafetyca.org, a separate model made from police-recorded crashes; not used in this map's routes or lists. ${away(DOCS.forecast,"How the crash model works")}</div>`;
   if(CRASHES.length&&$("showcrashes").checked){const here=new Set(CRASHES.map(c=>worstOf(c[2])));

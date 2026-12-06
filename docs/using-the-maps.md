@@ -79,8 +79,8 @@ or ranked, and links to the method and to this guide's section on it.
 
 ![The More options button, and the settings it opens](images/guide/more-controls.png)
 
-**More options** opens the settings fewer readers need. On a wide screen it
-starts open; click it to put them away.
+**More options** opens the settings fewer readers need. It starts closed, so
+the map has the room; click it to show them, and again to put them away.
 
 - **Route model** switches the rules used to choose each route, such as how
   far people go to avoid busy streets, hills and crossings, when a study ran
