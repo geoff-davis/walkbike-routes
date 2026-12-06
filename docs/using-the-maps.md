@@ -288,10 +288,12 @@ without them is not saying that the area has no crashes.
 - **Sharing:** click **Copy link to this view** and paste the link into a
   message. It opens the map as you have it: the destination, the way of
   getting there, the route model and time limit, where the map is and how
-  far it is zoomed in, and the layers you have ticked. The page's address
-  is that same link, so copying the address does the same.
+  far it is zoomed in, the layers you have ticked, the background, and the
+  place whose pop-up is open, which opens again. The page's address is that
+  same link, so copying the address does the same.
 - **Older links** still open. A link made before the layers were part of
-  it opens its view with the layers a map starts with.
+  it opens its view with the layers a map starts with; one made before the
+  background was part of it opens on the built-in streets.
 - **Printing:** **Print this view**, under **More options**, prints the map
   as you see it, with its key and a line saying which view it is.
 

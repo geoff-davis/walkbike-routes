@@ -17,6 +17,7 @@ import pytest
 
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config, demo
+from walkbike_routes.report import map as map_module
 from walkbike_routes.report import tables
 from walkbike_routes.report.map import build_maps
 from walkbike_routes.report.text import DRAFT, SYNTHETIC
@@ -1328,3 +1329,78 @@ def test_tiny_values_never_read_zero_in_the_key(pages: list[Path]) -> None:
     text = text.replace('"unusual":[]', f'"unusual":[{unusual}]', 1)
     page.with_name("tiny.html").write_text(text)
     assert _result(page.with_name("tiny.html"), TINY) == ['data-ok="ok"']
+
+
+# A shared link reopens what the sharer saw: the place whose pop-up was open, of any
+# kind, and the background. Closing the pop-up takes the place out of the address.
+OPEN_PLACE = """
+const fail = why => { throw new Error(why); };
+const slot = i => decodeURIComponent(location.hash.slice(1).split(",")[i] || "");
+const shown = async fragment => { const done = new Promise(ok => addEventListener("hashchange", ok, {once: true}));
+  location.hash = fragment; await done; };
+if (slot(4) !== "%s") fail("the linked place is not in the address: " + location.hash);
+if (!map._popup || !map.hasLayer(map._popup)) fail("the linked place's pop-up is not open");
+map.closePopup();
+if (slot(4) !== "") fail("a closed pop-up stays in the address: " + location.hash);
+// A home square and a street: each written while open, and reopened by the link.
+for (const [box, group, kind] of [["showcells", cellLayer, "h:"], ["showflow", flowLayer, "e:"]]) {
+  $(box).checked = true; draw();
+  let one = null; group.eachLayer(l => { if (!one) one = l; });
+  if (!one) fail("nothing drawn for " + kind);
+  one.openPopup(one.getBounds().getCenter());
+  const key = slot(4);
+  if (!key.startsWith(kind)) fail("open " + kind + " not written: " + location.hash);
+  const link = location.hash;
+  map.closePopup();
+  await shown(link);
+  if (slot(4) !== key) fail("not reopened: " + key);
+  let open = null; group.eachLayer(l => { if (l.isPopupOpen()) open = l; });
+  if (!open || open.options.key !== key) fail("reopened the wrong place for " + key);
+  map.closePopup();
+}
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_shared_link_reopens_the_open_place(pages: list[Path]) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    tag = re.search(r'"tag":"([A-Z][0-9]+)"', school.read_text())
+    assert tag is not None
+    link = f"39.75700,-104.99000,16,walk-broach-2016,{tag[1]},risk"
+    found = _linked(school, link, OPEN_PLACE % tag[1], RUN_WAITING)
+    assert found == ['data-ok="ok"']
+
+
+# The background is the link's last part: "osm" opens on the OpenStreetMap tiles, and
+# a link without it, as every older one, on the built-in streets.
+BACKGROUND = """
+const fail = why => { throw new Error(why); };
+if (!osm) fail("no tiles on this page");
+if (map.hasLayer(osm) !== %s || map.hasLayer(builtin) === %s) fail("background on opening");
+if (location.hash.endsWith(",osm") !== %s) fail("address: " + location.hash);
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize(
+    ("fragment", "tiles"),
+    [
+        ("39.75700,-104.99000,16,walk-broach-2016,,trips,osm", True),
+        ("39.75700,-104.99000,16,walk-broach-2016,,trips", False),
+        ("39.75700,-104.99000,16,walk-broach-2016", False),
+    ],
+)
+def test_a_shared_link_keeps_the_background(pages: list[Path], fragment: str, tiles: bool) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    online = school.with_name("_online.html")
+    text = school.read_text()
+    assert text.count(map_module.NO_TILES) == 1
+    # Tiles from nowhere, so the test never reaches the internet.
+    online.write_text(
+        text.replace(map_module.NO_TILES, 'const TILES="file:///nowhere/{z}/{x}/{y}.png";')
+    )
+    want = "true" if tiles else "false"
+    try:
+        assert _linked(online, fragment, BACKGROUND % (want, want, want)) == ['data-ok="ok"']
+    finally:
+        online.unlink()
