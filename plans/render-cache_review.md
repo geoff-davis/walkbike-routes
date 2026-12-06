@@ -346,3 +346,23 @@ recomputation from the run's own files.
   `6e743ca` with output identical to the undamaged rebuild.
 - `make check` at `6e743ca` (`35d290f` before the rebase, same tree):
   1313 passed.
+
+## Reviewer verdict, loop render-cache-2, round 1
+
+Target `d3230d3c592c0e3fe5a4c36c94adb2521a4ffc7a` to
+`6e743cad2d7d0307f0d73c8e1dadccbc5f7a11ef`. Accepted at
+`6e743cad2d7d0307f0d73c8e1dadccbc5f7a11ef` (Critical). No open findings.
+
+- **RC-1 and RC-4 resolved.** On the same synthetic run, `4bbbf0f` reused a
+  linked Parquet table and stalled when a FIFO occupied the table path.
+  `6e743ca` recomputed the scored tables and completed in both cases. The
+  linked target's bytes were unchanged, the rebuilt cache was reusable, and
+  the rendered output was byte-identical to the undamaged rebuild.
+- The same link and FIFO checks passed for the scoring index and for an
+  individual destination page. The following rebuild reused the repaired
+  entries. All 33 rendered files matched across cold, warm, `--fresh`, and
+  recovered builds of the two-destination demo.
+- The rebased base has the same tree as `54c9b1e`, and `4bbbf0f` matches
+  `ee85622` apart from the handoff record.
+- `make check` passed all 1,313 tests, `make validation-check` passed all 58
+  validation tests, and `git diff --check` passed in the detached target.
