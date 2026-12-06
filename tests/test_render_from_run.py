@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -225,3 +226,13 @@ def test_report_with_site_refuses_a_run_without_destinations(
         cli.main(["report", "--site", "--out", str(out)])
     assert stop.value.code == 2
     assert not (out / "site").exists()
+
+
+def test_a_rebuild_logs_its_progress_through_the_destinations(
+    out: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO")
+    cli.main(["report", "--fresh", "--out", str(out)])
+    lines = [r.getMessage() for r in caplog.records]
+    assert any(re.fullmatch(r"scoring \S+ \(1 of \d+\)", line) for line in lines)
+    assert any(re.fullmatch(r"drawing the map of \S+ \(1 of \d+\)", line) for line in lines)

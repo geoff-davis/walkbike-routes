@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import html
 import json
+import logging
 import math
 import re
 from collections import defaultdict
@@ -54,6 +55,8 @@ from walkbike_routes.report.text import (
     from_each,
 )
 from walkbike_routes.study_context import limit_folder
+
+log = logging.getLogger(__name__)
 
 WGS84 = "EPSG:4326"
 CELL_M = 150.0  # catchment grid squares: coarse enough not to show single buildings
@@ -409,7 +412,8 @@ def build_maps(
         {d: f"../{d}/map.html" for d in ids},
     )
     written = []
-    for destination_id in ids:
+    for number, destination_id in enumerate(ids, 1):
+        log.info("drawing the map of %s (%d of %d)", destination_id, number, len(ids))
         data = _saved(cache, f"destination-{destination_id}",
                       partial(_destination_data, out, got, destination_id))  # fmt: skip
         path = out / destination_id / "map.html"
