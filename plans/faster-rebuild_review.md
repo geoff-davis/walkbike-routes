@@ -45,7 +45,7 @@
   risk (all now cached); `exposed_streets` and `exposed_crossings` depend on
   each run's flow and are not cached.
 - Verification:
-  - `make check` | 5831b2e | 1292 passed | implementer.
+  - `make check` | 5831b2e | 1294 passed (after rebase onto b3446ae) | implementer.
   - New tests: `test_report_with_site_writes_the_same_export_from_one_scoring`
     (scoring counted across `scoring`, `site_export` and `map`; site files,
     report and map byte-equal), `test_report_takes_crash_layers_only_with_site`.
