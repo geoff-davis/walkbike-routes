@@ -270,3 +270,31 @@ def test_damaged_saved_figures_are_worked_out_again(
     damage(_key(out))
     _rebuild(out)
     assert _written(out) == first
+
+
+def _link_a_table(key: Path) -> None:
+    table = key / "scored" / "0.parquet"
+    moved = key.parent.parent.parent / "moved.parquet"  # outside the run
+    table.rename(moved)
+    table.symlink_to(moved)
+
+
+def _pipe_for_a_table(key: Path) -> None:
+    table = key / "scored" / "0.parquet"
+    table.unlink()
+    os.mkfifo(table)
+
+
+@pytest.mark.parametrize("damage", [_link_a_table, _pipe_for_a_table])
+def test_a_saved_table_that_is_not_a_plain_file_is_not_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, damage: Callable[[Path], None]
+) -> None:
+    """RC-1, RC-4: a linked table is not read through; a pipe does not stall the rebuild."""
+    out = _build(tmp_path)
+    counts = _Counts(monkeypatch)
+    _rebuild(out)
+    first = _written(out)
+    damage(_key(out))
+    _rebuild(out)
+    assert counts.scored == 2
+    assert _written(out) == first

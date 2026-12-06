@@ -22,6 +22,7 @@ import logging
 import os
 import re
 import shutil
+import stat
 import tempfile
 from collections.abc import Callable
 from importlib import resources
@@ -159,10 +160,8 @@ class RenderCache:
                 if place.is_absolute() or ".." in place.parts or not isinstance(geo, bool):
                     return None
                 path = self.folder / "scored" / f"{i}.parquet"
-                if not self._inside(path):
-                    return None
-                data = path.read_bytes()
-                if hashlib.sha256(data).hexdigest() != digest:
+                data = _read_regular(path) if self._inside(path) else None
+                if data is None or hashlib.sha256(data).hexdigest() != digest:
                     return None
                 buffer: Any = io.BytesIO(data)
                 found[self.out / place] = (
@@ -195,11 +194,12 @@ class RenderCache:
 
     def _read_checked(self, path: Path) -> str | None:
         """A saved file's text, or None if it is missing, a link, or not as saved."""
-        if not self._inside(path) or path.is_symlink():
+        data = _read_regular(path) if self._inside(path) else None
+        if data is None:
             return None
         try:
-            digest, _, text = path.read_text().partition("\n")
-        except (OSError, ValueError):
+            digest, _, text = data.decode().partition("\n")
+        except ValueError:
             return None
         return text if self._checked(text) == f"{digest}\n{text}" else None
 
@@ -258,6 +258,25 @@ def _owned(folder: Path) -> bool:
     """A real folder holding the cache's mark as a real file."""
     mark = folder / MARK
     return not folder.is_symlink() and folder.is_dir() and not mark.is_symlink() and mark.is_file()
+
+
+def _read_regular(path: Path) -> bytes | None:
+    """A file's bytes, or None unless it is a regular file reached without a link:
+    opened without following a link and without waiting (a pipe would block),
+    then checked to be a regular file before anything is read."""
+    try:
+        handle = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(handle).st_mode):
+            return None
+        with os.fdopen(handle, "rb", closefd=False) as file:
+            return file.read()
+    except OSError:
+        return None
+    finally:
+        os.close(handle)
 
 
 def _json(text: str) -> Any:
