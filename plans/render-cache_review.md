@@ -3,18 +3,19 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer reviews round 1
-- Review target: `54c9b1e` -> `bc3c9cc`
+- Next action: reviewer reviews loop `render-cache-2`, round 1
+- Review target: `d3230d3` -> `6e743ca` (rebased onto `main`)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `render-cache-1`, round 3 of at most 3
+- Loop ID and round: `render-cache-2`, round 1 of at most 3 (`render-cache-1`
+  ended at its third round; the user said to keep going)
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-06 22:37`
+- Expires (UTC): `2026-12-06 23:18` (`render-cache-1` expired `22:37`)
 
 ## Handoff, round 1
 
@@ -317,3 +318,31 @@ recomputation from the run's own files.
   runs where supported.
 - `make check` passed all 1,311 tests, `make validation-check` passed all 58
   validation tests, and `git diff --check` passed.
+
+## Handoff, loop render-cache-2, round 1
+
+- Tier: Critical (carried over from `render-cache-1`).
+- Rebased onto `main` at `d3230d3` (the merge of #119). `d3230d3`'s tree is
+  identical to `54c9b1e`, so the content is unchanged by the rebase.
+  `render-cache-1` targets map: `bc3c9cc` -> `c9971a2`,
+  `9f7ef95` -> `a799b77`, `ee85622` -> `4bbbf0f`.
+- New fix: `6e743ca` (`4bbbf0f..6e743ca` touches only `cache.py` and its
+  tests).
+- RC-1 and RC-4 at the Parquet file, from `render-cache-1` round 3: every
+  saved file (index, page, table) is now read by `_read_regular`. It opens
+  with `O_RDONLY | O_NOFOLLOW | O_NONBLOCK`, and `fstat`s the open handle so
+  a regular file is confirmed before any read. A link at the file itself,
+  a FIFO or any other non-regular entry is a miss, and the figures are
+  worked out again from the run. Checking the open handle, rather than the
+  path before opening, leaves no gap between check and read.
+- Test: `test_a_saved_table_that_is_not_a_plain_file_is_not_read`,
+  parametrized:
+  - `_link_a_table`: your probe, the table moved out of the run and linked
+    back.
+  - `_pipe_for_a_table`: a FIFO in its place.
+
+  Both fail at `4bbbf0f` (`ee85622`): the link is reused without
+  recomputing, and the FIFO hits the pytest timeout. Both pass at
+  `6e743ca` with output identical to the undamaged rebuild.
+- `make check` at `6e743ca` (`35d290f` before the rebase, same tree):
+  1313 passed.
