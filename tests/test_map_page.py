@@ -1404,3 +1404,49 @@ def test_a_shared_link_keeps_the_background(pages: list[Path], fragment: str, ti
         assert _linked(online, fragment, BACKGROUND % (want, want, want)) == ['data-ok="ok"']
     finally:
         online.unlink()
+
+
+# Two crash-model rows at one place each reopen their own pop-up, and a pasted link
+# alone decides which pop-up is open: none when its place is empty or not on the map.
+COINCIDENT = """
+const fail = why => { throw new Error(why); };
+const slot = i => decodeURIComponent(location.hash.slice(1).split(",")[i] || "");
+const shown = async fragment => { const done = new Promise(ok => addEventListener("hashchange", ok, {once: true}));
+  location.hash = fragment; await done; };
+const openOne = () => { let o = null; crashLayer.eachLayer(l => { if (l.isPopupOpen()) o = l; }); return o; };
+const marks = crashLayer.getLayers();
+if (marks.length !== 2) fail("marks: " + marks.length);
+const second = marks.find(l => /rank 2/.test(l.getPopup().getContent()));
+second.openPopup();
+const key = slot(4), link = location.hash;
+if (!key.startsWith("f:")) fail("not written: " + location.hash);
+map.closePopup();
+await shown(link);
+const back = openOne();
+if (!back || !/rank 2/.test(back.getPopup().getContent())) fail("reopened another row for " + key);
+const empty = link.replace("," + encodeURIComponent(key) + ",", ",,");
+if (empty === link) fail("could not empty the place in " + link);
+await shown(empty);
+if (openOne() || slot(4) !== "") fail("an empty place kept a pop-up: " + location.hash);
+second.openPopup();
+await shown(link.replace(encodeURIComponent(key), encodeURIComponent("f:9:9:9")));
+if (openOne() || slot(4) !== "") fail("a missing place kept a pop-up: " + location.hash);
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_link_names_one_crash_mark_and_nothing_else(pages: list[Path]) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    text = page.read_text()
+    points = '[[0.0002,0.0002,1,1.6,2,"Made-up Ave"],[0.0002,0.0002,2,0.4,0,"Made-up St"]]'
+    given = text.replace(
+        '"crash":[],"crashYears":null', f'"crash":{points},"crashYears":[2014,2026]', 1
+    )
+    assert given != text
+    copy = page.with_name("coincident.html")
+    copy.write_text(given)
+    try:
+        link = "0.00020,0.00020,16,bike-broach-2011@5,,corners"
+        assert _linked(copy, link, COINCIDENT, RUN_WAITING) == ['data-ok="ok"']
+    finally:
+        copy.unlink()

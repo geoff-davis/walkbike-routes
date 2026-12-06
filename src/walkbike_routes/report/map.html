@@ -307,7 +307,8 @@ const one=x=>x==null?"–":x<.05?"under 0.1":x.toFixed(1);
 // "About one every 3 years" reads more easily than 0.3 a year.
 const perYear=x=>{if(!crashYearsN||x==null)return "";const y=x/crashYearsN;
   return y>=.95?`about ${y.toFixed(1)} a year`:y>=.05?`about one every ${Math.round(1/y)} years`:"fewer than one every 20 years";};
-for(const [lat,lon,rank,expected,recorded,streets] of [...CRASH].sort((a,b)=>(b[3]||0)-(a[3]||0))){const key="f:"+lat+":"+lon;
+// A mark's key holds its place and its row, as two rows can round to one place.
+for(const [n,[lat,lon,rank,expected,recorded,streets]] of [...CRASH.entries()].sort(([,a],[,b])=>(b[3]||0)-(a[3]||0))){const key="f:"+lat+":"+lon+":"+n;
   const py=perYear(expected);
   const pop=`<div class="pop"><h3>Crash forecast: rank ${rank??"–"}</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>Expected bike crashes${crashSpan?` in ${crashSpan}`:""}: ${one(expected)}${py?` (${py})`:""}</div><div>Recorded bike crashes${crashSpan?` in ${crashSpan}`:""}: ${recorded??"–"}</div><div class="note">The crash model's forecast of police-recorded crashes: a count, not a risk per trip. ${away(DOCS.forecast,"How the forecast is made")}</div></div>`;
   sized([lat,lon],{pane:"crash",key,radius:crashR(expected),...crashStyle(expected),fillOpacity:1}).bindPopup(pop).addTo(crashLayer);}
@@ -322,7 +323,7 @@ const UMAX=UNUSUAL.reduce((m,u)=>Math.max(m,u[4]||0),0);
 const unusualR=x=>Math.max(6,16*share(x,UMAX));
 const unusualStyle=x=>{const t=share(x,UMAX);return {color:"rgb(0,40,44)",weight:1.5+1.5*t,fillColor:tealAt(t,.1+.35*t)};};
 const usually=x=>x==null?"":x<.05?", where a corner like it would usually have fewer than 0.1":`, where a corner like it would usually have about ${x.toFixed(1)}`;
-for(const [lat,lon,recorded,usual,extra,streets] of [...UNUSUAL].sort((a,b)=>(b[4]||0)-(a[4]||0))){const key="u:"+lat+":"+lon;
+for(const [n,[lat,lon,recorded,usual,extra,streets]] of [...UNUSUAL.entries()].sort(([,a],[,b])=>(b[4]||0)-(a[4]||0))){const key="u:"+lat+":"+lon+":"+n;
   const pop=`<div class="pop"><h3>Unusually many bike crashes</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>${recorded??"–"} bike ${recorded===1?"crash":"crashes"} recorded${crashSpan?` in ${crashSpan}`:""}${usually(usual)}.</div><div class="note">Listed by the crash model, from police reports. It may be something about the corner, or more people riding through it than its streets suggest: the records cannot tell the two apart. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these corners are picked")}</div></div>`;
   sized([lat,lon],{pane:"unusual",key,radius:unusualR(extra),...unusualStyle(extra),fillOpacity:1}).bindPopup(pop).addTo(unusualLayer);}
 // Police-recorded bike crashes, one dot per spot, coloured by the worst there: deep teal for
@@ -334,11 +335,11 @@ const sevOf=i=>SEV[i]||["severity not recorded","rgb(196,202,204)",.5];
 const worstOf=here=>Math.min(...here.map(c=>{const i=SEV.findIndex(s=>s[0]===c[1]);return i<0?SEV.length:i;}));
 const spotR=(w,n)=>(w<2?4.5:3)+2*(Math.sqrt(n)-1);
 const years=CRASHES.flatMap(c=>c[2].map(x=>x[0])).filter(y=>y!=null),yearSpan=years.length?`${Math.min(...years)}–${Math.max(...years)}`:"";
-for(const [lat,lon,here] of [...CRASHES].sort((a,b)=>worstOf(b[2])-worstOf(a[2])||a[2].length-b[2].length)){
+for(const [k,[lat,lon,here]] of [...CRASHES.entries()].sort(([,a],[,b])=>worstOf(b[2])-worstOf(a[2])||a[2].length-b[2].length)){
   const w=worstOf(here),[,col,fill]=sevOf(w),n=here.length;
   const rows=here.map(([year,severity,rider])=>`<div>${year??"Year not recorded"}: ${esc(severity)}; rider ${esc(rider)}</div>`).join("");
   const pop=`<div class="pop"><h3>${n===1?"Bike crash":`${n} bike crashes here`}</h3>${rows}<div class="note">From police reports${yearSpan?` for ${yearSpan}`:""}. A dot shows where crashes happened, not how risky a place is: busier places see more crashes.</div></div>`;
-  sized([lat,lon],{pane:"crashes",key:"c:"+lat+":"+lon,radius:spotR(w,n),color:"#fff",weight:w<2?1:.6,fillColor:col,fillOpacity:fill}).bindPopup(pop).addTo(crashesLayer);}
+  sized([lat,lon],{pane:"crashes",key:"c:"+lat+":"+lon+":"+k,radius:spotR(w,n),color:"#fff",weight:w<2?1:.6,fillColor:col,fillOpacity:fill}).bindPopup(pop).addTo(crashesLayer);}
 // The key's swatches follow, so each still matches the marks it names.
 map.on("zoomend",()=>{const k=zoomFit();for(const g of [crashLayer,unusualLayer,crashesLayer])g.eachLayer(l=>l.setRadius(l.options.base*k));
   const r=run();legend(r,shownBands(bandsOf(r.summary),capOf(r)));});
@@ -612,7 +613,8 @@ document.addEventListener("scroll",hide,true);addEventListener("wheel",hide,{pas
 // Where routes meet risk starts off; a link names the layers that are on.  A link to
 // a place that does not name them, as the report's are, turns that layer on to open the
 // place; one that does shows exactly the layers it names.
-function showLinked(v){showLayers(v.layers);if(v.place&&!v.layers)$("showexposure").checked=true;draw();
+// The link alone says which pop-up is open: any open before it closes first.
+function showLinked(v){map.closePopup();showLayers(v.layers);if(v.place&&!v.layers)$("showexposure").checked=true;draw();
   const hp=v.place&&PLACE[v.place];if(hp){hp.layer.openPopup(hp.at||hp.box.getCenter());return;}
   // Any other place a pop-up was open on: a home square, a street, a crash mark.
   if(v.place)for(const g of [cellLayer,flowLayer,overlapLayer,agreeLayer,crashLayer,unusualLayer,crashesLayer]){if(!map.hasLayer(g))continue;
