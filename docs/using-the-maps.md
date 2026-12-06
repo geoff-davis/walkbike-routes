@@ -249,12 +249,19 @@ Some studies add up to three more checkboxes, all for bicycle crashes:
 - **Recorded crashes:** crashes in police reports. It is with the first
   layers, beside **Barriers**. Where every destination has its own area,
   such as a school's attendance area, it shows the crashes in those areas
-  and up to 500 m outside them, not the whole map.
+  and up to 500 m outside them, not the whole map. Each dot is coloured by
+  the worst crash at that spot, from deep teal for someone killed to pale
+  for damage only, and is bigger with more crashes there.
 - **Unusually many crashes:** the corners with more crashes on record than
   a corner like them would usually have, each drawn as a ring. It is beside
   **Recorded crashes**, and on a phone it is named **Unusual corners**.
 - **Crash forecast:** another model's forecast of police-recorded crashes
   at corners. It is under **More options**.
+
+As on the crash map, a forecast circle or unusual-corner ring is bigger and
+a deeper teal the more crashes it stands for, measured against the most on
+that map. Most corners are small and pale, so the few with the most stand
+out. Every crash mark shrinks when you zoom out.
 
 None of them is used in this map's routes or lists. They are there to
 compare against: a priority place with recorded crashes nearby is worth a

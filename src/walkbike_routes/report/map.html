@@ -269,40 +269,65 @@ const OUTLINE_COL="#6b5300",outlineLayer=L_.layerGroup().addTo(map);
 for(const o of D.outlines)for(const ring of o.rings)L_.polygon(ring,{pane:"dest",color:OUTLINE_COL,weight:3,opacity:.85,fill:false,dashArray:o.served?null:"10 6",interactive:false}).addTo(outlineLayer);
 $("outlinelab").textContent=D.outlines.map(o=>o.name).join(", ")||"outlines";
 // Another model's forecast of bike crashes at corners: drawn as given, used for nothing else.
-const CRASH_COL="#00838f",crashLayer=L_.layerGroup(),CRASH=D.crash||[];
-// Sized in four classes, the top 1%, 5% and 25% of corners and the rest:
-// most corners expect very few crashes, so sizing by value made nearly all
-// of them look alike.
-const crashSorted=CRASH.map(c=>c[3]||0).sort((a,b)=>a-b);
-const crashAt=p=>crashSorted.length?crashSorted[Math.min(crashSorted.length-1,Math.floor(p*crashSorted.length))]:0;
-const CRASH_CLASSES=[[.99,12,.5,"top 1%"],[.95,8,.4,"top 5%"],[.75,5,.3,"top 25%"],[0,2.5,.2,"the rest"]].map(([p,radius,fill,label])=>({from:crashAt(p),radius,fill,label}));
-const crashClass=x=>CRASH_CLASSES.find(c=>(x||0)>=c.from)||CRASH_CLASSES[CRASH_CLASSES.length-1];
+const crashLayer=L_.layerGroup(),CRASH=D.crash||[];
+// The crash layers follow the crash map's convention: a circle's area follows its value
+// over the largest on this map, and its colour runs from pale to deep teal with it. Most
+// corners then draw small and pale, so a city with thousands of them is not a wall of
+// alike circles: the few with the most stand out. Biggest first, so a small circle is
+// never hidden under a larger neighbour.
+const TEAL=[[204,236,233],[102,194,184],[0,131,143],[0,60,66]];
+const tealAt=(t,a=1)=>{t=Math.min(1,Math.max(0,t||0))*(TEAL.length-1);const i=Math.min(TEAL.length-2,Math.floor(t)),f=t-i;
+  return `rgba(${TEAL[i].map((v,j)=>Math.round(v+(TEAL[i+1][j]-v)*f)).join(",")},${a})`;};
+const share=(x,top)=>top>0?Math.min(1,Math.sqrt(Math.max(0,x||0)/top)):0; // 0 to 1, by area
+// Zoomed out, many circles share a few pixels: they shrink, to half size at zoom 12.
+const zoomFit=()=>Math.min(1,Math.max(.5,1-(15-map.getZoom())/6));
+const sized=(at,o)=>L_.circleMarker(at,{...o,base:o.radius,radius:o.radius*zoomFit()});
+// Up to three round reference values for a key, within a twentieth of the largest.
+const refs=top=>{const nice=[.1,.2,.5,1,2,5,10,20,50,100,200,500].filter(v=>v<=top&&v>=top/20).slice(-3);return nice.length?nice:top>0?[top]:[];};
+const refText=v=>v<.1?v.toFixed(2):v<1?v.toFixed(1):String(v);
+const swatch=(r,o)=>`<span style="display:inline-block;width:${2*r}px;height:${2*r}px;box-sizing:border-box;vertical-align:middle;margin:0 4px 0 6px;border:${o.weight}px solid ${o.color};background:${o.fillColor};border-radius:50%"></span>`;
+const keyRefs=(top,radius,style)=>`<div>${refs(top).map(v=>`<span class="ref">${swatch(radius(v),style(v))}${refText(v)}</span>`).join(" ")}</div>`;
+const CMAX=CRASH.reduce((m,c)=>Math.max(m,c[3]||0),0);
+const crashR=e=>Math.max(2,16*share(e,CMAX));
+const crashStyle=e=>{const t=share(e,CMAX);return {color:tealAt(t),weight:1,fillColor:tealAt(t,.35+.4*t)};};
 const CY=D.crashYears,crashSpan=CY?`${CY[0]}–${CY[1]}`:"",crashYearsN=CY?CY[1]-CY[0]+1:null;
 const one=x=>x==null?"–":x<.05?"under 0.1":x.toFixed(1);
 // "About one every 3 years" reads more easily than 0.3 a year.
 const perYear=x=>{if(!crashYearsN||x==null)return "";const y=x/crashYearsN;
   return y>=.95?`about ${y.toFixed(1)} a year`:y>=.05?`about one every ${Math.round(1/y)} years`:"fewer than one every 20 years";};
-for(const [lat,lon,rank,expected,recorded,streets] of CRASH){
-  const k=crashClass(expected),py=perYear(expected);
-  const pop=`<div class="pop"><h3>Crash forecast: rank ${rank??"–"}</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>Expected bike crashes${crashSpan?` in ${crashSpan}`:""}: ${one(expected)}${py?` (${py})`:""}</div><div>Recorded bike crashes${crashSpan?` in ${crashSpan}`:""}: ${recorded??"–"}</div><div class="note">The crash model's forecast of police-recorded crashes: a count, not a risk per trip. This corner is in the ${k.label} of corners on this map. ${away(DOCS.forecast,"How the forecast is made")}</div></div>`;
-  L_.circleMarker([lat,lon],{pane:"crash",radius:k.radius,color:CRASH_COL,weight:1.5,fillColor:CRASH_COL,fillOpacity:k.fill}).bindPopup(pop).addTo(crashLayer);}
+for(const [lat,lon,rank,expected,recorded,streets] of [...CRASH].sort((a,b)=>(b[3]||0)-(a[3]||0))){
+  const py=perYear(expected);
+  const pop=`<div class="pop"><h3>Crash forecast: rank ${rank??"–"}</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>Expected bike crashes${crashSpan?` in ${crashSpan}`:""}: ${one(expected)}${py?` (${py})`:""}</div><div>Recorded bike crashes${crashSpan?` in ${crashSpan}`:""}: ${recorded??"–"}</div><div class="note">The crash model's forecast of police-recorded crashes: a count, not a risk per trip. ${away(DOCS.forecast,"How the forecast is made")}</div></div>`;
+  sized([lat,lon],{pane:"crash",radius:crashR(expected),...crashStyle(expected),fillOpacity:1}).bindPopup(pop).addTo(crashLayer);}
 // Corners the forecast's author lists as having unusually many bike crashes: a ring each,
-// larger with more crashes beyond what a corner like it would usually have.  Which corners
-// they are is that author's rule; drawn as given, used for nothing else.
-const UNUSUAL_COL="#004d54",unusualLayer=L_.layerGroup(),UNUSUAL=D.unusual||[];
-const unusualRadius=extra=>Math.min(18,8+3*Math.sqrt(Math.max(0,extra||0)));
+// its area following the crashes beyond what a corner like it would usually have, and
+// fainter and thinner with fewer.  Which corners they are is that author's rule; drawn as
+// given, used for nothing else.
+const unusualLayer=L_.layerGroup(),UNUSUAL=D.unusual||[];
+const UMAX=UNUSUAL.reduce((m,u)=>Math.max(m,u[4]||0),0);
+// Never smaller than a big crash dot, and always a near-black ring, so a corner reads
+// apart from the crash dots under it.
+const unusualR=x=>Math.max(6,16*share(x,UMAX));
+const unusualStyle=x=>{const t=share(x,UMAX);return {color:"rgb(0,40,44)",weight:1.5+1.5*t,fillColor:tealAt(t,.1+.35*t)};};
 const usually=x=>x==null?"":x<.05?", where a corner like it would usually have fewer than 0.1":`, where a corner like it would usually have about ${x.toFixed(1)}`;
-for(const [lat,lon,recorded,usual,extra,streets] of UNUSUAL){
+for(const [lat,lon,recorded,usual,extra,streets] of [...UNUSUAL].sort((a,b)=>(b[4]||0)-(a[4]||0))){
   const pop=`<div class="pop"><h3>Unusually many bike crashes</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>${recorded??"–"} bike ${recorded===1?"crash":"crashes"} recorded${crashSpan?` in ${crashSpan}`:""}${usually(usual)}.</div><div class="note">Listed by the crash model, from police reports. It may be something about the corner, or more people riding through it than its streets suggest: the records cannot tell the two apart. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these corners are picked")}</div></div>`;
-  L_.circleMarker([lat,lon],{pane:"unusual",radius:unusualRadius(extra),color:UNUSUAL_COL,weight:3,fillColor:CRASH_COL,fillOpacity:.25}).bindPopup(pop).addTo(unusualLayer);}
-// Police-recorded bike crashes, one dot each, the worst drawn last: drawn as given, used for nothing else.
-const crashesLayer=L_.layerGroup(),CRASHES=D.crashes||[],BAD=new Set(["killed","severe injury"]);
+  sized([lat,lon],{pane:"unusual",radius:unusualR(extra),...unusualStyle(extra),fillOpacity:1}).bindPopup(pop).addTo(unusualLayer);}
+// Police-recorded bike crashes, one dot per spot, coloured by the worst there: deep teal for
+// someone killed down to pale for damage only, so the many minor crashes recede.  The worst
+// are drawn last, on top.  Drawn as given, used for nothing else.
+const crashesLayer=L_.layerGroup(),CRASHES=D.crashes||[];
+const SEV=[["killed","rgb(0,60,66)",.95],["severe injury","rgb(0,118,128)",.9],["other visible injury","rgb(38,166,154)",.75],["complaint of pain","rgb(128,203,196)",.6],["property damage only","rgb(178,223,219)",.5]];
+const sevOf=i=>SEV[i]||["severity not recorded","rgb(196,202,204)",.5];
+const worstOf=here=>Math.min(...here.map(c=>{const i=SEV.findIndex(s=>s[0]===c[1]);return i<0?SEV.length:i;}));
+const spotR=(w,n)=>(w<2?4.5:3)+2*(Math.sqrt(n)-1);
 const years=CRASHES.flatMap(c=>c[2].map(x=>x[0])).filter(y=>y!=null),yearSpan=years.length?`${Math.min(...years)}–${Math.max(...years)}`:"";
-for(const [lat,lon,here] of CRASHES){
-  const bad=here.some(c=>BAD.has(c[1])),n=here.length;
+for(const [lat,lon,here] of [...CRASHES].sort((a,b)=>worstOf(b[2])-worstOf(a[2])||a[2].length-b[2].length)){
+  const w=worstOf(here),[,col,fill]=sevOf(w),n=here.length;
   const rows=here.map(([year,severity,rider])=>`<div>${year??"Year not recorded"}: ${esc(severity)}; rider ${esc(rider)}</div>`).join("");
   const pop=`<div class="pop"><h3>${n===1?"Bike crash":`${n} bike crashes here`}</h3>${rows}<div class="note">From police reports${yearSpan?` for ${yearSpan}`:""}. A dot shows where crashes happened, not how risky a place is: busier places see more crashes.</div></div>`;
-  L_.circleMarker([lat,lon],{pane:"crashes",radius:(bad?5.5:3.5)+2*(Math.sqrt(n)-1),color:"#fff",weight:1,fillColor:CRASH_COL,fillOpacity:bad?1:.75}).bindPopup(pop).addTo(crashesLayer);}
+  sized([lat,lon],{pane:"crashes",radius:spotR(w,n),color:"#fff",weight:w<2?1:.6,fillColor:col,fillOpacity:fill}).bindPopup(pop).addTo(crashesLayer);}
+map.on("zoomend",()=>{const k=zoomFit();for(const g of [crashLayer,unusualLayer,crashesLayer])g.eachLayer(l=>l.setRadius(l.options.base*k));});
 // Each destination's mark names it on hover; a click on its name in the key opens that name.
 const destStyle={pane:"dest",color:"#111",weight:2.5,fill:false,dashArray:"6 4"};
 const DEST=(D.places||[D.outline]).map(o=>(o.point?L_.circleMarker(o.point,{...destStyle,radius:9,dashArray:null,fill:true,fillColor:"#fff",fillOpacity:.9}):L_.polygon(o.rings,destStyle))
@@ -489,17 +514,11 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb"),col=mode
   if(D.outlines.length&&$("showoutline").checked){h+="<b>Outlines</b>";for(const o of D.outlines)h+=`<div><span class="sw" style="background:${o.served?OUTLINE_COL:`repeating-linear-gradient(90deg,${OUTLINE_COL} 0 8px,transparent 8px 12px)`};height:3px"></span>${esc(o.name)}</div>`;
     if(D.outlines.some(o=>o.served))h+=`<div class="note" style="color:#5d646c">Solid: only homes inside count.</div>`;
     if(D.outlines.some(o=>!o.served))h+=`<div class="note" style="color:#5d646c">Dashed: shown only; homes outside still count.</div>`;}
-  if(CRASH.length&&$("showcrash").checked){
-    // Each size's range is that of its own corners, the low end rounded down
-    // and the high end up, so every corner in it lies within what it says.
-    // A size with no corners is left out.
-    const cls=CRASH_CLASSES.map(c=>{const xs=CRASH.map(p=>p[3]||0).filter(x=>crashClass(x)===c);if(!xs.length)return "";
-      const lo=Math.floor(Math.min(...xs)*10)/10,hi=Math.ceil(Math.max(...xs)*10)/10,d=2*c.radius;
-      const range=lo===hi?lo.toFixed(1):lo<=0?`up to ${hi.toFixed(1)}`:`${lo.toFixed(1)} to ${hi.toFixed(1)}`;
-      return `<div><span style="display:inline-block;width:${d}px;height:${d}px;margin:0 ${14-c.radius}px 0 ${12-c.radius}px;vertical-align:middle;border:1.5px solid ${CRASH_COL};background:${CRASH_COL}${Math.round(c.fill*255).toString(16)};border-radius:50%"></span>${c.label}: ${range}</div>`;}).join("");
-    h+=`<b>Crash forecast</b><div>Expected bike crashes at a corner${crashSpan?` in ${crashSpan}`:""}:</div>${cls}<div class="note" style="color:#5d646c">The crash model's forecast of police-recorded crashes at corners. It is a separate model, not used in this map's routes or lists. ${away(DOCS.forecast,"How the forecast is made")}</div>`;}
-  if(CRASHES.length&&$("showcrashes").checked)h+=`<b>Recorded bike crashes${yearSpan?` (${yearSpan})`:""}</b><div><span class="sq" style="background:${CRASH_COL};border-radius:50%"></span>police-reported crashes; larger: more at one spot, or someone killed or severely injured (solid)</div><div class="note" style="color:#5d646c">Where crashes happened, not how risky a place is: busier places see more. Not used in this map's routes or lists.</div>`;
-  if(UNUSUAL.length&&$("showunusual").checked)h+=`<b>Unusually many bike crashes</b><div><span style="display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:middle;border:3px solid ${UNUSUAL_COL};background:${CRASH_COL}40;border-radius:50%"></span>corners with more on record${crashSpan?` in ${crashSpan}`:""} than a corner like them would usually have; larger: further above it</div><div class="note" style="color:#5d646c">Listed by the crash model, from police reports. Not proof of a badly built corner: more people may ride through it than its streets suggest. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these corners are picked")}</div>`;
+  // Each key draws a few round values at the size and colour the map gives them.
+  if(CRASH.length&&$("showcrash").checked)h+=`<b>Crash forecast</b><div>Expected bike crashes at a corner${crashSpan?` in ${crashSpan}`:""}; bigger and deeper is more:</div>${keyRefs(CMAX,crashR,crashStyle)}<div class="note" style="color:#5d646c">The crash model's forecast of police-recorded crashes at corners. It is a separate model, not used in this map's routes or lists. ${away(DOCS.forecast,"How the forecast is made")}</div>`;
+  if(CRASHES.length&&$("showcrashes").checked){const here=new Set(CRASHES.map(c=>worstOf(c[2])));
+    h+=`<b>Recorded bike crashes${yearSpan?` (${yearSpan})`:""}</b><div>Police-reported crashes, by the worst at each spot; bigger: more at one spot</div>${[...here].sort((a,b)=>a-b).map(i=>{const [name,col,fill]=sevOf(i);return `<div class="sev">${swatch(spotR(i,1),{weight:1,color:"#fff",fillColor:col.replace("rgb","rgba").replace(")",`,${fill})`)})}${esc(name)}</div>`;}).join("")}<div class="note" style="color:#5d646c">Where crashes happened, not how risky a place is: busier places see more. Not used in this map's routes or lists.</div>`;}
+  if(UNUSUAL.length&&$("showunusual").checked)h+=`<b>Unusually many bike crashes</b><div>Corners with more on record${crashSpan?` in ${crashSpan}`:""} than a corner like them would usually have, by how many more; bigger and deeper is more:</div>${keyRefs(UMAX,unusualR,unusualStyle)}<div class="note" style="color:#5d646c">Listed by the crash model, from police reports. Not proof of a badly built corner: more people may ride through it than its streets suggest. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these corners are picked")}</div>`;
   // The swatch is the mark drawn: a ring for a point, a dashed line for an area.
   const drawnAs=D.places||[D.outline];
   h+=`<b>${drawnAs.length>1?"Destinations":"Destination"}</b>`;

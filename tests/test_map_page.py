@@ -288,10 +288,23 @@ if (box.parentElement.style.display === "none") throw new Error("crash toggle hi
 box.checked = true; draw();
 if (!map.hasLayer(crashLayer) || crashLayer.getLayers().length !== 2) throw new Error("crash layer");
 const key = lg.getContainer().innerHTML;
-if (!key.includes("Crash forecast") || !key.includes("in 2014–2026") || !key.includes("top 1%: 1.6</div>") || !key.includes("the rest: 0.4</div>") || key.includes("top 5%"))
-  throw new Error("crash legend: " + key);
+if (!key.includes("Crash forecast") || !key.includes("in 2014–2026")) throw new Error("crash legend: " + key);
+const said_refs = [...lg.getContainer().querySelectorAll(".ref")].map(r => r.textContent);
+if (said_refs.join() !== "0.2,0.5,1") throw new Error("crash key values: " + said_refs);
+const sizes = [...lg.getContainer().querySelectorAll(".ref span")].map(s => parseFloat(s.style.width));
+if (!(sizes[0] < sizes[1] && sizes[1] < sizes[2])) throw new Error("crash key sizes: " + sizes);
 const [big, small] = crashLayer.getLayers();
-if (big.options.radius <= small.options.radius) throw new Error("top corner not drawn larger");
+if (big.options.base <= small.options.base) throw new Error("top corner not drawn larger");
+// By area: a quarter of the largest value draws at half its radius.
+if (Math.abs(small.options.base / big.options.base - 0.5) > 0.01) throw new Error("not sized by area");
+const deep = c => c.match(/[\\d.]+/g).slice(0, 3).reduce((a, b) => a + +b, 0);
+if (deep(big.options.fillColor) >= deep(small.options.fillColor)) throw new Error("top corner not deeper");
+// Zoomed out, the circles shrink; zoomed back in, they return to their size.
+const z = map.getZoom(), at = big.options.radius;
+map.setZoom(10, {animate: false});
+if (!(big.options.radius < at)) throw new Error("not shrunk zoomed out");
+map.setZoom(z, {animate: false});
+if (Math.abs(big.options.radius - at) > 1e-9) throw new Error("not restored");
 crashLayer.getLayers()[0].openPopup();
 const said = [...document.querySelectorAll(".leaflet-popup-content")].pop().textContent;
 if (!said.includes("rank 1") || !said.includes("in 2014–2026: 1.6 (about one every 8 years)"))
@@ -327,6 +340,9 @@ const legend = lg.getContainer().innerHTML;
 if (!legend.includes("Recorded bike crashes (2019–2023)")) throw new Error("crashes legend");
 const [minor, worst] = crashesLayer.getLayers();
 if (worst.options.radius <= minor.options.radius) throw new Error("killed not drawn larger");
+if (worst.options.fillOpacity <= minor.options.fillOpacity) throw new Error("killed not more solid");
+const rows = [...lg.getContainer().querySelectorAll(".sev")].map(r => r.textContent);
+if (rows.join() !== "killed,complaint of pain") throw new Error("severity key: " + rows);
 worst.openPopup();
 const shown = [...document.querySelectorAll(".leaflet-popup-content")].pop().textContent;
 if (!shown.includes("2 bike crashes here") || !shown.includes("2023: killed; rider child (under 13)"))
@@ -358,8 +374,11 @@ SMALL = (
 $("showcrash").checked = true; draw();
 const key = lg.getContainer().innerHTML;
 for (const bad of ["under", "or more"]) if (key.includes(bad)) throw new Error("legend: " + key);
-for (const said of ["top 1%: 0.2</div>", "top 25%: up to 0.1</div>", "the rest: up to 0.1</div>"])
-  if (!key.includes(said)) throw new Error("legend lacks " + said + ": " + key);
+const said = [...lg.getContainer().querySelectorAll(".ref")].map(r => r.textContent).join();
+if (said !== "0.1,0.2") throw new Error("key values: " + said);
+// The many small corners draw small and pale beside the one with the most.
+const [top, ...rest] = crashLayer.getLayers();
+if (!rest.every(l => l.options.base <= top.options.base / 2)) throw new Error("small corners not small");
 """
 )
 
@@ -384,6 +403,8 @@ if (!lg.getContainer().querySelector('a[href$="#56-corners-with-unusually-many-c
   fail("the key does not link how the corners are picked");
 const [far, near] = unusualLayer.getLayers();
 if (far.options.radius <= near.options.radius) fail("further above the usual not drawn larger");
+if (far.options.weight <= near.options.weight) fail("further above the usual not drawn bolder");
+if (lg.getContainer().querySelectorAll(".ref").length < 1) fail("no key values");
 if (far.options.pane !== "unusual") fail("pane: " + far.options.pane);
 const shown = l => { l.openPopup(); return [...document.querySelectorAll(".leaflet-popup-content")].pop().textContent; };
 if (!shown(far).includes("5 bike crashes recorded in 2014–2026, where a corner like it would usually have about 0.2."))
@@ -543,9 +564,9 @@ if ($("unusualwrap").style.display !== "none") throw new Error("unusual toggle s
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
-def test_small_forecast_values_get_truthful_legend_ranges(pages: list[Path]) -> None:
-    """Below 0.05 one decimal reads 0.0: each size gives its own corners' range,
-    rounded outward, never "under 0.1 or more"."""
+def test_small_forecast_values_get_a_truthful_key(pages: list[Path]) -> None:
+    """Small values get round key values that one decimal does not hide, and the
+    many small corners draw small beside the largest."""
     page = next(p for p in pages if p.parent.name == "school")
     values = [0.01, 0.02, 0.03, 0.04, 0.2]
     points = ",".join(
