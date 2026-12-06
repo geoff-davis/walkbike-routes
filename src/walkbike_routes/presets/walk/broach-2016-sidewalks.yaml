@@ -2,6 +2,7 @@ name: broach-2016-sidewalks
 mode: walk
 kind: broach_walk_2016
 title: Portland walking route choice (Broach 2016), with a Toronto sidewalk term on busier roads (uncalibrated)
+short_name: Adults, wanting sidewalks
 # Not in the text a map shows its readers: the code is walkbike_routes.network.broach_walk; the list of
 # assumptions is docs/assumptions.md.
 source: >-

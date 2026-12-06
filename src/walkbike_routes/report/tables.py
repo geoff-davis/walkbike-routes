@@ -28,7 +28,6 @@ from walkbike_routes.analysis import screens
 from walkbike_routes.analysis.exposure import ALL_DESTINATIONS
 from walkbike_routes.analysis.exposure_rules import ExposureRules, points_rows
 from walkbike_routes.analysis.screens import (
-    PARTS_PER_STREET,
     PRIORITY_ROWS,
     PRIORITY_SHARE,
     priorities,
@@ -248,8 +247,8 @@ def report_blocks(out: Path, manifest: dict[str, Any], scored: Scored | None = N
         route_cost = any(path.name == "screen.parquet" for path in listed)
         terms = tuple(text.key_terms(rules, any_decayed, route_cost))
         more = (
-            ("Risk points", text.RISK_DOC),
-            ("Expected trips", text.EXPECTED_TRIPS_DOC),
+            ("Traffic danger points", text.RISK_DOC),
+            ("Weighted trips", text.EXPECTED_TRIPS_DOC),
             ("Priority", text.PRIORITY_DOC),
             ("Watch", text.PRIORITY_DOC),
             *((("Route-cost minutes", text.ROUTE_COST_DOC),) if route_cost else ()),
@@ -461,7 +460,8 @@ def who_line(main: pd.DataFrame) -> str:
     where = counted_words(main)
     if where == "":
         return (
-            f"It has no area of its own: all {unit} who can get there within the time limit count."
+            f"It has no area of its own: all {unit} who can get there count, up to the longest "
+            "trip counted."
         )
     totals = {_float(r.get("total_weight")) for r in records}
     if len(totals) != 1 or not (total := totals.pop()):
@@ -470,7 +470,7 @@ def who_line(main: pd.DataFrame) -> str:
 
 
 def unconnected_note(main: pd.DataFrame) -> str:
-    """Why a mode with no time limit reaches fewer than everyone; "" when it reaches all."""
+    """Why a mode with no longest trip reaches fewer than everyone; "" when it reaches all."""
     for r in main.to_dict("records"):
         total, within = _float(r.get("total_weight")), _float(r.get("within_cap_weight"))
         if _float(r.get("time_cap_min")) is not None or not total or within is None:
@@ -493,7 +493,7 @@ def _mode_words(row: Mapping[Any, Any], main: pd.DataFrame) -> str:
     mode, preset = str(row["mode"]), str(row["preset"])
     name = MODE_NAMES.get(mode, mode)
     is_main = bool((main["mode"].astype(str).eq(mode) & main.preset.astype(str).eq(preset)).any())
-    return name if is_main else f"{name} ({preset})"
+    return name if is_main else f"{name} ({text.model_name(mode, preset)})"
 
 
 def _has_bands(rows: pd.DataFrame) -> bool:
@@ -501,7 +501,7 @@ def _has_bands(rows: pd.DataFrame) -> bool:
 
 
 def _limit(row: Mapping[Any, Any]) -> str:
-    """ " within 20 minutes", or "" for a run with no time limit."""
+    """ " within 20 minutes", or "" for a run with no longest trip."""
     cap = _float(row.get("time_cap_min"))
     return "" if cap is None else f" within {_num(cap, 1)} minutes"
 
@@ -525,8 +525,8 @@ def glance(main: pd.DataFrame, lists: Sequence[tuple[str, pd.DataFrame, pd.DataF
 def who_table(main: pd.DataFrame) -> Table:
     """Each mode's main run: how many can get there, and how long it takes."""
     any_decayed = any(text.decayed(r.get("decay_curve")) for r in main.to_dict("records"))
-    header = ["Mode", "Time limit", "Can get there", "Share", "Median minutes"]
-    header += ["Expected trips"] if any_decayed else []
+    header = ["Mode", "Longest trip counted", "Can get there", "Share", "Median minutes"]
+    header += ["Weighted trips"] if any_decayed else []
     body = []
     for r in main.to_dict("records"):
         total, within = _float(r.get("total_weight")), _float(r.get("within_cap_weight"))
@@ -584,7 +584,7 @@ def exposure_table(
     top = table.sort_values("rank")
     header = ["On the map", "Street" if streets else "Crossing", flow]
     header += ["Length"] if streets else []
-    header += ["Risk points"] + (["Why it has these points"] if factors else [])
+    header += ["Traffic danger points"] + (["Why it has these points"] if factors else [])
     header += ["Priority"] if reasons else []
     header += ["From each destination"] if labels is not None else []
     rows = []
@@ -607,7 +607,7 @@ def exposure_table(
         if labels is not None:
             row.append(_lines(from_each(r.get("people_by_destination"), labels)))
         rows.append(tuple(row))
-    right = tuple(h in (flow, "Length", "Risk points") for h in header)
+    right = tuple(h in (flow, "Length", "Traffic danger points") for h in header)
     return Table(tuple(header), tuple(rows), right, text.tips(tuple(header), flow))
 
 
@@ -645,10 +645,10 @@ def fix_first_blocks(
     """The priority streets and crossings of one run, by rank: all, or the first ``limit``."""
     rules = rules or ExposureRules()
     first_streets, first_crossings = _first(streets), _first(crossings)
-    blocks: list[Block] = [Heading(3, f"{mode}: where routes meet risk")]
+    blocks: list[Block] = [Heading(3, f"{mode}: where routes meet traffic danger")]
     if first_streets.empty and first_crossings.empty:
         if streets.empty and crossings.empty:
-            blocks.append(Para("No street or crossing on these routes has risk points."))
+            blocks.append(Para("No street or crossing on these routes has traffic danger points."))
         else:
             # Beside the lists for all together, a destination's own watch list is on its map.
             rest = (
@@ -813,16 +813,16 @@ def _combined_screen(
 
 
 def rules_blocks(rules: ExposureRules) -> list[Block]:
-    """The risk points this run used, so its lists can be checked."""
+    """The traffic danger points this run used, so its lists can be checked."""
     rows = tuple((factor, points) for factor, points in points_rows(rules.points))
     return [
-        Heading(2, "Risk points used"),
+        Heading(2, "Traffic danger points used"),
         Away(
-            "Each place's risk points are the sum of these factors. The values are "
+            "Each place's traffic danger points are the sum of these factors. The values are "
             "hand-set from the systemic safety guides (FHWA-SA-13-019; NCHRP Report 893) "
             "and the level of traffic stress (Mekuria, Furth & Nixon 2012), and can be "
             "changed under exposure in the study config. See “Where routes meet traffic "
-            "today” in the list of assumptions.",
+            "danger” in the list of assumptions.",
             ASSUMED,
         ),
         Table(("Factor", "Points"), rows, (False, False), text.tips(("Factor", "Points"))),
@@ -841,7 +841,7 @@ def summary_table(rows: pd.DataFrame) -> Table:
     has_area = counted_words(rows) != ""
     header = ["Mode", "Route model", "Counted", "Can get there", "Share", "Median minutes"]
     header += [f"≤ {_num(b, 1)} min" for b in bands]
-    header += ["Expected trips"]
+    header += ["Weighted trips"]
     body = []
     for r in rows.to_dict("records"):
         total, within = _float(r.get("total_weight")), _float(r.get("within_cap_weight"))
@@ -849,7 +849,8 @@ def summary_table(rows: pd.DataFrame) -> Table:
         limit = f"{_num(within)} (≤ {_num(cap, 1)} min)" if cap is not None else _num(within)
         share = text.percent(within / total) if has_area and total and within is not None else "–"
         mode, preset = str(r["mode"]), str(r["preset"])
-        model: Cell = Noted(preset, tip) if (tip := text.model_tip(mode, preset)) else preset
+        short = text.model_name(mode, preset)
+        model: Cell = Noted(short, tip) if (tip := text.model_tip(mode, preset)) else short
         counted = _num(total) if has_area else "–"
         cells: list[Cell] = [MODE_NAMES.get(mode, mode), model, counted, limit, share]
         # Runs from before the column show "–", not the all-homes median under this label.
@@ -1034,12 +1035,16 @@ def busiest_blocks(
         "† marks a street in the top under only some presets: where it ranks depends "
         "on the route-choice model."
     )
+    shown = [text.model_name(mode, p) for p in presets_]
     return [
         Table(
-            ("#", *presets_),
+            ("#", *shown),
             tuple(rows),
             (True,) + (False,) * len(presets_),
-            text.tips(("#", *presets_), models={p: text.model_tip(mode, p) for p in presets_}),
+            text.tips(
+                ("#", *shown),
+                models={s: text.model_tip(mode, p) for s, p in zip(shown, presets_, strict=True)},
+            ),
         ),
         Para(note, note=True),
     ]
@@ -1110,14 +1115,12 @@ SCREEN_NOTE = (
 
 
 def _best_part(row: Mapping[Any, Any]) -> str:
-    """The best of a whole street's busiest sections, for its row; "" if none."""
+    """A whole street's single best section, for its row; "" if none."""
     part, saved = screens.best_part_label(row), row.get("best_part_minutes_saved")
     if not part or saved is None or pd.isna(saved):
         return ""
-    return (
-        f"; best of its {PARTS_PER_STREET} busiest sections: "
-        f"{part}, {_num(float(saved), 1)} min alone"
-    )
+    words = text.biggest_section(part, float(saved))
+    return f"; {words[:1].lower()}{words[1:]}"
 
 
 def method_blocks(summary: pd.DataFrame, *, screen: bool = False) -> list[Block]:
@@ -1128,7 +1131,7 @@ def method_blocks(summary: pd.DataFrame, *, screen: bool = False) -> list[Block]
     runs = active["mode"].astype(str) + "/" + active["preset"].astype(str)
     route = (
         "Walking and cycling: each home's lowest-cost route under the preset; the home "
-        "counts if that route fits the mode's time limit."
+        "counts if that route is no longer than the mode's longest trip counted."
     )
     if not off.any():
         route += (
@@ -1137,25 +1140,27 @@ def method_blocks(summary: pd.DataFrame, *, screen: bool = False) -> list[Block]
         )
     elif off.all():
         route += (
-            " Distance decay is off: everyone within the limit counts in full, split"
+            " Distance decay is off: everyone who can get there counts in full, split"
             " across near-best routes with a path-size logit."
         )
     else:
         route += (
             " Its people are weighted by a distance-decay share at the route's length,"
             " except in " + ", ".join(dict.fromkeys(runs[off])) + ", where distance decay"
-            " is off and everyone within the limit counts in full. Either way they are"
+            " is off and everyone who can get there counts in full. Either way they are"
             " split across near-best routes with a path-size logit."
         )
     route += " Flows add up those weights on each street."
     bullets = [route] if len(active) else []
     if summary["mode"].eq("car").any():
         bullets.append("Driving: the fastest turn-aware route there and back; everyone counts.")
-    counts = "The catchment counts (all, within the limit, within each band) are never decayed."
+    counts = (
+        "The catchment counts (all, those who can get there, within each band) are never decayed."
+    )
     if (~off).any():
         counts += (
-            " Expected trips are the decayed total: what typical national shares would"
-            " give, not a forecast."
+            " Weighted trips are the decayed total: what typical national shares would"
+            " give, not a count of trips made."
         )
     bullets += [counts, *([SCREEN_NOTE] if screen else [])]
     blocks: list[Block] = [
@@ -1175,7 +1180,7 @@ def method_blocks(summary: pd.DataFrame, *, screen: bool = False) -> list[Block]
         where = sections.get(key) or sections.get(f"{mode}/*")
         see = f" See the list of assumptions, “{where}”." if where else ""
         blocks.append(
-            Away(f"{key}: {found.title}. {' '.join(found.source.split())}{see}",
+            Away(f"{found.short_name} ({key}): {found.title}. {' '.join(found.source.split())}{see}",
                  (("How it works", text.model_doc(str(mode), str(preset))), *(ASSUMED if where else ())))
         )  # fmt: skip
     curves = [

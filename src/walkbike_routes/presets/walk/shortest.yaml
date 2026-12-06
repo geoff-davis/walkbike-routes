@@ -2,6 +2,7 @@ name: shortest
 mode: walk
 kind: pedestrian_evidence
 title: Shortest distance on foot, ignoring sidewalks and traffic
+short_name: Shortest distance
 source: >-
   A baseline for comparison, not a model of how people walk: every walkable
   link counts at its length, whatever its sidewalk evidence. Walking speed

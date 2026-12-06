@@ -88,7 +88,7 @@ def rules_from(raw: Mapping[str, Any] | None) -> ExposureRules:
 def fix_first_rule(rule: FixFirst) -> str:
     """The priority rule in a sentence, as the report and map print it."""
     text = (
-        f"Priority: {rule.min_points:.12g} or more risk points, and at least "
+        f"Priority: {rule.min_points:.12g} or more traffic danger points, and at least "
         f"{rule.min_people:.12g} people (or {percent(rule.min_share)} of those counted, "
         "whichever is smaller)"
     )
@@ -288,9 +288,10 @@ def tier_reason(
     """One plain sentence on why a place is in its tier.
 
     ``flow`` names what the place's figure counts, as the run's lists head it:
-    "people", the study's own unit, or "expected trips".  Figures are whole
+    "people", the study's own unit, or "weighted trips".  Figures are whole
     numbers where that reads true beside the bar, and carry more digits where
-    it would not: 4.6 against a bar of 5 is not "5", nor 2.999 points "3".
+    it would not: 4.6 against a bar of 5 is not "5", nor 2.999 points "3".  Less
+    than half of one is "fewer than 1", not "about 0.02".
     """
     rule = rule or FixFirst()
     need = people_bar(rule, counted)
@@ -298,14 +299,14 @@ def tier_reason(
     if points < rule.min_points:
         if people >= need and people >= busiest:
             return (f"Priority: among the busiest {percent(rule.busiest_share or 0)} of places "
-                    f"here ({_use("about " + _about(people), flow)}), though it has {pts} "
+                    f"here ({_use(_about(people), flow)}), though it has {pts} "
                     f"{_points_word(pts)}.")  # fmt: skip
         if people < need:  # short on both: say both
             used, needed = _people_against(people, need, rule)
             text = (f"Watch: it has {pts} {_points_word(pts)} and fewer "
-                    f"than {_use(needed, flow)} (about {used}{_bar_note(rule, counted)})")  # fmt: skip
+                    f"than {_use(needed, flow)}{_beside(people, need, used, _bar_note(rule, counted))}")  # fmt: skip
         else:
-            text = (f"Watch: {_use("about " + _about(people), flow)}, but it has {pts} "
+            text = (f"Watch: {_use(_about(people), flow)}, but it has {pts} "
                     f"{_points_word(pts)}")  # fmt: skip
         if math.isfinite(busiest):
             # Being among the busiest and over the minimum is the same as reaching both.
@@ -318,10 +319,10 @@ def tier_reason(
         return text + "."
     if people >= need:
         return (f"Priority: {pts} {_points_word(pts)}, "
-                f"and {_use("about " + _about(people), flow)}.")  # fmt: skip
+                f"and {_use(_about(people), flow)}.")  # fmt: skip
     used, needed = _people_against(people, need, rule)
-    return (f"Watch: {pts} {_points_word(pts)}, but fewer than {_use(needed, flow)} "
-            f"(about {used}{_bar_note(rule, counted)}).")  # fmt: skip
+    return (f"Watch: {pts} {_points_word(pts)}, but fewer than "
+            f"{_use(needed, flow)}{_beside(people, need, used, _bar_note(rule, counted))}.")  # fmt: skip
 
 
 def _noun(shown: str, flow: str) -> str:
@@ -364,7 +365,7 @@ def busiest_edge(people: Iterable[float], share: float | None) -> float:
 
 
 def _points_word(shown: str) -> str:
-    return "risk point" if shown == "1" else "risk points"
+    return "traffic danger point" if shown == "1" else "traffic danger points"
 
 
 def _against(value: float, bar: float) -> tuple[str, str]:
@@ -392,5 +393,14 @@ def _plain(value: float, places: int) -> str:
 
 
 def _about(flow: float) -> str:
-    """A flow on its own, as a whole number; a part of one keeps a digit."""
-    return f"{flow:,.0f}" if flow >= 0.95 or flow <= 0 else f"{flow:.1g}"
+    """A flow on its own, as "about" a whole number; less than half of one is
+    "fewer than 1", as the lists show it (:func:`walkbike_routes.report.text.people`)."""
+    return "fewer than 1" if 0 < flow < 0.5 else f"about {flow:,.0f}"
+
+
+def _beside(people: float, need: float, used: str, note: str) -> str:
+    """A flow under the bar, in brackets after it: " (about 4.6)".  Under half of one
+    beside a bar of at least 1 is " (fewer than 1)", or nothing when the bar is 1."""
+    if 0 < people < 0.5 and need >= 1:
+        return f" (fewer than 1{note})" if need > 1 or note else ""
+    return f" (about {used}{note})"

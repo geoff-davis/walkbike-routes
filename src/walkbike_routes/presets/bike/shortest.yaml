@@ -2,6 +2,7 @@ name: shortest
 mode: bike
 kind: lts_factors
 title: Shortest distance by bike, ignoring traffic stress
+short_name: Shortest distance
 source: >-
   A baseline for comparison, not a model of how people ride: every link a
   bike may use counts at its length, whatever its traffic stress. Riding

@@ -149,7 +149,7 @@ $("limit").value = ""; $("limit").dispatchEvent(new Event("change"));  // it ope
 const full = run(), sum = r => r.flow.reduce((t, x) => t + x[1], 0);
 if ($("limitwrap").style.display === "none") throw new Error("no switch");
 if ([...$("limit").options].map(o => o.textContent).join() !== "20 min,5 min" &&
-    [...$("limit").options].map(o => o.textContent).join() !== "Full limit,5 min")
+    [...$("limit").options].map(o => o.textContent).join() !== "Every trip,5 min")
   throw new Error("options: " + [...$("limit").options].map(o => o.textContent));
 $("limit").value = "5"; $("limit").dispatchEvent(new Event("change"));
 const cut = run();
@@ -280,7 +280,7 @@ def test_the_reports_notes_long_tables_and_folds_work(pages: list[Path], tmp_pat
     ]
 
 
-# The crash forecast layer: drawn when its box is ticked, with a legend entry and popups.
+# The risky intersections layer: drawn when its box is ticked, with a legend entry and popups.
 CRASH = (
     EXERCISE
     + """
@@ -289,7 +289,8 @@ if (box.parentElement.style.display === "none") throw new Error("crash toggle hi
 box.checked = true; draw();
 if (!map.hasLayer(crashLayer) || crashLayer.getLayers().length !== 2) throw new Error("crash layer");
 const key = lg.getContainer().innerHTML;
-if (!key.includes("Crash forecast") || !key.includes("in 2014–2026")) throw new Error("crash legend: " + key);
+if (!key.includes("Risky intersections") || !key.includes("Expected bike crashes per 10 years at a corner like this, from crashes recorded in 2014–2026"))
+  throw new Error("crash legend: " + key);
 const said_refs = [...lg.getContainer().querySelectorAll(".ref")].map(r => r.textContent);
 if (said_refs.join() !== "0.2,0.5,1") throw new Error("crash key values: " + said_refs);
 const sizes = [...lg.getContainer().querySelectorAll(".ref span")].map(s => parseFloat(s.style.width));
@@ -315,8 +316,10 @@ map.setZoom(z, {animate: false});
 if (Math.abs(big.options.radius - at) > 1e-9) throw new Error("not restored");
 crashLayer.getLayers()[0].openPopup();
 const said = [...document.querySelectorAll(".leaflet-popup-content")].pop().textContent;
-if (!said.includes("rank 1") || !said.includes("in 2014–2026: 1.6 (about one every 8 years)"))
-  throw new Error("crash popup");
+// 1.6 expected over the 13 years 2014–2026 is 1.2 per 10 years.
+if (!said.includes("Risky intersections: rank 1") || !said.includes("Expected bike crashes per 10 years at a corner like this: 1.2 (from crashes recorded in 2014–2026)")
+    || /forecast|predict/i.test(said) || !said.includes("the crash model on bikesafetyca.org"))
+  throw new Error("crash popup: " + said);
 box.checked = false; draw();
 if (map.hasLayer(crashLayer)) throw new Error("crash layer not removed");
 """
@@ -345,7 +348,7 @@ box.checked = true; draw();
 if (!map.hasLayer(crashesLayer) || crashesLayer.getLayers().length !== 2)
   throw new Error("crashes layer");
 const legend = lg.getContainer().innerHTML;
-if (!legend.includes("Recorded bike crashes (2019–2023)")) throw new Error("crashes legend");
+if (!legend.includes("Recorded cyclist crashes (2019–2023)")) throw new Error("crashes legend");
 const [minor, worst] = crashesLayer.getLayers();
 if (worst.options.radius <= minor.options.radius) throw new Error("killed not drawn larger");
 if (worst.options.fillOpacity <= minor.options.fillOpacity) throw new Error("killed not more solid");
@@ -404,7 +407,7 @@ if ($("crashwrap").style.display !== "none") fail("forecast toggle shown with no
 box.checked = true; box.dispatchEvent(new Event("change"));
 if (!map.hasLayer(unusualLayer) || unusualLayer.getLayers().length !== 2) fail("unusual layer");
 const key = lg.getContainer().textContent;
-if (!key.includes("Unusually many bike crashes") || key.includes("bike-safety-ca") || !key.includes("in 2014–2026")
+if (!key.includes("Corners with unusually many crashes") || key.includes("bike-safety-ca") || !key.includes("in 2014–2026")
     || !key.includes("Listed by the crash model, from police reports."))
   fail("unusual key: " + key);
 if (!lg.getContainer().querySelector('a[href$="#56-corners-with-unusually-many-crashes"]'))
@@ -423,12 +426,12 @@ if (!shown(near).includes("2 bike crashes recorded in 2014–2026, where a corne
   fail("small usual: " + shown(near));
 if (!location.hash.split(",").pop().split("-").includes("unusual")) fail("address: " + location.hash);
 $("helpbtn").click();
-if (![...document.querySelectorAll("#help dt")].some(d => d.textContent.trim() === "Unusually many crashes"))
+if (![...document.querySelectorAll("#help dt")].some(d => d.textContent.trim() === "Corners with unusually many crashes"))
   fail("the help lacks the layer");
 $("helpclose").click();
 box.checked = false; box.dispatchEvent(new Event("change"));
 if (map.hasLayer(unusualLayer)) fail("unusual layer not removed");
-if (lg.getContainer().textContent.includes("Unusually many")) fail("key entry left behind");
+if (lg.getContainer().textContent.includes("unusually many")) fail("key entry left behind");
 """
 )
 
@@ -659,13 +662,13 @@ def test_the_map_gives_a_share_only_for_a_destination_with_an_area(pages: list[P
     assert _result(page, AREA) == ['data-ok="ok"']
 
 
-# Before anything is clicked: the study's chosen view, and the expected-trips
+# Before anything is clicked: the study's chosen view, and the weighted-trips
 # figure explained in the page's one tip box when its term is hovered, gone on
 # the wheel or when the pointer leaves.
 OPENS = """
 if ($("mode").value !== "bike" || $("limit").value !== "5") throw new Error("opened on " + $("mode").value + " " + $("limit").value);
-const term = [...document.querySelectorAll("#panel .gl")].find(g => g.textContent.startsWith("Expected trips"));
-if (!term) throw new Error("no expected-trips term");
+const term = [...document.querySelectorAll("#panel .gl")].find(g => g.textContent.startsWith("Weighted trips"));
+if (!term) throw new Error("no weighted-trips term");
 term.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
 const shown = [...document.querySelectorAll('[role="tooltip"]')].filter(b => !b.hidden && getComputedStyle(b).display !== "none");
 if (shown.length !== 1) throw new Error(shown.length + " tips shown");
@@ -1041,7 +1044,7 @@ def test_a_wide_screen_opens_with_every_setting_shown(pages: list[Path]) -> None
 
 
 # A link that lists its layers shows exactly those, even with a place in it: only a
-# link from before the layers were listed turns Where routes meet risk on for its place.
+# link from before the layers were listed turns Where routes meet traffic danger on for its place.
 PLACE_AND_LAYERS = """
 const boxes = [...document.querySelectorAll("header input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
 if (boxes !== "showflow") throw new Error("layers: " + boxes);
@@ -1126,11 +1129,12 @@ for (const table of document.querySelectorAll("#panel table"))
   if (!details().contains(table) && !table.querySelector("tr[data-go]")) fail("a table of figures ahead of Model details");
 if (!before(details(), $("how"))) fail("Model details after How this map is made");
 const r = run();
-for (const said of ["Route model in use: " + r.preset, r.title, "How this route model works", "Within 5 minutes",
+if (!r.label || r.label === r.preset) fail("no short name for the route model: " + r.label);
+for (const said of ["Route model in use: " + r.label, r.title, "How this route model works", "Within 5 minutes",
     "Routes per starting point, on average", "a group of residents counted at one place", "(" + r.summary.decay_curve + ")",
     "one route model for cycling"]) if (!text().includes(said)) fail("Model details lacks: " + said);
 if (text().includes("under each route model") || text().includes("Model agreement")) fail("a comparison with one model");
-if (document.querySelector("#panel > p:last-child").textContent.includes(r.preset)) fail("the model is named outside Model details");
+if (document.querySelector("#panel > p:last-child").textContent.includes(r.label)) fail("the model is named outside Model details");
 details().open = true; details().dispatchEvent(new Event("toggle"));
 $("showscreen").checked = false; draw();
 if (!details().open) fail("Model details closed itself when the map was drawn again");
@@ -1143,19 +1147,20 @@ const details = () => $("modeldetails"), text = () => details().textContent;
 const note = el => el.title || el.dataset.tip || "";
 $("mode").value = "walk"; $("mode").dispatchEvent(new Event("change"));
 if ($("agreewrap").style.display === "none") fail("no Model agreement for two models");
-if (!/tested for this way of getting there and time limit.*busiest 10%.*under every model.*only some/.test(note($("agreewrap"))))
+if (!/tested for this way of getting there and longest trip counted.*busiest 10%.*under every model.*only some/.test(note($("agreewrap"))))
   fail("the checkbox's note: " + note($("agreewrap")));
 if (!text().includes("Walking under each route model")) fail("no comparison");
 const named = [...details().querySelectorAll("tr")].map(t => t.cells[0].textContent);
-for (const model of ["broach-2016", "shortest"]) if (!named.includes(model)) fail("the comparison lacks " + model);
+// Each route model by its short name for readers, not its file name.
+for (const model of ["Adults, typical", "Shortest distance"]) if (!named.includes(model)) fail("the comparison lacks " + model);
 if (details().querySelectorAll("tr.on").length !== 1) fail("the model in use is not marked");
-for (const said of ["Model agreement", "under every route model tested for this way of getting there and time limit",
+for (const said of ["Model agreement", "under every route model tested for this way of getting there and longest trip counted",
     "among them under only some", "not which is right"]) if (!text().includes(said)) fail("Model details lacks: " + said);
 if (/how sure|safer bet/.test($("panel").textContent)) fail("agreement described as certainty");
 $("showagree").checked = true; draw();
 const key = document.querySelector(".legend .kb").textContent;
 for (const said of ["Model agreement: the busiest 10% of streets with trips", "under every route model tested", "under only some of them",
-    "Compares the 2 route models tested for walking within 20 minutes, the full time limit."])
+    "Compares the 2 route models tested for walking within 20 minutes, the longest trip counted."])
   if (!key.includes(said)) fail("the key lacks: " + said);
 $("limit").value = "5"; $("limit").dispatchEvent(new Event("change"));
 if (run().limit !== 5) fail("not at the shorter limit");
@@ -1163,7 +1168,7 @@ if (!text().includes("Walking under each route model, within 5 minutes")) fail("
 if ($("agreewrap").style.display === "none") fail("no Model agreement at the shorter limit");
 const short = document.querySelector(".legend .kb").textContent;
 if (!short.includes("Compares the 2 route models tested for walking within 5 minutes.")) fail("the key at the shorter limit: " + short);
-if (short.includes("full time limit")) fail("the key speaks of the full limit at a shorter one");
+if (short.includes("longest trip counted")) fail("the key speaks of the full limit at a shorter one");
 $("mode").value = "bike"; $("mode").dispatchEvent(new Event("change"));
 if ($("agreewrap").style.display !== "none") fail("Model agreement offered for one model");
 if (!text().includes("one route model for cycling") || text().includes("Model agreement")) fail("cycling: " + text());
@@ -1172,7 +1177,7 @@ if (!text().includes("one route model for cycling") || text().includes("Model ag
 # Every destination together has no figures of its own, but still names its route model.
 DETAILS_ALL = """
 const text = $("modeldetails").textContent;
-if (!text.includes("Route model in use: " + run().preset)) throw new Error("no route model: " + text);
+if (!text.includes("Route model in use: " + run().label)) throw new Error("no route model: " + text);
 if ($("modeldetails").querySelector("table")) throw new Error("a table of one destination's figures");
 """
 
@@ -1207,8 +1212,8 @@ if (boxes() !== before) fail("opening the help changed the layers");
 const terms = [...help.querySelectorAll("dt")];
 const said = name => { const t = terms.find(t => t.textContent.startsWith(name)); return t ? t.nextElementSibling.textContent : fail("the help lacks " + name); };
 for (const name of ["Destination", "Getting there by", "Barriers", "Trips", "Travel time"]) said(name);
-if (!said("Where routes meet risk").includes("Priority places")) fail("the note on risk: " + said("Where routes meet risk"));
-if (!terms.some(t => t.textContent === "Time limit (under More options)")) fail("settings under More options: " + terms.map(t => t.textContent));
+if (!said("Where routes meet traffic danger").includes("Priority places")) fail("the note on risk: " + said("Where routes meet traffic danger"));
+if (!terms.some(t => t.textContent === "Longest trip counted (under More options)")) fail("settings under More options: " + terms.map(t => t.textContent));
 if (terms.some(t => !t.textContent.trim())) fail("a control with no name in the help");
 for (const w of document.querySelectorAll("#layers label, #more label"))
   if (w.style.display === "none" && terms.some(t => t.textContent.startsWith(nameOf(w)))) fail("the help lists a control this map lacks: " + nameOf(w));
@@ -1268,7 +1273,7 @@ if (!ahead(risk, first('tr[data-go]:not([data-go^="b:"])')) || !ahead(barriers, 
 if (!barriers.parentElement.textContent.includes("travel time plus the route model’s extra minutes for traffic stress, crossings and turns"))
   fail("what the barrier score counts: " + barriers.parentElement.textContent);
 const reads = told().filter(a => a.textContent === "How to read this list").map(a => a.href);
-if (reads.join() !== [D.docs.guide + "#2-where-routes-meet-risk", D.docs.guide + "#4-barriers"].join()) fail("guide sections: " + reads);
+if (reads.join() !== [D.docs.guide + "#2-where-routes-meet-traffic-danger", D.docs.guide + "#4-barriers"].join()) fail("guide sections: " + reads);
 const s = run().summary, panel = $("panel").textContent;
 if (!panel.includes(s.homes_counted ? "living " + s.homes_counted + ". Homes elsewhere are left out" : "at every home with a route there")) fail("whose homes count");
 if (s.decay_curve && s.decay_curve !== "none" && !panel.includes("The trip lines count nearer homes more")) fail("how trips are weighted");

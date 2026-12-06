@@ -2,6 +2,7 @@ name: furth
 mode: bike
 kind: lts_factors
 title: Low-stress cycling profile on Furth's LTS criteria v2.2, slowed uphill (uncalibrated)
+short_name: Low-stress streets
 # Not in the text a map shows its readers: the code is walkbike_routes.network.furth; the list of
 # assumptions is docs/assumptions.md.
 source: >-

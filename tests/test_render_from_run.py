@@ -22,7 +22,7 @@ DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 
 @dataclass(frozen=True)
 class _LooserRule(exposure_rules.FixFirst):
-    """The priority rule with a made-up new default: 1 risk point, not 3."""
+    """The priority rule with a made-up new default: 1 traffic danger point, not 3."""
 
     min_points: float = 1.0
 
@@ -66,7 +66,7 @@ def test_report_alone_shows_new_words_and_a_new_default_rule(
 ) -> None:
     cli.main(["report", "--out", str(out)])
     before = (out / "report.md").read_text()
-    assert "**Priority:** A place with 3 or more risk points" in before
+    assert "**Priority:** A place with 3 or more traffic danger points" in before
     saved = _hashes(out)
     first = _priority(out)
     # Nothing routes from here on.
@@ -81,10 +81,10 @@ def test_report_alone_shows_new_words_and_a_new_default_rule(
     cli.main(["site-export", "--out", str(out)])
     after = (out / "report.md").read_text()
     assert "made-up " not in before and "made-up " in after
-    assert "**Priority:** A place with 1 or more risk points" in after
+    assert "**Priority:** A place with 1 or more traffic danger points" in after
     assert _priority(out) > first  # more places meet the looser rule
     page = (out / "school" / "map.html").read_text()
-    assert "made-up " in page and "Priority: 1 or more risk points" in page
+    assert "made-up " in page and "Priority: 1 or more traffic danger points" in page
     places = json.loads((out / "site" / "site.json").read_text())["priority"]
     assert places and all("made-up " in p["why"] for p in places)
     # The routes are as the run left them, and no lists were saved beside them.
@@ -148,7 +148,7 @@ def test_the_configs_own_setting_still_wins_over_a_new_default(
     monkeypatch.setattr(exposure_rules, "FixFirst", _LooserRule)
     cli.main(["report", "--out", str(out)])
     text = (out / "report.md").read_text()
-    assert "**Priority:** A place with 4 or more risk points" in text
+    assert "**Priority:** A place with 4 or more traffic danger points" in text
     # A setting the config would refuse is refused from the manifest too.
     manifest["exposure_overrides"] = {"fix_first": {"min_points": None}}
     (out / "manifest.json").write_text(json.dumps(manifest))

@@ -1,7 +1,9 @@
 """Route-choice presets: named, cited sets of cost settings for each mode.
 
 A preset is a YAML file in ``walkbike_routes/presets/<mode>/``.  It names its
-source, the kind of cost function it feeds and that function's parameters.
+source, the kind of cost function it feeds and that function's parameters,
+with a long ``title`` for the method pages and a ``short_name`` (such as
+"Children, cautious") for the maps' route-model menu and the report's tables.
 The kinds so far:
 
 - ``pedestrian_evidence``: distance scaled by sidewalk evidence, plus signal
@@ -39,7 +41,7 @@ KINDS = {
     "car": ("motor_delays",),
 }
 OBJECTIVES = ("generalized_cost_s", "physical_length_m", "travel_time_s")
-FIELDS = {"name", "mode", "kind", "title", "source", "objective", "parameters"}
+FIELDS = {"name", "mode", "kind", "title", "short_name", "source", "objective", "parameters"}
 
 
 class PresetError(ValueError):
@@ -52,6 +54,7 @@ class Preset:
     mode: str
     kind: str
     title: str
+    short_name: str
     source: str
     objective: str
     parameters: dict[str, Any]
@@ -106,6 +109,8 @@ def load(mode: str, name: str) -> Preset:
         raise PresetError(f"preset {mode}/{name}: unknown objective {raw['objective']!r}")
     if not isinstance(raw["parameters"], dict):
         raise PresetError(f"preset {mode}/{name}: parameters must be a mapping")
+    if not isinstance(raw["short_name"], str) or not raw["short_name"].strip():
+        raise PresetError(f"preset {mode}/{name}: short_name must be some words")
     preset = Preset(**{key: raw[key] for key in FIELDS})
     preset.profile()  # check the parameters now, not at routing time
     return preset

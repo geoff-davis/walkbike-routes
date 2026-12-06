@@ -3,7 +3,7 @@
 This is a walk-through of the route maps, for parents, advocates and city
 staff who want to find places worth fixing. It answers three questions:
 
-- Where do many people's routes meet traffic risk?
+- Where do many people's routes meet traffic danger?
 - Which single change, such as a crosswalk or a signal, would open better
   routes?
 - Where do walking or cycling routes share streets with cars going to the
@@ -25,14 +25,14 @@ all-destinations map first.
 
 The **Destination** menu, first in the controls, names the map you are on.
 Pick a destination to open its own map, or **All destinations** to go
-back. The map you open keeps your way of getting there, your time limit and
-the layers you have ticked. A layer the next map does not have is left out
+back. The map you open keeps your way of getting there, your longest trip
+counted and the layers you have ticked. A layer the next map does not have is left out
 there, and comes back on a map that has it.
 
 | Layer or menu | One destination's map | All destinations |
 | --- | --- | --- |
 | Trips | yes | yes, added up |
-| Where routes meet risk | yes | yes, the joint lists |
+| Where routes meet traffic danger | yes | yes, the joint lists |
 | Barriers | yes | yes, added up |
 | Travel time | yes | no |
 | Car overlap | yes | no |
@@ -53,13 +53,14 @@ destination has a single map and no Destination menu.
   use that street. These are modelled potential trips, not counts: where
   people's routes would go if they made the trip this way.
 - **Travel time** (green shading): the middle (median) trip time from the homes in
-  each area. Areas past the time limit are not shaded.
+  each area. Areas past the longest trip counted are not
+  shaded.
 - **The list on the right** starts with how many people can get there
   within the limit, and the middle trip time among them.
 - **Getting there by** switches between walking and cycling.
-- **The layers** come next. **Where routes meet risk**, **Barriers** and,
-  where a study has them, **Recorded crashes** and **Unusually many
-  crashes** are first: they are the ones to tick when you are looking into
+- **The layers** come next. **Where routes meet traffic danger**, **Barriers**
+  and, where a study has them, **Recorded cyclist crashes** and **Corners
+  with unusually many crashes** are first: they are the ones to tick when you are looking into
   a street or a crossing.
 
 - **Layer help**, after the layers, opens a list of what each layer and
@@ -83,16 +84,18 @@ starts open; click it to put them away.
 
 - **Route model** switches the rules used to choose each route, such as how
   far people go to avoid busy streets, hills and crossings, when a study ran
-  more than one. The one marked "(main)" is the study's choice. A line
-  under the settings says in words which one the map is using.
-- **Time limit** is the longest trip counted (below).
+  more than one. Each has a short name, such as "Children, cautious" or
+  "Adults, typical"; the one marked "(main)" is the study's choice. A line
+  under the settings says in words which one the map is using, and Model
+  details links to its full description.
+- **Longest trip counted** is the longest trip the map counts (below).
 - **Model agreement** and **Car overlap** are layers that compare route
   models and modes (sections 3 and 5).
 - **Print this view** is here too.
 
 ### On a phone
 
-![The demo school's map on a phone, with Where routes meet risk on](images/guide/phone.png)
+![The demo school's map on a phone, with Where routes meet traffic danger on](images/guide/phone.png)
 
 On a narrow screen the map comes first. The page opens with
 **More options** and the **Key** closed; tap either to open it. The list
@@ -103,45 +106,45 @@ A tap on a checkbox turns its layer on or off and shows no note. Tap
 **Layer help** to read what each layer shows. On the narrowest screens
 the link to this guide is at the top of that list.
 
-### A shorter time limit
+### A shorter longest trip
 
-![The Time limit menu, under More options](images/guide/limit-controls.png)
+![The Longest trip counted menu, under More options](images/guide/limit-controls.png)
 
 ![The same map at a 10-minute limit](images/guide/limit.png)
 
-**Time limit**, under **More options**, is the longest trip counted. A
-shorter limit, where a study offers one, keeps only the homes within it. Use
+**Longest trip counted**, under **More options**, sets the longest trip the
+map counts. A shorter one, where a study offers it, keeps only the homes within it. Use
 it to look at the trips most likely to be made on foot.
 
-## 2. Where routes meet risk
+## 2. Where routes meet traffic danger
 
-![The Where routes meet risk checkbox](images/guide/risk-controls.png)
+![The Where routes meet traffic danger checkbox](images/guide/risk-controls.png)
 
 ![Priority and watch places, with one street's popup open](images/guide/risk.png)
 
-Tick **Where routes meet risk** to see the places where many routes run
+Tick **Where routes meet traffic danger** to see the places where many routes run
 along or across traffic.
 
 - **S** is a stretch of street and **C** is a crossing. They are numbered
   by rank, so S1 is the top street.
-- **Black, marked "!"** is priority: enough risk points and enough people.
-  **Orange** is watch: it has risk points, but fewer points or fewer people.
+- **Black, marked "!"** is priority: enough traffic danger points and enough
+  people. **Orange** is watch: it has traffic danger points, but fewer points or fewer people.
 - **Click a row in the list** to go to that place on the map. Its popup
   says why it is ranked.
 
 In the picture, S1 is Main Street from 11th Avenue to 13th Avenue. Its
-popup says it is priority because it has 5 risk points and about 7
-expected trips use it, and then where the points come from: no known
+popup says it is priority because it has 5 traffic danger points and
+about 7 weighted trips use it, and then where the points come from: no known
 sidewalk on a street with 20,000 to 30,000 vehicles a day (+4), and a
 speed limit of 35 mph or more (+1).
 
 Two terms:
 
-- **Risk points** come from what is on the map: traffic, speed, lanes to
+- **Traffic danger points** come from what is on the map: traffic, speed, lanes to
   cross, a missing sidewalk or crosswalk, stressful cycling. They are
   judgements, not crash rates.
-  [How risk points and priority work](methods/risk.md).
-- **Expected trips** count each person by how likely a trip of that length
+  [How traffic danger points and priority work](methods/risk.md).
+- **Weighted trips** count each person by how likely a trip of that length
   is to be made that way, so someone ten minutes away counts for less than
   someone two minutes away.
   [How trips are added up](methods/routes.md#step-3-adding-it-up).
@@ -159,7 +162,7 @@ children's routes meet drop-off traffic.
 - **A blue band** around the trips line marks a street that is busy with
   both. The darkest band is the top 1% of streets, then the top 5% and
   the top 10%.
-- It shows where to look. It is not a measure of risk, and it only counts
+- It shows where to look. It is not a measure of danger, and it only counts
   cars going to this destination, not through traffic.
 
 ## 4. Barriers
@@ -174,7 +177,7 @@ crossing beacon, or a protected bike lane.
 
 - **Each kind of change has its own list,** numbered from the place where
   it helps most.
-- **Helped** is how many expected trips would get a better route.
+- **Helped** is how many weighted trips would get a better route.
 - **Route-cost minutes saved** adds up how much better those routes get.
   Route cost counts stress and crossings as well as time by the clock, so
   these are not minutes off anyone's trip.
@@ -182,14 +185,14 @@ crossing beacon, or a protected bike lane.
 - **Click a row** to go to the place.
 
 In the picture, the top marked crosswalk is at 4th Avenue and J Street: it
-would help 20 expected trips and save 4.7 route-cost minutes. Barriers are
+would help 20 weighted trips and save 4.7 route-cost minutes. Barriers are
 often on busy roads that few routes use today, because people go around
-them, so this list can differ a lot from the risk list.
+them, so this list can differ a lot from the traffic danger list.
 
-Each time limit has its own barrier list, which counts only the homes
-within that limit. A change that helps only people farther away is on the
-longer limit's list and not the shorter one's. A map made before this was
-added has barriers at its full limit only, and says so.
+Each choice of longest trip counted has its own barrier list, which counts
+only the homes within it. A change that helps only people farther away is
+on the longer one's list and not the shorter one's. A map made before this
+was added has barriers for the full longest trip only, and says so.
 [How barriers are found](methods/barriers.md).
 
 ### Barriers across every destination
@@ -212,8 +215,8 @@ top places, so a destination that ranked a place lower adds nothing.
 
 When a study ran more than one route model, tick **Model agreement**, under
 **More options**, to see where those models agree. It compares the route
-models the study tested for the way of getting there and the time limit
-the map is showing.
+models the study tested for the way of getting there and the longest trip
+counted the map is showing.
 
 - **Grey:** among the busiest 10% of streets under every one of those
   route models. The busiest 10% are taken from the streets that carry any
@@ -237,7 +240,7 @@ Click it to open it, as in the picture above.
 - **Routes per starting point, on average.** The model can give one
   starting point several likely routes and split its trips among them. A
   starting point is a home, or a group of residents counted at one place.
-- **Expected trips**, with the name of the national trip-length curve used
+- **Weighted trips**, with the name of the national trip-length curve used
   to weight them, where a study uses one.
 - **A comparison of the route models**, when the study tested more than
   one: how many people can get there under each, and the median time.
@@ -246,33 +249,34 @@ Click it to open it, as in the picture above.
 
 Some studies add up to three more checkboxes, all for bicycle crashes:
 
-- **Recorded crashes:** crashes in police reports. It is with the first
+- **Recorded cyclist crashes:** bike crashes in police reports. It is with the first
   layers, beside **Barriers**. Where every destination has its own area,
   such as a school's attendance area, it shows the crashes in those areas
   and up to 500 m outside them, not the whole map. Each dot is coloured by
   the worst crash at that spot, from deep teal for someone killed to pale
   for damage only, and is bigger with more crashes there.
-- **Unusually many crashes:** the corners with more crashes on record than
-  a corner like them would usually have, each drawn as a ring. It is beside
-  **Recorded crashes**, and on a phone it is named **Unusual corners**.
-- **Crash forecast:** another model's forecast of police-recorded crashes
-  at corners. It is under **More options**.
+- **Corners with unusually many crashes:** the corners with more crashes on
+  record than a corner like them would usually have, each drawn as a ring.
+  It is beside **Recorded cyclist crashes**, and on a phone it is named **Unusual corners**.
+- **Risky intersections:** a separate crash model's expected bike crashes
+  per 10 years at a corner like each one, from the police-recorded crashes
+  of the years it names. It is under **More options**.
 
-As on the crash map, a forecast circle or unusual-corner ring is bigger and
+As on the crash map, a risky-intersection circle or unusual-corner ring is bigger and
 a deeper teal the more crashes it stands for, measured against the most on
 that map. Most corners are small and pale, so the few with the most stand
 out. Every crash mark shrinks when you zoom out.
 
 None of them is used in this map's routes or lists. They are there to
 compare against: a priority place with recorded crashes nearby is worth a
-closer look, and a place with none is not shown to be safe.
+closer look, and a place with none may still have much traffic danger.
 
-The forecast is led by busy corners, because busy corners have the most
-crashes. **Unusually many crashes** asks a different question: where are
+Risky intersections are led by busy corners, because busy corners have the
+most crashes. **Corners with unusually many crashes** asks a different question: where are
 there more than the streets would explain? A quiet corner with three
 crashes can be on it when a busy one with five is not. Click a ring for
 the crashes recorded there beside what a corner like it would usually
-have. The forecast's author picks these corners, not this map. A ring is a
+have. The crash model picks these corners, not this map. A ring is a
 place to look first, not proof of a badly built corner: more people may
 ride through it than its streets suggest, and the records cannot tell the
 two apart.
@@ -287,7 +291,7 @@ without them is not saying that the area has no crashes.
 
 - **Sharing:** click **Copy link to this view** and paste the link into a
   message. It opens the map as you have it: the destination, the way of
-  getting there, the route model and time limit, where the map is and how
+  getting there, the route model and longest trip counted, where the map is and how
   far it is zoomed in, the layers you have ticked, the background, and the
   place whose pop-up is open, which opens again. The page's address is that
   same link, so copying the address does the same.
@@ -299,10 +303,10 @@ without them is not saying that the area has no crashes.
 
 ## 8. What the maps are not
 
-- **Not counts or forecasts.** The trips are potential trips: where people
+- **Not counts or estimates of future trips.** The trips are potential trips: where people
   would go if they made the trip by the routes research says people prefer.
-- **Not crash risk.** Risk points say what is on the street, not how often
-  people are hurt there.
+- **Not crash rates.** Traffic danger points say what is on the street, not
+  how often people are hurt there.
 - **Not a design.** The lists say where to look. What to build, and whether
   it fits, takes a visit and an engineer.
 - **Only as good as the map data.** A sidewalk or crosswalk missing from

@@ -23,10 +23,7 @@ from walkbike_routes.analysis.exposure_rules import (
 SYNTHETIC = "Made-up town: every street, home and person here is invented; nothing is real."
 NOT_COUNTS = "Flows show where trips would go, not how many happen: they are not counts."
 # Printed at the top of every report and map until the outputs are ready to share.
-DRAFT = (
-    "Work in progress: this tool and its reports are still being developed and checked. "
-    "Treat every figure as a draft."
-)
+DRAFT = "Draft: still being checked; treat every figure as provisional."
 
 MODES = ("walk", "bike", "car")  # the order modes are listed in, everywhere
 MODE_NAMES = {"walk": "Walking", "bike": "Cycling", "car": "Driving"}
@@ -90,7 +87,7 @@ def people(value: float | None) -> str:
 
 
 def points(value: float | None) -> str:
-    """Risk points as set, however fine: 0.75 is not "0.8"."""
+    """Traffic danger points as set, however fine: 0.75 is not "0.8"."""
     return "–" if value is None or not math.isfinite(value) else f"{value:.12g}"
 
 
@@ -128,17 +125,17 @@ def decayed(curve: object) -> bool:
 
 def flow_heading(unit: str, is_decayed: bool) -> str:
     """The heading over a place's flow: who is counted there."""
-    return "Expected trips" if is_decayed else capital(unit)
+    return "Weighted trips" if is_decayed else capital(unit)
 
 
 def flow_noun(unit: str, is_decayed: bool) -> str:
     """What a place's flow counts, as the noun in its sentence: "about 12 <flow_noun> use it"."""
-    return "expected trips" if is_decayed else unit
+    return "weighted trips" if is_decayed else unit
 
 
 def flow_words(unit: str, is_decayed: bool) -> str:
     """What a place's flow counts, as a phrase: "12 <flow_words>"."""
-    return f"expected trips by {unit}" if is_decayed else unit
+    return f"weighted trips by {unit}" if is_decayed else unit
 
 
 def from_each(value: object, labels: Mapping[str, str]) -> str:
@@ -174,10 +171,11 @@ def tag(kind: str, rank: int) -> str:
 def how_to_read(rules: ExposureRules) -> str:
     """How the exposure lists are made and tiered, with the run's own rule; printed once."""
     return (
-        "Where a walking or cycling route runs along or across traffic, the place gets risk "
-        "points for each factor it has: traffic, speed, lanes, a missing sidewalk, an unmarked "
-        "crossing, and drop-off traffic. A signal at a crossing: "
-        f"{signal_words(rules.points.signal_factor)}. Places are ranked by flow × risk points, "
+        "Where a walking or cycling route runs along or across traffic, the place gets traffic "
+        "danger points for each factor it has: traffic, speed, lanes, a missing sidewalk, an "
+        "unmarked crossing, and drop-off traffic. A signal at a crossing: "
+        f"{signal_words(rules.points.signal_factor)}. Places are ranked by flow × traffic "
+        "danger points, "
         f"priority places first. {fix_first_rule(rules.fix_first)} Every other place with "
         "points is “watch”. Points come from the systemic safety guides and the level "
         "of traffic stress; they are not crash rates, and flows are potential, not counts."
@@ -218,7 +216,7 @@ RISK_DOC = f"{METHODS_PAGES}/risk.md"
 PRIORITY_DOC = f"{RISK_DOC}#step-3-priority-and-watch"
 BARRIERS_DOC = f"{METHODS_PAGES}/barriers.md"
 EXPECTED_TRIPS_DOC = f"{METHODS_PAGES}/routes.md#step-3-adding-it-up"
-# How bike-safety-ca makes the crash forecast a map can draw.
+# How bike-safety-ca's crash model finds the risky intersections a map can draw.
 FORECAST_DOC = "https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md"
 # And how it picks the corners with unusually many crashes.
 UNUSUAL_DOC = f"{FORECAST_DOC}#56-corners-with-unusually-many-crashes"
@@ -240,15 +238,15 @@ def credits(manifest: dict[str, Any]) -> list[str]:
 # A reader of a map does not know the repository's name (bike-safety-ca), so what a
 # map shows calls it the crash model and credits it by its site.
 CRASH_CREDITS = {
-    "forecast": "Crash forecast: the crash model on bikesafetyca.org, another model's forecast "
-    "of police-recorded bike crashes",
-    "recorded": "Recorded crashes: bike crashes in police reports",
-    "unusual": "Unusually many crashes: the crash model on bikesafetyca.org, the corners with "
-    "more police-recorded bike crashes than a corner like them would usually have",
+    "forecast": "Risky intersections: the crash model on bikesafetyca.org, its expected bike "
+    "crashes at each corner, from police-recorded crashes",
+    "recorded": "Recorded cyclist crashes: bike crashes in police reports",
+    "unusual": "Corners with unusually many crashes: the crash model on bikesafetyca.org, the "
+    "corners with more police-recorded bike crashes than a corner like them would usually have",
 }
 # Whose records the crash layers are made from, credited after the layers on any map
 # that draws one: the crash files a study names are exports of these two (the layout
-# ``walkbike_routes.switrs`` reads), and bike-safety-ca builds its forecast from them.
+# ``walkbike_routes.switrs`` reads), and bike-safety-ca builds its crash model from them.
 CRASH_RECORD_CREDITS = (
     "Crash records: Transportation Injury Mapping System (TIMS), Safe Transportation "
     "Research and Education Center, University of California, Berkeley",
@@ -310,30 +308,31 @@ def key_terms(
     rule = fix_first_rule(rules.fix_first).removeprefix("Priority: ")
     terms = [
         (
-            "Risk points",
-            "A score for how exposed to traffic a street or crossing on a route is. Each "
+            "Traffic danger points",
+            "A score for how much traffic danger a street or crossing on a route has. Each "
             "factor adds points: traffic, speed, lanes to cross, a missing sidewalk, an "
             "unmarked crossing, cycling stress, drop-off traffic. A signal at a crossing: "
-            f"{signal_words(rules.points.signal_factor)}. The values are under “Risk "
-            "points used”; they are not crash rates.",
+            f"{signal_words(rules.points.signal_factor)}. The values are under “Traffic "
+            "danger points used”; they are not crash rates.",
         )
     ]
     if any_decayed:
         terms.append(
             (
-                "Expected trips",
-                "How many trips the model expects on a street or crossing. Each home counts "
-                "at the usual share of trips of its length, so the figure is lower than the "
+                "Weighted trips",
+                "How many trips a street or crossing would carry if people here travelled as "
+                "far as people do nationally. Each home counts at the usual share of trips of "
+                "its length, so the figure is lower than the "
                 "number who can get there. A street's figure is at its busiest point. It "
                 "shows where trips would go; it is not a count.",
             )
         )
     terms += [
         ("Priority", f"A place with {rule} These are the places this report lists first."),
-        ("Watch", "Every other place with risk points."),
+        ("Watch", "Every other place with traffic danger points."),
         (
             "S1, C1",
-            "A street (S) or crossing (C), numbered by flow × risk points, highest first: "
+            "A street (S) or crossing (C), numbered by flow × traffic danger points, highest first: "
             "priority places first, then the rest. The map uses the same labels.",
         ),
     ]
@@ -365,12 +364,12 @@ GLOSSARY: dict[str, str] = {
     "traffic stress": "Level of traffic stress (LTS): how stressful a street is to cycle "
     "on, from 1 (calm enough for children) to 4 (only for confident adults), judged from "
     "its speed limit, lanes, traffic and bike lanes.",
-    "risk points": "How exposed to traffic a place is: points for traffic, speed, lanes "
-    "to cross, a missing sidewalk or crosswalk, cycling stress and drop-off traffic, added "
-    "up. Not a crash rate.",
+    "traffic danger points": "How much traffic danger a place has: points for traffic, "
+    "speed, lanes to cross, a missing sidewalk or crosswalk, cycling stress and drop-off "
+    "traffic, added up. Not a crash rate.",
     "drop-off": "Car trips to the destination, such as parents dropping children at "
-    "school. The streets busiest with these trips get extra points; Risk points used "
-    "gives the rule.",
+    "school. The streets busiest with these trips get extra points; Traffic danger points "
+    "used gives the rule.",
     "potential flow": "How many people would use a street if everyone within reach made "
     "the trip by the route the model picks. Not a count of people seen there.",
     "route-cost minutes": ROUTE_COST.replace(" (often called generalized cost)", "")
@@ -383,13 +382,13 @@ GLOSSARY: dict[str, str] = {
     "route model.",
     "distance-decay": "How fast trips fall off with distance: the national share of "
     "trips of each length, used to weight homes by how far away they are.",
-    "watch": "A place with risk points that does not meet the priority threshold.",
+    "watch": "A place with traffic danger points that does not meet the priority threshold.",
     "flow": FLOW_MEANING,
     "flows": FLOW_MEANING,
     "path-size logit": "A way of sharing each home's trips among several near-best "
     "routes, so routes that overlap a lot are not counted as separate choices.",
-    "catchment": "The homes counted for a destination: everyone within the time limit, "
-    "or every home connected to it.",
+    "catchment": "The homes counted for a destination: everyone within the longest trip "
+    "counted, or every home connected to it.",
     "decayed": "Weighted by the national share of trips of that length, so far-away "
     "homes count for less.",
     "turn-aware": "Counting the time lost at each turn as well as along each street.",
@@ -418,6 +417,26 @@ def model_tip(mode: str, name: str) -> str:
         return ""
 
 
+@functools.cache
+def model_name(mode: str, name: str) -> str:
+    """A route model's short name for readers ("Children, cautious"); its own name if
+    it is not shipped."""
+    from walkbike_routes.costs import presets  # here, so text stays light to import
+
+    try:
+        return presets.load(mode, name).short_name
+    except presets.PresetError:
+        return name
+
+
+def biggest_section(part: str, saved: float) -> str:
+    """A whole street's single best section, in words, for its barrier row and pop-up."""
+    return (
+        f"Its biggest single section: {part}, saving {number(saved, 1)} route-cost minutes "
+        "on its own"
+    )
+
+
 SAVED_FOR_EACH = "Saved for each destination"
 # The all-destinations map, in each map's Destination menu.
 ALL_DESTINATIONS = "All destinations"
@@ -434,20 +453,21 @@ def tips(
     known = {
         "On the map": "The place's label on the map: S for a street, C for a crossing, "
         "numbered by rank. The link opens the map there.",
-        "Risk points": "How exposed to traffic the place is: the sum of the factors in "
-        "the next column. Not a crash rate.",
-        "Length": "The length of the stretch with these risk points.",
+        "Traffic danger points": "How much traffic danger the place has: the sum of the "
+        "factors in the next column. Not a crash rate.",
+        "Length": "The length of the stretch with these traffic danger points.",
         "From each destination": "How many of the place's trips go to each destination. "
         "The place is judged on the total.",
         SAVED_FOR_EACH: "The route-cost minutes the change saves for each destination that "
         "lists it. The place is ranked on the total.",
         "Priority": "Priority or watch, and why.",
-        "Time limit": "The longest trip counted for this mode.",
-        "Can get there": f"Those whose route is within the time limit. Left out: {UNCONNECTED}.",
+        "Longest trip counted": "The longest trip counted for this mode, in minutes.",
+        "Can get there": f"Those whose route is within the longest trip counted. Left out: "
+        f"{UNCONNECTED}.",
         "Share": "Can get there, as a share of everyone counted; – for a destination with "
         "no area of its own.",
         "Median minutes": "The middle travel time among those who can get there.",
-        "Expected trips": "Trips the model expects: each home counts at the usual share "
+        "Weighted trips": "Trips weighted by distance: each home counts at the usual share "
         "of trips of its length. Not a count.",
         "Change": "The kind of change tried at this place, on its own.",
         "Share of those counted": f"Helped, as a share of all the {counted} to this "
@@ -459,15 +479,15 @@ def tips(
         "Street": "A stretch of one street, named by the streets at each end.",
         "Crossing": "Where routes cross a road: all its pieces together, named after the "
         "road crossed and the nearest other street.",
-        "Why it has these points": "The factors behind the risk points, each with the "
+        "Why it has these points": "The factors behind the traffic danger points, each with the "
         "points it adds.",
         "Place": "The street, crossing or junction where the change would go.",
         "Route model": GLOSSARY["route model"],
         "Counted": "Everyone of the counted age whose homes count for this destination (its "
         "area, as the line above the table says), whether or not they can get there; – for "
         "a destination with no area of its own.",
-        "Factor": "What earns a place risk points.",
-        "Points": "The risk points the factor adds.",
+        "Factor": "What earns a place traffic danger points.",
+        "Points": "The traffic danger points the factor adds.",
         "Mode": "How people travel: walking, cycling or driving.",
         **(models or {}),
     }

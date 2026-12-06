@@ -163,7 +163,7 @@ def test_recorded_crashes_are_drawn_on_each_map_and_only_inside_the_streets(
             [[2021, "severe injury", "child (under 13)"]],
             [[2023, "killed", "age not recorded"], [2019, "complaint of pain", "adult"]],
         ]
-        assert 'id="showcrashes"> Recorded crashes' in text
+        assert 'id="showcrashes"> <span class="full">Recorded cyclist crashes</span>' in text
 
 
 def test_without_crash_records_the_layer_is_empty_and_an_old_file_is_removed(

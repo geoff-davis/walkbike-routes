@@ -13,7 +13,7 @@ models have been checked, and what is left out.
 | Building outlines and floors | Overture Maps | placing each block's people in its homes |
 | Traffic counts | Federal Highway Administration, Highway Performance Monitoring System | traffic bands, where a count exists |
 | Elevation | U.S. Geological Survey, 3D Elevation Program | hills: slower travel and climbing costs |
-| How far people walk and cycle | Federal Highway Administration, 2017 National Household Travel Survey | weighting homes by trip length (expected trips) |
+| How far people walk and cycle | Federal Highway Administration, 2017 National Household Travel Survey | weighting homes by trip length (weighted trips) |
 | Route preferences | published GPS studies of route choice (Broach 2016; Broach, Gliebe and Dill 2011) | the route models |
 | Local layers | the city or school district, where they publish them: sidewalk inventories, signals, speed limits, bikeways, school attendance areas | replacing or filling in the map |
 
@@ -32,13 +32,13 @@ and on what evidence.
 - **Cycling, against recorded trips.** In central Philadelphia, routes from
   the cycling model were compared with recorded bike trips. They matched
   the riders' routes more closely than the shortest route did, but did not
-  predict trips per street any better.
+  match the trips on each street any better.
 - **Walking, against counts.** A preliminary comparison with pedestrian
   counts in Philadelphia mostly tested where people live and go, not which
   route they take. It says little about walking route choice.
 - **Not checked:** children's routes, the children's versions of the
-  models, any route model in the towns studied here, the risk points against
-  crashes, and the assumed signal timings.
+  models, any route model in the towns studied here, the traffic danger points
+  against crashes, and the assumed signal timings.
 
 So the maps are a careful starting point, built from published models and
 open data, not a measured picture of how people travel in a given town.
@@ -56,13 +56,13 @@ open data, not a measured picture of how people travel in a given town.
 
 ## Reading the numbers
 
-- **Expected trips** are people weighted by how often trips of that length
+- **Weighted trips** are people weighted by how often trips of that length
   are made nationally. They are not counts.
 - **Route-cost minutes** are the model's measure of how unattractive a
   route is: clock minutes plus extra minutes for stress. They are not a
   time anyone would measure.
-- **Risk points** are a hand-set score of exposure to traffic. They are not
-  crash rates.
+- **Traffic danger points** are a hand-set score of how much traffic danger
+  a place has. They are not crash rates.
 
 ## More detail
 

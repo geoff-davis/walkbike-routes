@@ -493,7 +493,7 @@ def test_the_screen_report_says_how_many_people_each_change_helps() -> None:
     assert {row[4] for row in unknown.rows} == {"–"}
     assert len(screen_table(screen, 1).rows) == 2  # the best one of each kind
     assert "Households helped" in screen_table(screen, unit="households").header
-    assert "Expected trips helped" in screen_table(screen, is_decayed=True).header
+    assert "Weighted trips helped" in screen_table(screen, is_decayed=True).header
 
 
 def test_the_map_prints_a_part_of_one_person_helped_as_the_report_does(tmp_path: Path) -> None:

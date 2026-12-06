@@ -1,9 +1,7 @@
 # walkbike-routes
 
-> **Work in progress.** This project is under active development and not yet
-> released. Its reports, maps and figures are drafts: check them before
-> relying on or sharing them. Settings, file formats and outputs may change
-> without notice.
+> **Draft:** still being checked; treat every figure as provisional.
+> Settings, file formats and outputs may change without notice.
 
 **For a school, a downtown or any other destination, walkbike-routes asks
 three questions. Which streets would people walk and cycle on to get there?
@@ -29,16 +27,17 @@ homes count more, as they do in the National Household Travel Survey. The
 thick lines are the streets that matter most for getting there. The shading
 shows how long the trip takes from each area.
 
-### Where routes meet risk
+### Where routes meet traffic danger
 
 ![The priority list for both Claremont schools together, with one street's popup explaining its rank](docs/images/claremont-traffic-today.png)
 
-Each street and crossing on those routes gets risk points from published risk
-factors: traffic volume, speed, lanes to cross, missing sidewalks and
-drop-off traffic. Where many people meet high risk, the place is marked
+Each street and crossing on those routes gets traffic danger points from
+factors in published safety guides: traffic volume, speed, lanes to cross,
+missing sidewalks and drop-off traffic. Where many people's routes meet much
+traffic danger, the place is marked
 **priority** (black, marked "!"); the rest with points are **watch**
 (amber). Every place says why in plain words. In the picture, the top
-street has 6 risk points for very heavy traffic and drop-off cars, and about
+street has 6 traffic danger points for very heavy traffic and drop-off cars, and about
 189 riders' routes use it: 88% heading to the intermediate school and 12% to
 the high school. With several destinations, their routes are added up, and
 each place shows how much comes from each.
@@ -63,15 +62,16 @@ The report gives the number of residents (or children of the right ages)
 within 5, 10, 15 and 20 minutes on foot or by bike, under each route model,
 and compares the models. Each destination says whose homes it counts: its
 attendance area, its district's homes nearer it than the other schools in its
-group, or, with no area of its own, everyone within the time limit. Only a
+group, or, with no area of its own, everyone within the longest trip
+counted. Only a
 destination with an area gets a share, since only it has a total to take one
 of.
 
 ## What it is not
 
 The flows are **potential**: where trips would concentrate if everyone within
-reach made them. They are not counts of trips, a forecast or a measure of
-crash risk. The risk points are hand-set from published guidance and have
+reach made them. They are not counts of trips, an estimate of future trips or a measure of
+how likely a crash is. The traffic danger points are hand-set from published guidance and have
 not yet been checked against crash records. Use the results to decide where
 to look, then go and look.
 
@@ -96,7 +96,7 @@ to look, then go and look.
   not yet been checked against observed routes.
 
 [How to use the route maps](docs/using-the-maps.md) walks through a map page
-with pictures: reading it, the risk lists, car overlap and barriers.
+with pictures: reading it, the traffic danger lists, car overlap and barriers.
 [How the route maps are made](docs/methods/index.md) explains the method in
 plain words, with worked examples, for readers of the maps.
 [`docs/assumptions.md`](docs/assumptions.md) lists every assumption and its
@@ -145,7 +145,7 @@ names:
 
 - the destinations, with their entrances if needed. Streets and homes are
   loaded for each one's own area (an attendance area, say) or, with none,
-  as far as a trip within the time limit could start, plus 1,000 m so
+  as far as the longest trip counted could start, plus 1,000 m so
   routes can leave an area and come back. An `area` section can change
   that (see [adapting.md](docs/adapting.md));
 - the modes;
@@ -165,7 +165,7 @@ names:
   [`docs/routing-methods.md`](docs/routing-methods.md) for each method's
   source, changes and validation, and
   [`docs/assumptions.md`](docs/assumptions.md);
-- the time limits for walking and cycling;
+- the longest trip counted for walking and for cycling (`time_cap_min`);
 - who the trips start from: residents in an age range, or households.
 
 A destination can also set its own `min_age` and `max_age` (an elementary
@@ -200,7 +200,8 @@ public data only, not yet checked on the ground.
 Optional settings, each with a default that suits most studies:
 
 - `time_bands_min` (5, 10, 15, 20): the bands the tables count homes within.
-  None may be above a time limit, since routes are not searched past it.
+  None may be above the longest trip counted, since routes are not searched
+  past it.
 - `screen_candidates` (25): how many sections the improvement screen scores;
   0 turns the screen off.
 - `route_choice`: how a trip splits across routes. `routes` (3) is the most
@@ -254,7 +255,7 @@ distance_decay: none
 ```
 
 Catchment figures (the demand weight within each time band) are never decayed;
-flows, screens and `expected_weight` in the summary are. See
+flows, screens and `expected_weight` (the weighted trips) in the summary are. See
 [`docs/assumptions.md`](docs/assumptions.md#distance-decay-walking-and-cycling)
 for the curves, their sample sizes and their limits.
 
@@ -314,18 +315,19 @@ Run again into the same folder, a study keeps its routes unless something
 they depend on has changed ([Running it again](docs/adapting.md#running-it-again)).
 The report says whose homes each destination counts from those settings.
 
-Where routes meet risk, and where car flow meets walking or cycling flow, are
-not saved: the report and the site export work them out from these files
+Where routes meet traffic danger, and where car flow meets walking or cycling
+flow, are not saved: the report and the site export work them out from these files
 each time they are written, so `walkbike-routes report --out out/` shows a
 change to how the code scores or words them without routing again. The
 rules are the code's current defaults with the config's own
 `exposure_overrides`, as recorded in `manifest.json`; the full rules the run
 worked out are saved beside them as a record and not read. For walking and
 cycling (first preset), streets and crossings are ranked separately, by
-flow × hand-set risk points (see "Where routes meet risk" in
+flow × hand-set traffic danger points (see "Where routes meet traffic
+danger" in
 `docs/assumptions.md`); with two or more destinations there are also lists
 with every destination's routes added up, each place saying how many of its
-people come from each. The car overlap is where to look, not a risk measure.
+people come from each. The car overlap is where to look, not a measure of danger.
 Likewise the screen's places and treatments and whose homes are counted are
 worded when the report is written. A folder written by an older version is
 refused: run it again once with `walkbike-routes run`.
@@ -338,52 +340,58 @@ With `network_flows`, also `out/jobs.parquet` (jobs by block) and
 
 Each destination also gets `out/<destination>/map.html`, a single page that
 opens from disk. Tick boxes above the map turn each layer on and off; hover
-over one for what it shows. The route model, the time limit and the layers
-that compare models are under **More options**, which starts closed on a
+over one for what it shows. The route model, the longest trip counted and the
+layers that compare models are under **More options**, which starts closed on a
 phone. **Copy link to this view** copies an address that opens the map as it
-is: its mode, route model and time limit, its position and its layers. The
+is: its mode, route model and longest trip counted, its position and its
+layers. The
 **Destination** menu opens another destination's map on the same view.
 
 - **Trips.** Each run's potential flow is drawn as line width. One menu picks
-  the mode and a second its route model (preset), when there is more than one;
-  a title above the map says which is showing and the time limit.
+  the mode and a second its route model (preset), when there is more than one,
+  by the preset's short name ("Children, cautious", "Adults, typical"); a
+  title above the map says which is showing and the longest trip counted.
 - **Travel time.** The median from homes, shaded in 150 m squares. With
-  a time limit, only squares whose median home is within it are shaded, so
+  a longest trip counted, only squares whose median home is within it are
+  shaded, so
   the shading roughly matches the homes whose trips are drawn (a square can
   hold homes on both sides of the limit).
-- **Where routes meet risk.** Priority and watch: every priority
+- **Where routes meet traffic danger.** Priority and watch: every priority
   street (S) and crossing (C), in black and marked "!", and the ten highest-ranked watch
   places, in amber. A popup gives the factors behind each place's points.
 - **Barriers** (off at first): where a change would open new routes. The
   improvement screen's top places for each treatment, in its own colour, with
   junctions as circles. Candidates come from the routes of homes within the
-  time limit, the same homes whose minutes saved are counted.
+  longest trip counted, the same homes whose minutes saved are counted.
 - **Model agreement.** When a mode has two or more presets, the streets in
   the top tenth of flow under every preset, and those busy under only some.
 - **Car overlap.** Streets with both car trips and the view's own trips
   (walking on the walking view, cycling on the cycling view, either on the
   driving view), drawn as a blue band around the trips line.
-- **Crash forecast** (off at first, only when the private file names one):
-  another model's forecast of police-recorded bike crashes at corners, such
-  as [bike-safety-ca](https://github.com/geoff-davis/bike-safety-ca)'s
-  intersection ranking. Each corner is a cyan circle in one of four sizes:
-  the top 1%, 5% and 25% of the map's corners by expected crashes, and the
-  rest. A popup gives its rank and its expected and recorded crashes, with
-  the years they cover and a yearly rate when the private file gives them.
-- **Unusually many crashes** (off at first, only when the forecast marks
-  such corners): the corners the forecast's author lists as having more
-  bike crashes on record than a corner like them would usually have. Each
-  is a dark ring, larger the further the forecast puts it above the usual.
+- **Risky intersections** (off at first, only when the private file names
+  them): a separate crash model's expected police-recorded bike crashes at
+  corners, such as
+  [bike-safety-ca](https://github.com/geoff-davis/bike-safety-ca)'s
+  intersection ranking. Each corner is a teal circle, larger and deeper with
+  more expected crashes. A popup gives its rank, its expected bike crashes
+  per 10 years at a corner like this (when the private file gives the years
+  its counts cover, from crashes recorded in those years) and its recorded
+  crashes.
+- **Corners with unusually many crashes** (off at first, only when the
+  crash model marks such corners): the corners the crash model lists as
+  having more bike crashes on record than a corner like them would usually
+  have. Each is a dark ring, larger the further the crashes on record are
+  above the usual.
   A popup gives the crashes recorded beside the usual figure.
   Every corner it covers within the streets' extent is drawn. It is shown
   for comparison only: it changes no route, list or ranking.
-- **Recorded crashes** (off at first, only when the private file names
-  them): police-reported bike crashes within the streets' extent, a cyan
+- **Recorded cyclist crashes** (off at first, only when the private file
+  names them): police-reported bike crashes within the streets' extent, a cyan
   dot for each place with any, larger with more crashes there and solid
   where someone was killed or severely injured. A popup lists each crash:
   its year, its severity and the rider's age group (child, teen or adult;
   the youngest rider when there were several). A dot shows where a
-  crash happened, not how risky a place is: busier places see more. Shown
+  crash happened, not how dangerous a place is: busier places see more. Shown
   for comparison only.
 
 With two or more destinations, `out/all-destinations/map.html` shows every
@@ -410,17 +418,17 @@ To skip the maps, add `--no-map`.
 ### The report
 
 `out/report.md` and `out/report.html` open with the few terms the lists use
-(risk points, expected trips, priority), then, for all destinations together
+(traffic danger points, weighted trips, priority), then, for all destinations together
 and for each one:
 
 - a link to its map, and who can get there by each mode;
 - every priority street and crossing, named as on the map (S3, C1), with
-  its risk points and the factors behind them;
+  its traffic danger points and the factors behind them;
 - barriers: the improvement screen's best places for each kind of change.
 
 Reference tables follow: the top watch places and what each is short of,
 travel times under each route model, the ten busiest streets under each
-preset, and the risk points used.
+preset, and the traffic danger points used.
 
 In the HTML report, a place's label (S3) opens the map at that place, and
 each place has a link to Google Maps at its location. Column headings say
@@ -485,11 +493,11 @@ A layer you may use but not publish belongs in a private file beside the
 config: for `study.yaml`, list it under `local_layers` in `study.local.yaml`.
 That file may also give destinations their outlines, under `outlines:` by
 destination id (`outlines: {almond: {file: ..., where: ...}}`), for an
-attendance area you may use but not share, and name a crash forecast to
-draw on the maps (`crash_forecast: ranking/intersection_ranking.geojson`):
+attendance area you may use but not share, and name the crash model's
+file of risky intersections to draw on the maps (`crash_forecast: ranking/intersection_ranking.geojson`):
 points with `rank` and `expected_bike_crashes`, and `streets` and
-`observed_bike_crashes` when present, as bike-safety-ca writes them. A
-forecast may also mark the corners with unusually many crashes (`unusual`,
+`observed_bike_crashes` when present, as bike-safety-ca writes them. The
+file may also mark the corners with unusually many crashes (`unusual`,
 true or false, with `background_bike_crashes`, what a corner like each
 would usually have; only a true, or the text "true", is a mark, never a
 number); the maps draw the marked ones as their own layer and

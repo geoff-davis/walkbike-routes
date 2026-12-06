@@ -1,4 +1,4 @@
-"""Where people walking or cycling to a place are exposed to traffic today.
+"""Where people walking or cycling to a place meet traffic today.
 
 The improvement screen asks where a change would save the most; it finds
 barrier roads that few use today.  This asks the other question, after the
@@ -56,7 +56,7 @@ def exposure(
     """The ranked streets and crossings for one walking or cycling run.
 
     ``flow_noun`` is what the flows count, for each place's sentence: "people",
-    the study's own unit, or "expected trips" when homes are weighted by distance.
+    the study's own unit, or "weighted trips" when homes are weighted by distance.
     """
     rules = rules or ExposureRules()
     counted = counted_weight(shares)
@@ -76,7 +76,7 @@ class RunFlows:
     flow: pd.Series
     shares: pd.DataFrame
     car_flow: pd.Series | None = None
-    flow_noun: str = "people"  # what the flow counts: the unit, or "expected trips"
+    flow_noun: str = "people"  # what the flow counts: the unit, or "weighted trips"
 
 
 def combined_exposure(

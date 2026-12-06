@@ -1,15 +1,15 @@
-# Where routes meet risk
+# Where routes meet traffic danger
 
 The route maps find the streets and crossings that many trips would use.
-This part asks which of those places are exposed to traffic, and lists the
-ones to look at first. It works in three steps:
+This part asks how much traffic danger each of those places has, and lists
+the ones to look at first. It works in three steps:
 
-1. **Give each street and crossing risk points** for what makes it exposed:
+1. **Give each street and crossing traffic danger points** for what it has:
    heavy or fast traffic, many lanes to cross, no sidewalk, no marked
    crosswalk, stressful cycling, school drop-off traffic.
 2. **Weigh the points by use.** A place's score is the number of people
-   whose routes use it times its points, so a risky place on a busy route
-   comes before an equally risky one that few use.
+   whose routes use it times its points, so a place with much traffic danger on a
+   busy route comes before an equally dangerous one that few use.
 3. **Sort places into priority and watch.** Priority places have enough
    points and enough people to look at first; every other place with points
    is listed to watch.
@@ -21,10 +21,10 @@ Selection Tool*, 2013; *NCHRP Report 893: Systemic Pedestrian Safety
 Analysis*, 2018). It also follows Safe Routes to School practice, which puts
 places children already use first.
 
-Risk points are not crash rates, and they have not been checked against
+Traffic danger points are not crash rates, and they have not been checked against
 crashes in the towns studied. The point values are hand-set.
 
-## Step 1: risk points
+## Step 1: traffic danger points
 
 ### Traffic bands
 
@@ -81,17 +81,17 @@ by the road crossed and the nearest other street.
 
 **People.** For a crossing, the people whose routes cross there. For a
 street, the people on its busiest stretch. When homes are weighted by trip
-length, these are expected trips (see
+length, these are weighted trips (see
 [how the routes are worked out](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/routes.md#step-3-adding-it-up)).
 
 **Score.** People × points. The length of a street does not count, so a
-short, busy, risky gap counts as much as a long one.
+short, busy, dangerous gap counts as much as a long one.
 
 ## Step 3: priority and watch
 
-- **Priority:** 3 or more risk points, used by at least 5 people or 5% of
+- **Priority:** 3 or more traffic danger points, used by at least 5 people or 5% of
   those counted, whichever is smaller.
-- **Watch:** every other place with risk points.
+- **Watch:** every other place with traffic danger points.
 - Places with no points are not listed.
 
 Each list is numbered by score, priority places first: **S1, S2...** for
@@ -100,7 +100,7 @@ place says in a sentence why it is priority or watch, and a watch place says
 what it would need to be priority.
 
 A study can change the points and the rule; the report prints the values it
-used under "Risk points used".
+used under "Traffic danger points used".
 
 ## A worked example
 
@@ -109,7 +109,7 @@ carries 12,000 vehicles a day (band 2) at 35 mph, with four lanes.
 
 ### A crossing
 
-On their way, 40 children (in expected trips) cross Main Street at a corner
+On their way, 40 children (in weighted trips) cross Main Street at a corner
 with no signal and no marked crosswalk.
 
 | Factor | Points |
@@ -152,7 +152,7 @@ A separate map layer shows where walking or cycling trips and car trips to
 the same place use the same streets. Each street gets a percentile among
 the streets for its walking or cycling flow and for its car flow, and the
 overlap combines the two (the square root of their product). The top 1%,
-5% and 10% are marked. It shows where to look, not crash risk.
+5% and 10% are marked. It shows where to look, not how likely a crash is.
 
 ## Limits
 
@@ -161,11 +161,11 @@ overlap combines the two (the square root of their product). The top 1%,
 - The factors come from the map. A sidewalk missing from the map counts as
   missing; a lane count or speed limit that is wrong changes the points.
 - People are modelled potential trips, not counts.
-- A place used by few people can still be risky; it is listed as watch, not
-  dropped.
+- A place used by few people can still have much traffic danger; it is
+  listed as watch, not dropped.
 
 ## More detail
 
-- [Risk points, tiers and the settings that change them](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md#where-routes-meet-risk)
+- [Traffic danger points, tiers and the settings that change them](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md#where-routes-meet-traffic-danger)
 - [Car overlap](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md#improvement-screens-and-overlap)
 - [Next: barriers](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/barriers.md)
