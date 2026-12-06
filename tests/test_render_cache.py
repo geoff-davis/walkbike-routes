@@ -3,7 +3,10 @@ changing (the run, the code, or ``--fresh``) works them out again."""
 
 from __future__ import annotations
 
+import hashlib
 import os
+import shutil
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -159,8 +162,8 @@ def test_a_long_destination_id_has_a_short_file(tmp_path: Path) -> None:
     out = _build(tmp_path)
     saved = cache.RenderCache(out)
     name = "destination-" + "x" * 250
-    assert saved.data(name, lambda: [1]) == [1]
-    assert cache.RenderCache(out).data(name, lambda: pytest.fail("not saved")) == [1]
+    assert saved.data(name, lambda: {"a": 1}) == {"a": 1}
+    assert cache.RenderCache(out).data(name, lambda: pytest.fail("not saved")) == {"a": 1}
 
 
 def test_a_missing_saved_table_works_the_lists_out_again(
@@ -177,3 +180,93 @@ def test_a_missing_saved_table_works_the_lists_out_again(
     assert _written(out) == first
     _rebuild(out)  # and the lists saved again are whole
     assert counts.scored == 2
+
+
+def _key(out: Path) -> Path:
+    return next(p for p in (out / cache.FOLDER).iterdir() if (p / cache.MARK).is_file())
+
+
+def test_an_unmarked_current_key_is_left_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RC-1: a folder named as the current key but without the mark is not used,
+    written to or cleared."""
+    out = _build(tmp_path)
+    _rebuild(out)
+    key = _key(out)
+    shutil.rmtree(key)
+    (key / "scored" / "review-notes").mkdir(parents=True)
+    (key / "scored" / "review-notes" / "keep.txt").write_text("keep")
+    counts = _Counts(monkeypatch)
+    _rebuild(out)
+    _rebuild(out)
+    assert counts.scored == 2
+    assert sorted(str(p.relative_to(key)) for p in key.rglob("*")) == [
+        "scored",
+        "scored/review-notes",
+        "scored/review-notes/keep.txt",
+    ]
+
+
+def test_nothing_is_written_through_a_link_inside_the_key(tmp_path: Path) -> None:
+    """RC-1: a linked pages/ folder inside the cache's own folder is not written to."""
+    out = _build(tmp_path)
+    _rebuild(out)
+    first = _written(out)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    pages = _key(out) / "pages"
+    shutil.rmtree(pages)
+    pages.symlink_to(elsewhere)
+    _rebuild(out, "--fresh")
+    _rebuild(out)
+    assert list(elsewhere.iterdir()) == []
+    assert _written(out) == first
+
+
+def _replace_scored_with_a_file(key: Path) -> None:
+    shutil.rmtree(key / "scored")
+    (key / "scored").write_text("not a folder")
+
+
+def _empty_pages(key: Path) -> None:
+    for page in (key / "pages").glob("*.json"):
+        page.write_text("[]")
+
+
+def _empty_pages_with_their_hash(key: Path) -> None:
+    for page in (key / "pages").glob("*.json"):
+        page.write_text(f"{hashlib.sha256(b'[]').hexdigest()}\n[]")
+
+
+def _empty_index(key: Path) -> None:
+    (key / "scored" / "index.json").write_text("[]")
+
+
+def _empty_index_with_its_hash(key: Path) -> None:
+    text = '{"tables": []}'
+    (key / "scored" / "index.json").write_text(
+        f"{hashlib.sha256(text.encode()).hexdigest()}\n{text}"
+    )
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        _replace_scored_with_a_file,
+        _empty_pages,
+        _empty_pages_with_their_hash,
+        _empty_index,
+        _empty_index_with_its_hash,
+    ],
+)
+def test_damaged_saved_figures_are_worked_out_again(
+    tmp_path: Path, damage: Callable[[Path], None]
+) -> None:
+    """RC-4: a damaged cache gives the same pages as a whole one."""
+    out = _build(tmp_path)
+    _rebuild(out)
+    first = _written(out)
+    damage(_key(out))
+    _rebuild(out)
+    assert _written(out) == first
