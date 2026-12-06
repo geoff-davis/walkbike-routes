@@ -6,6 +6,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -15,7 +16,7 @@ from walkbike_routes import __main__ as cli
 from walkbike_routes import config, study
 from walkbike_routes.analysis import exposure_factors, exposure_rules, screens
 from walkbike_routes.report import map as report
-from walkbike_routes.report import scoring, text
+from walkbike_routes.report import scoring, site_export, text
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 
@@ -175,3 +176,40 @@ def test_a_folder_from_an_older_version_is_refused(
     assert not (out / "report.md").exists() and not (out / "site").exists()
     with pytest.raises(scoring.OldRunError):
         report.build_maps(out)
+
+
+def _site_files(out: Path) -> dict[str, bytes]:
+    return {
+        str(p.relative_to(out)): p.read_bytes()
+        for p in sorted((out / "site").rglob("*"))
+        if p.is_file()
+    }
+
+
+def test_report_with_site_writes_the_same_export_from_one_scoring(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = _build(tmp_path)
+    cli.main(["report", "--out", str(out)])
+    cli.main(["site-export", "--out", str(out)])
+    apart = _site_files(out)
+    pages = {p: (out / p).read_bytes() for p in ("report.md", "school/map.html")}
+    scorings = []
+    real = scoring.score
+
+    def counted(*args: Any, **kwargs: Any) -> Any:
+        scorings.append(1)
+        return real(*args, **kwargs)
+
+    for module in (scoring, site_export, report):
+        monkeypatch.setattr(module, "score", counted)
+    cli.main(["report", "--site", "--out", str(out)])
+    assert len(scorings) == 1
+    assert _site_files(out) == apart
+    assert {p: (out / p).read_bytes() for p in pages} == pages
+
+
+def test_report_takes_crash_layers_only_with_site(out: Path) -> None:
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["report", "--crash-layers", "--out", str(out)])
+    assert stop.value.code == 2

@@ -70,6 +70,43 @@ def street_risk(
         positive = flow[flow.gt(0)]
         edge = busiest_edge(positive, points.drop_off_share or None)
         drop_off = flow.ge(edge) & flow.gt(0)
+    key = (mode, repr(points), lts_column, drop_off.to_numpy().tobytes())
+    held = (
+        _RISKS[2]
+        if _RISKS is not None and _RISKS[0] is edges and _RISKS[1] == _shape(edges)
+        else None
+    )
+    if held is not None and key in held:
+        return held[key].copy()
+    found = _risk_rows(edges, mode, drop_off, points, lts_column)
+    if held is None:
+        held = {}
+        globals()["_RISKS"] = (edges, _shape(edges), held)
+    held[key] = found
+    return found.copy()
+
+
+# The last network's risk tables (held, so the identity check cannot match a new table
+# at a reused address), by mode, points, stress column and drop-off streets: a study
+# asks for the same table for every destination and time limit.
+_RISKS: (
+    tuple[gpd.GeoDataFrame, tuple[object, ...], dict[tuple[object, ...], pd.DataFrame]] | None
+) = None
+
+
+def _shape(edges: gpd.GeoDataFrame) -> tuple[object, ...]:
+    return (len(edges), tuple(edges.columns))
+
+
+def _risk_rows(
+    edges: gpd.GeoDataFrame,
+    mode: str,
+    drop_off: pd.Series,
+    points: RiskPoints,
+    lts_column: str,
+) -> pd.DataFrame:
+    """:func:`street_risk`'s table, worked out."""
+    ids = edges.physical_edge_id.astype(str)
     across = crossing_ways(edges)
     rows = []
     for record, is_across, dropping in zip(

@@ -110,17 +110,24 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     report = commands.add_parser("report", help="write the maps and report from a finished run")
     report.add_argument("--out", type=Path, required=True, help="the run's output folder")
+    report.add_argument(
+        "--site",
+        action="store_true",
+        help="write site/ too, as site-export does, from the same scoring (about half the "
+        "time of running both)",
+    )
     export = commands.add_parser(
         "site-export",
         help="write site/ in a finished run's folder for a public site (docs/site-export.md)",
     )
     export.add_argument("--out", type=Path, required=True, help="the run's output folder")
-    export.add_argument(
-        "--crash-layers",
-        action="store_true",
-        help="keep the run's crash layers on the exported maps, as site.crash_layers in the "
-        "study config does (for a run finished before that setting)",
-    )
+    for command in (report, export):
+        command.add_argument(
+            "--crash-layers",
+            action="store_true",
+            help="keep the run's crash layers on the exported maps, as site.crash_layers in the "
+            "study config does (for a run finished before that setting)",
+        )
     for command in (run, report, export):
         command.add_argument(
             "--offline", action="store_true", help="build the map library into each map"
@@ -135,7 +142,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         try:
             scoring.check_format(json.loads((args.out / "manifest.json").read_text()))
             if args.command == "report":
-                _write_reports(args.out, maps=True, offline=args.offline)
+                if args.crash_layers and not args.site:
+                    parser.exit(2, "--crash-layers: only with --site, for the site's maps\n")
+                site = {"crash_layers": args.crash_layers} if args.site else None
+                _write_reports(args.out, maps=True, offline=args.offline, site=site)
             else:
                 written = export_site(
                     args.out, offline=args.offline, crash_layers=args.crash_layers
@@ -176,7 +186,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     _write_reports(args.out, maps=not args.no_map, offline=args.offline)
 
 
-def _write_reports(out: Path, *, maps: bool, offline: bool) -> None:
+def _write_reports(
+    out: Path, *, maps: bool, offline: bool, site: dict[str, bool] | None = None
+) -> None:
+    """The maps and report; with ``site``, the site export too, from the same scoring."""
     if not _has_destinations(out):
         logging.info("no destinations of the study's own: no maps or report")
         return
@@ -185,6 +198,9 @@ def _write_reports(out: Path, *, maps: bool, offline: bool) -> None:
     paths = build_maps(out, offline=offline, scored=scored) if maps else []
     for path in [*paths, *build_report(out, scored=scored)]:
         logging.info("wrote %s", path)
+    if site is not None:
+        written = export_site(out, offline=offline, scored=scored, **site)
+        logging.info("wrote %s", written)
 
 
 def _has_destinations(out: Path) -> bool:

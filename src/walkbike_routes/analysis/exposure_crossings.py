@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import geopandas as gpd
@@ -149,6 +149,8 @@ class _Network:
         self.control = frame.get("control", pd.Series("", index=frame.index)).fillna("")
         self.marking = frame.get("crossing_marking", pd.Series("", index=frame.index)).fillna("")
         self._roads: dict[str, list[tuple[str, list[str]]]] = {}
+        # Each leg's direction out of a node, as it is asked for again and again.
+        self._bearings: dict[tuple[str, str, bool], float] = {}
 
     def roads_through(self, node: str) -> list[tuple[str, list[str]]]:
         """Named motor roads of band 1+ at ``node``, with their legs there.
@@ -214,8 +216,11 @@ class _Network:
         """The leg's direction out of ``node``.  A loop (u == v) is taken as drawn,
         u to v: arriving at its node by its last end, leaving by its first."""
         edge = self.edges[pid]
-        loop = edge.u == edge.v
-        return _bearing_from(edge.line, self.points[node], from_end=loop and arriving)
+        from_end = edge.u == edge.v and arriving
+        key = (pid, node, from_end)
+        if key not in self._bearings:
+            self._bearings[key] = _bearing_from(edge.line, self.points[node], from_end=from_end)
+        return self._bearings[key]
 
 
 def _crosses(net: _Network, a: str, b: str, node: str, road: str, legs: list[str]) -> bool:
@@ -299,6 +304,9 @@ class _Tables:
     records: dict[str, dict[str, object]]
     across: frozenset[str]
     groups: Mapping[str, list[str]]
+    # Each route's crossings (place, detail, kind), by its links as written: the
+    # same route comes back in each shorter limit and in the lists added up.
+    crossed: dict[str, tuple[tuple[str, str, str], ...]] = field(default_factory=dict)
 
 
 # The last network's tables, with the edges and nodes they came from (held, so the
@@ -351,40 +359,48 @@ def crossing_events(
     band 1+ or turns left onto or off it.  Each route counts once per place.
     """
     tables = _tables(edges, nodes)
-    net, places, across, groups = tables.net, tables.places, tables.across, tables.groups
     rows: list[dict[str, object]] = []
     for route, (ids, weight) in enumerate(
         zip(shares.physical_edge_ids, shares.assigned_weight, strict=True)
     ):
-        path = [p for p in str(ids).split(";") if p]
-        seen: dict[tuple[str, str], str] = {}  # (place, detail) -> kind
-        for pid in path:
-            group = places.crossing_of.get(pid, pid)
-            if pid in across and not any(k[0] == group for k in seen):
-                seen[(group, pid)] = "way"
-        for a, b, node in _turns(net, path):
-            # A mapped crossing that passes over a road at this node is counted once,
-            # as the crossing; another road there is still a junction crossing.
-            ways = [p for p in (a, b) if p in net.crosses]
-            for road, legs in net.roads_through(node):
-                if any(_spans(net, groups.get(places.crossing_of.get(p, p), []), node, legs)
-                       for p in ways):  # fmt: skip
-                    continue
-                # A crossing way that ends on the road it crosses, with the route then
-                # going along that road, is the crossing: the turn is not a second one.
-                # Where two roads of the way's class meet, it may cross either: both count.
-                if (a in legs or b in legs) and any(
-                    _only_road_of(net, node, net.crosses[p]) == road for p in ways
-                ):
-                    continue
-                if _crosses(net, a, b, node, road, legs):
-                    seen[(JUNCTION + node, road)] = "junction"
-        for (key, detail), kind in seen.items():
+        key = str(ids)
+        if key not in tables.crossed:
+            tables.crossed[key] = _route_crossings(tables, key)
+        for place, detail, kind in tables.crossed[key]:
             rows.append(
-                {"route": route, "place": key, "kind": kind, "detail": detail,
+                {"route": route, "place": place, "kind": kind, "detail": detail,
                  "weight": float(weight)}
             )  # fmt: skip
     return pd.DataFrame(rows, columns=["route", "place", "kind", "detail", "weight"])
+
+
+def _route_crossings(tables: _Tables, ids: str) -> tuple[tuple[str, str, str], ...]:
+    """One route's crossings, as (place, detail, kind), each place once, in route order."""
+    net, places, across, groups = tables.net, tables.places, tables.across, tables.groups
+    path = [p for p in ids.split(";") if p]
+    seen: dict[tuple[str, str], str] = {}  # (place, detail) -> kind
+    for pid in path:
+        group = places.crossing_of.get(pid, pid)
+        if pid in across and not any(k[0] == group for k in seen):
+            seen[(group, pid)] = "way"
+    for a, b, node in _turns(net, path):
+        # A mapped crossing that passes over a road at this node is counted once,
+        # as the crossing; another road there is still a junction crossing.
+        ways = [p for p in (a, b) if p in net.crosses]
+        for road, legs in net.roads_through(node):
+            if any(_spans(net, groups.get(places.crossing_of.get(p, p), []), node, legs)
+                   for p in ways):  # fmt: skip
+                continue
+            # A crossing way that ends on the road it crosses, with the route then
+            # going along that road, is the crossing: the turn is not a second one.
+            # Where two roads of the way's class meet, it may cross either: both count.
+            if (a in legs or b in legs) and any(
+                _only_road_of(net, node, net.crosses[p]) == road for p in ways
+            ):
+                continue
+            if _crosses(net, a, b, node, road, legs):
+                seen[(JUNCTION + node, road)] = "junction"
+    return tuple((place, detail, kind) for (place, detail), kind in seen.items())
 
 
 def _turns(net: _Network, path: list[str]) -> list[tuple[str, str, str]]:
