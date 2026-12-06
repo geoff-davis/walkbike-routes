@@ -1500,3 +1500,15 @@ def test_a_saved_crash_link_survives_rows_added_elsewhere(
         assert _linked(copy, link, REBUILT) == ['data-ok="ok"']
     finally:
         copy.unlink()
+
+
+# A trip figure under half of one reads "fewer than 1" in the map; a true 0 stays 0.
+FEW = """
+if (few(0.2) !== "fewer than 1" || few(0.36, dec) !== "fewer than 1") throw new Error("fractions");
+if (few(0) !== "0" || few(0.6) !== "1" || few(2.46, dec) !== "2.5") throw new Error("others");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_map_shows_part_of_a_trip_as_fewer_than_1(pages: list[Path]) -> None:
+    assert _result(pages[0], FEW) == ['data-ok="ok"']

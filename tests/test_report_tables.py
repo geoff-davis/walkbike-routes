@@ -581,3 +581,11 @@ def test_watch_places_after_ten_fix_first_places_are_still_mapped_and_linked(
     ]
     linked = [c for c in cells if isinstance(c, tables.Linked)]
     assert len(linked) == 11 and linked[10].text == "S11"
+
+
+def test_trip_figures_under_half_of_one_read_fewer_than_1() -> None:
+    assert tables._trips(0.2) == "fewer than 1"
+    assert tables._trips(0.36, 1) == "fewer than 1"
+    assert tables._trips(0.0) == "0"
+    assert tables._trips(0.6) == "1"
+    assert tables._trips(None) == "–"

@@ -291,3 +291,13 @@ def test_lists_for_several_destinations_use_a_shared_word_or_people() -> None:
 
     assert "weighted trips use it" in both("weighted trips", "weighted trips")
     assert "people use it" in both("students aged 11-13", "students aged 14-17")
+
+
+def test_a_flow_under_half_of_one_never_shows_as_a_decimal() -> None:
+    reason = exposure_rules.tier_reason
+    # Beside the busiest bar: the bar keeps its figure, the flow reads "fewer than 1".
+    busy = reason(1, 0.2, 1000, FixFirst(min_people=5, busiest_share=0.1), busiest=6)
+    assert "(this has fewer than 1)" in busy and "0.2" not in busy
+    # Under a fractional bar: the bar stays precise, the flow is "fewer than 1".
+    low = reason(4, 0.1, 1000, FixFirst(min_people=0.2, min_share=1))
+    assert "(fewer than 1)" in low and "0.1" not in low

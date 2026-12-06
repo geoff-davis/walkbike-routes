@@ -315,7 +315,7 @@ def tier_reason(
                 top = f"{rule.min_people:.12g}"
             text += (f"; about {top} {_noun(top, flow)} or more would put it among the busiest "
                      f"{percent(rule.busiest_share or 0)} of places and over the minimum "
-                     f"(this has about {used})")  # fmt: skip
+                     f"(this has {_about(people) if people < 0.5 else 'about ' + used})")  # fmt: skip
         return text + "."
     if people >= need:
         return (f"Priority: {pts} {_points_word(pts)}, "
@@ -400,7 +400,7 @@ def _about(flow: float) -> str:
 
 def _beside(people: float, need: float, used: str, note: str) -> str:
     """A flow under the bar, in brackets after it: " (about 4.6)".  Under half of one
-    beside a bar of at least 1 is " (fewer than 1)", or nothing when the bar is 1."""
-    if 0 < people < 0.5 and need >= 1:
-        return f" (fewer than 1{note})" if need > 1 or note else ""
+    is " (fewer than 1)", whatever the bar, or nothing when the bar is 1."""
+    if 0 < people < 0.5:
+        return "" if need == 1 and not note else f" (fewer than 1{note})"
     return f" (about {used}{note})"

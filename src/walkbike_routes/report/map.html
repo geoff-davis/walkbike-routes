@@ -153,6 +153,8 @@ const modeColour=m=>css("--"+m)||"#444";
 // Figures read the same for every reader, and as the report prints them.
 const num=v=>v===null||v===undefined?"–":Number(v).toLocaleString("en-US",{maximumFractionDigits:0});
 const dec=v=>v===null||v===undefined?"–":Number(v).toLocaleString("en-US",{maximumFractionDigits:1});
+// A trip or people figure: under half of one reads "fewer than 1", not 0 or 0.3.
+const few=(v,f=num)=>v>0&&v<.5?"fewer than 1":f(v);
 const MODE=/*MODES*/;
 // A run with no longest trip counted has none, however its summary says so.
 const capOf=r=>{const c=r.summary.time_cap_min;return c===null||c===undefined||!isFinite(c)?null:Number(c);};
@@ -353,7 +355,7 @@ const DEST=(D.places||[D.outline]).map(o=>(o.point?L_.circleMarker(o.point,{...d
   .bindTooltip(esc(o.name??D.name),{direction:"top"}).addTo(map));
 for(const e of D.entrances)L_.circleMarker(e,{pane:"dest",radius:4,color:"#111",weight:1.5,fillColor:"#ffe066",fillOpacity:1,interactive:false}).addTo(map);
 const FLOW=D.runs.map(r=>new Map(r.flow));
-function edgePopup(i){const rows=D.runs.map((r,k)=>limitKey(r)!==limitKey(run())?"":`<tr${r.id===run().id?' style="font-weight:700"':""}><td>${esc(MODE[r.mode]||r.mode)}, ${esc(r.label||r.preset)}</td><td class="n">${dec(FLOW[k].get(i)||0)}</td></tr>`).join("");
+function edgePopup(i){const rows=D.runs.map((r,k)=>limitKey(r)!==limitKey(run())?"":`<tr${r.id===run().id?' style="font-weight:700"':""}><td>${esc(MODE[r.mode]||r.mode)}, ${esc(r.label||r.preset)}</td><td class="n">${few(FLOW[k].get(i)||0,dec)}</td></tr>`).join("");
   return `<div class="pop"><h3>${esc(D.edges.n[i]||"Unnamed street or path")}</h3><div>Potential flow, ${esc(run().unit)}</div><table>${rows}</table></div>`;}
 // Colours for the bands up to the trip limit; over it, its own colour.
 const shownBands=(bands,cap)=>bands.filter(b=>cap===null||b<=cap);
@@ -470,10 +472,10 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   const ag=D.agreement[r.agree||r.mode],mode=esc(MODE[r.mode]||r.mode);
   let det=`<p class="note">Route model in use: <b>${esc(r.label||r.preset)}</b>${r.main?" (the study’s main choice)":""}${r.title?`: ${esc(r.title)}`:""}.${r.doc?` ${away(r.doc,"How this route model works")}`:""}</p>`;
   if(!ALL){det+="<table>";
-  for(const b of bands)det+=`<tr><td>Within ${dec(b)} minutes</td><td class="n">${num(s["within_"+String(b).replace(/\.0$/,"")+"_min_weight"]??s["within_"+b+"_min_weight"])}</td></tr>`;
-  det+=`<tr><td>${tip("Connected by street or path, at any time","Everyone with a street or path to the destination, however long the trip takes.")}</td><td class="n">${num(s.reachable_weight)}</td></tr>`;
+  for(const b of bands)det+=`<tr><td>Within ${dec(b)} minutes</td><td class="n">${few(s["within_"+String(b).replace(/\.0$/,"")+"_min_weight"]??s["within_"+b+"_min_weight"])}</td></tr>`;
+  det+=`<tr><td>${tip("Connected by street or path, at any time","Everyone with a street or path to the destination, however long the trip takes.")}</td><td class="n">${few(s.reachable_weight)}</td></tr>`;
   if(s.mean_routes_per_origin!==null&&s.mean_routes_per_origin!==undefined)det+=`<tr><td>${tip("Routes per starting point, on average",ROUTES_ARE)}</td><td class="n">${dec(s.mean_routes_per_origin)}</td></tr>`;
-  if(s.expected_weight!==null&&s.expected_weight!==undefined)det+=`<tr><td>${tip(`Weighted trips if usual shares applied (${s.decay_curve})`,expectedTip(r))}</td><td class="n">${num(s.expected_weight)}</td></tr>`;
+  if(s.expected_weight!==null&&s.expected_weight!==undefined)det+=`<tr><td>${tip(`Weighted trips if usual shares applied (${s.decay_curve})`,expectedTip(r))}</td><td class="n">${few(s.expected_weight)}</td></tr>`;
   det+="</table>";
   if(s.mean_routes_per_origin!==null&&s.mean_routes_per_origin!==undefined)det+=`<div class="note">${ROUTES_ARE}</div>`;
   const same=D.runs.filter(x=>x.mode===r.mode&&limitKey(x)===limitKey(r));

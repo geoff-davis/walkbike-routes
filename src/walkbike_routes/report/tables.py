@@ -535,13 +535,13 @@ def who_table(main: pd.DataFrame) -> Table:
         cells = [
             MODE_NAMES.get(str(r["mode"]), str(r["mode"])),
             "none" if cap is None else f"{_num(cap, 1)} min",
-            _num(within),
+            _trips(within),
             text.percent(within / total) if has_area and total and within is not None else "–",
             text.minutes(_float(r.get("median_minutes_within_cap"))),
         ]
         if any_decayed:
             decayed = text.decayed(r.get("decay_curve"))
-            cells.append(_num(_float(r.get("expected_weight"))) if decayed else "–")
+            cells.append(_trips(_float(r.get("expected_weight"))) if decayed else "–")
         body.append(tuple(cells))
     return Table(
         tuple(header), tuple(body), (False, False) + (True,) * (len(header) - 2),
@@ -846,7 +846,7 @@ def summary_table(rows: pd.DataFrame) -> Table:
     for r in rows.to_dict("records"):
         total, within = _float(r.get("total_weight")), _float(r.get("within_cap_weight"))
         cap = _float(r.get("time_cap_min"))
-        limit = f"{_num(within)} (≤ {_num(cap, 1)} min)" if cap is not None else _num(within)
+        limit = f"{_trips(within)} (≤ {_num(cap, 1)} min)" if cap is not None else _trips(within)
         share = text.percent(within / total) if has_area and total and within is not None else "–"
         mode, preset = str(r["mode"]), str(r["preset"])
         short = text.model_name(mode, preset)
@@ -855,9 +855,9 @@ def summary_table(rows: pd.DataFrame) -> Table:
         cells: list[Cell] = [MODE_NAMES.get(mode, mode), model, counted, limit, share]
         # Runs from before the column show "–", not the all-homes median under this label.
         cells.append(text.minutes(_float(r.get("median_minutes_within_cap"))))
-        cells += [_num(_float(r.get(_band_column(rows, b)))) for b in bands]
+        cells += [_trips(_float(r.get(_band_column(rows, b)))) for b in bands]
         expected = _float(r.get("expected_weight"))
-        cells.append(_num(expected) if text.decayed(r.get("decay_curve")) else "–")
+        cells.append(_trips(expected) if text.decayed(r.get("decay_curve")) else "–")
         body.append(tuple(cells))
     numeric = (False, False) + (True,) * (len(header) - 2)
     return Table(tuple(header), tuple(body), numeric, text.tips(tuple(header)))
@@ -1006,7 +1006,7 @@ def busiest_blocks(
         only = tops[presets_[0]]
         at = spots.get(presets_[0], {})
         single = tuple(
-            (str(i + 1), _place(label(str(s)), at.get(str(s))), _num(f, 1))
+            (str(i + 1), _place(label(str(s)), at.get(str(s))), _trips(f, 1))
             for i, (s, f) in enumerate(only.items())
         )
         header = ("#", "Street", "Peak flow")
@@ -1023,7 +1023,7 @@ def busiest_blocks(
                 mark = "" if street in every else " †"
                 cells.append(
                     _place(
-                        f"{label(street)} ({_num(float(top.iloc[i]), 1)}){mark}",
+                        f"{label(street)} ({_trips(float(top.iloc[i]), 1)}){mark}",
                         spots.get(p, {}).get(street),
                     )
                 )
@@ -1568,6 +1568,13 @@ def _float(value: Any) -> float | None:
 
 
 _num = text.number
+
+
+def _trips(value: float | None, places: int = 0) -> str:
+    """A trip or people figure: under half of one is "fewer than 1", not 0 or 0.3."""
+    if value is not None and 0 < value < 0.5:
+        return "fewer than 1"
+    return _num(value, places)
 
 
 _MD_SPECIAL = re.compile(r"([\\`*_\[\]<>|])")
