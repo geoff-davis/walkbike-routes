@@ -307,8 +307,11 @@ const one=x=>x==null?"–":x<.05?"under 0.1":x.toFixed(1);
 // "About one every 3 years" reads more easily than 0.3 a year.
 const perYear=x=>{if(!crashYearsN||x==null)return "";const y=x/crashYearsN;
   return y>=.95?`about ${y.toFixed(1)} a year`:y>=.05?`about one every ${Math.round(1/y)} years`:"fewer than one every 20 years";};
-// A mark's key holds its place and its row, as two rows can round to one place.
-for(const [n,[lat,lon,rank,expected,recorded,streets]] of [...CRASH.entries()].sort(([,a],[,b])=>(b[3]||0)-(a[3]||0))){const key="f:"+lat+":"+lon+":"+n;
+// A mark's key is its place, and its turn among rows at that same place (0 for the
+// first), so rows added or dropped elsewhere leave every other mark's key as it was.
+const placeKeys=(tag,rows)=>{const seen=new Map();return rows.map(r=>{const at=r[0]+":"+r[1],k=seen.get(at)||0;seen.set(at,k+1);return tag+":"+at+":"+k;});};
+const CRASH_KEY=placeKeys("f",CRASH);
+for(const [n,[lat,lon,rank,expected,recorded,streets]] of [...CRASH.entries()].sort(([,a],[,b])=>(b[3]||0)-(a[3]||0))){const key=CRASH_KEY[n];
   const py=perYear(expected);
   const pop=`<div class="pop"><h3>Crash forecast: rank ${rank??"–"}</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>Expected bike crashes${crashSpan?` in ${crashSpan}`:""}: ${one(expected)}${py?` (${py})`:""}</div><div>Recorded bike crashes${crashSpan?` in ${crashSpan}`:""}: ${recorded??"–"}</div><div class="note">The crash model's forecast of police-recorded crashes: a count, not a risk per trip. ${away(DOCS.forecast,"How the forecast is made")}</div></div>`;
   sized([lat,lon],{pane:"crash",key,radius:crashR(expected),...crashStyle(expected),fillOpacity:1}).bindPopup(pop).addTo(crashLayer);}
@@ -317,19 +320,20 @@ for(const [n,[lat,lon,rank,expected,recorded,streets]] of [...CRASH.entries()].s
 // fainter and thinner with fewer.  Which corners they are is that author's rule; drawn as
 // given, used for nothing else.
 const unusualLayer=L_.layerGroup(),UNUSUAL=D.unusual||[];
+const UNUSUAL_KEY=placeKeys("u",UNUSUAL);
 const UMAX=UNUSUAL.reduce((m,u)=>Math.max(m,u[4]||0),0);
 // Never smaller than a big crash dot, and always a near-black ring, so a corner reads
 // apart from the crash dots under it.
 const unusualR=x=>Math.max(6,16*share(x,UMAX));
 const unusualStyle=x=>{const t=share(x,UMAX);return {color:"rgb(0,40,44)",weight:1.5+1.5*t,fillColor:tealAt(t,.1+.35*t)};};
 const usually=x=>x==null?"":x<.05?", where a corner like it would usually have fewer than 0.1":`, where a corner like it would usually have about ${x.toFixed(1)}`;
-for(const [n,[lat,lon,recorded,usual,extra,streets]] of [...UNUSUAL.entries()].sort(([,a],[,b])=>(b[4]||0)-(a[4]||0))){const key="u:"+lat+":"+lon+":"+n;
+for(const [n,[lat,lon,recorded,usual,extra,streets]] of [...UNUSUAL.entries()].sort(([,a],[,b])=>(b[4]||0)-(a[4]||0))){const key=UNUSUAL_KEY[n];
   const pop=`<div class="pop"><h3>Unusually many bike crashes</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>${recorded??"–"} bike ${recorded===1?"crash":"crashes"} recorded${crashSpan?` in ${crashSpan}`:""}${usually(usual)}.</div><div class="note">Listed by the crash model, from police reports. It may be something about the corner, or more people riding through it than its streets suggest: the records cannot tell the two apart. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these corners are picked")}</div></div>`;
   sized([lat,lon],{pane:"unusual",key,radius:unusualR(extra),...unusualStyle(extra),fillOpacity:1}).bindPopup(pop).addTo(unusualLayer);}
 // Police-recorded bike crashes, one dot per spot, coloured by the worst there: deep teal for
 // someone killed down to pale for damage only, so the many minor crashes recede.  The worst
 // are drawn last, on top.  Drawn as given, used for nothing else.
-const crashesLayer=L_.layerGroup(),CRASHES=D.crashes||[];
+const crashesLayer=L_.layerGroup(),CRASHES=D.crashes||[],CRASHES_KEY=placeKeys("c",CRASHES);
 const SEV=[["killed","rgb(0,60,66)",.95],["severe injury","rgb(0,118,128)",.9],["other visible injury","rgb(38,166,154)",.75],["complaint of pain","rgb(128,203,196)",.6],["property damage only","rgb(178,223,219)",.5]];
 const sevOf=i=>SEV[i]||["severity not recorded","rgb(196,202,204)",.5];
 const worstOf=here=>Math.min(...here.map(c=>{const i=SEV.findIndex(s=>s[0]===c[1]);return i<0?SEV.length:i;}));
@@ -339,7 +343,7 @@ for(const [k,[lat,lon,here]] of [...CRASHES.entries()].sort(([,a],[,b])=>worstOf
   const w=worstOf(here),[,col,fill]=sevOf(w),n=here.length;
   const rows=here.map(([year,severity,rider])=>`<div>${year??"Year not recorded"}: ${esc(severity)}; rider ${esc(rider)}</div>`).join("");
   const pop=`<div class="pop"><h3>${n===1?"Bike crash":`${n} bike crashes here`}</h3>${rows}<div class="note">From police reports${yearSpan?` for ${yearSpan}`:""}. A dot shows where crashes happened, not how risky a place is: busier places see more crashes.</div></div>`;
-  sized([lat,lon],{pane:"crashes",key:"c:"+lat+":"+lon+":"+k,radius:spotR(w,n),color:"#fff",weight:w<2?1:.6,fillColor:col,fillOpacity:fill}).bindPopup(pop).addTo(crashesLayer);}
+  sized([lat,lon],{pane:"crashes",key:CRASHES_KEY[k],radius:spotR(w,n),color:"#fff",weight:w<2?1:.6,fillColor:col,fillOpacity:fill}).bindPopup(pop).addTo(crashesLayer);}
 // The key's swatches follow, so each still matches the marks it names.
 map.on("zoomend",()=>{const k=zoomFit();for(const g of [crashLayer,unusualLayer,crashesLayer])g.eachLayer(l=>l.setRadius(l.options.base*k));
   const r=run();legend(r,shownBands(bandsOf(r.summary),capOf(r)));});

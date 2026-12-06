@@ -1450,3 +1450,48 @@ def test_a_link_names_one_crash_mark_and_nothing_else(pages: list[Path]) -> None
         assert _linked(copy, link, COINCIDENT, RUN_WAITING) == ['data-ok="ok"']
     finally:
         copy.unlink()
+
+
+# A saved link to a crash mark still opens it after the study is rebuilt with more rows
+# elsewhere, sorting ahead of it: the key is the mark's place, not its row number.
+REBUILT = """
+const fail = why => { throw new Error(why); };
+let found = 0;
+for (const [group, name] of [[crashLayer, "Made-up St"], [unusualLayer, "Made-up St"], [crashesLayer, "2019"]])
+  group.eachLayer(l => { if (l.isPopupOpen()) { found++; if (!l.getPopup().getContent().includes(name)) fail("opened the wrong mark"); } });
+if (found !== 1) fail("saved marks reopened: " + found + " at " + location.hash);
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize(
+    ("layer", "key"),
+    [
+        ("corners", "f:0.0004:0.0004:0"),
+        ("unusual", "u:0.0004:0.0004:0"),
+        ("crashes", "c:0.0004:0.0004:0"),
+    ],
+)
+def test_a_saved_crash_link_survives_rows_added_elsewhere(
+    pages: list[Path], layer: str, key: str
+) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    text = page.read_text()
+    new = '[0.0006,0.0006,1,9,9,"New Rd"]'
+    forecast = f'[{new},[0.0002,0.0002,2,1.6,2,"Made-up Ave"],[0.0004,0.0004,3,0.4,0,"Made-up St"]]'
+    unusual = f'[{new},[0.0004,0.0004,2,0.04,0.6,"Made-up St"]]'
+    crashes = '[[0.0006,0.0006,[[2024,"killed","adult"]]],[0.0004,0.0004,[[2019,"complaint of pain","adult"]]]]'
+    given = text.replace(
+        '"crash":[],"crashYears":null', f'"crash":{forecast},"crashYears":[2014,2026]', 1
+    )
+    given = given.replace('"unusual":[]', f'"unusual":{unusual}', 1).replace(
+        '"crashes":[]', f'"crashes":{crashes}', 1
+    )
+    assert given.count("New Rd") == 2 and "complaint of pain" in given
+    copy = page.with_name("rebuilt.html")
+    copy.write_text(given)
+    try:
+        link = f"0.00040,0.00040,16,bike-broach-2011@5,{key},{layer}"
+        assert _linked(copy, link, REBUILT) == ['data-ok="ok"']
+    finally:
+        copy.unlink()
