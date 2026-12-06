@@ -40,6 +40,7 @@ from walkbike_routes.download.http import DownloadError
 from walkbike_routes.download.lodes import CREDIT as LODES_CREDIT
 from walkbike_routes.outputs.manifests import git_provenance
 from walkbike_routes.report import scoring
+from walkbike_routes.report.cache import RenderCache
 from walkbike_routes.report.map import build_maps
 from walkbike_routes.report.site_export import ExportError, export_site
 from walkbike_routes.report.tables import build_report
@@ -132,6 +133,13 @@ def main(argv: Sequence[str] | None = None) -> None:
         command.add_argument(
             "--offline", action="store_true", help="build the map library into each map"
         )
+    for command in (report, export):
+        command.add_argument(
+            "--fresh",
+            action="store_true",
+            help="work every figure out again, not from those saved in the run's "
+            ".render-cache/ (they are reused only when the code and run are unchanged)",
+        )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     # httpx logs full request URLs, keys included, at INFO.
@@ -145,10 +153,14 @@ def main(argv: Sequence[str] | None = None) -> None:
                 if args.crash_layers and not args.site:
                     parser.exit(2, "--crash-layers: only with --site, for the site's maps\n")
                 site = {"crash_layers": args.crash_layers} if args.site else None
-                _write_reports(args.out, maps=True, offline=args.offline, site=site)
+                cache = RenderCache(args.out, fresh=args.fresh)
+                _write_reports(args.out, maps=True, offline=args.offline, site=site, cache=cache)
             else:
                 written = export_site(
-                    args.out, offline=args.offline, crash_layers=args.crash_layers
+                    args.out,
+                    offline=args.offline,
+                    crash_layers=args.crash_layers,
+                    cache=RenderCache(args.out, fresh=args.fresh),
                 )
                 logging.info("wrote %s", written)
         except (ExportError, scoring.OldRunError, settings.ConfigError) as err:
@@ -187,21 +199,28 @@ def main(argv: Sequence[str] | None = None) -> None:
 
 
 def _write_reports(
-    out: Path, *, maps: bool, offline: bool, site: dict[str, bool] | None = None
+    out: Path,
+    *,
+    maps: bool,
+    offline: bool,
+    site: dict[str, bool] | None = None,
+    cache: RenderCache | None = None,
 ) -> None:
-    """The maps and report; with ``site``, the site export too, from the same scoring."""
+    """The maps and report; with ``site``, the site export too, from the same scoring.
+    With ``cache``, from the run's saved figures where they are still current."""
     if not _has_destinations(out):
         if site is not None:  # as site-export says it
             raise ExportError("the run has no destinations to export")
         logging.info("no destinations of the study's own: no maps or report")
         return
     # The risk lists and overlap, worked out once for the maps and the report.
-    scored = scoring.score(out, json.loads((out / "manifest.json").read_text()))
-    paths = build_maps(out, offline=offline, scored=scored) if maps else []
+    manifest = json.loads((out / "manifest.json").read_text())
+    scored = cache.scored(manifest) if cache is not None else scoring.score(out, manifest)
+    paths = build_maps(out, offline=offline, scored=scored, cache=cache) if maps else []
     for path in [*paths, *build_report(out, scored=scored)]:
         logging.info("wrote %s", path)
     if site is not None:
-        written = export_site(out, offline=offline, scored=scored, **site)
+        written = export_site(out, offline=offline, scored=scored, cache=cache, **site)
         logging.info("wrote %s", written)
 
 

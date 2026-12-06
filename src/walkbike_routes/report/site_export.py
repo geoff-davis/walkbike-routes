@@ -21,6 +21,7 @@ import pandas as pd
 
 from walkbike_routes.analysis.exposure_lists import ALL_DESTINATIONS
 from walkbike_routes.report import text
+from walkbike_routes.report.cache import RenderCache
 from walkbike_routes.report.map import crash_credit_lines, read_summary, site_maps
 from walkbike_routes.report.scoring import Scored, score
 from walkbike_routes.report.tables import _first, _spots
@@ -61,6 +62,7 @@ def export_site(
     offline: bool = False,
     crash_layers: bool = False,
     scored: Scored | None = None,
+    cache: RenderCache | None = None,
 ) -> Path:
     """Write ``site/site.json``, ``site/map.html`` and each destination's map for a
     finished run; return the JSON path.
@@ -92,7 +94,7 @@ def export_site(
         raise ExportError("the run has no destinations to export")
     # Worked out from this run's own files, not read from any left in the folder.
     if scored is None:
-        scored = score(out, manifest)
+        scored = cache.scored(manifest) if cache is not None else score(out, manifest)
     destinations = [
         {"id": str(d["id"]), "name": str(d["name"]), "kind": d.get("category")}
         for d in settings.get("destinations", [])
@@ -106,6 +108,7 @@ def export_site(
         offline=offline,
         scored=scored,
         crash_layers=crash_layers or allowed,
+        cache=cache,
     )
     folder = out / FOLDER
     folder.mkdir(exist_ok=True)

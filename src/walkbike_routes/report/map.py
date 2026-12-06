@@ -23,9 +23,10 @@ import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import partial
 from importlib import resources
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import geopandas as gpd
 import numpy as np
@@ -43,6 +44,9 @@ from walkbike_routes.costs import presets
 from walkbike_routes.demand import decay
 from walkbike_routes.report import text
 from walkbike_routes.report.scoring import Scored, run_rules, score
+
+if TYPE_CHECKING:
+    from walkbike_routes.report.cache import RenderCache
 from walkbike_routes.report.text import (
     DRAFT,
     NOT_COUNTS,
@@ -223,6 +227,11 @@ def _inputs(out: Path, scored: Scored | None = None) -> _Inputs:
     )
 
 
+def _saved(cache: RenderCache | None, name: str, compute: Callable[[], Any]) -> Any:
+    """Page data from the run's saved figures when there is a cache, else worked out."""
+    return compute() if cache is None else cache.data(name, compute)
+
+
 def _destination_data(out: Path, got: _Inputs, destination_id: str) -> dict[str, Any]:
     """One destination's page data, before the crash layers are added."""
     summary, listed, outlines = got.summary, got.listed, got.outlines
@@ -257,6 +266,7 @@ def site_maps(
     offline: bool = False,
     scored: Scored | None = None,
     crash_layers: bool = False,
+    cache: RenderCache | None = None,
 ) -> tuple[str, dict[str, str], dict[str, str]]:
     """The maps a site export publishes: every destination together, or the
     only one; then each destination in ``files`` that has runs, by id; then
@@ -270,18 +280,24 @@ def site_maps(
     in one folder: the pages' Destination menus link to each other by them.
     """
     got = _inputs(out, scored)
-    crashes = _crash_layers(out, got) if crash_layers else NO_CRASH_LAYERS
+    crashes = (
+        _saved(cache, "crash", lambda: _crash_layers(out, got)) if crash_layers else NO_CRASH_LAYERS
+    )
     credits = crash_credits(crashes)
     manifest = _crediting(got.manifest, credits)
     run_ids = set(got.summary.destination_id.astype(str))
     shown = {d: name for d, name in files.items() if d in run_ids}
-    data = combined_page_data(
+    data = _saved(cache, "combined", lambda: combined_page_data(
         out, got.summary, got.links, got.destinations, got.listed, got.outlines, got.scored
-    )
+    ))  # fmt: skip
     menu = _menu(got, joint if data is not None else None, shown)
     own = {
         d: page(
-            {**_destination_data(out, got, d), **crashes, "pages": _pages(menu, d)},
+            {
+                **_saved(cache, f"destination-{d}", partial(_destination_data, out, got, d)),
+                **crashes,
+                "pages": _pages(menu, d),
+            },  # fmt: skip
             manifest,
             offline=offline,
         )
@@ -291,7 +307,7 @@ def site_maps(
         first = str(got.summary.destination_id.iloc[0])
         if first in own:
             return own[first], own, credits
-        data = _destination_data(out, got, first)
+        data = _saved(cache, f"destination-{first}", lambda: _destination_data(out, got, first))
     together = {**data, **crashes, "pages": _pages(menu, ALL_DESTINATIONS)}
     return page(together, manifest, offline=offline), own, credits
 
@@ -365,7 +381,13 @@ def _pages(menu: list[tuple[str, str, str]], current: str) -> list[dict[str, str
     ]
 
 
-def build_maps(out: Path, *, offline: bool = False, scored: Scored | None = None) -> list[Path]:
+def build_maps(
+    out: Path,
+    *,
+    offline: bool = False,
+    scored: Scored | None = None,
+    cache: RenderCache | None = None,
+) -> list[Path]:
     """Write ``map.html`` for each destination in a run folder; return the paths.
 
     ``scored`` is the run's :func:`~walkbike_routes.report.scoring.score`, when
@@ -373,12 +395,12 @@ def build_maps(out: Path, *, offline: bool = False, scored: Scored | None = None
     """
     got = _inputs(out, scored)
     summary, listed = got.summary, got.listed
-    crashes_too = _crash_layers(out, got)
+    crashes_too = _saved(cache, "crash", lambda: _crash_layers(out, got))
     # A map that draws a crash layer credits it.
     manifest = _crediting(got.manifest, crash_credits(crashes_too))
-    together = combined_page_data(
+    together = _saved(cache, "combined", lambda: combined_page_data(
         out, summary, got.links, got.destinations, listed, got.outlines, got.scored
-    )
+    ))  # fmt: skip
     # Each page is map.html in its own folder beside the others.
     ids = list(dict.fromkeys(summary.destination_id.astype(str)))
     menu = _menu(
@@ -388,7 +410,8 @@ def build_maps(out: Path, *, offline: bool = False, scored: Scored | None = None
     )
     written = []
     for destination_id in ids:
-        data = _destination_data(out, got, destination_id)
+        data = _saved(cache, f"destination-{destination_id}",
+                      partial(_destination_data, out, got, destination_id))  # fmt: skip
         path = out / destination_id / "map.html"
         path.write_text(
             page(

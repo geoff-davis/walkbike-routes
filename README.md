@@ -443,6 +443,12 @@ To write the maps and report again from a finished run, use
 `walkbike-routes report --out out/`. Add `--site` to write the site export
 (below) in the same pass, in about half the time of running both.
 
+Both commands save the figures they work out in the run's `.render-cache/`
+folder. A later run reuses them while the code and the run's files are
+unchanged, except the map page template (`report/map.html`) and the guide, so
+a change to how the maps look redraws every page in seconds. Add `--fresh`
+to work everything out again.
+
 For a public site, `walkbike-routes site-export --out out/` writes a small
 export of the run (its maps and a `site.json` that names them), without
 homes, routes or crash layers, once the config
