@@ -31,13 +31,14 @@ fields:
   - Left out, or `source: destinations`, takes the area from the
     destinations themselves: each one's own area (a limiting `outline` or `serves`) and, around one
     with no area, a circle as wide as the farthest a counted walk or ride
-    could start (the longer time limit at 3 mph walking or 10 mph cycling: a
+    could start (the longer of the walking and cycling longest trips counted, at 3 mph
+    walking or 10 mph cycling: a
     15-minute ride is about 4 km). Readers then never meet a "study area":
     each destination says whose homes it counts.
   - Or `source: place` with `place: "Boulder, Colorado"` (a Census place),
     or `source: boundary_file` with `boundary_file:` an outline of your own.
     Homes outside it are left out even when they are within a destination's
-    area or time limit; the run warns, naming each destination it cuts.
+    area or reach; the run warns, naming each destination it cuts.
   - `buffer_m`: how far beyond that to load streets and homes, so routes
     can leave an area and come back. With the destinations' areas it
     defaults to 1,000 m, which is enough; with a place or boundary file
@@ -95,8 +96,8 @@ fields:
 - **`demand`**: who travels. `weight: residents` (with `min_age` and
   `max_age` for a school) or `weight: households`.
 
-- **`exposure`** (optional): the risk points and the "priority" rule of
-  the lists of where routes meet risk, including an optional rule
+- **`exposure`** (optional): the traffic danger points and the "priority"
+  rule of the lists of where routes meet traffic danger, including an optional rule
   that makes the busiest places priority. See "Changing the points and the
   rule" in `docs/assumptions.md`.
 
@@ -108,7 +109,8 @@ Unknown or missing settings stop the run with an error that names them.
 uv run --locked walkbike-routes run --config config/my_town.yaml --out output/my_town
 ```
 
-Start with one destination, one preset per mode and short time limits, so
+Start with one destination, one preset per mode and a short longest trip
+counted, so
 the first run takes minutes rather than an hour. Each run writes:
 
 - `output/my_town/<destination>/map.html`, the map;
@@ -150,7 +152,7 @@ Open each `map.html` and look for problems before reading any figures.
 
 - **Entrances.** The yellow dots should be where people actually go in.
 - **Gaps in the squares.** Walking and cycling views draw only the homes
-  that can get there within the time limit. A hole in the coloured squares
+  that can get there within the longest trip counted. A hole in the coloured squares
   beside ones that can usually means a missing street link, a path wrongly
   closed to walking or cycling, or a gate. (The car view, which has no
   limit, draws homes that cannot get there in grey.)
@@ -197,7 +199,10 @@ Rerun after each change and check the map again.
 A preset is a route-choice model: how people trade distance against busy
 streets, hills, turns and crossings. They are described, with their sources,
 in [`assumptions.md`](assumptions.md), and the report's method note quotes
-each one used.
+each one used. Each preset file has a `title`, the full name with its
+source, and a `short_name` that the map's Route model menu and the report
+show readers, such as "Children, cautious" or "Adults, typical". A new
+preset needs both.
 
 - `bike/broach-2011`, `walk/broach-2016`: estimated from Portland adults'
   GPS traces. The suggested first presets. Of the published cycling
@@ -253,7 +258,7 @@ your town.
   shows a short credit line, with OpenStreetMap on it for any real place, and
   the full list in its side panel ("Sources") and, printed, in a line under the map.
 - **The improvement screen** is a list of where to look, not a design or a
-  recommendation. The overlap layer is where to look, not a measure of risk.
+  recommendation. The overlap layer is where to look, not a measure of danger.
 - **The demo town** is made up. Never present its figures as a real place.
 - **For a public site,** `walkbike-routes site-export` writes a small export
   of a run that leaves out homes and routes, and crash layers unless the

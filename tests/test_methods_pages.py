@@ -1,6 +1,6 @@
 """The plain-language methods pages (docs/methods/): shipped copies, format, and their numbers.
 
-The pages quote figures that come from the code: the default risk points and
+The pages quote figures that come from the code: the default traffic danger points and
 priority rule, and worked examples costed with the shipped route models and
 distance-decay curve.  Each figure is worked out again here from the code and
 looked for in the page, so a change to a default or a preset that makes a page
@@ -77,7 +77,7 @@ def test_each_page_closes_with_the_same_section_and_names_the_code_for_what_it_i
     assert "[Source code]" not in page
 
 
-# Risk points and the priority rule (risk.md), from the code's defaults.
+# Traffic danger points and the priority rule (risk.md), from the code's defaults.
 
 
 def test_the_risk_page_quotes_the_default_points_and_rule() -> None:
@@ -99,7 +99,7 @@ def test_the_risk_page_quotes_the_default_points_and_rule() -> None:
     assert f"band 1 or more | +{g(points.unmarked)} |" in page
     assert f"| Both | a signal | the total × {g(points.signal_factor)} |" in page
     assert (
-        f"**Priority:** {g(rule.min_points)} or more risk points, used by at least "
+        f"**Priority:** {g(rule.min_points)} or more traffic danger points, used by at least "
         f"{g(rule.min_people)} people or {_pct(rule.min_share)} of those counted"
     ) in " ".join(page.split())
     assert rule.busiest_share is None  # the page's rule has no busiest-share clause
@@ -229,7 +229,7 @@ def test_the_routes_pages_worked_example_for_a_child() -> None:
     assert f"but only\n  {_one(gap)} route-cost minutes more than A" in page
     # A minute of route cost is worth about a third of the weight.
     assert abs(math.exp(-60 / child.logit_scale_s) - 1 / 3) < 0.05
-    # The home: time limit, expected trips and what goes on each route.
+    # The home: time limit, weighted trips and what goes on each route.
     trip = LENGTHS["a"] + LENGTHS["school_street"] + HOME_TO_STREET_M
     assert f"takes {_one(_minutes(child, trip))} minutes by the clock" in page
     curve = decay.load("walk-school-5-10")
@@ -238,7 +238,7 @@ def test_the_routes_pages_worked_example_for_a_child() -> None:
     assert f"the trip is {trip:.0f} m, {trip / 1609.344:.2f} miles. About {_pct(factor)}" in (
         " ".join(page.split())
     )
-    assert f"{CHILDREN} × {factor:.2f} = {_one(expected)} expected trips" in " ".join(page.split())
+    assert f"{CHILDREN} × {factor:.2f} = {_one(expected)} weighted trips" in " ".join(page.split())
     assert (
         f"{_one(expected * shares['A'])} of them go on route A's streets and "
         f"{_one(expected * shares['B'])} on route B's"
@@ -292,9 +292,9 @@ def test_the_barriers_pages_worked_example() -> None:
     factor = float(decay.load("walk-school-5-10").factor([trip])[0])
     expected = CHILDREN * factor
     assert f"The trip is {trip:.0f} m, {trip / 1609.344:.2f} miles. About {_pct(factor)}" in page
-    assert f"{CHILDREN} × {factor:.2f} = {_one(expected)} expected trips" in page
+    assert f"{CHILDREN} × {factor:.2f} = {_one(expected)} weighted trips" in page
     said = (
-        f"Saved: {_one(expected)} expected trips × {_one(saved)} minutes, about "
+        f"Saved: {_one(expected)} weighted trips × {_one(saved)} minutes, about "
         f"{_one(expected * saved)} route-cost minutes ({_one(float(_one(expected)) * float(_one(saved)))} "
         "from the rounded figures)."
     )

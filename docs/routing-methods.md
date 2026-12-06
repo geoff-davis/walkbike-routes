@@ -20,13 +20,13 @@ Three rules hold for every preset:
   objective: generalized cost, physical length or travel time. Generalized
   cost adds the extra effort of busy streets, hills and crossings to clock
   time, and is reported in
-  [route-cost minutes](#route-cost-minutes). Time limits (the walk or
-  ride time a home must be within) always use physical travel time: speed,
+  [route-cost minutes](#route-cost-minutes). The longest trip counted (the
+  walk or ride time a home must be within) always uses physical travel time: speed,
   slowing on hills where the preset applies it, and signal waits.
 - **Outputs are potential flow.** Flows show where trips would go if
   everyone within reach made them, weighted by national distance-decay
-  shares. They are not counts of trips, forecasts or a measure of risk
-  ([what a run counts](assumptions.md#what-a-run-counts)).
+  shares. They are not counts of trips, estimates of future trips or a measure
+  of how likely a crash is ([what a run counts](assumptions.md#what-a-run-counts)).
 - **Coefficients from a paper are used as printed** and checked against it,
   and a test reproduces a small worked example from the paper where one
   exists.
@@ -48,8 +48,8 @@ source, below.
 The report ranks barriers by the route-cost minutes they would save, added
 up over everyone whose route gets cheaper. A change can save route-cost
 minutes without saving any clock time, by making a route less stressful.
-Time limits, such as who can walk to school within 20 minutes, always use
-clock time.
+The longest trip counted, such as who can walk to school within 20
+minutes, always uses clock time.
 
 ## Summary
 
@@ -221,7 +221,7 @@ are judgments
   (`lane_traffic_relief: 0.25`); a protected lane removes all of it. Why:
   "Copenhagen riders, a broader mix than Portland's, valued paint on a large
   road at about a quarter of the penalty and not significantly above zero
-  (Fosgerau et al. 2023, Table 4), and lanes leave riders exposed to
+  (Fosgerau et al. 2023, Table 4), and lanes leave riders beside
   turning cars at intersections." On a 20–30k street, no lane then costs a
   child about 2.7 times the length, paint about 2.3 and a protected lane
   0.72.
@@ -354,8 +354,8 @@ Read its routes with these limits in mind:
 - **Defaults lean stressful**, so streets OpenStreetMap says little about
   are often rated worse than they are.
 
-Use it as a stress-avoiding contrast to the Broach presets, not as a
-prediction of where people ride.
+Use it as a stress-avoiding contrast to the Broach presets, not as an
+estimate of where people ride.
 
 ### Validation
 
@@ -427,7 +427,7 @@ Added by the project:
   ([table](assumptions.md#walking-broach-walkbroach-2016-walkbroach-2016-sidewalks)).
   Costs are this distance at the flat walking speed.
 - **Signals.** The model has no signal-delay term, so waits count toward
-  time limits but are not in the cost.
+  the longest trip counted but are not in the cost.
 - **Hills** slow travel time by Tobler's hiking function, as a ratio to its
   flat speed; the cost uses the model's climbing term instead.
 - **Sidewalks.** `walk/broach-2016` charges nothing for sidewalk evidence:
@@ -566,7 +566,7 @@ penalty is capped at 7.5 s with 20 s more for a U-turn".
   ([driving](assumptions.md#driving-car)).
 
 Car flows feed the car-overlap layer, where car flow meets walking or
-cycling flow ("where to look, not a risk measure").
+cycling flow ("where to look, not a measure of danger").
 
 ### Validation
 

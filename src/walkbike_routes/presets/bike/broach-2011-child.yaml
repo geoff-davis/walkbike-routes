@@ -2,6 +2,7 @@ name: broach-2011-child
 mode: bike
 kind: broach_2011
 title: Children's cycling after the Portland route-choice model, with twice its traffic and crossing penalties (uncalibrated)
+short_name: Children, cautious
 # Not in the text a map shows its readers: the code is walkbike_routes.network.broach; the list of
 # assumptions is docs/assumptions.md.
 source: >-
@@ -21,7 +22,7 @@ source: >-
   (lane_traffic_relief 0.25), where the adult model's lanes remove all of
   it: Copenhagen riders, a broader mix than Portland's, valued paint on a
   large road at about a quarter of the penalty and not significantly above
-  zero (Fosgerau et al. 2023, Table 4), and lanes leave riders exposed to
+  zero (Fosgerau et al. 2023, Table 4), and lanes leave riders beside
   turning cars at intersections. A protected lane removes all of it. Hills cost as in the model and do not change travel time. The adult
   model:
   Broach, J., Gliebe, J. and Dill, J. (2011), "Bicycle route choice model

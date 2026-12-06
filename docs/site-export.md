@@ -39,7 +39,7 @@ The menu opens the next map on the same view, which it passes after the
 `#` of the address, and **Copy link to this view** copies the page's own
 address with the view in it. So keep whatever follows the `#` when
 redirecting or rewriting a map's address. Its parts, separated by commas:
-latitude, longitude, zoom, the run (mode, route model and time limit), a
+latitude, longitude, zoom, the run (mode, route model and longest trip counted), a
 place to open, and the layers that are on, joined by hyphens (`none` for
 none). A link with fewer parts, as older ones have, still opens.
 
@@ -68,8 +68,9 @@ local_layers:
 
 ## What is left out
 
-- **Crash layers, unless the study allows them.** The crash forecast, the
-  corners with unusually many crashes and the recorded crashes that the
+- **Crash layers, unless the study allows them.** The risky
+  intersections, the corners with unusually many crashes and the recorded
+  cyclist crashes that the
   run's own maps can draw come from crash records, so the exported maps
   leave them out. See
   [crash layers](#crash-layers) to keep them.
@@ -129,7 +130,8 @@ local_layers:
   made-up inputs such as the demo town; never present those as a real place.
 - `destinations`: each destination's `id` and `name`. `kind` is its
   `category` in the config (school, downtown, library, and so on), or null.
-- `priority`: the places where routes meet risk that are marked priority,
+- `priority`: the places where routes meet traffic danger that are marked
+  priority,
   under each mode's first route model, walking first, then cycling, each
   worst first. With several destinations these are the joint lists, every
   destination's routes added up. To show the worst places, split the list
@@ -140,12 +142,13 @@ local_layers:
   - `mode`: `walk` or `bike`.
   - `tag`: its label on the map, `S` for a street or `C` for a crossing.
   - `where`: the street or crossing.
-  - `why`: its risk factors in words, each with its points.
+  - `why`: its traffic danger factors in words, each with its points.
   - `people`: how many people's routes use it, rounded. These are potential
     trips, not counts; say so wherever the number is shown.
   - `at`: latitude and longitude of a point on it, or null.
-- `crash_layers`: the crash layers the maps draw: any of `"forecast"`,
-  `"recorded"` and `"unusual"` (the corners with unusually many crashes),
+- `crash_layers`: the crash layers the maps draw: any of `"forecast"`
+  (the risky intersections, from the crash model), `"recorded"` (recorded
+  cyclist crashes) and `"unusual"` (the corners with unusually many crashes),
   or none. Added within version 1; a missing key means none, and a reader
   should pass over a name it does not know.
 - `credits`: every data source, from the run's manifest, then a line saying
@@ -180,14 +183,15 @@ from `methods/<key>.md`).
 
 ## Crash layers
 
-A run whose private config names a crash forecast or crash records draws
-them on its own maps as layers: "Crash forecast", "Recorded crashes" and,
-when the forecast marks them, "Unusually many crashes". An export leaves
+A run whose private config names the crash model's file (`crash_forecast`)
+or crash records draws them on its own maps as layers: "Risky
+intersections", "Recorded cyclist crashes" and, when the crash model marks
+them, "Corners with unusually many crashes". An export leaves
 them out unless the study's config sets
 `site.crash_layers: true`. Set it only when those records may be shown to
 the public at the detail the map gives: each recorded crash's place, year,
-severity and the rider's age group, and each forecast corner's expected and
-recorded crashes, with what a corner like it would usually have for the
+severity and the rider's age group, and each risky intersection's expected
+bike crashes per 10 years and recorded crashes, with what a corner like it would usually have for the
 corners with unusually many.
 
 With it, every exported map keeps the layers the run has, `crash_layers`
@@ -222,7 +226,7 @@ and in its side panel, at
 changes that address to its own page.
 
 A list in the side panel also links to its own section of the guide, as
-the same address followed by `#2-where-routes-meet-risk` or `#4-barriers`:
+the same address followed by `#2-where-routes-meet-traffic-danger` or `#4-barriers`:
 the anchors GitHub and Python-Markdown's `toc` extension give those
 headings. A site that renders the guide should keep those ids on the
 headings, or the links open the top of the page. The lists' links to the

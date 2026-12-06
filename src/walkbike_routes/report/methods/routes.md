@@ -16,7 +16,7 @@ made in three steps:
    that many routes share.
 
 The result is *potential flow*: where trips would go if people made them by
-the routes the models favour. It is not a count of trips and not a forecast
+the routes the models favour. It is not a count of trips and not an estimate
 of how many people will walk or cycle.
 
 The rest of this page goes through each step, then follows one home through
@@ -39,7 +39,8 @@ something other than homes are left out.
 
 **Who counts for a destination.** A destination can have an area of its own,
 such as a school's attendance area; then only homes inside it count. Without
-one, every home within the time limit counts (step 2).
+one, every home no farther than the longest trip counted is included
+(step 2).
 
 **Reaching the street.** Each home joins the nearest street or path, then
 follows it to whichever end makes the trip cheaper.
@@ -59,8 +60,8 @@ climbs are known.
 
 The streets loaded cover each destination's area plus 1 km, so a route can
 leave the area and come back. For a destination with no area, they cover
-everything in reach within its longer time limit (walking or cycling), plus
-the same 1 km.
+everything within the longer of the walking and cycling trips counted,
+plus the same 1 km.
 
 ### Route models
 
@@ -90,10 +91,10 @@ the minutes the trip takes plus the extra minutes the model charges for what
 people avoid. The model picks the route with the lowest route cost, which is
 often not the shortest.
 
-### Time limits
+### Longest trip counted
 
-A study sets a time limit for each mode, such as 20 minutes. A home counts
-only if its best route takes no longer than that by the clock, at a steady
+A study sets the longest trip counted for each mode, such as 20 minutes.
+A home counts only if its best route takes no longer than that by the clock, at a steady
 walking or cycling speed, slowed by hills and waits at signals. Route-cost
 minutes are never used for the limit.
 
@@ -108,18 +109,18 @@ their due.
 
 ## Step 3: adding it up
 
-**Expected trips.** Not everyone near a school walks there, and fewer walk
+**Weighted trips.** Not everyone near a school walks there, and fewer walk
 from farther away. Each home's people are therefore weighted by how often
 trips of that length are made, using the 2017 National Household Travel
 Survey. For walking to school by children aged 5 to 10, about 75% of trips
 are at least a quarter mile long, 41% at least half a mile and 13% at least
 a mile. A child half a mile away counts as about 0.41 of a trip, a child a
-mile away as 0.13. These weighted figures are called **expected trips**.
+mile away as 0.13. These weighted figures are called **weighted trips**.
 
-**Flows.** Each home's expected trips are split over its routes and added
+**Flows.** Each home's weighted trips are split over its routes and added
 street by street, over every home. That sum is the line width on the map.
-The report also counts everyone within the time limit in full, without the
-weighting.
+The report also counts everyone within the longest trip counted in full,
+without the weighting.
 
 ## A worked example
 
@@ -188,12 +189,12 @@ little. The result:
 
 ### Does the home count, and how much?
 
-- **Time limit:** the best route, A, takes 10.9 minutes by the clock,
-  including the 30 m to the street, within a 20-minute limit. The home
+- **Longest trip counted:** the best route, A, takes 10.9 minutes by the clock,
+  including the 30 m to the street, within the 20 minutes counted. The home
   counts.
-- **Expected trips:** the trip is 730 m, 0.45 miles. About 47% of children's
+- **Weighted trips:** the trip is 730 m, 0.45 miles. About 47% of children's
   walking trips to school are at least that long, so the 6 children count as
-  6 × 0.47 = 2.8 expected trips.
+  6 × 0.47 = 2.8 weighted trips.
 - **On the map:** 2.0 of them go on route A's streets and 0.8 on route B's.
   Every other home in the area adds its own amounts, and the sums are the
   flows drawn.
@@ -203,14 +204,14 @@ little. The result:
 The adult model counts busy roads and crossings at half the child's
 penalty and has no sidewalk penalty. At 3 mph, A costs 10.4 route-cost
 minutes, C 10.7 and B 11.8. B is now more than a minute behind and gets
-nothing; A and C share the trips, 58% and 42%. The model expects an adult
-to take the road without sidewalks and a child to take the quiet streets;
+nothing; A and C share the trips, 58% and 42%. The model sends an adult
+along the road without sidewalks and a child to take the quiet streets;
 which one fits a given place is something to check on the ground.
 
 ### What the example leaves out
 
-Waits at signals count toward the time limit but not, in the walking model,
-toward route cost. Climbing a steep hill (10% or more) doubles a stretch's
+Waits at signals count in the clock minutes held against the longest trip
+counted but not, in the walking model, toward route cost. Climbing a steep hill (10% or more) doubles a stretch's
 cost. Cycling works the same way with its own model, which also weighs
 traffic volume, bike lanes and paths, and compares routes by how much
 longer they are than the best, in proportion, rather than by minutes.
@@ -225,7 +226,7 @@ longer they are than the best, in proportion, rather than by minutes.
 - The map data decide much of the result. A missing sidewalk on the map is
   treated as a road without one; a crossing drawn in the wrong place moves
   the routes.
-- Expected trips use national survey figures. They say nothing about how
+- Weighted trips use national survey figures. They say nothing about how
   many people actually walk or cycle here, or would if streets changed.
 
 ## More detail
@@ -234,4 +235,4 @@ longer they are than the best, in proportion, rather than by minutes.
 - [Every assumed value and where it comes from](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md)
 - [Route-cost minutes](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/routing-methods.md#route-cost-minutes)
 - [Distance weighting from the travel survey](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md#distance-decay-walking-and-cycling)
-- [Next: where routes meet risk](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/risk.md)
+- [Next: where routes meet traffic danger](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/risk.md)

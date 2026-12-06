@@ -2,6 +2,7 @@ name: broach-2016-child
 mode: walk
 kind: broach_walk_2016
 title: Children's walking after the Portland route-choice model, with twice its busy-street, crossing and sidewalk penalties (uncalibrated)
+short_name: Children, cautious
 # Not in the text a map shows its readers: the code is walkbike_routes.network.broach_walk; the list of
 # assumptions is docs/assumptions.md.
 source: >-

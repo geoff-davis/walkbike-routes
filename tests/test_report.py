@@ -518,7 +518,7 @@ def test_the_page_has_a_mode_menu_a_title_and_plain_labels(out: Path) -> None:
         not in page.split('<script id="map-data">', 1)[1].split("const CREDITS=", 1)[1]
     )
     assert "Barriers: where a change would open new routes" in page
-    assert "Where routes meet risk" in page
+    assert "Where routes meet traffic danger" in page
     # Figures read the same whatever the reader's language.
     assert "toLocaleString(undefined" not in page and 'toLocaleString("en-US"' in page
 
@@ -633,7 +633,7 @@ def test_the_report_links_the_methods_pages(out: Path) -> None:
         assert f"]({link})" in md, link
     # Near the top: in the line under the title.
     assert md.index(f"[How the route maps are made]({words.HOW_MAPS_DOC})") < md.index("## ")
-    assert "- **Expected trips:** " in md and f"[More]({words.EXPECTED_TRIPS_DOC})" in md
+    assert "- **Weighted trips:** " in md and f"[More]({words.EXPECTED_TRIPS_DOC})" in md
 
 
 def test_the_report_links_the_repository_and_each_route_models_section(out: Path) -> None:
@@ -683,8 +683,8 @@ def test_the_map_links_the_methods_pages_and_the_forecast(out: Path) -> None:
     for name, label in (
         ("guide", "How to use this map"),
         ("maps", "How the route maps are made"),
-        ("risk", "How risk points and priority work"),
+        ("risk", "How traffic danger points and priority work"),
         ("barriers", "How barriers are found"),
-        ("forecast", "How the forecast is made"),
+        ("forecast", "How the crash model works"),
     ):
         assert f'away(DOCS.{name},"{label}")' in _code(page), name

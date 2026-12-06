@@ -2,6 +2,7 @@ name: central
 mode: car
 kind: motor_delays
 title: Central planning delays
+short_name: Typical delays
 source: >-
   Planning-level values set by hand, not estimated from observed delays. The
   central turn values approximate the OSRM car profile, whose angle penalty is

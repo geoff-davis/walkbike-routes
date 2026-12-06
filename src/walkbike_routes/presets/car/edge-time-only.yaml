@@ -2,6 +2,7 @@ name: edge-time-only
 mode: car
 kind: motor_delays
 title: Running time only, no intersection delays
+short_name: No junction delays
 source: >-
   Planning-level values set by hand, not estimated from observed delays. The
   central turn values approximate the OSRM car profile, whose angle penalty is

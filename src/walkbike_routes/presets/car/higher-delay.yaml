@@ -2,6 +2,7 @@ name: higher-delay
 mode: car
 kind: motor_delays
 title: Higher intersection delays
+short_name: Longer delays
 source: >-
   Planning-level values set by hand, not estimated from observed delays. The
   central turn values approximate the OSRM car profile, whose angle penalty is

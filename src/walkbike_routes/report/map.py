@@ -38,7 +38,7 @@ from shapely.ops import unary_union
 from walkbike_routes.analysis import screens
 from walkbike_routes.analysis.exposure import ALL_DESTINATIONS
 from walkbike_routes.analysis.overlap import mode_tiers
-from walkbike_routes.analysis.screens import PARTS_PER_STREET, priorities
+from walkbike_routes.analysis.screens import priorities
 from walkbike_routes.costs import presets
 from walkbike_routes.demand import decay
 from walkbike_routes.report import text
@@ -79,6 +79,15 @@ LEAFLET_JS = (
 # The OpenStreetMap tile layer, offered only on the online page.
 TILES = 'const TILES="https://tile.openstreetmap.org/{z}/{x}/{y}.png";'
 NO_TILES = "const TILES=null;"
+
+
+def flow_figure(flow: float) -> float:
+    """A street's flow to two places, kept between 0 and 0.5 when it lies there, so the
+    page still shows a part of a trip as "fewer than 1" (not 0 or 1)."""
+    shown = round(flow, 2)
+    return min(max(shown, 0.01), 0.49) if 0 < flow < 0.5 else shown
+
+
 # The map's one-line credit: OpenStreetMap first whenever a credit line names it
 # (a real study's streets are its data, and the ODbL asks for the credit on the
 # map), then the short name of each other source a credit line names.  Every
@@ -572,17 +581,17 @@ def combined_page_data(
         curves = rows.get("decay_curve", pd.Series(dtype=str))
         every_decayed = bool(len(curves)) and bool(curves.map(text.decayed).all())
         words = _flow_words(units.pop() if len(units) == 1 else "", "all" if every_decayed else "")
-        title, source = _preset(mode, preset)
+        title, source, short = _preset(mode, preset)
         # A full view's cap is the destinations' own, as each destination's page has
         # it, so a shorter view showing its barriers can say which limit they are from.
         caps = pd.to_numeric(rows.get("time_cap_min", pd.Series(dtype=float)), errors="coerce")
         cap = limit if limit is not None else (float(caps.max()) if caps.notna().any() else None)
         run_data.append(
             {
-                "id": name, "mode": mode, "preset": preset, "main": True, "title": title,
+                "id": name, "mode": mode, "preset": preset, "label": short, "main": True, "title": title,
                 "source": source, "doc": text.model_doc(mode, preset), "limit": limit, "agree": f"{mode}{_at(limit)}",
                 "summary": {"weight_unit": words["unit"], "time_cap_min": cap}, **words,
-                "flow": [[position[e], round(f, 2)] for e, f in sorted(totals[name].items())],
+                "flow": [[position[e], flow_figure(f)] for e, f in sorted(totals[name].items())],
                 "cells": [],
                 # Each destination's barriers at this limit, added up.
                 "screen": _combined_screen(
@@ -728,6 +737,7 @@ def page_data(
                 "id": run.id,
                 "mode": run.mode,
                 "preset": run.preset,
+                "label": preset[2],
                 "main": run.main,
                 "limit": run.limit,
                 "agree": run.agreement_key,
@@ -737,7 +747,7 @@ def page_data(
                 "summary": run.summary,
                 **_flow_words(run.summary.get("weight_unit"), run.summary.get("decay_curve")),
                 "flow": [
-                    [position[str(e)], round(float(f), 2)]
+                    [position[str(e)], flow_figure(float(f))]
                     for e, f in zip(used.physical_edge_id, used.potential_flow, strict=True)
                 ],
                 "cells": catchment(routes[run.id], cell_index),
@@ -935,7 +945,7 @@ def _start(manifest: Mapping[str, Any]) -> dict[str, Any]:
 
 def _curves(data: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     """Each distance-decay curve the runs use: its title and median trip, for the
-    expected-trips explanation. A curve that is not shipped is left out."""
+    weighted-trips explanation. A curve that is not shipped is left out."""
     found: dict[str, dict[str, Any]] = {}
     for run in data.get("runs", []):
         name = (run.get("summary") or {}).get("decay_curve")
@@ -1225,7 +1235,7 @@ def _exposure(
 
 
 def _significant(value: object) -> float | None:
-    """Risk points to 12 significant figures, as the report prints them; None when missing."""
+    """Traffic danger points to 12 significant figures, as the report prints; None if missing."""
     number = float(str(value)) if value is not None else math.nan
     return float(f"{number:.12g}") if math.isfinite(number) else None
 
@@ -1256,15 +1266,16 @@ def _part_note(row: Mapping[Any, Any]) -> str:
     part, saved = screens.best_part_label(row), row.get("best_part_minutes_saved")
     if not part or saved is None or pd.isna(saved):
         return ""
-    return f"Best of its {PARTS_PER_STREET} busiest sections: {part}, {float(saved):,.1f} min alone"
+    return text.biggest_section(part, float(saved))
 
 
-def _preset(mode: str, name: str) -> tuple[str, str]:
+def _preset(mode: str, name: str) -> tuple[str, str, str]:
+    """A route model's long title, its source and its short name for readers."""
     try:
         preset = presets.load(mode, name)
     except presets.PresetError:
-        return name, ""
-    return preset.title, " ".join(preset.source.split())
+        return name, "", name
+    return preset.title, " ".join(preset.source.split()), preset.short_name
 
 
 _title = text.title

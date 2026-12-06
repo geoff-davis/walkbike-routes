@@ -1,6 +1,6 @@
 # Barriers: where a change would open new routes
 
-The risk lists ask where routes run today. The barriers screen asks a
+The traffic danger lists ask where routes run today. The barriers screen asks a
 different question: where would one change, such as a sidewalk, a marked
 crosswalk, a signal or a protected bike lane, make routes much better? It
 often finds busy roads at the edge of a catchment that few routes use today,
@@ -54,16 +54,16 @@ route-cost minutes. Route cost counts stress as well as time, so a change
 can save route-cost minutes without saving any clock time, by making the
 route calmer.
 
-**Who counts:** each home is weighted by its expected trips, as on the map.
+**Who counts:** each home counts as its weighted trips, as on the map.
 Those *helped* are everyone whose best route gets cheaper, including people
 who do not use the place today but would switch to it once it is changed.
-Only homes within the time limit count. Where a map offers a shorter limit,
-the search is run again for the homes within it, so each limit has its own
-list: a change that helps only people farther away is not on the shorter
-limit's list.
+Only homes within the longest trip counted count. Where a map offers a
+shorter longest trip, the search is run again for the homes within it, so
+each choice has its own list: a change that helps only people farther away
+is not on the shorter one's list.
 
 **Ranking:** places are ranked by the total saved. A whole street is listed
-once, with the best of its three busiest sections beside it, and places
+once, with its biggest single section beside it, and places
 that save almost nothing are left out.
 
 ## A worked example
@@ -81,7 +81,7 @@ arterial without a signal as 145 m more.
 
 The model sends the children the direct way, D. A crossing with no signal
 on a busy road is exactly what a parent may not let a child do, which is
-why the risk lists flag it and the barriers screen asks what a change would
+why the traffic danger lists flag it and the barriers screen asks what a change would
 save.
 
 **The change: a signal or beacon where D crosses.** The crossing penalty
@@ -89,8 +89,8 @@ goes, so D now costs 8.3 route-cost minutes, 2.2 less than before.
 
 - The trip is 530 m, 0.33 miles. About 64% of children's walking trips to
   school are at least that long, so the home counts as 6 × 0.64 = 3.8
-  expected trips.
-- Saved: 3.8 expected trips × 2.2 minutes, about 8.3 route-cost minutes
+  weighted trips.
+- Saved: 3.8 weighted trips × 2.2 minutes, about 8.3 route-cost minutes
   (8.4 from the rounded figures).
 
 Every other home whose best route crosses there adds its own saving, and

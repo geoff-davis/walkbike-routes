@@ -2,6 +2,7 @@ name: broach-2011
 mode: bike
 kind: broach_2011
 title: Portland cycling route choice, everyday trips (Broach, Gliebe and Dill 2011)
+short_name: Adults, typical
 # Not in the text a map shows its readers: the code is walkbike_routes.network.broach; the list of
 # assumptions is docs/assumptions.md.
 source: >-

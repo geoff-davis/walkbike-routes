@@ -36,6 +36,17 @@ def test_a_presets_text_names_no_code_or_repository_path(mode: str) -> None:
         assert "docs/" not in source and ".md" not in source, name
 
 
+@pytest.mark.parametrize("mode", presets.MODES)
+def test_every_preset_has_a_short_name_of_its_own_for_readers(mode: str) -> None:
+    """The route-model menu and the report name a run by its short name; the full title
+    stays on the method page."""
+    shorts = [presets.load(mode, name).short_name for name in presets.names(mode)]
+    assert len(set(shorts)) == len(shorts), shorts  # one mode's menu tells them apart
+    for name, short in zip(presets.names(mode), shorts, strict=True):
+        assert 0 < len(short) <= 30 and short != name, (name, short)
+        assert len(short) < len(presets.load(mode, name).title), name
+
+
 def test_the_presets_carry_their_settings() -> None:
     bike = presets.load("bike", "furth").profile()
     assert isinstance(bike, BicycleProfile)

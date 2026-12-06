@@ -1,4 +1,4 @@
-"""Where routes meet risk: risk points, crossings and tiers, on made-up streets."""
+"""Where routes meet traffic danger: traffic danger points, crossings and tiers, on made-up streets."""
 
 from __future__ import annotations
 
@@ -438,20 +438,22 @@ def test_a_one_way_street_bending_at_a_junction_is_one_carriageway() -> None:
 
 def test_each_place_says_why_it_is_in_its_tier() -> None:
     assert exposure_rules.tier_reason(4, 86.1, 1000) == (
-        "Priority: 4 risk points, and about 86 people use it."
+        "Priority: 4 traffic danger points, and about 86 people use it."
     )
     assert exposure_rules.tier_reason(2, 373.6, 1000) == (
-        "Watch: about 374 people use it, but it has 2 risk points."
+        "Watch: about 374 people use it, but it has 2 traffic danger points."
     )
     assert exposure_rules.tier_reason(4, 2.5, 1000) == (
-        "Watch: 4 risk points, but fewer than 5 people use it (about 2)."
+        "Watch: 4 traffic danger points, but fewer than 5 people use it (about 2)."
     )
     assert "about 4.99" in exposure_rules.tier_reason(4, 4.99, 1000)
-    assert "about 0.02 people" in exposure_rules.tier_reason(3, 0.02, 0.2)
+    # Less than half of one is "fewer than 1", not a false "about 0.02".
+    tiny = exposure_rules.tier_reason(3, 0.02, 0.2)
+    assert "and fewer than 1 person uses it." in tiny and "0.02" not in tiny
     streets = exposure.exposed_streets(
         _edges(), pd.Series({"mw": 10.0}), exposure.street_risk(_edges(), "bike"), counted=30
     )
-    assert streets.tier_reason.iloc[0].startswith("Priority: 3 risk points")
+    assert streets.tier_reason.iloc[0].startswith("Priority: 3 traffic danger points")
 
 
 def test_traffic_from_the_road_type_says_it_is_estimated() -> None:
@@ -464,7 +466,7 @@ def test_traffic_from_the_road_type_says_it_is_estimated() -> None:
 
 
 def test_reasons_keep_enough_digits_to_stay_true() -> None:
-    assert "it has 2.999 risk points." in exposure_rules.tier_reason(2.999, 10, 1000)
+    assert "it has 2.999 traffic danger points." in exposure_rules.tier_reason(2.999, 10, 1000)
     reason = exposure_rules.tier_reason(4, 1.233, 24.68)  # the bar is 1.234
     assert (
         "fewer than 1.234 people use it (about 1.233; the bar is 5% of the 24.7 counted)" in reason
@@ -477,7 +479,7 @@ def test_a_negative_count_is_not_a_count() -> None:
 
 
 def test_one_risk_point_is_singular() -> None:
-    assert "it has 1 risk point." in exposure_rules.tier_reason(1, 50, 1000)
+    assert "it has 1 traffic danger point." in exposure_rules.tier_reason(1, 50, 1000)
 
 
 def _run(flow: dict[str, float], *routes: tuple[str, float]) -> exposure.RunFlows:

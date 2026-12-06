@@ -2,11 +2,11 @@
 
 The route maps show where people would walk or cycle to a destination, such
 as a school or a downtown, which streets and crossings those trips would
-use, and which of those places are exposed to traffic.
+use, and how much traffic danger each of those places has.
 
 They show *potential* trips: where trips would go if people made them by the
 routes that published research says people prefer. They are not counts of
-trips, forecasts of how many people will walk or cycle, or crash rates.
+trips, estimates of how many people will walk or cycle, or crash rates.
 
 ## In short
 
@@ -16,11 +16,12 @@ trips, forecasts of how many people will walk or cycle, or crash rates.
 2. **How they would get there.** Route models estimated from thousands of
    GPS-recorded trips say how much people avoid busy streets, crossings
    without a signal, turns and hills. Each home gets the routes the models
-   favour, within a time limit.
+   favour, up to the longest trip counted.
 3. **Adding it up.** Each home's people are weighted by how often trips of
    that length are made, spread over its routes, and added street by street.
    That is the line width on the map.
-4. **Where routes meet risk.** Each street and crossing gets risk points
+4. **Where routes meet traffic danger.** Each street and crossing gets
+   traffic danger points
    for heavy or fast traffic, lanes to cross, missing sidewalks or
    crosswalks and stressful cycling. Places with enough points and enough
    people are listed as priority.
@@ -31,10 +32,11 @@ trips, forecasts of how many people will walk or cycle, or crash rates.
 ## The pages
 
 - [How the routes are worked out](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/routes.md):
-  people, route models, time limits and expected trips, with a worked
+  people, route models, the longest trip counted and weighted trips, with a
+  worked
   example of one home's routes.
-- [Where routes meet risk](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/risk.md):
-  risk points, priority and watch, with a worked crossing and street.
+- [Where routes meet traffic danger](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/risk.md):
+  traffic danger points, priority and watch, with a worked crossing and street.
 - [Barriers: where a change would open new routes](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/barriers.md):
   the changes tried and how savings are counted, with a worked example.
 - [Data, checks and limits](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/data.md):

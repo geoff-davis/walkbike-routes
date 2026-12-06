@@ -17,12 +17,12 @@ them through presets (`src/walkbike_routes/presets/`) or the study config.
   full: the cap becomes a hard limit.
 - **Cars.** Every resident counts in full, with no cap unless one is set,
   for the trip there and the trip back.
-- **What it is not.** Neither figure is a count or a forecast of trips. The
+- **What it is not.** Neither figure is a count or an estimate of future trips. The
   catchment columns of `summary.csv` (`within_cap_weight`,
   `within_N_min_weight`) are never decayed: they count the study's demand
   weight (residents, an age group or households) in full. `expected_weight`
-  is the decayed total. `median_minutes_within_cap` is the median trip of
-  the homes within the time limit (the median the map and report show);
+  is the decayed total, the weighted trips. `median_minutes_within_cap` is the median trip of
+  the homes within the longest trip counted (the median the map and report show);
   `median_minutes` is the median of every home that can get there at all,
   however long the trip.
 
@@ -527,8 +527,8 @@ from them. The journal version (Transportation Research Part A 46(10),
   carriageway is half a crossing where the other is 60 m or less along the
   link ridden to or from the node. Walking follows the same rule. Nothing is charged where a route starts or
   ends.
-- **Signals.** The wait stays in travel time, so time limits match the other
-  presets. In the cost, the model's signal term replaces the wait, because
+- **Signals.** The wait stays in travel time, so the longest trip counted
+  matches the other presets. In the cost, the model's signal term replaces the wait, because
   the model's term already includes the delay.
 - **Junctions drawn as several nodes.** A signal on a divided road, or a
   big intersection, is often mapped as several nodes joined by short links.
@@ -605,7 +605,7 @@ protection.
   et al. 2023). Residents rating comfort on a four-lane 35 mph street put
   paint 45% of the way from no lane to a path, and a physical separation
   74% (McNeil, Monsere and Dill 2015, *Transportation Research Record*
-  2520). Painted lanes also leave riders exposed to turning cars at
+  2520). Painted lanes also leave riders beside turning cars at
   intersections. No study of children's route choice was found, so 0.25 is
   a judgment, following the broader sample. Adult presets keep the paper's
   full relief.
@@ -675,7 +675,7 @@ Mapping to OpenStreetMap, all assumptions:
   known to lack one; access rules still apply.
 - **Signals.** The model has no term for signal delay. Waits stay in travel
   time (50 s, 15 s or 30 s, as in the walking section above), so they
-  count toward time limits, but they are not in the cost. Hills slow
+  count toward the longest trip counted, but they are not in the cost. Hills slow
   walking in travel time by Tobler's function, as in the walking section;
   the cost uses the model's climbing term instead.
 - **Screens.** The sidewalk screen marks sidewalks as present, which this
@@ -903,8 +903,7 @@ destinations at once, for comparing modelled flows with street counts.
 
   A beacon is costed as a signal; the models have no separate term for one.
 
-  Places are whole named streets (each listed once, with the best of its three busiest
-  sections), sections of unnamed or one-section streets, a crossing (all its
+  Places are whole named streets (each listed once, with its biggest single section), sections of unnamed or one-section streets, a crossing (all its
   pieces together, named after the street crossed and the nearest other
   street) or a junction (named after two streets that meet there). It ranks
   places by route-cost minutes saved (generalized cost; see
@@ -918,19 +917,19 @@ destinations at once, for comparing modelled flows with street counts.
   junction changes the movements through it.
 - **Overlap index.** sqrt(car percentile × the larger of the walk and bike
   percentiles), on each street. Tiers mark the top 1%, 5% and 10%. It shows
-  where to look, not crash risk.
+  where to look, not how likely a crash is.
 - **Each map view uses its own trips.** The walking view ranks the overlap
   from the walk percentile alone, the cycling view from the bike percentile
   alone, each among the streets carrying both cars and that mode. The band
-  follows the trips drawn, and changing a view's time limit changes it only
+  follows the trips drawn, and changing a view's longest trip counted changes it only
   through that mode's trips. The driving view shows the combined index.
 
-## Where routes meet risk
+## Where routes meet traffic danger
 
 The improvement screen ranks places by the time a change would save, so it
 finds barriers, often busy roads at the edge of a catchment, that few routes
-use today. This list asks instead where routes run today and how risky each
-place is. It follows the systemic safety approach, which screens a network
+use today. This list asks instead where routes run today and how much traffic
+danger each place has. It follows the systemic safety approach, which screens a network
 for features shared by crash sites instead of waiting for crashes (FHWA,
 *Systemic Safety Project Selection Tool*, FHWA-SA-13-019, 2013; *NCHRP
 Report 893: Systemic Pedestrian Safety Analysis*, 2018). It also follows Safe
@@ -942,8 +941,8 @@ Only each mode's first preset is listed, as for the screen. Streets and
 crossings are ranked separately:
 
 - **Streets:** neighbouring links of one street with the same points, for
-  the same reasons, form a stretch. Its exposure is flow × points (length is shown but not ranked on, so a
-  short, busy, risky gap counts as much as a long one), and
+  the same reasons, form a stretch. Its score is flow × points (length is shown but not ranked on, so a
+  short, busy, dangerous gap counts as much as a long one), and
   "people" is its busiest link's flow.
 - **Crossings:** a route crosses at a mapped crossing way, or at a junction
   where it goes straight across a named road with 5,000 or more vehicles a
@@ -955,10 +954,10 @@ crossings are ranked separately:
   crosses counts once, as the crossing. Nodes within 60 m are one junction
   when they share two street names, or share one and are joined by a link
   of another name or none (the gap between a divided road's carriageways);
-  a route through both counts once. Exposure is the people crossing ×
+  a route through both counts once. Its score is the people crossing ×
   points.
 
-**Points.** The factors come from the guides above and the level of traffic
+**Traffic danger points.** The factors come from the guides above and the level of traffic
 stress (Mekuria, Furth and Nixon 2012). The point values are ours, hand-set
 and unfitted. These are the defaults; a study can change them (see "Changing
 the points and the rule" below):
@@ -990,8 +989,8 @@ counted, whichever is smaller. Every other place with points is "watch".
 Places with no points are not listed. Each place says in a sentence which
 rule put it where it is.
 
-**Changing the points and the rule.** Both are settings, under `exposure` in
-the study config. Anything left out keeps the default above:
+**Changing the points and the rule.** Both are settings, under `exposure`
+(the traffic danger settings) in the study config. Anything left out keeps the default above:
 
 ```yaml
 exposure:
@@ -1018,20 +1017,20 @@ exposure:
 of each list's places, by people, are "priority" too, whatever their
 points, as long as they meet the people bar. Their reason says so:
 "Priority: among the busiest 10% of places here (about 400 people use it),
-though it has 2 risk points." Without it, a busy place with few points
+though it has 2 traffic danger points." Without it, a busy place with few points
 stays "watch", and its reason says what it would need.
 
 Each reason counts in the run's own words: the study's unit ("residents aged
-11-13"), or "expected trips" when homes are weighted by distance. Figures are
+11-13"), or "weighted trips" when homes are weighted by distance. Figures are
 whole numbers, with decimals only where a whole number would misstate how a
 place compares with the rule.
 
 The report applies the code's current defaults with the config's own
 `exposure` settings, which the run records in `manifest.json` as
 `exposure_overrides`, so new defaults reach a finished run without routing
-again. The report prints the values under "Risk points used", and the notes under each list and on the map
+again. The report prints the values under "Traffic danger points used", and the notes under each list and on the map
 state the rule, so a list can always be read against its own settings.
-Changing the points is a judgement about risk; checking them against local
+Changing the points is a judgement about traffic danger; checking them against local
 crashes is the better way to revisit them.
 
 **All destinations together.** When a study has two or more destinations
@@ -1041,7 +1040,7 @@ are the sum over the destinations, and `people_by_destination` says how
 many come from each (for a street, at its busiest link). Its tier is judged
 on that sum, against everyone counted for all the destinations, so a street
 used by a few children from each of three schools can be "priority"
-together when it is "watch" for each school. Risk points come from the same
+together when it is "watch" for each school. Traffic danger points come from the same
 factors, except that drop-off traffic is the destinations' car trips added
 up. Destinations whose people are counted differently (children of
 different ages, say) are added all the same, as people; keep destinations

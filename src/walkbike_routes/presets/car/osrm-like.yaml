@@ -2,6 +2,7 @@ name: osrm-like
 mode: car
 kind: motor_delays
 title: Delays close to the OSRM car profile
+short_name: OSRM-like delays
 source: >-
   Planning-level values set by hand, not estimated from observed delays. The
   central turn values approximate the OSRM car profile, whose angle penalty is

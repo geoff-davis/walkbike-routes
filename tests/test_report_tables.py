@@ -65,7 +65,7 @@ def test_the_summary_figures_come_from_summary_csv(out: Path) -> None:
         r
         for r in table.rows
         if r[0] == "Walking"
-        and r[1] == tables.Noted("broach-2016", words.model_tip("walk", "broach-2016"))
+        and r[1] == tables.Noted("Adults, typical", words.model_tip("walk", "broach-2016"))
     )
     assert row[2] == f"{walk.total_weight:,.0f}"
     assert row[3] == f"{walk.within_cap_weight:,.0f} (≤ {walk.time_cap_min:g} min)"
@@ -77,7 +77,7 @@ def test_the_summary_figures_come_from_summary_csv(out: Path) -> None:
     ]
     assert len([h for h in table.header if h.startswith("≤")]) == len(bands)
     car = next(r for r in table.rows if r[0] == "Driving")
-    assert car[-1] == "–"  # cars are not decayed: no expected trips
+    assert car[-1] == "–"  # cars are not decayed: no weighted trips
     assert "(≤" not in str(car[3])  # nor is there a time limit to be within
     assert [r[0] for r in table.rows] == ["Walking", "Walking", "Cycling", "Driving"]
 
@@ -85,7 +85,13 @@ def test_the_summary_figures_come_from_summary_csv(out: Path) -> None:
 def test_each_destination_opens_with_who_can_get_there(out: Path) -> None:
     summary = tables.read_summary(out)
     who = tables.who_table(tables.main_rows(summary))
-    assert who.header[:5] == ("Mode", "Time limit", "Can get there", "Share", "Median minutes")
+    assert who.header[:5] == (
+        "Mode",
+        "Longest trip counted",
+        "Can get there",
+        "Share",
+        "Median minutes",
+    )
     assert [r[0] for r in who.rows] == ["Walking", "Cycling", "Driving"]  # main runs only
     assert who.rows[0][1] == "20 min" and who.rows[2][1] == "none"
     build_maps(out)
@@ -96,8 +102,8 @@ def test_each_destination_opens_with_who_can_get_there(out: Path) -> None:
     # How much there is to fix comes first, then who can get there, as one table.
     assert section.split("\n\n")[2].startswith("Priority:")
     assert (
-        "It has no area of its own: all residents aged 5-11 who can get there within the "
-        "time limit count." in section
+        "It has no area of its own: all residents aged 5-11 who can get there count, up to "
+        "the longest trip counted." in section
     )
     assert f"| Walking | 20 min | {walk.within_cap_weight:,.0f} | – |" in section
     assert "in the study area" not in section
@@ -127,14 +133,14 @@ def test_figures_are_whole_people_and_plain_lengths() -> None:
     ]  # fmt: skip
     assert words.points(0.75) == "0.75" and words.minutes(7.0) == "7.0"
     assert words.flow_heading("households", False) == "Households"
-    assert words.flow_heading("households", True) == "Expected trips"
+    assert words.flow_heading("households", True) == "Weighted trips"
 
 
 def test_two_presets_get_an_agreement_table(out: Path) -> None:
     text = tables.build_report(out)[0].read_text()
     busiest = text.split("## Reference: busiest streets", 1)[1]
     walking = busiest.split("### Demo Elementary: walking", 1)[1].split("###", 1)[0]
-    assert "| # | broach-2016 | shortest |" in walking
+    assert "| # | Adults, typical | Shortest distance |" in walking
     assert "under every preset" in walking
     # How streets are grouped is said once, not under every table.
     assert text.count(tables.HOW_STREETS) == 1
@@ -149,7 +155,7 @@ def test_the_screen_is_in_route_cost_minutes_and_says_what_they_are(out: Path) -
     # Under each screen, its terms in a line; in the page, on each column too.
     assert tables.SCREEN_TERMS in text and "often called generalized cost" in tables.SCREEN_TERMS
     page = paths[1].read_text()
-    for column in ("Expected trips helped", "Share of those counted", "Route-cost min saved"):
+    for column in ("Weighted trips helped", "Share of those counted", "Route-cost min saved"):
         assert re.search(rf'<span tabindex="0" data-tip="[^"]+">{column}</span>', page), column
 
 
@@ -277,7 +283,7 @@ def test_the_method_says_when_decay_is_off() -> None:
 
     assert "distance-decay share" in text(["walk-everyday", "bike-everyday"])
     assert "Distance decay is off" in text(["none", "none"])
-    assert "Expected trips" not in text(["none", "none"])
+    assert "Weighted trips" not in text(["none", "none"])
     mixed = text(["walk-everyday", "none"])
     assert "except in bike/shortest, where distance decay is off" in mixed
     assert "Driving" not in mixed
@@ -305,8 +311,10 @@ def test_main_runs_list_where_routes_meet_traffic(out: Path) -> None:
     assert list(crossings.columns) == CROSSING_COLUMNS
     assert out / "school" / "walk-shortest" / "exposure_streets.parquet" not in scored
     text = tables.build_report(out)[0].read_text()
-    assert "### Walking: where routes meet risk" in text
-    section = text.split("### Walking: where routes meet risk", 1)[1].split("\n### ", 1)[0]
+    assert "### Walking: where routes meet traffic danger" in text
+    section = text.split("### Walking: where routes meet traffic danger", 1)[1].split("\n### ", 1)[
+        0
+    ]
     # Every priority place is listed, under the name the map gives it.
     for kind, listed in (("S", streets), ("C", crossings)):
         for rank in listed[listed.tier.eq("priority")]["rank"]:
@@ -318,13 +326,15 @@ def test_main_runs_list_where_routes_meet_traffic(out: Path) -> None:
     # The terms the lists use are defined once, before them.
     terms = text.split("## Key terms", 1)[1].split("\n## ", 1)[0]
     assert [line.split(":**")[0] for line in terms.strip().splitlines()] == [
-        "- **Risk points", "- **Expected trips", "- **Priority", "- **Watch", "- **S1, C1",
+        "- **Traffic danger points", "- **Weighted trips", "- **Priority", "- **Watch", "- **S1, C1",
         "- **Route-cost minutes",
     ]  # fmt: skip
     # The barrier lists' unit is defined, with a link to the full explanation.
     assert f"generalized cost. [More]({ROUTE_COST_DOC})" in terms
-    assert "**Priority:** A place with 3 or more risk points, and at least 5 people" in terms
-    assert text.index("## Key terms") < text.index("where routes meet risk")
+    assert (
+        "**Priority:** A place with 3 or more traffic danger points, and at least 5 people" in terms
+    )
+    assert text.index("## Key terms") < text.index("where routes meet traffic danger")
 
 
 def test_a_link_is_written_both_ways() -> None:
@@ -355,7 +365,7 @@ def test_fix_first_lists_every_place_or_says_how_many_it_left_out() -> None:
     assert isinstance(table, tables.Table)
     assert [r[0] for r in table.rows] == [f"S{i}" for i in range(2, 9)]
     assert table.header == (
-        "On the map", "Street", "People", "Length", "Risk points", "Why it has these points",
+        "On the map", "Street", "People", "Length", "Traffic danger points", "Why it has these points",
     )  # fmt: skip
     assert table.rows[0][2:5] == ("12", "120 m", "3")
     assert table.more_after is None  # seven rows are shown whole
@@ -365,7 +375,7 @@ def test_fix_first_lists_every_place_or_says_how_many_it_left_out() -> None:
     brief = tables.fix_first_blocks("Walking", streets, none, "people", True, limit=5)
     shown, note = brief[1], brief[2]
     assert isinstance(shown, tables.Table) and isinstance(note, tables.Para)
-    assert len(shown.rows) == 5 and shown.header[2] == "Expected trips"
+    assert len(shown.rows) == 5 and shown.header[2] == "Weighted trips"
     assert note.text.startswith("The 5 highest-ranked of 7 priority streets")
     nothing = tables.fix_first_blocks("Walking", streets.iloc[:1], none, "people", False)
     assert isinstance(nothing[1], tables.Para) and "watch lists" in nothing[1].text
@@ -491,7 +501,7 @@ def test_every_column_and_route_model_is_defined_on_hover(out: Path) -> None:
     bare = {h for h in re.findall(r"<th(?:\s[^>]*)?>(.*?)</th>", doc) if "data-tip=" not in h}
     assert bare <= {"#"}, bare
     # A route model's name, wherever it is a cell, says what the model is.
-    assert re.search(r'data-tip="Route model: [^"]+">broach-2016</span>', doc)
+    assert re.search(r'data-tip="Route model: [^"]+">Adults, typical</span>', doc)
     # Jargon in sentences is defined at its first use in each passage.
     tip = html.escape(words.GLOSSARY["path-size logit"], quote=True)
     assert f'<span tabindex="0" data-tip="{tip}">path-size logit</span>' in doc
@@ -523,10 +533,10 @@ def test_a_route_models_note_is_for_its_own_mode() -> None:
     )
     walk, bike = (row[1] for row in tables.summary_table(rows).rows)
     assert walk == tables.Noted(
-        "shortest", f"Route model: {presets.load('walk', 'shortest').title}."
+        "Shortest distance", f"Route model: {presets.load('walk', 'shortest').title}."
     )
     assert bike == tables.Noted(
-        "shortest", f"Route model: {presets.load('bike', 'shortest').title}."
+        "Shortest distance", f"Route model: {presets.load('bike', 'shortest').title}."
     )
     flows = pd.Series([3.0], index=["Main Street"])
     table = tables.busiest_blocks({"shortest": flows, "broach-2011": flows}, mode="bike")[0]
@@ -571,3 +581,11 @@ def test_watch_places_after_ten_fix_first_places_are_still_mapped_and_linked(
     ]
     linked = [c for c in cells if isinstance(c, tables.Linked)]
     assert len(linked) == 11 and linked[10].text == "S11"
+
+
+def test_trip_figures_under_half_of_one_read_fewer_than_1() -> None:
+    assert tables._trips(0.2) == "fewer than 1"
+    assert tables._trips(0.36, 1) == "fewer than 1"
+    assert tables._trips(0.0) == "0"
+    assert tables._trips(0.6) == "1"
+    assert tables._trips(None) == "–"

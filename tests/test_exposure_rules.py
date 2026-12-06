@@ -1,4 +1,4 @@
-"""The exposure settings: risk points and the priority rule, from a study config."""
+"""The exposure settings: traffic danger points and the priority rule, from a study config."""
 
 from __future__ import annotations
 
@@ -96,10 +96,10 @@ def test_the_busiest_share_makes_a_busy_place_fix_first_whatever_its_points() ->
     assert ranked.tier.tolist() == ["priority", "watch"]
     assert ranked.tier_reason[0] == (
         "Priority: among the busiest 50% of places here (about 100 people use it), "
-        "though it has 2 risk points."
+        "though it has 2 traffic danger points."
     )
     assert ranked.tier_reason[1] == (
-        "Watch: about 10 people use it, but it has 2 risk points; "
+        "Watch: about 10 people use it, but it has 2 traffic danger points; "
         "about 100 people or more would put it among the busiest 50% of places "
         "and over the minimum (this has about 10)."
     )
@@ -115,8 +115,10 @@ def test_the_busiest_share_still_needs_the_people_bar() -> None:
 def test_a_raised_bar_is_used_and_stated() -> None:
     rule = FixFirst(min_points=5, min_people=20)
     assert exposure_rules.tier_of(4, 100, 1000, rule) == "watch"
-    assert "Priority: 5 or more risk points" in exposure_rules.fix_first_rule(rule)
-    assert exposure_rules.tier_reason(4, 100, 1000, rule).endswith("but it has 4 risk points.")
+    assert "Priority: 5 or more traffic danger points" in exposure_rules.fix_first_rule(rule)
+    assert exposure_rules.tier_reason(4, 100, 1000, rule).endswith(
+        "but it has 4 traffic danger points."
+    )
     assert "fewer than 20 people" in exposure_rules.tier_reason(6, 12, 1000, rule)
     streets, _ = exposure.exposure(
         _edges(), _nodes(), pd.Series({"mw": 10.0}), _shares(("mw", 10.0)), "bike",
@@ -127,7 +129,7 @@ def test_a_raised_bar_is_used_and_stated() -> None:
 
 def test_the_rule_and_points_read_plainly() -> None:
     assert fix_first_rule(FixFirst()) == (
-        "Priority: 3 or more risk points, and at least 5 people (or 5% of those counted, "
+        "Priority: 3 or more traffic danger points, and at least 5 people (or 5% of those counted, "
         "whichever is smaller)."
     )
     assert "or among the busiest 10% of the list's places" in fix_first_rule(
@@ -222,9 +224,11 @@ def test_streets_tied_at_the_edge_of_the_busiest_share_all_count() -> None:
 
 
 def test_a_configured_bar_reads_as_set() -> None:
-    assert "3.001 or more risk points" in exposure_rules.fix_first_rule(FixFirst(min_points=3.001))
+    assert "3.001 or more traffic danger points" in exposure_rules.fix_first_rule(
+        FixFirst(min_points=3.001)
+    )
     # Points under the bar read as under it: 2.9995 shows as 2.999, not "3".
-    assert "it has 2.999 risk points." in exposure_rules.tier_reason(
+    assert "it has 2.999 traffic danger points." in exposure_rules.tier_reason(
         2.9995, 10, 1000, FixFirst(min_points=3.001)
     )
     rule = FixFirst(min_people=5.0001)
@@ -255,23 +259,25 @@ def test_the_busiest_reason_states_a_configured_people_bar_as_set() -> None:
 
 def test_a_reason_counts_in_the_runs_own_words_and_whole_numbers() -> None:
     reason = exposure_rules.tier_reason
-    assert reason(4, 114.2, 1000, flow="expected trips") == (
-        "Priority: 4 risk points, and about 114 expected trips use it."
+    assert reason(4, 114.2, 1000, flow="weighted trips") == (
+        "Priority: 4 traffic danger points, and about 114 weighted trips use it."
     )
     # Decimals only where a whole number would misstate the comparison with the bar.
     assert reason(4, 4.6, 1000, flow="students").endswith(
         "fewer than 5 students use it (about 4.6)."
     )
-    assert "(about 0.3)" in reason(4, 0.3, 1000)
+    assert reason(4, 0.3, 1000).endswith("fewer than 5 people use it (fewer than 1).")
+    assert reason(4, 0.6, 1000).endswith("fewer than 5 people use it (about 1).")
     # Exactly one takes the singular.
-    assert reason(4, 1, 20, flow="expected trips").endswith("and about 1 expected trip uses it.")
+    assert reason(4, 1, 20, flow="weighted trips").endswith("and about 1 weighted trip uses it.")
     assert reason(4, 1, 20).endswith("and about 1 person uses it.")
     assert "about 1 resident aged 5-11 uses it" in reason(4, 1.2, 20, flow="residents aged 5-11")
-    assert "fewer than 1 household uses it (about 0.4" in reason(
-        4, 0.4, 20, FixFirst(min_people=1, min_share=1), flow="households"
+    # Beside a bar of 1, a part of one needs no figure of its own.
+    assert reason(4, 0.4, 20, FixFirst(min_people=1, min_share=1), flow="households").endswith(
+        "but fewer than 1 household uses it."
     )
-    busy = reason(2, 7.4, 1000, FixFirst(busiest_share=0.1), busiest=12.3, flow="expected trips")
-    assert "; about 12 expected trips or more" in busy and "(this has about 7)" in busy
+    busy = reason(2, 7.4, 1000, FixFirst(busiest_share=0.1), busiest=12.3, flow="weighted trips")
+    assert "; about 12 weighted trips or more" in busy and "(this has about 7)" in busy
 
 
 def test_lists_for_several_destinations_use_a_shared_word_or_people() -> None:
@@ -283,5 +289,15 @@ def test_lists_for_several_destinations_use_a_shared_word_or_people() -> None:
         streets, _ = exposure.combined_exposure(_edges(), _nodes(), runs, "bike")
         return str(streets.tier_reason.iloc[0])
 
-    assert "expected trips use it" in both("expected trips", "expected trips")
+    assert "weighted trips use it" in both("weighted trips", "weighted trips")
     assert "people use it" in both("students aged 11-13", "students aged 14-17")
+
+
+def test_a_flow_under_half_of_one_never_shows_as_a_decimal() -> None:
+    reason = exposure_rules.tier_reason
+    # Beside the busiest bar: the bar keeps its figure, the flow reads "fewer than 1".
+    busy = reason(1, 0.2, 1000, FixFirst(min_people=5, busiest_share=0.1), busiest=6)
+    assert "(this has fewer than 1)" in busy and "0.2" not in busy
+    # Under a fractional bar: the bar stays precise, the flow is "fewer than 1".
+    low = reason(4, 0.1, 1000, FixFirst(min_people=0.2, min_share=1))
+    assert "(fewer than 1)" in low and "0.1" not in low
