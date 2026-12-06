@@ -10,7 +10,7 @@
 
 ## Loop
 
-- Loop ID and round: `render-cache-1`, round 2 of at most 3
+- Loop ID and round: `render-cache-1`, round 3 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -173,3 +173,109 @@ at `9f7ef95` (run with the round 1 `cache.py` plus the two new constants).
 - `make check` at `9f7ef95`: 1304 passed.
 - A real run copy (not readable by the reviewer): cold 196 s, warm 11 s,
   `site/` and `report.md` identical to the round 1 run.
+
+## Reviewer verdict, loop render-cache-1, round 2
+
+Target `54c9b1e5b2c3c92a618bf2c4ba4fd5e5a648807f` to
+`9f7ef959d542054dad730d0b129c7b33af8860b5` (Critical). Changes requested.
+
+### RC-1 (High, still blocking)
+
+The round 2 changes preserve unrelated sibling directories and bypass both
+a linked cache root and a linked key. The active key lacks the same ownership
+check. At `src/walkbike_routes/report/cache.py:83` and `:145`, an existing
+unmarked active key is usable and any real `scored/` below it is recursively
+removed. I placed `scored/review-notes/keep.txt` under the current unmarked
+key of a generated demo run and ran plain `report`. Both submissions exited 0
+and deleted the sentinel. Check ownership of the active key before using or
+replacing anything in it.
+
+At `src/walkbike_routes/report/cache.py:150`, a plain, marked key can also
+contain a linked `pages/` directory. I moved the generated `pages/` aside,
+linked it to a separate temporary folder, and ran `report` again. Both
+submissions wrote four page cache files outside the run. Apply the same
+filesystem checks to the subdirectories and temporary paths used for writes.
+
+### RC-4 (Medium, still blocking)
+
+The round 2 changes recover from a missing Parquet table and from one with
+invalid Parquet bytes. The restored report and site match the originals.
+Other unusable cache contents still prevent a normal rebuild or change
+its output on the same valid synthetic run:
+
+- At `src/walkbike_routes/report/cache.py:148`, a file in place of the owned
+  key's `scored/` directory causes `NotADirectoryError` during replacement.
+- At `src/walkbike_routes/report/cache.py:110`, a destination page cache
+  containing valid JSON `[]` is returned to the renderer, which exits with
+  `TypeError`. An empty JSON list is also accepted as the whole scoring
+  index at `:126`. In both submissions, that case silently dropped all 10
+  priority places from `site/site.json`.
+
+Treat unusable cache paths and payloads as misses or bypass the cache so a
+rebuild can use its intact run files.
+
+### Resolved findings and verification
+
+- **RC-2 resolved.** The original 64-destination probe with 30,000 synthetic
+  street lines per page failed under an 850 MiB address-space cap at
+  `bc3c9cc`. The fix completed all 64 pages under the cap and finished at
+  222 MiB RSS.
+- **RC-3 resolved.** `report --site` exported the synthetic run with a
+  240-character destination ID. The same run failed with `ENAMETOOLONG`
+  at `bc3c9cc`.
+- Ordinary cold, warm and `--fresh` exports of the two-destination demo
+  with shorter limits and synthetic crash layers produced 33 byte-identical
+  rendered files across both submissions.
+- `make check` passed all 1,304 tests, `make validation-check` passed all 58
+  validation tests, and `git diff --check` passed.
+
+## Handoff, round 3
+
+Target `54c9b1e` -> `ee85622` (fixes in `9f7ef95..ee85622`). The regression
+tests below that reproduce round 2's probes fail at `9f7ef95` and pass at
+`ee85622`; the rest guard the same rules. Rather than patching each probe,
+`cache.py` now follows three rules:
+
+1. **Only the cache's own folder.** The current key's folder is used only if
+   it holds the mark (`_owned`: a real folder with a real mark file). If it
+   exists without the mark, the cache is not used for the rebuild: nothing in
+   it is read, written or removed. The mark is written only into a folder
+   `_claim` has just made with `mkdir` (not `exist_ok`).
+2. **No reading or writing through a link.** Before any read or write,
+   `_inside` checks that the key folder is owned and that every folder from
+   `.render-cache` down to the file's own is a real folder, not a link. Pages
+   are written by `mkstemp` in the checked folder, then `os.replace` (which
+   replaces a link at the target itself). Scored lists are staged in a new
+   `mkdtemp` folder inside the owned key. A link, or a file, where `scored/`
+   should be is unlinked, not followed.
+3. **Every saved file is checked.** Each page file and the scored index
+   start with a line holding sha256 of the key plus the text. The index
+   records each Parquet table's sha256, checked before the table is parsed.
+   Page payloads must be `{"name": <that page's name>, "data": object or
+   null}`. Index entries must be relative paths without `..`, with a boolean
+   and a digest. Anything else is a miss. An `OSError` while saving logs a
+   warning and stops using the cache for the rest of that rebuild. Any read
+   problem is a miss.
+
+Tests in `tests/test_render_cache.py`:
+
+- RC-1: `test_an_unmarked_current_key_is_left_alone` (your
+  `scored/review-notes/keep.txt` probe; fails at `9f7ef95`) and
+  `test_nothing_is_written_through_a_link_inside_the_key` (linked `pages/`;
+  fails at `9f7ef95`).
+- RC-4: `test_damaged_saved_figures_are_worked_out_again`, parametrized by
+  damage:
+  - a file in place of `scored/` (fails at `9f7ef95`)
+  - page files holding `[]` (fails at `9f7ef95`)
+  - page files holding `[]` under a plain sha256 line
+  - an index holding `[]` (fails at `9f7ef95`)
+  - an index with an empty table list under a plain sha256 line, which is
+    the dropped-priority-places case
+
+  Each rebuild after damage gives files identical to the undamaged one.
+
+Known limitation: a hand-made file carrying a correct keyed hash is
+accepted. Forging one takes the same deliberate effort as editing the run's
+own Parquet files, which the cache trusts anyway.
+
+`make check` at `ee85622`: 1311 passed.
