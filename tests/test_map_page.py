@@ -17,6 +17,7 @@ import pytest
 
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config, demo
+from walkbike_routes.report import map as map_module
 from walkbike_routes.report import tables
 from walkbike_routes.report.map import build_maps
 from walkbike_routes.report.text import DRAFT, SYNTHETIC
@@ -1328,3 +1329,169 @@ def test_tiny_values_never_read_zero_in_the_key(pages: list[Path]) -> None:
     text = text.replace('"unusual":[]', f'"unusual":[{unusual}]', 1)
     page.with_name("tiny.html").write_text(text)
     assert _result(page.with_name("tiny.html"), TINY) == ['data-ok="ok"']
+
+
+# A shared link reopens what the sharer saw: the place whose pop-up was open, of any
+# kind, and the background. Closing the pop-up takes the place out of the address.
+OPEN_PLACE = """
+const fail = why => { throw new Error(why); };
+const slot = i => decodeURIComponent(location.hash.slice(1).split(",")[i] || "");
+const shown = async fragment => { const done = new Promise(ok => addEventListener("hashchange", ok, {once: true}));
+  location.hash = fragment; await done; };
+if (slot(4) !== "%s") fail("the linked place is not in the address: " + location.hash);
+if (!map._popup || !map.hasLayer(map._popup)) fail("the linked place's pop-up is not open");
+map.closePopup();
+if (slot(4) !== "") fail("a closed pop-up stays in the address: " + location.hash);
+// A home square and a street: each written while open, and reopened by the link.
+for (const [box, group, kind] of [["showcells", cellLayer, "h:"], ["showflow", flowLayer, "e:"]]) {
+  $(box).checked = true; draw();
+  let one = null; group.eachLayer(l => { if (!one) one = l; });
+  if (!one) fail("nothing drawn for " + kind);
+  one.openPopup(one.getBounds().getCenter());
+  const key = slot(4);
+  if (!key.startsWith(kind)) fail("open " + kind + " not written: " + location.hash);
+  const link = location.hash;
+  map.closePopup();
+  await shown(link);
+  if (slot(4) !== key) fail("not reopened: " + key);
+  let open = null; group.eachLayer(l => { if (l.isPopupOpen()) open = l; });
+  if (!open || open.options.key !== key) fail("reopened the wrong place for " + key);
+  map.closePopup();
+}
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_shared_link_reopens_the_open_place(pages: list[Path]) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    tag = re.search(r'"tag":"([A-Z][0-9]+)"', school.read_text())
+    assert tag is not None
+    link = f"39.75700,-104.99000,16,walk-broach-2016,{tag[1]},risk"
+    found = _linked(school, link, OPEN_PLACE % tag[1], RUN_WAITING)
+    assert found == ['data-ok="ok"']
+
+
+# The background is the link's last part: "osm" opens on the OpenStreetMap tiles, and
+# a link without it, as every older one, on the built-in streets.
+BACKGROUND = """
+const fail = why => { throw new Error(why); };
+if (!osm) fail("no tiles on this page");
+if (map.hasLayer(osm) !== %s || map.hasLayer(builtin) === %s) fail("background on opening");
+if (location.hash.endsWith(",osm") !== %s) fail("address: " + location.hash);
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize(
+    ("fragment", "tiles"),
+    [
+        ("39.75700,-104.99000,16,walk-broach-2016,,trips,osm", True),
+        ("39.75700,-104.99000,16,walk-broach-2016,,trips", False),
+        ("39.75700,-104.99000,16,walk-broach-2016", False),
+    ],
+)
+def test_a_shared_link_keeps_the_background(pages: list[Path], fragment: str, tiles: bool) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    online = school.with_name("_online.html")
+    text = school.read_text()
+    assert text.count(map_module.NO_TILES) == 1
+    # Tiles from nowhere, so the test never reaches the internet.
+    online.write_text(
+        text.replace(map_module.NO_TILES, 'const TILES="file:///nowhere/{z}/{x}/{y}.png";')
+    )
+    want = "true" if tiles else "false"
+    try:
+        assert _linked(online, fragment, BACKGROUND % (want, want, want)) == ['data-ok="ok"']
+    finally:
+        online.unlink()
+
+
+# Two crash-model rows at one place each reopen their own pop-up, and a pasted link
+# alone decides which pop-up is open: none when its place is empty or not on the map.
+COINCIDENT = """
+const fail = why => { throw new Error(why); };
+const slot = i => decodeURIComponent(location.hash.slice(1).split(",")[i] || "");
+const shown = async fragment => { const done = new Promise(ok => addEventListener("hashchange", ok, {once: true}));
+  location.hash = fragment; await done; };
+const openOne = () => { let o = null; crashLayer.eachLayer(l => { if (l.isPopupOpen()) o = l; }); return o; };
+const marks = crashLayer.getLayers();
+if (marks.length !== 2) fail("marks: " + marks.length);
+const second = marks.find(l => /rank 2/.test(l.getPopup().getContent()));
+second.openPopup();
+const key = slot(4), link = location.hash;
+if (!key.startsWith("f:")) fail("not written: " + location.hash);
+map.closePopup();
+await shown(link);
+const back = openOne();
+if (!back || !/rank 2/.test(back.getPopup().getContent())) fail("reopened another row for " + key);
+const empty = link.replace("," + encodeURIComponent(key) + ",", ",,");
+if (empty === link) fail("could not empty the place in " + link);
+await shown(empty);
+if (openOne() || slot(4) !== "") fail("an empty place kept a pop-up: " + location.hash);
+second.openPopup();
+await shown(link.replace(encodeURIComponent(key), encodeURIComponent("f:9:9:9")));
+if (openOne() || slot(4) !== "") fail("a missing place kept a pop-up: " + location.hash);
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_link_names_one_crash_mark_and_nothing_else(pages: list[Path]) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    text = page.read_text()
+    points = '[[0.0002,0.0002,1,1.6,2,"Made-up Ave"],[0.0002,0.0002,2,0.4,0,"Made-up St"]]'
+    given = text.replace(
+        '"crash":[],"crashYears":null', f'"crash":{points},"crashYears":[2014,2026]', 1
+    )
+    assert given != text
+    copy = page.with_name("coincident.html")
+    copy.write_text(given)
+    try:
+        link = "0.00020,0.00020,16,bike-broach-2011@5,,corners"
+        assert _linked(copy, link, COINCIDENT, RUN_WAITING) == ['data-ok="ok"']
+    finally:
+        copy.unlink()
+
+
+# A saved link to a crash mark still opens it after the study is rebuilt with more rows
+# elsewhere, sorting ahead of it: the key is the mark's place, not its row number.
+REBUILT = """
+const fail = why => { throw new Error(why); };
+let found = 0;
+for (const [group, name] of [[crashLayer, "Made-up St"], [unusualLayer, "Made-up St"], [crashesLayer, "2019"]])
+  group.eachLayer(l => { if (l.isPopupOpen()) { found++; if (!l.getPopup().getContent().includes(name)) fail("opened the wrong mark"); } });
+if (found !== 1) fail("saved marks reopened: " + found + " at " + location.hash);
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize(
+    ("layer", "key"),
+    [
+        ("corners", "f:0.0004:0.0004:0"),
+        ("unusual", "u:0.0004:0.0004:0"),
+        ("crashes", "c:0.0004:0.0004:0"),
+    ],
+)
+def test_a_saved_crash_link_survives_rows_added_elsewhere(
+    pages: list[Path], layer: str, key: str
+) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    text = page.read_text()
+    new = '[0.0006,0.0006,1,9,9,"New Rd"]'
+    forecast = f'[{new},[0.0002,0.0002,2,1.6,2,"Made-up Ave"],[0.0004,0.0004,3,0.4,0,"Made-up St"]]'
+    unusual = f'[{new},[0.0004,0.0004,2,0.04,0.6,"Made-up St"]]'
+    crashes = '[[0.0006,0.0006,[[2024,"killed","adult"]]],[0.0004,0.0004,[[2019,"complaint of pain","adult"]]]]'
+    given = text.replace(
+        '"crash":[],"crashYears":null', f'"crash":{forecast},"crashYears":[2014,2026]', 1
+    )
+    given = given.replace('"unusual":[]', f'"unusual":{unusual}', 1).replace(
+        '"crashes":[]', f'"crashes":{crashes}', 1
+    )
+    assert given.count("New Rd") == 2 and "complaint of pain" in given
+    copy = page.with_name("rebuilt.html")
+    copy.write_text(given)
+    try:
+        link = f"0.00040,0.00040,16,bike-broach-2011@5,{key},{layer}"
+        assert _linked(copy, link, REBUILT) == ['data-ok="ok"']
+    finally:
+        copy.unlink()

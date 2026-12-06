@@ -113,7 +113,7 @@ body.printing .leaflet-control-attribution,body.printing #sources{display:none}
 <a id="guidelink" target="_blank" rel="noopener" hidden>How to use this map</a>
 </div>
 <div class="grp" id="tools">
-<button id="copy" type="button" aria-live="polite" title="Copies this page's address, which opens the map as it is now: this destination, way of getting there, route model, time limit, position and layers">Copy link to this view</button>
+<button id="copy" type="button" aria-live="polite" title="Copies this page's address, which opens the map as it is now: this destination, way of getting there, route model, time limit, position, layers, background and any open pop-up">Copy link to this view</button>
 <button id="morebtn" type="button" aria-expanded="false" aria-controls="more" title="The route model and time limit, the layers that compare models, and printing">More options</button>
 </div>
 <div class="grp" id="more" hidden>
@@ -181,14 +181,15 @@ function fillRuns(){const was=D.runs.find(r=>r.id===runSel.value);runSel.replace
   const same=was&&D.runs.find(r=>r.mode===modeSel.value&&r.preset===was.preset&&limitKey(r)===limitSel.value);if(same)runSel.value=same.id;}
 fillLimits();fillRuns();
 // The address may hold a view to return to, its parts in this order: latitude, longitude,
-// zoom, the run (a mode, route model and time limit), a place to open, and the layers that
-// are on.  A link made before a part was added stops short of it and that part keeps its
+// zoom, the run (a mode, route model and time limit), the place whose pop-up is open, the
+// layers that are on, and the background ("osm" for OpenStreetMap tiles, else the built-in
+// streets).  A link made before a part was added stops short of it and that part keeps its
 // default, so old links still open; anything else in the address is ignored.
 const LAYER_BOX={trips:"showflow",time:"showcells",risk:"showexposure",barriers:"showscreen",crashes:"showcrashes",unusual:"showunusual",agreement:"showagree",cars:"showoverlap",corners:"showcrash",outline:"showoutline"};
 function linked(){const hv=location.hash.slice(1).split(","),hn=hv.slice(0,3).map(Number);
   const ok=hv.length>=3&&hv.slice(0,3).every(x=>x.trim()!=="")&&hn.every(isFinite)&&Math.abs(hn[0])<=90&&Math.abs(hn[1])<=180&&hn[2]>=0&&hn[2]<=22;
   const part=i=>{try{return hv[i]?decodeURIComponent(hv[i]):"";}catch(e){return "";}};
-  return {at:ok?hn:null,run:part(3),place:part(4),layers:hv.length>5?part(5).split("-"):null};}
+  return {at:ok?hn:null,run:part(3),place:part(4),layers:hv.length>5?part(5).split("-"):null,bg:part(6)};}
 // Show the run a link names.  A map without it (another destination's, with other route
 // models or limits) shows its nearest: the same mode at the same limit, else the same mode.
 function showRun(id){if(!id)return false;const r=D.runs.find(r=>r.id===id);
@@ -217,14 +218,19 @@ const map=L_.map("map");
 const PAGES=D.pages||[],destSel=$("dest"),here=PAGES.findIndex(p=>!p.href);
 PAGES.forEach((p,i)=>{const o=document.createElement("option");o.value=i;o.textContent=p.name;destSel.append(o);});
 destSel.selectedIndex=here;$("destwrap").style.display=PAGES.length>1?"":"none";
-destSel.addEventListener("change",()=>{const p=PAGES[destSel.value];if(p&&p.href)location.href=p.href+"#,,,"+encodeURIComponent(run().id)+",,"+layersOn();});
+destSel.addEventListener("change",()=>{const p=PAGES[destSel.value];if(p&&p.href)location.href=p.href+"#,,,"+encodeURIComponent(run().id)+",,"+layersOn()+bgPart();});
 document.body.classList.toggle("multi",PAGES.length>1);
 // Coming back with the browser's Back button, the menu names this page again.
 addEventListener("pageshow",()=>{destSel.selectedIndex=here;});
 if(FIRST.at)map.setView([FIRST.at[0],FIRST.at[1]],FIRST.at[2]);else map.fitBounds(D.bounds);
 const run=()=>D.runs.find(r=>r.id===runSel.value)||D.runs[0];
-function remember(){const c=map.getCenter();history.replaceState(null,"","#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom()+","+encodeURIComponent(run().id)+",,"+layersOn());}
+// The pop-up open now, by its place's key; empty when none is open or it has no key.
+let OPEN="";
+const bgPart=()=>osm&&map.hasLayer(osm)?",osm":"";
+function remember(){const c=map.getCenter();history.replaceState(null,"","#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom()+","+encodeURIComponent(run().id)+","+encodeURIComponent(OPEN)+","+layersOn()+bgPart());}
 map.on("moveend",remember);
+map.on("popupopen",e=>{const s=e.popup._source;OPEN=(s&&s.options.key)||"";remember();});
+map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===OPEN){OPEN="";remember();}});
 // A phone: the key, the choice of background and the settings fewer readers need start closed.
 const NARROW=matchMedia("(max-width:760px)").matches;
 if(NARROW)L_.Popup.mergeOptions({maxWidth:Math.max(180,Math.min(300,innerWidth-70))});
@@ -256,6 +262,9 @@ function base(){const z=map.getZoom(),f=Math.max(.35,Math.min(6,Math.pow(2,z-16)
 map.on("zoomend moveend",base);base();
 // Back on the built-in streets, which return on top: redraw the layers above them.
 map.on("baselayerchange",()=>{base();draw();});
+// The background a link names.
+function showBackground(bg){if(!osm)return;const want=bg==="osm";if(want===map.hasLayer(osm))return;
+  if(want){map.removeLayer(builtin);osm.addTo(map);}else{map.removeLayer(osm);builtin.addTo(map);}base();}
 // Panes, bottom to top: travel-time squares, the destination, flows, screen sections.
 // One canvas holds the streets, squares and flows: a printed canvas hides whatever lies
 // under it, so nothing goes below it.  On it, bottom to top: travel-time squares,
@@ -298,38 +307,43 @@ const one=x=>x==null?"–":x<.05?"under 0.1":x.toFixed(1);
 // "About one every 3 years" reads more easily than 0.3 a year.
 const perYear=x=>{if(!crashYearsN||x==null)return "";const y=x/crashYearsN;
   return y>=.95?`about ${y.toFixed(1)} a year`:y>=.05?`about one every ${Math.round(1/y)} years`:"fewer than one every 20 years";};
-for(const [lat,lon,rank,expected,recorded,streets] of [...CRASH].sort((a,b)=>(b[3]||0)-(a[3]||0))){
+// A mark's key is its place, and its turn among rows at that same place (0 for the
+// first), so rows added or dropped elsewhere leave every other mark's key as it was.
+const placeKeys=(tag,rows)=>{const seen=new Map();return rows.map(r=>{const at=r[0]+":"+r[1],k=seen.get(at)||0;seen.set(at,k+1);return tag+":"+at+":"+k;});};
+const CRASH_KEY=placeKeys("f",CRASH);
+for(const [n,[lat,lon,rank,expected,recorded,streets]] of [...CRASH.entries()].sort(([,a],[,b])=>(b[3]||0)-(a[3]||0))){const key=CRASH_KEY[n];
   const py=perYear(expected);
   const pop=`<div class="pop"><h3>Crash forecast: rank ${rank??"–"}</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>Expected bike crashes${crashSpan?` in ${crashSpan}`:""}: ${one(expected)}${py?` (${py})`:""}</div><div>Recorded bike crashes${crashSpan?` in ${crashSpan}`:""}: ${recorded??"–"}</div><div class="note">The crash model's forecast of police-recorded crashes: a count, not a risk per trip. ${away(DOCS.forecast,"How the forecast is made")}</div></div>`;
-  sized([lat,lon],{pane:"crash",radius:crashR(expected),...crashStyle(expected),fillOpacity:1}).bindPopup(pop).addTo(crashLayer);}
+  sized([lat,lon],{pane:"crash",key,radius:crashR(expected),...crashStyle(expected),fillOpacity:1}).bindPopup(pop).addTo(crashLayer);}
 // Corners the forecast's author lists as having unusually many bike crashes: a ring each,
 // its area following the crashes beyond what a corner like it would usually have, and
 // fainter and thinner with fewer.  Which corners they are is that author's rule; drawn as
 // given, used for nothing else.
 const unusualLayer=L_.layerGroup(),UNUSUAL=D.unusual||[];
+const UNUSUAL_KEY=placeKeys("u",UNUSUAL);
 const UMAX=UNUSUAL.reduce((m,u)=>Math.max(m,u[4]||0),0);
 // Never smaller than a big crash dot, and always a near-black ring, so a corner reads
 // apart from the crash dots under it.
 const unusualR=x=>Math.max(6,16*share(x,UMAX));
 const unusualStyle=x=>{const t=share(x,UMAX);return {color:"rgb(0,40,44)",weight:1.5+1.5*t,fillColor:tealAt(t,.1+.35*t)};};
 const usually=x=>x==null?"":x<.05?", where a corner like it would usually have fewer than 0.1":`, where a corner like it would usually have about ${x.toFixed(1)}`;
-for(const [lat,lon,recorded,usual,extra,streets] of [...UNUSUAL].sort((a,b)=>(b[4]||0)-(a[4]||0))){
+for(const [n,[lat,lon,recorded,usual,extra,streets]] of [...UNUSUAL.entries()].sort(([,a],[,b])=>(b[4]||0)-(a[4]||0))){const key=UNUSUAL_KEY[n];
   const pop=`<div class="pop"><h3>Unusually many bike crashes</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>${recorded??"–"} bike ${recorded===1?"crash":"crashes"} recorded${crashSpan?` in ${crashSpan}`:""}${usually(usual)}.</div><div class="note">Listed by the crash model, from police reports. It may be something about the corner, or more people riding through it than its streets suggest: the records cannot tell the two apart. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these corners are picked")}</div></div>`;
-  sized([lat,lon],{pane:"unusual",radius:unusualR(extra),...unusualStyle(extra),fillOpacity:1}).bindPopup(pop).addTo(unusualLayer);}
+  sized([lat,lon],{pane:"unusual",key,radius:unusualR(extra),...unusualStyle(extra),fillOpacity:1}).bindPopup(pop).addTo(unusualLayer);}
 // Police-recorded bike crashes, one dot per spot, coloured by the worst there: deep teal for
 // someone killed down to pale for damage only, so the many minor crashes recede.  The worst
 // are drawn last, on top.  Drawn as given, used for nothing else.
-const crashesLayer=L_.layerGroup(),CRASHES=D.crashes||[];
+const crashesLayer=L_.layerGroup(),CRASHES=D.crashes||[],CRASHES_KEY=placeKeys("c",CRASHES);
 const SEV=[["killed","rgb(0,60,66)",.95],["severe injury","rgb(0,118,128)",.9],["other visible injury","rgb(38,166,154)",.75],["complaint of pain","rgb(128,203,196)",.6],["property damage only","rgb(178,223,219)",.5]];
 const sevOf=i=>SEV[i]||["severity not recorded","rgb(196,202,204)",.5];
 const worstOf=here=>Math.min(...here.map(c=>{const i=SEV.findIndex(s=>s[0]===c[1]);return i<0?SEV.length:i;}));
 const spotR=(w,n)=>(w<2?4.5:3)+2*(Math.sqrt(n)-1);
 const years=CRASHES.flatMap(c=>c[2].map(x=>x[0])).filter(y=>y!=null),yearSpan=years.length?`${Math.min(...years)}–${Math.max(...years)}`:"";
-for(const [lat,lon,here] of [...CRASHES].sort((a,b)=>worstOf(b[2])-worstOf(a[2])||a[2].length-b[2].length)){
+for(const [k,[lat,lon,here]] of [...CRASHES.entries()].sort(([,a],[,b])=>worstOf(b[2])-worstOf(a[2])||a[2].length-b[2].length)){
   const w=worstOf(here),[,col,fill]=sevOf(w),n=here.length;
   const rows=here.map(([year,severity,rider])=>`<div>${year??"Year not recorded"}: ${esc(severity)}; rider ${esc(rider)}</div>`).join("");
   const pop=`<div class="pop"><h3>${n===1?"Bike crash":`${n} bike crashes here`}</h3>${rows}<div class="note">From police reports${yearSpan?` for ${yearSpan}`:""}. A dot shows where crashes happened, not how risky a place is: busier places see more crashes.</div></div>`;
-  sized([lat,lon],{pane:"crashes",radius:spotR(w,n),color:"#fff",weight:w<2?1:.6,fillColor:col,fillOpacity:fill}).bindPopup(pop).addTo(crashesLayer);}
+  sized([lat,lon],{pane:"crashes",key:CRASHES_KEY[k],radius:spotR(w,n),color:"#fff",weight:w<2?1:.6,fillColor:col,fillOpacity:fill}).bindPopup(pop).addTo(crashesLayer);}
 // The key's swatches follow, so each still matches the marks it names.
 map.on("zoomend",()=>{const k=zoomFit();for(const g of [crashLayer,unusualLayer,crashesLayer])g.eachLayer(l=>l.setRadius(l.options.base*k));
   const r=run();legend(r,shownBands(bandsOf(r.summary),capOf(r)));});
@@ -352,8 +366,8 @@ function draw(){
   if($("showexposure").checked)for(const e of r.exposure){const first=e.tier==="priority",c=first?TIER_COL["priority"]:TIER_COL.watch,
     pop=`<div class="pop"><h3>${esc(e.tag)}. ${esc(e.label)}</h3><div>${e.kind==="street"?"Along the street":"Crossing"}: ${esc(e.people)} ${esc(r.flow_words)}${e.kind==="street"?` at the busiest point, over ${esc(e.length)}`:""}</div><div><b>${gl(e.reason||e.tier)}</b></div><div>${gl(`Why ${e.points} risk points: ${e.factors}`)}</div>${e.from?`<div>From each destination: ${esc(e.from)}</div>`:""}</div>`;
     const drawn=[];
-    for(const ln of e.lines)drawn.push(L_.polyline(ln,{pane:"exposure",color:c,weight:6,opacity:.8,lineCap:"round"}).bindPopup(pop).addTo(exposureLayer));
-    for(const pt of e.spots)drawn.push(L_.circleMarker(pt,{pane:"exposure",radius:8,color:"#fff",weight:2,fillColor:c,fillOpacity:.95}).bindPopup(pop).addTo(exposureLayer));
+    for(const ln of e.lines)drawn.push(L_.polyline(ln,{pane:"exposure",key:e.tag,color:c,weight:6,opacity:.8,lineCap:"round"}).bindPopup(pop).addTo(exposureLayer));
+    for(const pt of e.spots)drawn.push(L_.circleMarker(pt,{pane:"exposure",key:e.tag,radius:8,color:"#fff",weight:2,fillColor:c,fillOpacity:.95}).bindPopup(pop).addTo(exposureLayer));
     const at=e.spots.length?e.spots[0]:e.lines.length?e.lines[0][Math.floor(e.lines[0].length/2)]:null;
     // The tier is in the badge's mark as well as its colour: "!" is priority.
     if(at)BADGES.push([e,at,pop]);
@@ -361,25 +375,25 @@ function draw(){
   // With a time limit, only squares whose median home is within it are shaded, as
   // only those homes' trips are drawn.
   if($("showcells").checked)for(const [c,min,w] of r.cells){if(cap!==null&&(min===null||min>cap))continue;const s=D.cells[c];
-    L_.rectangle([[s[0],s[1]],[s[2],s[3]]],{renderer:cellR,stroke:false,fillColor:band(min,bands,cap),fillOpacity:.6})
+    L_.rectangle([[s[0],s[1]],[s[2],s[3]]],{renderer:cellR,key:"h:"+c,stroke:false,fillColor:band(min,bands,cap),fillOpacity:.6})
       .bindPopup(`<div class="pop"><b>${min===null?"Most homes here cannot get there":"Median "+dec(min)+" min"}</b><div>${num(w)} ${esc(r.unit)}</div></div>`).addTo(cellLayer).bringToBack();}
   let top=0;for(const [,f] of r.flow)top=Math.max(top,f);
   const flowWidth=new Map(r.flow.map(([i,f])=>[i,1+11*Math.sqrt(f/(top||1))]));
   // Overlap is a band in the car colour around the trips line, wider than
   // it, so even the busiest walk or bike street cannot hide it.  Drawn first:
   // trips and overlap share a canvas, which paints in the order drawn.
-  if($("showoverlap").checked)for(const [i,t] of overlapOf(r))L_.polyline(D.edges.g[i],{renderer:overR,color:OVERLAP[t]||"#999",weight:($("showflow").checked?flowWidth.get(i)||1:1)+8,opacity:.9,lineCap:"butt"}).bindPopup(()=>edgePopup(i)).addTo(overlapLayer);
-  if($("showflow").checked)for(const [i] of r.flow)L_.polyline(D.edges.g[i],{renderer:flowR,color:col,weight:flowWidth.get(i),opacity:.85,lineCap:"round"}).bindPopup(()=>edgePopup(i)).addTo(flowLayer);
+  if($("showoverlap").checked)for(const [i,t] of overlapOf(r))L_.polyline(D.edges.g[i],{renderer:overR,key:"e:"+i,color:OVERLAP[t]||"#999",weight:($("showflow").checked?flowWidth.get(i)||1:1)+8,opacity:.9,lineCap:"butt"}).bindPopup(()=>edgePopup(i)).addTo(overlapLayer);
+  if($("showflow").checked)for(const [i] of r.flow)L_.polyline(D.edges.g[i],{renderer:flowR,key:"e:"+i,color:col,weight:flowWidth.get(i),opacity:.85,lineCap:"round"}).bindPopup(()=>edgePopup(i)).addTo(flowLayer);
   const ag=D.agreement[r.agree||r.mode];
   if(ag&&$("showagree").checked){
-    for(const i of ag.some)L_.polyline(D.edges.g[i],{renderer:overR,color:"#e08a1e",weight:7,opacity:.75,dashArray:"2 6",lineCap:"butt"}).bindPopup(()=>edgePopup(i)).addTo(agreeLayer);
-    for(const i of ag.every)L_.polyline(D.edges.g[i],{renderer:overR,color:"#111",weight:7,opacity:.55}).bindPopup(()=>edgePopup(i)).addTo(agreeLayer);}
+    for(const i of ag.some)L_.polyline(D.edges.g[i],{renderer:overR,key:"e:"+i,color:"#e08a1e",weight:7,opacity:.75,dashArray:"2 6",lineCap:"butt"}).bindPopup(()=>edgePopup(i)).addTo(agreeLayer);
+    for(const i of ag.every)L_.polyline(D.edges.g[i],{renderer:overR,key:"e:"+i,color:"#111",weight:7,opacity:.55}).bindPopup(()=>edgePopup(i)).addTo(agreeLayer);}
   if($("showscreen").checked)for(const s of screenOf(r)){const c=treatColour(s.key),drawn=[],pop=`<div class="pop"><h3>${s.rank}. ${esc(s.label)}</h3><div>${esc(s.treatment)}; helps ${esc(s.helped_text)} ${esc(r.flow_words)}; ${dec(s.minutes)} weighted route-cost minutes saved</div>${s.today_text?`<div class="note">Busiest street here today: ${esc(s.today_text)} ${esc(r.flow_words)}. "Helps" counts everyone whose best route gets better, including people who would switch to it, so the two differ.</div>`:""}${s.part?`<div class="note">${esc(s.part)}</div>`:""}${s.from?`<div class="note">From each destination: ${esc(s.from)}</div>`:""}</div>`;
-    for(const ln of s.lines)drawn.push(L_.polyline(ln,{pane:"screen",color:c,weight:4,opacity:.9,dashArray:"1 6",lineCap:"round"}).bindPopup(pop).addTo(screenLayer));
-    for(const pt of s.points)drawn.push(L_.circleMarker(pt,{pane:"screen",radius:7,color:c,weight:3,fill:false}).bindPopup(pop).addTo(screenLayer));
+    for(const ln of s.lines)drawn.push(L_.polyline(ln,{pane:"screen",key:screenTag(s),color:c,weight:4,opacity:.9,dashArray:"1 6",lineCap:"round"}).bindPopup(pop).addTo(screenLayer));
+    for(const pt of s.points)drawn.push(L_.circleMarker(pt,{pane:"screen",key:screenTag(s),radius:7,color:c,weight:3,fill:false}).bindPopup(pop).addTo(screenLayer));
     const mid=s.lines.length?s.lines[0][Math.floor(s.lines[0].length/2)]:s.points[0];if(!mid)continue;
     PLACE[screenTag(s)]={layer:drawn[0],at:mid,box:L_.latLngBounds([...s.lines.flat(),...s.points])};
-    L_.marker(mid,{pane:"screen",keyboard:false,icon:L_.divIcon({className:"rk",iconSize:[24,16],html:`<span style="background:${c}">${s.rank}</span>`})}).bindPopup(pop).addTo(screenLayer);}
+    L_.marker(mid,{pane:"screen",key:screenTag(s),keyboard:false,icon:L_.divIcon({className:"rk",iconSize:[24,16],html:`<span style="background:${c}">${s.rank}</span>`})}).bindPopup(pop).addTo(screenLayer);}
   if($("showoutline").checked)outlineLayer.addTo(map);else outlineLayer.remove();
   if($("showcrash").checked)crashLayer.addTo(map);else crashLayer.remove();
   $("crashwrap").style.display=CRASH.length?"":"none";
@@ -398,7 +412,7 @@ function draw(){
 // Name tags: zoomed out, only each list's top ten, so they do not bury the map.
 const BADGES=[],BADGE_TOP=10,BADGE_ZOOM=15,badgeLayer=L_.layerGroup().addTo(map);
 function badges(){badgeLayer.clearLayers();const near=map.getZoom()>=BADGE_ZOOM;
-  for(const [e,at,pop] of BADGES)if(near||e.rank<=BADGE_TOP)L_.marker(at,{pane:"exposure",keyboard:false,icon:L_.divIcon({className:"rk",iconSize:[36,16],iconAnchor:[-6,8],html:tierMark(e)})}).bindPopup(pop).addTo(badgeLayer);}
+  for(const [e,at,pop] of BADGES)if(near||e.rank<=BADGE_TOP)L_.marker(at,{pane:"exposure",key:e.tag,keyboard:false,icon:L_.divIcon({className:"rk",iconSize:[36,16],iconAnchor:[-6,8],html:tierMark(e)})}).bindPopup(pop).addTo(badgeLayer);}
 map.on("zoomend",badges);
 // Each treatment in the screen has its own colour; the list is ranked within each.
 // Keyed by the treatment's key, so new words for it keep its colour.
@@ -603,10 +617,15 @@ document.addEventListener("scroll",hide,true);addEventListener("wheel",hide,{pas
 // Where routes meet risk starts off; a link names the layers that are on.  A link to
 // a place that does not name them, as the report's are, turns that layer on to open the
 // place; one that does shows exactly the layers it names.
-function showLinked(v){showLayers(v.layers);if(v.place&&!v.layers)$("showexposure").checked=true;draw();
-  const hp=v.place&&PLACE[v.place];if(hp)hp.layer.openPopup(hp.at||hp.box.getCenter());}
-showLinked(FIRST);
+// The link alone says which pop-up is open: any open before it closes first.
+function showLinked(v){map.closePopup();showLayers(v.layers);if(v.place&&!v.layers)$("showexposure").checked=true;draw();
+  const hp=v.place&&PLACE[v.place];if(hp){hp.layer.openPopup(hp.at||hp.box.getCenter());return;}
+  // Any other place a pop-up was open on: a home square, a street, a crash mark.
+  if(v.place)for(const g of [cellLayer,flowLayer,overlapLayer,agreeLayer,crashLayer,unusualLayer,crashesLayer]){if(!map.hasLayer(g))continue;
+    let hit=null;g.eachLayer(l=>{if(!hit&&l.options.key===v.place)hit=l;});
+    if(hit){hit.openPopup(hit.getLatLng?hit.getLatLng():hit.getBounds().getCenter());return;}}}
+showBackground(FIRST.bg);showLinked(FIRST);
 // A link pasted into a tab that already shows this map changes only the address: show its
 // view.  An address that holds no view changes nothing, and is put right.
-addEventListener("hashchange",()=>{const v=linked();if(!v.at&&!v.run&&!v.place&&!v.layers){remember();return;}showRun(v.run);if(v.at)map.setView([v.at[0],v.at[1]],v.at[2],{animate:false});showLinked(v);});
+addEventListener("hashchange",()=>{const v=linked();if(!v.at&&!v.run&&!v.place&&!v.layers){remember();return;}showRun(v.run);if(v.at)map.setView([v.at[0],v.at[1]],v.at[2],{animate:false});showBackground(v.bg);showLinked(v);});
 </script></body></html>
