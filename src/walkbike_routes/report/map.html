@@ -283,9 +283,12 @@ const share=(x,top)=>top>0?Math.min(1,Math.sqrt(Math.max(0,x||0)/top)):0; // 0 t
 const zoomFit=()=>Math.min(1,Math.max(.5,1-(15-map.getZoom())/6));
 const sized=(at,o)=>L_.circleMarker(at,{...o,base:o.radius,radius:o.radius*zoomFit()});
 // Up to three round reference values for a key, within a twentieth of the largest.
-const refs=top=>{const nice=[.1,.2,.5,1,2,5,10,20,50,100,200,500].filter(v=>v<=top&&v>=top/20).slice(-3);return nice.length?nice:top>0?[top]:[];};
-const refText=v=>v<.1?v.toFixed(2):v<1?v.toFixed(1):String(v);
-const swatch=(r,o)=>`<span style="display:inline-block;width:${2*r}px;height:${2*r}px;box-sizing:border-box;vertical-align:middle;margin:0 4px 0 6px;border:${o.weight}px solid ${o.color};background:${o.fillColor};border-radius:50%"></span>`;
+const NICE=[.001,.002,.005,.01,.02,.05,.1,.2,.5,1,2,5,10,20,50,100,200,500];
+const refs=top=>{const nice=NICE.filter(v=>v<=top&&v>=top/20).slice(-3);return nice.length?nice:top>0?[top]:[];};
+// Two significant figures at most, so a small value never reads 0.
+const refText=v=>String(+v.toPrecision(2));
+// A key's swatch is drawn at the size the map draws that value now, zoom included.
+const swatch=(r,o)=>{r*=zoomFit();return `<span style="display:inline-block;width:${2*r}px;height:${2*r}px;box-sizing:border-box;vertical-align:middle;margin:0 4px 0 6px;border:${o.weight}px solid ${o.color};background:${o.fillColor};border-radius:50%"></span>`;};
 const keyRefs=(top,radius,style)=>`<div>${refs(top).map(v=>`<span class="ref">${swatch(radius(v),style(v))}${refText(v)}</span>`).join(" ")}</div>`;
 const CMAX=CRASH.reduce((m,c)=>Math.max(m,c[3]||0),0);
 const crashR=e=>Math.max(2,16*share(e,CMAX));
@@ -327,7 +330,9 @@ for(const [lat,lon,here] of [...CRASHES].sort((a,b)=>worstOf(b[2])-worstOf(a[2])
   const rows=here.map(([year,severity,rider])=>`<div>${year??"Year not recorded"}: ${esc(severity)}; rider ${esc(rider)}</div>`).join("");
   const pop=`<div class="pop"><h3>${n===1?"Bike crash":`${n} bike crashes here`}</h3>${rows}<div class="note">From police reports${yearSpan?` for ${yearSpan}`:""}. A dot shows where crashes happened, not how risky a place is: busier places see more crashes.</div></div>`;
   sized([lat,lon],{pane:"crashes",radius:spotR(w,n),color:"#fff",weight:w<2?1:.6,fillColor:col,fillOpacity:fill}).bindPopup(pop).addTo(crashesLayer);}
-map.on("zoomend",()=>{const k=zoomFit();for(const g of [crashLayer,unusualLayer,crashesLayer])g.eachLayer(l=>l.setRadius(l.options.base*k));});
+// The key's swatches follow, so each still matches the marks it names.
+map.on("zoomend",()=>{const k=zoomFit();for(const g of [crashLayer,unusualLayer,crashesLayer])g.eachLayer(l=>l.setRadius(l.options.base*k));
+  const r=run();legend(r,shownBands(bandsOf(r.summary),capOf(r)));});
 // Each destination's mark names it on hover; a click on its name in the key opens that name.
 const destStyle={pane:"dest",color:"#111",weight:2.5,fill:false,dashArray:"6 4"};
 const DEST=(D.places||[D.outline]).map(o=>(o.point?L_.circleMarker(o.point,{...destStyle,radius:9,dashArray:null,fill:true,fillColor:"#fff",fillOpacity:.9}):L_.polygon(o.rings,destStyle))

@@ -299,9 +299,16 @@ if (big.options.base <= small.options.base) throw new Error("top corner not draw
 if (Math.abs(small.options.base / big.options.base - 0.5) > 0.01) throw new Error("not sized by area");
 const deep = c => c.match(/[\\d.]+/g).slice(0, 3).reduce((a, b) => a + +b, 0);
 if (deep(big.options.fillColor) >= deep(small.options.fillColor)) throw new Error("top corner not deeper");
-// Zoomed out, the circles shrink; zoomed back in, they return to their size.
+// Zoomed out, the circles shrink and the key's swatches with them; zoomed back in,
+// both return to their size.  The swatch for 1 matches a circle for 1 at each zoom.
 const z = map.getZoom(), at = big.options.radius;
-map.setZoom(10, {animate: false});
+const swatchFor1 = () => parseFloat([...lg.getContainer().querySelectorAll(".ref")].find(r => r.textContent === "1").querySelector("span").style.width);
+const circleFor1 = () => 2 * crashR(1) * big.options.radius / big.options.base;
+for (const zoom of [15, 12, z]) {
+  map.setZoom(zoom, {animate: false});
+  if (Math.abs(swatchFor1() - circleFor1()) > 0.01) throw new Error(`zoom ${zoom}: swatch ${swatchFor1()}, circle ${circleFor1()}`);
+}
+map.setZoom(12, {animate: false});
 if (!(big.options.radius < at)) throw new Error("not shrunk zoomed out");
 map.setZoom(z, {animate: false});
 if (Math.abs(big.options.radius - at) > 1e-9) throw new Error("not restored");
@@ -375,7 +382,7 @@ $("showcrash").checked = true; draw();
 const key = lg.getContainer().innerHTML;
 for (const bad of ["under", "or more"]) if (key.includes(bad)) throw new Error("legend: " + key);
 const said = [...lg.getContainer().querySelectorAll(".ref")].map(r => r.textContent).join();
-if (said !== "0.1,0.2") throw new Error("key values: " + said);
+if (said !== "0.05,0.1,0.2") throw new Error("key values: " + said);
 // The many small corners draw small and pale beside the one with the most.
 const [top, ...rest] = crashLayer.getLayers();
 if (!rest.every(l => l.options.base <= top.options.base / 2)) throw new Error("small corners not small");
@@ -1294,3 +1301,30 @@ def test_the_guide_has_the_sections_the_map_links_to() -> None:
         for h in re.findall(r"^#+ (.+)$", guide, flags=re.M)
     }
     assert wanted and set(wanted) <= anchors, (wanted, sorted(anchors))
+
+
+TINY = (
+    EXERCISE
+    + """
+for (const id of ["showcrash", "showunusual"]) { $(id).checked = true; $(id).dispatchEvent(new Event("change")); }
+const said = [...lg.getContainer().querySelectorAll(".ref")].map(r => r.textContent).join();
+if (said !== "0.001,0.002,0.001,0.002") throw new Error("key values: " + said);
+"""
+)
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_tiny_values_never_read_zero_in_the_key(pages: list[Path]) -> None:
+    """A largest value below 0.005 keeps its figures in both value keys."""
+    page = next(p for p in pages if p.parent.name == "school")
+    values = [0.001, 0.002, 0.003, 0.004]
+    corners = ",".join(
+        f'[0.000{i + 1},0.0002,{i + 1},{v},0,"Made-up St"]' for i, v in enumerate(values)
+    )
+    unusual = ",".join(
+        f'[0.000{i + 1},0.0004,1,0,{v},"Made-up St"]' for i, v in enumerate(reversed(values))
+    )
+    text = page.read_text().replace('"crash":[]', f'"crash":[{corners}]', 1)
+    text = text.replace('"unusual":[]', f'"unusual":[{unusual}]', 1)
+    page.with_name("tiny.html").write_text(text)
+    assert _result(page.with_name("tiny.html"), TINY) == ['data-ok="ok"']
