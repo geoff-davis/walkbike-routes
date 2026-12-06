@@ -108,7 +108,9 @@ def score(out: Path, manifest: Mapping[str, Any] | None = None) -> dict[Path, gp
     legs, signals = frozenset(inventory.crossing_leg_edges), frozenset(inventory.cluster_by_node)
     # Keyed by mode and time limit (None for the run's own).
     together: dict[tuple[str, float | None], dict[str, exposure.RunFlows]] = defaultdict(dict)
-    for destination in destinations:
+    for number, destination in enumerate(destinations, 1):
+        # Progress, for a study with many destinations: scoring is most of a rebuild.
+        log.info("scoring %s (%d of %d)", destination, number, len(destinations))
         flows = {m: _flow(out / destination / f"{m}-{main[m]}") for m in modes}
         if "car" in flows and ({"walk", "bike"} & set(flows)):
             active = {m: f for m, f in flows.items() if m != "car"}
@@ -148,6 +150,8 @@ def score(out: Path, manifest: Mapping[str, Any] | None = None) -> dict[Path, gp
     for (mode, limit), runs in together.items():
         if len(runs) < 2:
             continue
+        log.info("adding up the %s lists of all %d destinations%s", mode, len(runs),
+                 "" if limit is None else f" at {limit:g} minutes")  # fmt: skip
         folder = out / exposure.ALL_DESTINATIONS / f"{mode}-{main[mode]}"
         where = folder if limit is None else limit_folder(folder, limit)
         found[where / STREETS], found[where / CROSSINGS] = exposure.combined_exposure(
