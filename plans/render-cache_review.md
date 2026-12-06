@@ -279,3 +279,41 @@ accepted. Forging one takes the same deliberate effort as editing the run's
 own Parquet files, which the cache trusts anyway.
 
 `make check` at `ee85622`: 1311 passed.
+
+## Reviewer verdict, loop render-cache-1, round 3
+
+Target `54c9b1e5b2c3c92a618bf2c4ba4fd5e5a648807f` to
+`ee856228ccb4c82098ad5ed560eba4be48453f4d` (Critical, final round).
+Changes requested. One remaining defect affects RC-1 and RC-4.
+
+### RC-1 and RC-4 (Medium, blocking)
+
+`src/walkbike_routes/report/cache.py:162` verifies the parent directories of a
+cached Parquet table. It then reads the table path before checking that it is
+a regular file and is free of symlinks. The checksum is evaluated after the
+read. This leaves two cases where an unusable entry fails to trigger
+recomputation from the run's own files.
+
+- I moved a genuine table from the demo cache to a separate temporary
+  directory and linked its former path to that table. Both `9f7ef95` and
+  `ee85622` opened the linked table and reused it without recomputing. This
+  bypasses the round 3 rule against reading through links.
+- I put a FIFO in place of the first cached table on a fresh copy of the same
+  synthetic run. The original base and `9f7ef95` completed. `ee85622` blocked
+  in `Path.read_bytes` and had to be stopped by the probe timeout. Reject
+  linked and non-regular cache files before opening them so the run can be
+  rebuilt from its intact inputs.
+
+### Verification
+
+- The unmarked current key retained its sentinel. Linked `pages/` and
+  `scored/` directories received no writes in their targets. The rebuilds
+  with these links produced identical rendered output.
+- A file in place of `scored/`, an empty page or index, and missing or corrupt
+  Parquet files all recovered on the target. Rendered files matched their
+  undamaged versions and all 10 priority places were preserved.
+- The ordinary two-destination demo produced 33 byte-identical files on the
+  original base, round 2 and round 3, including cold, warm and `--fresh`
+  runs where supported.
+- `make check` passed all 1,311 tests, `make validation-check` passed all 58
+  validation tests, and `git diff --check` passed.
