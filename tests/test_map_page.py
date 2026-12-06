@@ -348,7 +348,7 @@ box.checked = true; draw();
 if (!map.hasLayer(crashesLayer) || crashesLayer.getLayers().length !== 2)
   throw new Error("crashes layer");
 const legend = lg.getContainer().innerHTML;
-if (!legend.includes("Recorded cyclist crashes (2019–2023)")) throw new Error("crashes legend");
+if (!legend.includes("Recorded bike crashes (2019–2023)")) throw new Error("crashes legend");
 const [minor, worst] = crashesLayer.getLayers();
 if (worst.options.radius <= minor.options.radius) throw new Error("killed not drawn larger");
 if (worst.options.fillOpacity <= minor.options.fillOpacity) throw new Error("killed not more solid");

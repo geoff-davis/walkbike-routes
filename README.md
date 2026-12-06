@@ -385,7 +385,7 @@ layers. The
   A popup gives the crashes recorded beside the usual figure.
   Every corner it covers within the streets' extent is drawn. It is shown
   for comparison only: it changes no route, list or ranking.
-- **Recorded cyclist crashes** (off at first, only when the private file
+- **Recorded bike crashes** (off at first, only when the private file
   names them): police-reported bike crashes within the streets' extent, a cyan
   dot for each place with any, larger with more crashes there and solid
   where someone was killed or severely injured. A popup lists each crash:
