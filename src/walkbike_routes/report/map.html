@@ -443,7 +443,7 @@ function figures(r){const s=r.summary,cap=capOf(r),f=[],first=r.fix_first||{stre
   if(!ALL&&s.within_cap_weight!==null&&s.within_cap_weight!==undefined){
     // A destination with no area of its own (homes_counted empty) has no total to take a share of.
     const area=!("homes_counted" in s)||!!s.homes_counted,share=area&&s.total_weight?` (${Math.round(100*s.within_cap_weight/s.total_weight)}%)`:"";
-    f.push([num(s.within_cap_weight),`${area?`of ${num(s.total_weight)} `:""}${esc(r.unit)} can ${CAN[r.mode]||"get"} there${cap!==null?` within ${dec(cap)} min`:""}${share}`]);
+    f.push([few(s.within_cap_weight),`${area?`of ${num(s.total_weight)} `:""}${esc(r.unit)} can ${CAN[r.mode]||"get"} there${cap!==null?` within ${dec(cap)} min`:""}${share}`]);
     if(s.median_minutes_within_cap!==null&&s.median_minutes_within_cap!==undefined)f.push([dec(s.median_minutes_within_cap),cap!==null?"minutes, the median trip within the limit":"minutes, the median trip"]);}
   if(r.exposure.length||n)f.push([num(n),`priority: ${num(first.street)} ${first.street===1?"street":"streets"}, ${num(first.crossing)} ${first.crossing===1?"crossing":"crossings"}`]);
   return f.length?`<div class="figs">${f.map(([a,b])=>`<div class="fig"><b>${a}</b><span>${b}</span></div>`).join("")}</div>`:"";}
@@ -480,7 +480,7 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   if(s.mean_routes_per_origin!==null&&s.mean_routes_per_origin!==undefined)det+=`<div class="note">${ROUTES_ARE}</div>`;
   const same=D.runs.filter(x=>x.mode===r.mode&&limitKey(x)===limitKey(r));
   if(same.length>1){det+=`<h2>${mode} under each route model${limitKey(r)!==""?`, within ${dec(r.limit)} minutes`:""}</h2><table><tr><th>${tip("Route model",GL["route model"]||"")}</th><th class="n">Can get there</th><th class="n">Median min</th></tr>`+
-    same.map(x=>`<tr${x.id===r.id?' class="on"':""}><td>${tip(x.label||x.preset,x.title)}</td><td class="n">${num(x.summary.within_cap_weight)}</td><td class="n">${dec(x.summary.median_minutes_within_cap)}</td></tr>`).join("")+"</table>";}
+    same.map(x=>`<tr${x.id===r.id?' class="on"':""}><td>${tip(x.label||x.preset,x.title)}</td><td class="n">${few(x.summary.within_cap_weight)}</td><td class="n">${dec(x.summary.median_minutes_within_cap)}</td></tr>`).join("")+"</table>";}
   else det+=`<div class="note">This study ran one route model for ${mode.toLowerCase()}${limitKey(r)!==""?" with this longest trip counted":""}, so there is no other to compare it with.</div>`;}
   if(ag)det+=`<div class="note"><b>Model agreement</b>, under More options, shows on the map how consistent these route models are. ${AGREE_IS}</div>`;
   if(r.exposure.length&&$("showexposure").checked){

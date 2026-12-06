@@ -79,6 +79,15 @@ LEAFLET_JS = (
 # The OpenStreetMap tile layer, offered only on the online page.
 TILES = 'const TILES="https://tile.openstreetmap.org/{z}/{x}/{y}.png";'
 NO_TILES = "const TILES=null;"
+
+
+def flow_figure(flow: float) -> float:
+    """A street's flow to two places, kept between 0 and 0.5 when it lies there, so the
+    page still shows a part of a trip as "fewer than 1" (not 0 or 1)."""
+    shown = round(flow, 2)
+    return min(max(shown, 0.01), 0.49) if 0 < flow < 0.5 else shown
+
+
 # The map's one-line credit: OpenStreetMap first whenever a credit line names it
 # (a real study's streets are its data, and the ODbL asks for the credit on the
 # map), then the short name of each other source a credit line names.  Every
@@ -582,7 +591,7 @@ def combined_page_data(
                 "id": name, "mode": mode, "preset": preset, "label": short, "main": True, "title": title,
                 "source": source, "doc": text.model_doc(mode, preset), "limit": limit, "agree": f"{mode}{_at(limit)}",
                 "summary": {"weight_unit": words["unit"], "time_cap_min": cap}, **words,
-                "flow": [[position[e], round(f, 2)] for e, f in sorted(totals[name].items())],
+                "flow": [[position[e], flow_figure(f)] for e, f in sorted(totals[name].items())],
                 "cells": [],
                 # Each destination's barriers at this limit, added up.
                 "screen": _combined_screen(
@@ -738,7 +747,7 @@ def page_data(
                 "summary": run.summary,
                 **_flow_words(run.summary.get("weight_unit"), run.summary.get("decay_curve")),
                 "flow": [
-                    [position[str(e)], round(float(f), 2)]
+                    [position[str(e)], flow_figure(float(f))]
                     for e, f in zip(used.physical_edge_id, used.potential_flow, strict=True)
                 ],
                 "cells": catchment(routes[run.id], cell_index),

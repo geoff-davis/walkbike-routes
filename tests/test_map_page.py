@@ -1512,3 +1512,27 @@ if (few(0) !== "0" || few(0.6) !== "1" || few(2.46, dec) !== "2.5") throw new Er
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
 def test_the_map_shows_part_of_a_trip_as_fewer_than_1(pages: list[Path]) -> None:
     assert _result(pages[0], FEW) == ['data-ok="ok"']
+
+
+def test_a_street_flow_under_half_of_one_stays_under_half_on_the_page() -> None:
+    assert map_module.flow_figure(0.004) == 0.01
+    assert map_module.flow_figure(0.499) == 0.49
+    assert map_module.flow_figure(0.0) == 0.0
+    assert map_module.flow_figure(0.5) == 0.5
+    assert map_module.flow_figure(2.456) == 2.46
+
+
+# Part of one person able to get there reads "fewer than 1", in the panel and Model details.
+CAN_GET_THERE = """
+for (const r of D.runs) if (r.summary) r.summary.within_cap_weight = 0.2;
+draw();
+const text = document.body.textContent;
+if (!/fewer than 1/.test($("panel").textContent)) throw new Error("panel: " + $("panel").textContent.slice(0, 300));
+if (/(^|[^0-9.])0 (people|students|residents)[^,]* can /.test(text)) throw new Error("a 0 count is shown");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_part_of_one_person_able_to_get_there_reads_fewer_than_1(pages: list[Path]) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    assert _result(school, CAN_GET_THERE) == ['data-ok="ok"']
