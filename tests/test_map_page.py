@@ -1030,17 +1030,42 @@ def test_the_map_fits_a_phone_and_opens_on_the_map(pages: list[Path], width: int
             inner.unlink()
 
 
+# A wide screen opens with More options closed too, so the map has the room.
 WIDE = """
-if ($("more").hidden || $("morebtn").getAttribute("aria-expanded") !== "true") throw new Error("the settings start closed");
+if (!$("more").hidden || $("morebtn").getAttribute("aria-expanded") !== "false") throw new Error("the settings start open");
 if (getComputedStyle($("banner")).display === "none") throw new Error("no banner");
+$("morebtn").click();
+if ($("more").hidden || !$("limitwrap").offsetParent) throw new Error("the settings did not open");
 $("morebtn").click();
 if (!$("more").hidden || $("limitwrap").offsetParent) throw new Error("the settings did not close");
 """
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
-def test_a_wide_screen_opens_with_every_setting_shown(pages: list[Path]) -> None:
+def test_a_wide_screen_opens_with_the_settings_closed(pages: list[Path]) -> None:
     assert _result(pages[0], WIDE) == ['data-ok="ok"']
+
+
+# The all-destinations banner counts the places instead of naming each: a study with
+# many runs its list to lines above the map.  The panel keeps the names, folded away.
+ALL_BANNER = """
+const n = D.combined.length, sub = $("bsub").textContent;
+if (!sub.endsWith(n === 2 ? "the routes to both destinations, added up" : `the routes to all ${n} destinations, added up`)) throw new Error("banner: " + sub);
+D.combined = [...D.combined, "A third place"];
+if (allOf() !== "the routes to all 3 destinations") throw new Error("three: " + allOf());
+D.combined = D.combined.slice(0, n);
+for (const name of D.combined) if (sub.includes(name)) throw new Error("the banner names " + name);
+const fold = document.querySelector("#panel details.places");
+if (!fold || fold.open) throw new Error("the panel's list of places is missing or open");
+if (!fold.textContent.includes(D.combined.join(", "))) throw new Error("list: " + fold.textContent);
+if (fold.querySelector("summary").textContent !== `The ${n} destinations`) throw new Error("summary");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_all_destinations_banner_counts_its_places(pages: list[Path]) -> None:
+    together = next(p for p in pages if p.parent.name == "all-destinations")
+    assert _result(together, ALL_BANNER) == ['data-ok="ok"']
 
 
 # A link that lists its layers shows exactly those, even with a place in it: only a
@@ -1536,3 +1561,27 @@ if (/(^|[^0-9.])0 (people|students|residents)[^,]* can /.test(text)) throw new E
 def test_part_of_one_person_able_to_get_there_reads_fewer_than_1(pages: list[Path]) -> None:
     school = next(p for p in pages if p.parent.name == "school")
     assert _result(school, CAN_GET_THERE) == ['data-ok="ok"']
+
+
+# Many outlines go by their count: the label and key stay short, the names folded away.
+MANY_OUTLINES = """
+const fail = why => { throw new Error(why); };
+const area = (i, served) => ({name: "Area number " + i + " attendance area", served, rings: []});
+const key = () => document.querySelector(".legend");
+const show = list => { D.outlines = list; $("outlinelab").textContent = outlineLabel(); $("showoutline").checked = true; draw(); };
+show([area(1, true)]);
+if ($("outlinelab").textContent !== "Area number 1 attendance area") fail("one: " + $("outlinelab").textContent);
+show([1, 2, 3].map(i => area(i, i !== 3)));
+if (!key().textContent.includes("Area number 3 attendance area") || key().querySelector("details.names")) fail("three are listed by name");
+show([...Array(61).keys()].map(i => area(i, i % 2 === 0)));
+if ($("outlinelab").textContent !== "Boundaries (61)") fail("label: " + $("outlinelab").textContent);
+const k = key().textContent;
+if (!k.includes("31 where only homes inside count") || !k.includes("30 drawn for reference")) fail("key: " + k);
+const names = key().querySelector("details.names");
+if (!names || names.open || !names.textContent.includes("Area number 60 attendance area")) fail("the names are not folded under the key");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_many_outlines_are_counted_not_listed(pages: list[Path]) -> None:
+    assert _result(pages[0], MANY_OUTLINES) == ['data-ok="ok"']

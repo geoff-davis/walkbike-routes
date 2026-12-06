@@ -30,7 +30,7 @@ SIZE = (1300, 900)
 # Runs once the page has drawn: pick the view, tick only the named layers.
 VIEW = """
 const pick=(id,v)=>{const s=$(id);if(s&&[...s.options].some(o=>o.value===v)){s.value=v;s.dispatchEvent(new Event("change"));}};
-pick("mode",%(mode)r);pick("limit",%(limit)r);
+pick("mode",%(mode)r);pick("limit",%(limit)r);showMore(%(more)s);
 for(const b of document.querySelectorAll("header input[type=checkbox]"))b.checked=%(on)r.includes(b.id);
 draw();
 """
@@ -137,7 +137,14 @@ def main() -> None:
         build_maps(out, offline=True)
         for shot in SHOTS:
             page = out / shot.page / "map.html"
-            view = VIEW % {"mode": shot.mode, "limit": shot.limit, "on": list(shot.on)}
+            # More options starts closed: open it for the pictures of the settings behind it.
+            more = "true" if set(shot.keep) & set(MORE) else "false"
+            view = VIEW % {
+                "mode": shot.mode,
+                "limit": shot.limit,
+                "on": list(shot.on),
+                "more": more,
+            }
             whole = IMAGES / f"{shot.name}.png"
             size = (PHONE[0] + 110, PHONE[1] + 18) if shot.phone else SIZE
             if shot.whole:
