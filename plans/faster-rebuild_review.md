@@ -137,3 +137,23 @@ a site for such a run.
   unchanged. Test: `test_report_with_site_refuses_a_run_without_destinations`
   (fails at 5831b2e).
 - `make check` at ec2636b: 1296 passed.
+
+## Reviewer verdict, loop faster-rebuild-1, round 2
+
+Target `b3446ae79fed354e33b3da74296f5746a0f71b02` to
+`ec2636bcdc7b4db42117dba85654b4f97c7e1c70`. Accepted at
+`ec2636bcdc7b4db42117dba85654b4f97c7e1c70` (Standard). No open findings.
+
+- **FR-1 resolved.** The same 30,000-link, 24-profile probe exceeded the
+  850 MiB address-space cap at `5831b2e` and completed at `ec2636b`. The fix
+  retained two tables and finished at 231 MiB RSS. Repeated calls returned
+  exactly equal tables with one computation per profile and mode.
+- **FR-2 resolved.** On the same generated jobs-only run, `report --site`
+  changed from exit 0 to exit 2 with “the run has no destinations to export.”
+  Plain `report` exited 0 on both snapshots.
+- Both new regression tests failed at `5831b2e` and passed at `ec2636b`.
+- The two-destination demo with shorter limits and `--crash-layers` produced
+  42 exactly equal scoring tables and 33 byte-identical rendered files
+  across the two submissions.
+- `make check` passed all 1,296 tests, and `make validation-check` passed all
+  58 validation tests in the detached target snapshot.
