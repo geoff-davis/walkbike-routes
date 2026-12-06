@@ -40,3 +40,21 @@
   changed only logging in other files).
 - Known limitation: `site.json` consumers that match the old credit string
   need the same change; the bike-safety-ca implementers have been told.
+
+## Reviewer verdict, loop bike-crashes-1, round 1
+
+Target `8cb11b54d1aae3a97ab46a99d68a275a4eba11d5` to
+`5b9b0c674aede3f6d5cd351f76795fe56a4f5de5`. Accepted at
+`5b9b0c674aede3f6d5cd351f76795fe56a4f5de5` (Small). No findings.
+
+- I ran the same offline Chrome probe on both snapshots with a synthetic
+  recorded-crash layer and forecast. The target's private and exported maps
+  showed “Recorded bike crashes” at 1,120 px and “Bike crashes” at 390 px.
+  The key heading, print summary and key, and forecast popup used the new
+  wording. The map's Sources and `site.json` showed the requested credit.
+- Map HTML and `site.json` differed only in the wording. All 18 exported
+  guide images were byte-identical.
+- A case-insensitive search found no remaining “cyclist crash” in the
+  requested tracked paths.
+- `make check` passed all 1,314 tests, `make validation-check` passed all 58
+  validation tests, and `git diff --check` passed.
