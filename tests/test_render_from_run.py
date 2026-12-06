@@ -213,3 +213,14 @@ def test_report_takes_crash_layers_only_with_site(out: Path) -> None:
     with pytest.raises(SystemExit) as stop:
         cli.main(["report", "--crash-layers", "--out", str(out)])
     assert stop.value.code == 2
+
+
+def test_report_with_site_refuses_a_run_without_destinations(
+    out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli, "_has_destinations", lambda _: False)
+    cli.main(["report", "--out", str(out)])  # maps and report: nothing to draw, no error
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["report", "--site", "--out", str(out)])
+    assert stop.value.code == 2
+    assert not (out / "site").exists()

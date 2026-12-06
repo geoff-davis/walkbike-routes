@@ -191,6 +191,8 @@ def _write_reports(
 ) -> None:
     """The maps and report; with ``site``, the site export too, from the same scoring."""
     if not _has_destinations(out):
+        if site is not None:  # as site-export says it
+            raise ExportError("the run has no destinations to export")
         logging.info("no destinations of the study's own: no maps or report")
         return
     # The risk lists and overlap, worked out once for the maps and the report.

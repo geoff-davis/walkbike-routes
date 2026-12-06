@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 
 from tests.test_exposure import _edges, _nodes, _shares
-from walkbike_routes.analysis import exposure, exposure_crossings
+from walkbike_routes.analysis import exposure, exposure_crossings, exposure_streets
 from walkbike_routes.analysis.exposure_factors import (
     BIKE_LTS,
     CROSSING_BAND,
@@ -187,3 +187,13 @@ def test_street_sections_join_by_their_factors_not_their_words() -> None:
     drop_half = (factor(BIKE_LTS, 2, level=3), factor(DROP_OFF, 1, share=0.5))
     shares = _risk(mw=(drop, "x"), me=(drop_half, "x"))
     assert len(exposure.exposed_streets(edges, flow, shares, counted=30)) == 2
+
+
+def test_the_street_risk_cache_holds_one_table_per_mode() -> None:
+    """Each destination's own drop-off streets make a new table; only the latest is kept."""
+    edges = _edges()
+    for flow in ({"mw": 9.0, "me": 1.0}, {"mw": 1.0, "me": 9.0}, {"mw": 5.0}):
+        for mode in ("walk", "bike"):
+            exposure.street_risk(edges, mode, pd.Series(flow))
+    held = exposure_streets._RISKS
+    assert held is not None and sorted(held[2]) == ["bike", "walk"]

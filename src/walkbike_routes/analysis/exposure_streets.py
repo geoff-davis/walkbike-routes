@@ -76,22 +76,22 @@ def street_risk(
         if _RISKS is not None and _RISKS[0] is edges and _RISKS[1] == _shape(edges)
         else None
     )
-    if held is not None and key in held:
-        return held[key].copy()
+    if held is not None and mode in held and held[mode][0] == key:
+        return held[mode][1].copy()
     found = _risk_rows(edges, mode, drop_off, points, lts_column)
     if held is None:
         held = {}
         globals()["_RISKS"] = (edges, _shape(edges), held)
-    held[key] = found
+    held[mode] = (key, found)  # the latest only: one table per mode, however many runs
     return found.copy()
 
 
-# The last network's risk tables (held, so the identity check cannot match a new table
-# at a reused address), by mode, points, stress column and drop-off streets: a study
-# asks for the same table for every destination and time limit.
-_RISKS: (
-    tuple[gpd.GeoDataFrame, tuple[object, ...], dict[tuple[object, ...], pd.DataFrame]] | None
-) = None
+# The last network's latest risk table for each mode (the network held, so the identity
+# check cannot match a new table at a reused address), with the points, stress column and
+# drop-off streets it was worked out for.  A study without car flows asks for the same
+# table for every destination and limit; with them, for each destination's limits.
+_Held = dict[str, tuple[tuple[object, ...], pd.DataFrame]]
+_RISKS: tuple[gpd.GeoDataFrame, tuple[object, ...], _Held] | None = None
 
 
 def _shape(edges: gpd.GeoDataFrame) -> tuple[object, ...]:
