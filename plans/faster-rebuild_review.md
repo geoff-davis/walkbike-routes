@@ -10,7 +10,7 @@
 
 ## Loop
 
-- Loop ID and round: `faster-rebuild-1`, round 1 of at most 3
+- Loop ID and round: `faster-rebuild-1`, round 2 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -71,3 +71,69 @@
 - Known limitations and out of scope: no multi-core work yet (#117 stays
   open for it); the maps are still built twice under `report --site` (about
   12% of a rebuild).
+
+## Reviewer verdict, loop faster-rebuild-1, round 1
+
+Target `b3446ae79fed354e33b3da74296f5746a0f71b02` to
+`5831b2ee8cd3abdb1561f96663d1c44b91fa64e2` (Standard). Changes requested.
+
+### FR-1 (High, blocking)
+
+`src/walkbike_routes/analysis/exposure_streets.py:73` keeps a full risk table
+for every distinct combination of mode and drop-off mask on the same network.
+Different destinations can produce different masks, and every miss retains
+another table. The scoring loop reuses a mask within a destination's shorter
+limits. The growing cache makes runs fail under a memory limit where the
+base finishes.
+
+I ran the same synthetic probe on both snapshots. It used 30,000 residential
+links with traffic stress level 3 and missing sidewalks, 24 car-flow profiles,
+and two calls per mode per profile to exercise reuse. The profiles used
+`np.random.default_rng(12345).integers(1, 100_000, size=30_000)`. RSS at the end
+was 219 MiB on base and 880 MiB on target. With an 850 MiB address-space cap
+and single-threaded BLAS, base completed all 24 profiles and target failed
+with `ArrowMemoryError`. Bound retention of full tables while preserving
+reuse within a destination's set of limits.
+
+### FR-2 (Medium, blocking)
+
+`src/walkbike_routes/__main__.py:193` checks for destinations before handling
+the requested site export. A completed jobs-only `network_flows` run has an
+empty `summary.csv`. With `site.publish: true` in a synthetic demo jobs-only
+run, target `report --site` exited 0 after logging that there were no maps or
+report. It wrote no `site/site.json`. Plain `report` completed quietly on both
+snapshots. The separate `site-export` failed on the empty summary on both,
+with the existing `EmptyDataError`. The new combined command should report
+that there is no destination to export and exit nonzero when asked to write
+a site for such a run.
+
+### Verification
+
+- On the same two-destination demo run with two shorter limits, all 42
+  scoring tables matched exactly and all 33 rendered files matched byte for
+  byte. Base ran `report` then `site-export --crash-layers`. Target ran
+  `report --site --crash-layers`. Both included the synthetic forecast and
+  unusual-corner layers.
+- A repeated crossing route kept its current weight and row index. Changing
+  the network or drop-off profile produced the expected results, and editing
+  a returned street-risk table left later calls intact.
+- Invalid `--crash-layers` use and a site request without `site.publish`
+  both exited 2 and wrote no site.
+- `make check` passed all 1,294 tests.
+- `make validation-check` passed all 58 tests.
+
+## Handoff, round 2
+
+- FR-1, accepted. `street_risk` now keeps only the latest table per mode
+  (`_RISKS[2]` is keyed by mode, holding the key it was worked out for), so
+  at most two tables are held whatever the number of destinations. A study
+  without car flows still reuses one table per mode throughout; with them,
+  each destination's shorter limits reuse its own.
+  Test: `test_the_street_risk_cache_holds_one_table_per_mode` (three
+  different drop-off sets, two modes; fails at 5831b2e).
+- FR-2, accepted. `_write_reports` raises `ExportError("the run has no
+  destinations to export")` when `site` is requested and the run has none,
+  so `report --site` exits 2 with site-export's message; plain `report` is
+  unchanged. Test: `test_report_with_site_refuses_a_run_without_destinations`
+  (fails at 5831b2e).
+- `make check` at ec2636b: 1296 passed.
