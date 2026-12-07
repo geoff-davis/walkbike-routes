@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer, round 1
-- Review target: `186fe15` -> `bc0de8a57efb7d10528f3de643248a4f1dff52c7`
-- Open findings: none yet
+- Next action: reviewer, round 2 (verify DNG-1 and DNG-2)
+- Review target: `186fe15` -> `ff5012347742418c8f8aaac7127adb61a45f92aa` (round 2 change: `be67bc1` -> `ff5012347742418c8f8aaac7127adb61a45f92aa`)
+- Open findings: DNG-1 and DNG-2, fixed in `ff5012347742418c8f8aaac7127adb61a45f92aa`, to verify
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `map-danger-1`, round 1 of at most 3
+- Loop ID and round: `map-danger-1`, round 2 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -82,3 +82,58 @@
 - Known limitations: the print view and the phone layout are later slices;
   placement reruns on every zoom and has only been timed on the demo town;
   it has not been tried on a real study's page.
+
+## Reviewer verdict, loop map-danger-1, round 1
+
+Target `186fe159d63ee1f72f093f439d8498852e62dc97` to
+`bc0de8a57efb7d10528f3de643248a4f1dff52c7` (Standard). Changes requested.
+
+### DNG-1 (Medium, blocking)
+
+At `src/walkbike_routes/report/map.html:59–60`, the danger-label styles
+replace the shared `.rk` and `.rk span` styles that the Barriers markers
+still use at line 543. In Chrome on the demo school map with Barriers
+enabled, rank 1 had bold white text in a 16 px purple pill on `186fe15`.
+The target rendered it as regular dark text in a 7 px purple rectangle.
+Restore the Barriers rank styling so those numbers remain legible.
+
+### DNG-2 (Medium, blocking)
+
+At `src/walkbike_routes/report/map.html:571–580`, `placeTags()` checks
+one anchor per labeled feature with 4 px clearance. Drawn crossing
+circles have a 9 px outer radius and can include additional points. In
+Chrome at zoom 15 on the demo school map, C1 overlaps C3's circle. The
+distance from the circle center to the pill is 6.6 px and the pill reports
+`data-bad="0"`. In a synthetic two-crossing case, C1's first candidate
+covered the center of C2's second point with `data-bad="0"`, while the
+opposite candidate was clear. Test candidates against all visible
+crossing points and their painted footprints.
+
+### Verification
+
+- Chrome showed 6 px opaque ink and amber strokes on 12 px white
+  casings. Clicking the S1 pill opened its popup and kept S1 in the share
+  link on the school and all-destinations maps.
+- A synthetic crowd of 45 crossing labels exercised the placement
+  fallback and produced 39 pills with nonzero overlap counts.
+- The three demo maps' data blocks matched the baseline byte for byte.
+- `make check` passed all 1,371 tests. `make validation-check` passed all
+  58 validation tests.
+- `git diff --check` passed for the full target.
+
+## Handoff, round 2
+
+- Target: `be67bc1` -> `ff5012347742418c8f8aaac7127adb61a45f92aa`, one commit.
+- DNG-1, fixed. The danger labels have their own class, `dk`; the `.rk`
+  and `.rk span` rules are back as they were on `186fe15`, for the Barriers
+  numbers. Test: the danger test turns Barriers on and checks each number
+  is a 16 px, bold, white pill; on `bc0de8a` it fails with "a barrier's
+  number is auto 400 rgb(20, 32, 43)".
+- DNG-2, fixed. `placeTags()` now also tests every drawn crossing point
+  (`DSPOTS`, every spot of every place on the map, labelled or not) by its
+  painted edge: radius 8 plus half its 2 px rim (`SPOT_R` 9), with 1 px to
+  spare, measured from the circle's centre to the nearest point of the
+  label. Only the circle at the label's own dot is exempt. Test: every
+  label is at least 9 px from every crossing circle but its own; on
+  `bc0de8a` it fails with "C7 covers a crossing circle of C1".
+- `make check`: 1371 passed.
