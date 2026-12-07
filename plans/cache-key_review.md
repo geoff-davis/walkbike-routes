@@ -96,3 +96,44 @@
   - Library and Python versions are in neither key (unchanged from #120).
   - Wording generated in `analysis/` and `network/` (labels, factors, tier
     reasons) is in the closure, so editing it still re-scores.
+
+## Reviewer verdict, loop cache-key-1, round 1
+
+Target `194f348d9f70f9a655cba2191328683cc1d46e1c` to
+`d83788e5e930b808303f23080363f9768cb7bd4f` (Critical). Changes requested.
+
+### CK-1 (High, blocking)
+
+`src/walkbike_routes/report/cache.py:196` treats a symlinked submodule in a
+`from` import as an ordinary imported attribute. `_module_file` returns
+`None` for the link, so the scanner skips it and keeps the narrowed key.
+This bypasses the required full-code fallback. I used a synthetic package
+with `from walkbike_routes.report import wording`, where `wording.py` was
+a symlink to another file in the temporary fixture. After editing that file,
+the running Python module and the full-code fingerprint both changed. Base
+recomputed the cached table. Target's scoring key stayed the same and the
+table kept the previous value. An otherwise identical regular-file import
+invalidated the cache on both snapshots. Distinguish a linked module
+candidate from a regular attribute when resolving imports.
+
+### CK-2 (High, blocking)
+
+`src/walkbike_routes/report/cache.py:176` records one module for each alias
+across the whole file. An import in a different function can replace the
+alias used to resolve an earlier attribute chain. In the synthetic probe,
+one function used `import walkbike_routes as pkg` and read
+`pkg.report.wording.VALUE`. A separate function used
+`import walkbike_routes.network as pkg`. The caller had preloaded `wording`,
+as the CLI does for display modules. When `wording.VALUE` changed, base
+recomputed the table and target reused its stale table. Neither function used
+dynamic loading. Track alias bindings by scope or follow every possible
+module bound to the alias.
+
+### Verification
+
+- The committed target resolves to 59 scoring modules with no fallback.
+- On the same two-destination demo with two shorter limits, all 42 scoring
+  tables matched exactly and all 33 rendered files were byte-identical
+  across base and target. Cold, warm and `--fresh` output also matched.
+- `make check` passed all 1,342 tests, `make validation-check` passed all 58
+  validation tests, and `git diff --check` passed.

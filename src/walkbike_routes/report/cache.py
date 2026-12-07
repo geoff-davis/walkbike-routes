@@ -104,114 +104,218 @@ def _hash(chosen: Callable[[str], bool]) -> str:
     return digest.hexdigest()
 
 
+class _Unfollowable(Exception):
+    """An import that reading the code cannot follow for certain."""
+
+
 def scoring_modules() -> frozenset[str] | None:
     """The package's Python files (as paths in it) that scoring's code imports, at
     any depth, with every package above each; None if that cannot be told for
     certain from the code as written."""
-    root = _package()
+    reader = _Reader(_package())
     found: set[str] = set()
     waiting = list(SCORING_ROOTS)
-    while waiting:
-        module = waiting.pop()
-        name = _module_file(root, module)
-        if name is None:
-            logging.info("scoring imports %s, which is no file of the package", module)
-            return None
-        if name in found:
-            continue
-        found.add(name)
-        imported = _imports(root, module, name)
-        if imported is None:
-            return None
-        waiting.extend(imported)
-        # Importing a module runs every package's __init__ above it.
-        parts = module.split(".")
-        waiting.extend(".".join(parts[:i]) for i in range(1, len(parts)))
+    try:
+        while waiting:
+            module = waiting.pop()
+            name = reader.file(module)
+            if name is None:
+                raise _Unfollowable(f"scoring imports {module}, which is no file of the package")
+            if name in found:
+                continue
+            found.add(name)
+            waiting.extend(reader.imports(module))
+            # Importing a module runs every package's __init__ above it.
+            parts = module.split(".")
+            waiting.extend(".".join(parts[:i]) for i in range(1, len(parts)))
+    except _Unfollowable as error:
+        logging.info("%s: keying the scored lists on all code", error)
+        return None
     return frozenset(found)
 
 
-def _module_file(root: Path, module: str) -> str | None:
-    """The file of the package a module is, as a path in it, or None."""
-    parts = module.split(".")
-    if parts[0] != PACKAGE:
-        return None
-    where = Path(*parts[1:]) if len(parts) > 1 else Path()
-    for name in ((where / "__init__.py").as_posix(), f"{where.as_posix()}.py"):
-        name = name.removeprefix("./")
-        path = root / name
-        if not path.is_symlink() and path.is_file():
-            return name
-    return None
+# What else Python imports a module from, beside its .py file: compiled extensions
+# and bytecode without source.
+_OTHER_MODULE_FILES = (".so", ".pyd", ".pyc", ".pyo")
 
 
-def _is_package(root: Path, module: str) -> bool:
-    name = _module_file(root, module)
-    return name is not None and name.endswith("__init__.py")
+class _Reader:
+    """The package's modules as written: which file each is, and what each imports."""
 
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self._trees: dict[str, ast.Module] = {}
+        self._bindings: dict[str, dict[str, set[str]]] = {}
+        self._binding: set[str] = set()  # modules whose bindings are being worked out
 
-def _imports(root: Path, module: str, name: str) -> list[str] | None:
-    """The package's modules ``module`` (the file ``name``) imports, anywhere in it,
-    or None if it may import one these cannot name."""
-    try:
-        tree = ast.parse((root / name).read_bytes(), filename=name)
-    except (SyntaxError, ValueError) as error:
-        logging.info("%s does not parse (%s): keying the scored lists on all code", name, error)
-        return None
-    package = module if name.endswith("__init__.py") else module.rpartition(".")[0]
-    found: list[str] = []
-    bound: dict[str, str] = {}  # a name in the module, for a module of the package
-    for node in ast.walk(tree):
-        if _dynamic(node):
-            logging.info("%s may load a module by name: keying the scored lists on all code", name)
+    def file(self, module: str) -> str | None:
+        """The file of the package ``module`` is, as a path in it; None if there is
+        nothing it could be imported from (so a name of that kind is an attribute,
+        not a module).  Anything else there (a link, a folder with no __init__.py, a
+        compiled file) cannot be followed for certain."""
+        parts = module.split(".")
+        if parts[0] != PACKAGE or not all(p.isidentifier() for p in parts):
             return None
-        if isinstance(node, ast.Constant) and isinstance(node.value, str) and _ours(node.value):
-            # A module named in a string, as ``resources.files`` is given: imported too.
-            if _module_file(root, node.value) is not None:
-                found.append(node.value)
-        elif isinstance(node, ast.Import):
-            for alias in node.names:
-                if _ours(alias.name):
-                    found.append(alias.name)
-                    local = alias.asname or alias.name.partition(".")[0]
-                    bound[local] = alias.name if alias.asname else PACKAGE
-        elif isinstance(node, ast.ImportFrom):
-            if node.level:
-                base_parts = package.split(".")
-                if node.level - 1 >= len(base_parts):
-                    logging.info("%s imports from above the package", name)
-                    return None
-                base = ".".join(base_parts[: len(base_parts) - (node.level - 1)])
-                base = f"{base}.{node.module}" if node.module else base
-            else:
-                base = node.module or ""
-            if not _ours(base):
-                continue
-            found.append(base)
-            for alias in node.names:
-                if alias.name == "*":
-                    if _is_package(root, base):
-                        logging.info("%s imports * from the package %s", name, base)
-                        return None
+        folder = self.root
+        for part in parts[1:-1]:
+            folder = folder / part
+            if not _exists(folder):
+                return None
+            if folder.is_symlink() or not folder.is_dir():
+                if folder.is_symlink():
+                    raise _Unfollowable(f"{folder} is a link")
+                return None
+        if len(parts) == 1:
+            return self._regular(self.root / "__init__.py")
+        last = parts[-1]
+        package, source = folder / last, folder / f"{last}.py"
+        others = [
+            p for p in folder.iterdir()
+            if p.name.startswith(f"{last}.") and p.name.endswith(_OTHER_MODULE_FILES)
+        ]  # fmt: skip
+        if others:
+            raise _Unfollowable(f"{others[0]} is not Python source")
+        if package.is_symlink():
+            raise _Unfollowable(f"{package} is a link")
+        if package.is_dir():
+            if any(
+                p.name.startswith("__init__.") and p.name.endswith(_OTHER_MODULE_FILES)
+                for p in package.iterdir()
+            ):
+                raise _Unfollowable(f"{package} has an __init__ that is not Python source")
+            if _exists(package / "__init__.py"):
+                return self._regular(package / "__init__.py")
+            if not _exists(source):
+                raise _Unfollowable(f"{package} is a package with no __init__.py")
+        if _exists(source):
+            return self._regular(source)
+        return None
+
+    def _regular(self, path: Path) -> str:
+        """``path`` as a path in the package, if it is a regular file and not a link."""
+        if path.is_symlink() or not path.is_file():
+            raise _Unfollowable(f"{path} is not a regular file")
+        return path.relative_to(self.root).as_posix()
+
+    def is_package(self, module: str) -> bool:
+        name = self.file(module)
+        return name is not None and name.endswith("__init__.py")
+
+    def tree(self, name: str) -> ast.Module:
+        if name not in self._trees:
+            try:
+                self._trees[name] = ast.parse((self.root / name).read_bytes(), filename=name)
+            except (SyntaxError, ValueError) as error:
+                raise _Unfollowable(f"{name} does not parse ({error})") from error
+        return self._trees[name]
+
+    def _base(self, module: str, name: str, node: ast.ImportFrom) -> str:
+        """The module a ``from`` import in ``module`` (the file ``name``) names."""
+        if not node.level:
+            return node.module or ""
+        package = module if name.endswith("__init__.py") else module.rpartition(".")[0]
+        parts = package.split(".")
+        if node.level - 1 >= len(parts):
+            raise _Unfollowable(f"{name} imports from above the package")
+        base = ".".join(parts[: len(parts) - (node.level - 1)])
+        return f"{base}.{node.module}" if node.module else base
+
+    def bindings(self, module: str) -> dict[str, set[str]]:
+        """Each name ``module`` binds by an import, anywhere in it, to every module of
+        the package it is ever bound to there: all of them, whatever the scope."""
+        if module in self._bindings:
+            return self._bindings[module]
+        if module in self._binding:  # imports that go round: not followed
+            raise _Unfollowable(f"{module} re-exports a name imported from itself")
+        name = self.file(module)
+        if name is None:
+            return {}
+        self._binding.add(module)
+        bound: dict[str, set[str]] = {}
+        for node in ast.walk(self.tree(name)):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if _ours(alias.name):
+                        local = alias.asname or alias.name.partition(".")[0]
+                        bound.setdefault(local, set()).add(alias.name if alias.asname else PACKAGE)
+            elif isinstance(node, ast.ImportFrom):
+                base = self._base(module, name, node)
+                if not _ours(base):
                     continue
-                if _module_file(root, f"{base}.{alias.name}") is not None:
-                    found.append(f"{base}.{alias.name}")
-                    bound[alias.asname or alias.name] = f"{base}.{alias.name}"
-    # A module of the package reached as an attribute (``walkbike_routes.report.text``
-    # after ``import walkbike_routes``) is imported too, wherever it was loaded.
-    for node in ast.walk(tree):
-        chain: list[str] = []
-        while isinstance(node, ast.Attribute):
-            chain.append(node.attr)
-            node = node.value
-        if not (isinstance(node, ast.Name) and node.id in bound):
-            continue
-        reached = bound[node.id]
-        for attr in reversed(chain):
-            if _module_file(root, f"{reached}.{attr}") is None:
-                break
-            reached = f"{reached}.{attr}"
-            found.append(reached)
-    return found
+                for alias in node.names:
+                    if alias.name == "*":
+                        raise _Unfollowable(f"{name} imports * from {base}")
+                    local = alias.asname or alias.name
+                    bound.setdefault(local, set()).update(self.attribute(base, alias.name))
+        self._binding.discard(module)
+        self._bindings[module] = bound
+        return bound
+
+    def attribute(self, module: str, attr: str) -> set[str]:
+        """The modules of the package ``module.attr`` may be: its submodule, or what
+        the module binds to that name by an import."""
+        sub = f"{module}.{attr}"
+        if self.file(sub) is not None:
+            return {sub}
+        return set(self.bindings(module).get(attr, set()))
+
+    def imports(self, module: str) -> list[str]:
+        """The package's modules ``module`` imports, anywhere in it."""
+        name = self.file(module)
+        assert name is not None
+        tree = self.tree(name)
+        found: list[str] = []
+        for node in ast.walk(tree):
+            if _dynamic(node):
+                raise _Unfollowable(f"{name} may load a module by name")
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and _ours(node.value):
+                # A module named in a string, as ``resources.files`` is given: imported too.
+                if self.file(node.value) is not None:
+                    found.append(node.value)
+            elif isinstance(node, ast.Import):
+                found.extend(a.name for a in node.names if _ours(a.name))
+            elif isinstance(node, ast.ImportFrom):
+                base = self._base(module, name, node)
+                if _ours(base):
+                    found.append(base)
+        bound = self.bindings(module)
+        for names in bound.values():
+            found.extend(names)
+        # A module of the package reached as an attribute (``walkbike_routes.report.text``
+        # after ``import walkbike_routes``) is imported too, wherever it was loaded.  A
+        # module used as a value (assigned, passed, returned) could be reached through
+        # it anywhere, so that cannot be followed.
+        values: dict[int, set[str]] = {}
+        for node in _top_down(tree):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                values[id(node)] = set(bound.get(node.id, set()))
+            elif isinstance(node, ast.Attribute) and id(node.value) in values:
+                values[id(node)] = {
+                    m for base in values[id(node.value)] for m in self.attribute(base, node.attr)
+                }
+        used_by_attribute = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+        for node_id, modules in values.items():
+            found.extend(modules)
+            if modules and node_id not in used_by_attribute:
+                raise _Unfollowable(f"{name} uses the module {sorted(modules)[0]} as a value")
+        return found
+
+
+def _top_down(tree: ast.AST) -> list[ast.AST]:
+    """Every node of ``tree``, each attribute after the expression it is taken from."""
+    order: list[ast.AST] = []
+
+    def visit(node: ast.AST) -> None:
+        if isinstance(node, ast.Attribute):
+            visit(node.value)
+            order.append(node)
+            return
+        order.append(node)
+        for child in ast.iter_child_nodes(node):
+            visit(child)
+
+    visit(tree)
+    return order
 
 
 def _dynamic(node: ast.AST) -> bool:
@@ -225,10 +329,9 @@ def _dynamic(node: ast.AST) -> bool:
     if isinstance(node, ast.ImportFrom) and not node.level and node.module:
         if node.module == "importlib":
             return any(a.name not in _SAFE_IMPORTLIB for a in node.names)
+        # ``from sys import modules``, ``from importlib.metadata import entry_points``
         if any(a.name in _DYNAMIC_NAMES | _DYNAMIC_ATTRIBUTES for a in node.names):
-            return (
-                True  # ``from sys import modules``, ``from importlib.metadata import entry_points``
-            )
+            return True
         return _dynamic_module(node.module)
     return False
 
