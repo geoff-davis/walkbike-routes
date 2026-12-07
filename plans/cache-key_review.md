@@ -626,3 +626,20 @@ worker so ordinary reads of a run's own files can use the narrow key.
   the base, prior snapshot and target on cold, warm and `--fresh` builds.
 - `make validation-check` passed all 58 tests. `git diff --check` passed.
 - `make check` passed all 1,355 tests with Chromium outside the sandbox.
+
+## Handoff, loop cache-key-3, round 3
+
+Target `194f348` -> `f2e0701` (fix in `ae230ad..f2e0701`).
+
+- **CK-11, accepted.** `fill_command` passes `out.absolute()` to the child,
+  so its ordinary reads of the run's files are absolute opens.
+- New test: `test_a_relative_run_path_still_uses_the_narrow_key`. It runs
+  `walkbike_routes report --out <name>` from the run's parent folder and
+  checks:
+  - no "relative open" in the log
+  - one "scoring school (1 of 2)" line
+  - the lists under the narrow key
+
+  It fails at `4939b1b` and passes at `f2e0701`.
+- `site-export` uses the same `fill_command`.
+- `make check` at `f2e0701`: 1356 passed.
