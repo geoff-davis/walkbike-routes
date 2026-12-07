@@ -96,11 +96,7 @@ def export_site(
         raise ExportError("the run has no destinations to export")
     # Worked out from this run's own files, not read from any left in the folder.
     if scored is None:
-        scored = (
-            cache.scored(manifest, jobs=jobs)
-            if cache is not None
-            else score(out, manifest, jobs=jobs)
-        )
+        scored = cache.scored(jobs=jobs) if cache is not None else score(out, manifest, jobs=jobs)
     destinations = [
         {"id": str(d["id"]), "name": str(d["name"]), "kind": d.get("category")}
         for d in settings.get("destinations", [])

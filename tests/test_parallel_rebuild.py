@@ -316,7 +316,7 @@ def test_the_saved_figures_are_reused_with_several_jobs(
     cli.main(["report", "--site", "--jobs", "2", "--out", str(out)])
     first = _written(out)
     assert sent == [
-        ("scoring", ["school", "downtown"]),
+        # Scored in a process of its own (report/fill.py), which saved the lists.
         ("drawing the map of", ["school", "downtown"]),
         ("drawing the map of", []),  # the site's maps: saved a moment ago
     ]

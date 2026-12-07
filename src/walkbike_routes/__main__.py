@@ -241,9 +241,7 @@ def _write_reports(
     # The risk lists and overlap, worked out once for the maps and the report.
     manifest = json.loads((out / "manifest.json").read_text())
     scored = (
-        cache.scored(manifest, jobs=jobs)
-        if cache is not None
-        else scoring.score(out, manifest, jobs=jobs)
+        cache.scored(jobs=jobs) if cache is not None else scoring.score(out, manifest, jobs=jobs)
     )
     paths = build_maps(out, offline=offline, scored=scored, cache=cache, jobs=jobs) if maps else []
     for path in [*paths, *build_report(out, scored=scored)]:

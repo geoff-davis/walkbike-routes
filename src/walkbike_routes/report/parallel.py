@@ -28,8 +28,28 @@ log = logging.getLogger(__name__)
 # run's streets and homes.
 DEFAULT_JOBS = min(8, os.cpu_count() or 1)
 
-# In a worker: what :func:`each`'s ``setup`` returned, for every item it is given.
+# In a worker: what :func:`each`'s ``setup`` returned, for every item it is given,
+# and the list its audit hook fills, if it has one (:func:`audit_workers`).
 _CONTEXT: list[Any] = []
+# Here: the audit hook's code workers set before their setup, if any, and what the
+# workers' hooks saw.
+_AUDIT: list[str] = []
+_SEEN: list[tuple[str, Any]] = []
+
+
+def audit_workers(code: str | None) -> None:
+    """Have the workers :func:`each` starts from now on run ``code`` first, before
+    their setup: code that sets an audit hook filling a list called ``seen``, as
+    :data:`walkbike_routes.report.cache.FILL_WATCH` does.  What it sees comes back
+    with each item (:func:`worker_events`).  None stops it, and forgets what was seen."""
+    _AUDIT[:] = [] if code is None else [code]
+    if code is None:
+        _SEEN.clear()
+
+
+def worker_events() -> list[tuple[str, Any]]:
+    """What the workers' audit hooks saw since :func:`audit_workers` was given code."""
+    return list(_SEEN)
 
 
 def each[C, T, R](
@@ -68,7 +88,7 @@ def each[C, T, R](
     # No more items are handed to the pool than there are workers, and the next only
     # when one finishes: nothing waits in the pool's queue, so after a failure no
     # further item starts, and the one shutdown below waits only for those running.
-    running: dict[Future[R], int] = {}
+    running: dict[Future[tuple[R, list[tuple[str, Any]]]], int] = {}
     found: dict[int, R] = {}
     failed: dict[int, BaseException] = {}
     broken: list[int] = []  # the items in progress when a worker died
@@ -77,7 +97,7 @@ def each[C, T, R](
         workers,
         mp_context=multiprocessing.get_context("spawn"),
         initializer=_start,
-        initargs=(setup, logging.getLogger().getEffectiveLevel()),
+        initargs=(setup, logging.getLogger().getEffectiveLevel(), _AUDIT[0] if _AUDIT else None),
     ) as pool:
         done_unlogged: list[int] = []
         logged = 0
@@ -96,7 +116,8 @@ def each[C, T, R](
                 index = running.pop(future)
                 problem = future.exception()
                 if problem is None:
-                    found[index] = future.result()
+                    found[index], events = future.result()
+                    _SEEN.extend(events)
                     done_unlogged.append(index)
                 else:
                     failed[index] = problem
@@ -142,12 +163,26 @@ def each[C, T, R](
     return [found[i] for i in range(len(items))]
 
 
-def _start(setup: Callable[[], Any], level: int) -> None:
-    """A worker's start: log as the command does, and work out the shared context."""
+def _start(setup: Callable[[], Any], level: int, audit: str | None) -> None:
+    """A worker's start: set the audit hook, if asked, then log as the command does
+    and work out the shared context."""
+    seen: list[tuple[str, Any]] | None = None
+    if audit is not None:
+        names: dict[str, Any] = {}
+        exec(audit, names)  # noqa: S102 - the package's own hook code (cache.FILL_WATCH)
+        seen = names["seen"]
     logging.basicConfig(level=level, format="%(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    _CONTEXT[:] = [setup()]
+    _CONTEXT[:] = [setup(), seen]
 
 
-def _work[T, R](work: Callable[[Any, T], R], item: T) -> R:
-    return work(_CONTEXT[0], item)
+def _work[T, R](work: Callable[[Any, T], R], item: T) -> tuple[R, list[tuple[str, Any]]]:
+    """``work`` on one item, and what the audit hook saw since the last (with the
+    worker's setup, for its first)."""
+    context, seen = _CONTEXT
+    found = work(context, item)
+    if seen is None:
+        return found, []
+    events = list(seen)
+    seen.clear()
+    return found, events

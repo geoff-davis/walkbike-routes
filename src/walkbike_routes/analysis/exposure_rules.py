@@ -325,6 +325,29 @@ def tier_reason(
             f"{_use(needed, flow)}{_beside(people, need, used, _bar_note(rule, counted))}.")  # fmt: skip
 
 
+# What a place's flow counts, for its tier reason.  Here, not in report/text.py
+# (which imports them from here), because the reasons are saved in the scored
+# lists: an edit to these is an edit to scoring, and the render cache keys the
+# saved lists on scoring's code only.
+NO_DECAY = "none"
+
+
+def unit_words(unit: object) -> str:
+    """The run's unit of people as words; "people" when it has none."""
+    text_ = str(unit or "").replace("_", " ").strip()
+    return text_ if text_ and text_ != "nan" else "people"
+
+
+def decayed(curve: object) -> bool:
+    """Whether a run weights each home by a distance-decay curve."""
+    return str(curve or "") not in ("", NO_DECAY, "nan", "None")
+
+
+def flow_noun(unit: str, is_decayed: bool) -> str:
+    """What a place's flow counts, as the noun in its sentence: "about 12 <flow_noun> use it"."""
+    return "weighted trips" if is_decayed else unit
+
+
 def _noun(shown: str, flow: str) -> str:
     """``flow`` for the number shown: exactly one is "person", "resident aged 5-11", "trip"."""
     if shown.split()[-1] != "1":

@@ -1928,13 +1928,15 @@ RESIZE = r"""<script>window.addEventListener("load", () => setTimeout(async () =
     const row = document.querySelector('#panel tr[data-go^="S"]'), tag = row.dataset.go; row.click();
     const kept = where => { if (!document.querySelector(".leaflet-popup") || decodeURIComponent(location.hash.split(",")[4] || "") !== tag)
       throw new Error(where + ": the open place was lost: " + location.hash); };
-    $("helpbtn").click();
+    $("helpbtn").click(); $("helpclose").focus();
+    // Rebuilding the help keeps a reader's place in it, so Enter still closes it (#126).
+    const held = where => { if (document.activeElement !== $("helpclose")) throw new Error(where + ": focus left Close for " + (document.activeElement && (document.activeElement.id || document.activeElement.tagName))); };
     const keyed = where => { if (!document.querySelector(".legend .kb b")) throw new Error(where + ": the key is empty"); };
     const helps = where => { const dt = [...$("help").querySelectorAll("dt")].find(d => d.textContent.startsWith("Longest trip"));
       if (!dt || dt.textContent.endsWith("(under More options)") !== $("more").contains($("limitwrap"))) throw new Error(where + ": the help says " + (dt && dt.textContent)); };
     const fits = where => { const b = document.querySelector(".leaflet-popup").getBoundingClientRect();
       if (b.width > innerWidth - 20) throw new Error(where + ": the pop-up is " + Math.round(b.width) + " px wide in " + innerWidth); };
-    const all = where => { kept(where); keyed(where); helps(where); fits(where); };
+    const all = where => { kept(where); keyed(where); helps(where); fits(where); held(where); };
     all("opened"); (%s)("opened");
     await width(%d); (%s)("resized"); all("resized");
     await width(%d); (%s)("resized back"); all("resized back");
