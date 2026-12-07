@@ -326,3 +326,41 @@ main (with #127, slice B) cleanly.
   - Two more full runs passed (1346 tests), and six runs of
     `tests/test_parallel_rebuild.py` passed (18 tests each).
   - Please watch for a flaky test, especially the timing probes.
+
+## Reviewer verdict, loop parallel-rebuild-2, round 1
+
+Target `3eb101b0c1c5abd75c5419a2489e89600c0e72ee` to
+`10c8aa2cc7af140a79adf30bdf22231448eeb1ce` (Standard). Accepted.
+Verified `870e40e6effd0f84a7780b7ce6ca007819e852e2` and the clean merge
+of main with #127.
+
+### PRB-1 verified
+
+In three two-worker runs, the first destination's progress log waited
+until the second future had completed with an error. The target raised
+the error naming the second destination, left no active children, and
+started only those two destinations. The same probe started a third
+destination on `152e6a7` in all three runs.
+
+### PRB-4 (Low, non-blocking)
+
+At `src/walkbike_routes/report/parallel.py:109–124`, a success collected
+by `settle()` during refill is buffered until the next `wait()` returns.
+In a two-worker probe, the second item succeeded while the parent
+handled the first completion message. The target collected the second
+success, started later jobs, then waited until one of them finished to
+log it. `152e6a7` logged the second success while the later jobs were
+still blocked. All four successful results came back in input order on
+both revisions.
+
+### Verification
+
+- Demo `report --site` output at one and two jobs matched `3eb101b`
+  across 16 HTML, Markdown and JSON files and 47 saved figure payloads,
+  including Parquet. Fresh default-job `site-export` matched too. The
+  comparison excluded revision-specific cache keys and checksum prefixes.
+- Eleven focused scheduler timing and worker-error tests passed in each
+  of five runs.
+- `make check` passed all 1,346 tests. `make validation-check` passed all 58
+  validation tests.
+- `git diff --check` passed for the full target.
