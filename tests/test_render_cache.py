@@ -581,6 +581,11 @@ def score(out, manifest=None):
         # A display module loaded by a name worked out while running.
         "    import importlib\n    importlib.import_module('walkbike_routes.report.' + 'te' + 'xt')",
         "    import walkbike_routes.report.tables",
+        # CK-6: display source run without being kept in sys.modules.
+        "    import runpy\n    runpy.run_module('walkbike_routes.report.text')",
+        "    import pathlib\n    exec(pathlib.Path(__file__).with_name('text.py').read_text(), {})",
+        "    import pathlib\n"
+        "    compile(pathlib.Path(__file__).with_name('map.py').read_text(), 'x', 'exec')",
     ],
 )
 def test_scoring_that_reaches_display_code_saves_under_all_code(
@@ -613,6 +618,32 @@ def test_scoring_apart_from_another_copy_of_the_package_saves_under_all_code(
     _rebuild(out)
     assert counts.apart == 0 and counts.scored == 1
     assert _which_key(out) == "all"
+
+
+def test_a_score_apart_writing_bytes_that_are_not_text_still_falls_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CK-7: its status decides, whatever it writes."""
+    out = _build(tmp_path)
+    child = "import sys; sys.stderr.buffer.write(b'\\xff\\xfe caf\\xe9\\n'); sys.exit(3)"
+    monkeypatch.setattr(cache, "fill_command", lambda out, key: [sys.executable, "-c", child])
+    counts = _Counts(monkeypatch)
+    _rebuild(out)
+    assert counts.apart == 0 and counts.scored == 1
+    assert _which_key(out) == "all"
+
+
+def test_a_cold_rebuild_shows_scoring_progress(tmp_path: Path) -> None:
+    """CK-8: scoring apart logs its progress as the command line does."""
+    out = _build_both(tmp_path)
+    done = subprocess.run(
+        [sys.executable, "-m", "walkbike_routes", "report", "--out", str(out)],
+        capture_output=True,
+        check=True,
+    )
+    log = done.stderr.decode(errors="replace")
+    assert "INFO scoring school (1 of 2)" in log and "INFO scoring downtown (2 of 2)" in log
+    assert _which_key(out) == "narrow"
 
 
 def test_a_failing_score_apart_scores_here_and_saves_under_all_code(

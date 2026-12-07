@@ -394,3 +394,55 @@ structural.
   - Library and Python versions are in neither key.
 
 _Round 2 goes to `walkbike-reviewer-2` (Codex, pane `wG:p5`), a second reviewer the user added because `walkbike-reviewer` is busy._
+
+## Reviewer verdict, loop cache-key-2, round 2
+
+Target `194f348d9f70f9a655cba2191328683cc1d46e1c` to
+`4eeb99b92a9b12cad01b6f684bec3f561f2801a2` (Critical). Changes requested.
+
+### CK-6 (High, blocking)
+
+`src/walkbike_routes/report/cache.py:188` checks only which display modules
+remain in `sys.modules` after scoring. In a synthetic demo probe, scoring
+took a value from
+`runpy.run_module("walkbike_routes.report.text")["REVIEW_WORD"]` and wrote
+it to a scored table. The standard loader executed the display source
+without registering it in `sys.modules`. Editing only that source changed
+the live value from `before` to `after-edit`. Both `194f348` and `8f9888a`
+refreshed the cached value. The target kept its narrow key and returned
+`before`. Detect execution of excluded display files before saving under the
+narrow key, or use the full key when their execution cannot be ruled out.
+
+### CK-7 (Medium, blocking)
+
+`src/walkbike_routes/report/cache.py:269` decodes the worker's output before
+it can handle the return code. I called `RenderCache.scored()` for a walking-only
+demo with the parent importing an alternate package copy through `PYTHONPATH` from a
+directory named `café`, under the C locale with `PYTHONUTF8=0` and locale
+coercion disabled. The installed worker, started with `-I`, wrote the
+package-mismatch diagnostic in UTF-8. On `194f348` the rebuild returned all
+six scored tables. The target raised `UnicodeDecodeError` before entering
+the required in-process fallback. With the parent in UTF-8 mode, the same
+target run fell back and saved all six tables under the full key. Make
+handling the worker's status independent of diagnostic decoding.
+
+### CK-8 (Low, non-blocking)
+
+`src/walkbike_routes/report/fill.py:19` runs scoring without the CLI's INFO
+logging setup, and `src/walkbike_routes/report/cache.py:269` captures the
+worker's streams without forwarding them on success. On the same ordinary
+two-destination `report --site` run, `194f348` emitted both destination
+progress messages on a cold rebuild. The target emitted neither on a cold
+rebuild and both with `--fresh`. This removes progress during the part of
+the rebuild that scoring documents as the longest.
+
+### Verification
+
+- All 51 render-cache tests passed. Those tests cover CK-3, CK-4 and CK-5
+  from round 1 and the linked-package and re-export cases from the earlier
+  loop.
+- On the two-destination demo with two shorter limits, the 42 scored
+  Parquet tables and 15 rendered files matched byte-for-byte across base
+  and target for cold, warm and `--fresh` rebuilds.
+- `make validation-check` passed all 58 tests and `git diff --check` passed.
+- `make check` passed all 1,348 tests with Chromium outside the sandbox.

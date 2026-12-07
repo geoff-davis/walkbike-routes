@@ -176,23 +176,52 @@ def fill_command(out: Path, key: str) -> list[str]:
     ]  # fmt: skip
 
 
-def fill(out: Path, key: str, package: str) -> int:
-    """Work out a run's lists and save them under ``key`` (the narrow key), unless
-    this process imports another copy of the package than ``package``, the one the
-    key hashed, or a display-only module was loaded while scoring; how the process
-    should end."""
+def fill(out: Path, key: str, package: str, seen: list[tuple[str, Any]] | None = None) -> int:
+    """Work out a run's lists and save them under ``key`` (the narrow key); how the
+    process should end.  Nothing is saved (:data:`FILL_DISPLAY`) if this process
+    imports another copy of the package than ``package``, the one the key hashed,
+    or if a display-only module was loaded, or its file read or run, while scoring:
+    ``seen`` holds what the process's audit hook saw (report/fill.py)."""
     if Path(package).resolve() != _package().resolve():
-        print(f"{_package()}, not {package}")
+        logging.info("scoring apart imports %s, not %s", _package(), package)
         return FILL_DISPLAY
     scored = score(out)
     loaded = sorted(set(display_modules()) & set(sys.modules))
-    if loaded:
-        print(", ".join(loaded))
+    touched = _display_touched(seen or [])
+    if loaded or touched:
+        logging.info("scoring apart used %s", ", ".join([*loaded, *touched][:1]))
         return FILL_DISPLAY
     cache = RenderCache.__new__(RenderCache)
     cache.out, cache.root, cache.fresh, cache.usable = out, out / FOLDER, False, True
     cache._save_scored(_list_part(cache.root, key), scored)
     return FILL_SAVED
+
+
+def _display_touched(seen: list[tuple[str, Any]]) -> list[str]:
+    """What, of the audit events ``seen``, touched a display-only module: an import
+    of one, or an open, compile or run of its source or its compiled file."""
+    root = _package().resolve()
+    files = {(root / name).resolve() for name in DISPLAY_ONLY}
+    names = display_modules()
+    found = []
+    for event, value in seen:
+        if event == "import":
+            if any(value == n or str(value).startswith(f"{n}.") for n in names):
+                found.append(str(value))
+            continue
+        if isinstance(value, int) or not value:
+            continue  # a file already open, by number
+        try:
+            path = Path(os.path.realpath(os.fsdecode(value)))
+        except (TypeError, ValueError):
+            found.append(repr(value))  # a path that cannot be read: count it
+            continue
+        compiled = path.parent.name == "__pycache__" and any(
+            path.parent.parent == f.parent and path.name.startswith(f"{f.stem}.") for f in files
+        )
+        if path in files or compiled:
+            found.append(str(path))
+    return found
 
 
 class RenderCache:
@@ -266,9 +295,8 @@ class RenderCache:
         ):
             return False
         try:
-            done = subprocess.run(
-                fill_command(self.out, self._lists.key), capture_output=True, text=True
-            )
+            # Its output goes where this process's does, undecoded: only its status counts.
+            done = subprocess.run(fill_command(self.out, self._lists.key))
         except OSError as error:
             logging.warning("could not start scoring apart (%s): scoring here", error)
             return False
@@ -276,14 +304,11 @@ class RenderCache:
             return True
         if done.returncode == FILL_DISPLAY:
             logging.info(
-                "scoring apart used %s: saving the lists under all code", done.stdout.strip()
+                "scoring apart reached display code or another copy of the package: "
+                "scoring here, saving the lists under all code"
             )
         else:
-            logging.warning(
-                "scoring apart failed (exit %s): scoring here\n%s",
-                done.returncode,
-                done.stderr.strip()[-2000:],
-            )
+            logging.warning("scoring apart failed (exit %s): scoring here", done.returncode)
         return False
 
     def data(self, name: str, compute: Callable[[], Any]) -> Any:
