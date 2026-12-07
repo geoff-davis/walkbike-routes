@@ -15,9 +15,8 @@ from __future__ import annotations
 import logging
 import multiprocessing
 import os
-import threading
 from collections.abc import Callable, Sequence
-from concurrent.futures import FIRST_EXCEPTION, Future, ProcessPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
 from typing import Any
 
@@ -51,118 +50,83 @@ def each[C, T, R](
     the items and results must pickle.
 
     Progress is logged here, as "``doing`` <name> (n of N)": before each item
-    when working here, and as each finishes when in workers.  The first error in
-    a worker is raised here as soon as it happens, noting its item, and the items
-    not yet started are dropped.  A worker that dies outright is reported with
-    the item it was working on, or each it may have been when several were
-    running.
+    when working here, and as each finishes when in workers.  After an error in a
+    worker no further item starts; once those running have finished, the first
+    error (in ``items``' order) is raised here, noting its item.  A worker that
+    dies outright is reported with the items in progress, since it may have died
+    on any of them or while starting.
     """
     if jobs <= 1 or len(items) <= 1:
         context = local if local is not None else setup()
-        found = []
+        results = []
         for number, (name, item) in enumerate(items, 1):
             log.info("%s %s (%d of %d)", doing, name, number, len(items))
-            found.append(work(context, item))
-        return found
+            results.append(work(context, item))
+        return results
     workers = min(jobs, len(items))
     log.info("%s %d destinations in %d processes", doing, len(items), workers)
-    spawn = multiprocessing.get_context("spawn")
-    # Each worker says here which item it starts, so a worker that dies can be told apart
-    # from those still waiting.  (Written straight to the pipe: nothing is lost if the
-    # worker dies just after.)
-    started = spawn.SimpleQueue()
-    pool = ProcessPoolExecutor(
+    # No more items are handed to the pool than there are workers, and the next only
+    # when one finishes: nothing waits in the pool's queue, so after a failure no
+    # further item starts, and the one shutdown below waits only for those running.
+    running: dict[Future[R], int] = {}
+    found: dict[int, R] = {}
+    failed: dict[int, BaseException] = {}
+    broken: list[int] = []  # the items in progress when a worker died
+    upcoming = iter(range(len(items)))
+    with ProcessPoolExecutor(
         workers,
-        mp_context=spawn,
+        mp_context=multiprocessing.get_context("spawn"),
         initializer=_start,
-        initargs=(setup, logging.getLogger().getEffectiveLevel(), started),
-    )
-    names = [name for name, _ in items]
-    finished: list[str] = []
-    # Read as each item finishes, so the pipe never fills.
-    seen: set[str] = set()
-    reading = threading.Lock()
-
-    def read_started() -> set[str]:
-        with reading:
-            seen.update(_drained(started))
-            return set(seen)
-
-    def done(name: str) -> Callable[[Future[R]], None]:
-        def log_done(future: Future[R]) -> None:
-            # In the pool's own thread, as each finishes; logging is safe there.
-            read_started()
-            if not future.cancelled() and future.exception() is None:
-                finished.append(name)
-                log.info("%s %s (%d of %d done)", doing, name, len(finished), len(items))
-
-        return log_done
-
-    futures = [pool.submit(_work, work, name, item) for name, item in items]
-    for name, future in zip(names, futures, strict=True):
-        future.add_done_callback(done(name))
-    try:
-        waiting = set(futures)
-        while waiting:
-            _, waiting = wait(waiting, return_when=FIRST_EXCEPTION)
-            failed = [f for f in futures if f.done() and not f.cancelled() and f.exception()]
-            if failed:
-                # The first to fail, in the items' order; the queued ones never start.
-                pool.shutdown(wait=False, cancel_futures=True)
-                error = failed[0].exception()
-                assert error is not None
-                if isinstance(error, BrokenProcessPool):
-                    error.add_note(_died(doing, names, futures, read_started()))
+        initargs=(setup, logging.getLogger().getEffectiveLevel()),
+    ) as pool:
+        while True:
+            while not failed and len(running) < workers:
+                index = next(upcoming, None)
+                if index is None:
+                    break
+                try:
+                    running[pool.submit(_work, work, items[index][1])] = index
+                except BrokenProcessPool as refused:  # the items running say which
+                    failed.setdefault(index, refused)
+            if not running:
+                break
+            finished, _ = wait(running, return_when=FIRST_COMPLETED)
+            for future in finished:
+                index = running.pop(future)
+                problem = future.exception()
+                if problem is None:
+                    found[index] = future.result()
+                    log.info("%s %s (%d of %d done)", doing, items[index][0], len(found),
+                             len(items))  # fmt: skip
                 else:
-                    error.add_note(
-                        f"while {doing} {names[futures.index(failed[0])]}, in a worker process "
-                        "(--jobs 1 works in this one)"
-                    )
-                raise error
-        return [future.result() for future in futures]
-    except BaseException:
-        pool.shutdown(wait=False, cancel_futures=True)
-        raise
-    finally:
-        # Waits only for items already running; the rest were cancelled above.
-        pool.shutdown(wait=True)
-        started.close()
+                    failed[index] = problem
+                    if isinstance(problem, BrokenProcessPool):
+                        broken.append(index)
+    if failed:
+        first = min(failed)
+        error = failed[first]
+        if isinstance(error, BrokenProcessPool):
+            names = ", ".join(items[i][0] for i in sorted(broken)) or "none"
+            error.add_note(
+                f"a worker process died; the destinations in progress were: {names}. It may "
+                "have died on one of them or while starting up (--jobs 1 runs them in this "
+                "process)"
+            )
+        else:
+            error.add_note(
+                f"while {doing} {items[first][0]}, in a worker process (--jobs 1 runs it in "
+                "this process)"
+            )
+        raise error
+    return [found[i] for i in range(len(items))]
 
 
-def _drained(started: Any) -> set[str]:
-    """Every item a worker said it started."""
-    found = set()
-    while not started.empty():
-        found.add(started.get())
-    return found
-
-
-def _died[R](doing: str, names: list[str], futures: list[Future[R]], started: set[str]) -> str:
-    """Which item a worker that died was working on: the one started and not finished,
-    or each it may have been."""
-    unfinished = [
-        name
-        for name, future in zip(names, futures, strict=True)
-        if name in started and not (future.done() and future.exception() is None)
-    ]
-    if len(unfinished) == 1:
-        return f"a worker process died while {doing} {unfinished[0]} (--jobs 1 works in this one)"
-    if unfinished:
-        return (
-            f"a worker process died while {doing} one of: {', '.join(unfinished)} "
-            "(--jobs 1 works in this one)"
-        )
-    return f"a worker process died before {doing} any destination (--jobs 1 works in this one)"
-
-
-def _start(setup: Callable[[], Any], level: int, started: Any) -> None:
+def _start(setup: Callable[[], Any], level: int) -> None:
     """A worker's start: log as the command does, and work out the shared context."""
     logging.basicConfig(level=level, format="%(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    _CONTEXT[:] = [setup(), started]
+    _CONTEXT[:] = [setup()]
 
 
-def _work[T, R](work: Callable[[Any, T], R], name: str, item: T) -> R:
-    context, started = _CONTEXT
-    started.put(name)
-    return work(context, item)
+def _work[T, R](work: Callable[[Any, T], R], item: T) -> R:
+    return work(_CONTEXT[0], item)

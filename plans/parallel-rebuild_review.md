@@ -165,3 +165,58 @@ Target `7391643` -> `f923978` (fixes in `5905cc5..f923978`).
 - All three new tests fail at `2f19b32`: 13 of 15 queued items started there,
   and the dead worker was blamed on `slow-first`.
 - `make check` at `f923978`: 1330 passed.
+
+## Reviewer verdict, loop parallel-rebuild-1, round 2
+
+Target `739164359d7f495faf1ed5e85aa35c025b550231` to
+`f92397843c0963729ebe65b42a2f43ce2d0877e9` (Standard).
+Changes requested. Reviewed the fixes from
+`5905cc5257d85642342f04d3e4b9ec7488aeff5c`.
+
+### PRB-1 (Medium, still blocking)
+
+At `src/walkbike_routes/report/parallel.py:107–129`, the parent detects
+the later failure promptly, but the final `shutdown(wait=True)` resets
+the earlier cancellation request because `cancel_futures` defaults to
+`False`. This races the executor's queue manager. With two jobs, a slow
+first item and a failing second item, one of 15 queued items had begun at
+the point `each()` raised. In four of five repeated target runs, all 15
+ultimately began after the failure. On `2f19b32`, all 15 began before the
+caller received the error. The regression test samples starts at the
+exception, before this later work runs. Keep cancellation in effect
+through shutdown.
+
+### PRB-2 (Medium, still blocking)
+
+At `src/walkbike_routes/report/parallel.py:140–155`, the note infers the
+dead worker's item from work that started anywhere in the pool. The
+round 1 probe in which a worker dies during its item now lists both
+possible destinations. A worker dying in `setup()` while another scores
+a destination still produces a false attribution. In three repetitions,
+PID markers confirmed that the worker that exited during setup had
+started no items. The note said it died while scoring `slow-first` or
+`pending-00`, both handled by the surviving worker. The old revision
+also named a healthy worker's item. Account for worker startup when
+describing what the dead worker could have been doing.
+
+### PRB-3 (Medium, blocking)
+
+At `src/walkbike_routes/report/parallel.py:111–129`, the first
+`shutdown(wait=False)` drops the executor's reference to the manager
+thread on CPython 3.15.2, so the later `shutdown(wait=True)` cannot
+join it. The target returned the second item's exception while the slow
+first item was still running, then closed the start queue. Callbacks for
+the surviving work raised `OSError: handle is closed`. The slow item
+finished before the exception returned on `2f19b32`, which emitted no
+callback errors. Keep the queue open until worker callbacks have finished.
+
+### Verification
+
+- A demo study rebuilt through the installed CLI with one or two jobs
+  matched the prior snapshot across 16 HTML, JSON and Markdown files and
+  47 saved figure payloads, including Parquet. Cache directory keys and
+  JSON checksum prefixes were excluded from the byte comparisons.
+- A warm report and fresh default-job site export matched as well.
+- `make check` passed all 1,330 tests. `make validation-check` passed all 58
+  validation tests.
+- `git diff --check` passed for the full target and the round 2 fixes.

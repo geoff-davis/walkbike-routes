@@ -3,10 +3,14 @@ worker process, with the same files as one process writes."""
 
 from __future__ import annotations
 
+import multiprocessing
 import os
 import shutil
+import threading
 import time
+from collections.abc import Iterator
 from concurrent.futures.process import BrokenProcessPool
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -156,7 +160,7 @@ def _probe(context: int, item: tuple[Path, str]) -> str:
     with record.open("a") as file:
         file.write(name + "\n")
     if name == "slow-first":
-        time.sleep(2)
+        time.sleep(1)
     elif name == "second":
         time.sleep(0.3)  # while the slow one runs
         raise ValueError("second failed")
@@ -168,27 +172,70 @@ def _probe(context: int, item: tuple[Path, str]) -> str:
     return name
 
 
-def test_the_first_error_stops_the_queued_items_from_starting(tmp_path: Path) -> None:
+def _dies_in_one_setup(claim: Path) -> int:
+    """A worker's setup: the first worker to claim ``claim`` dies starting up."""
+    try:
+        os.close(os.open(claim, os.O_CREAT | os.O_EXCL))
+    except FileExistsError:
+        return 10
+    time.sleep(0.3)
+    os._exit(3)
+
+
+@pytest.fixture
+def no_stray_errors(
+    monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> Iterator[None]:
+    """Nothing printed or raised by the pool's own threads, and no worker left alive."""
+    raised: list[threading.ExceptHookArgs] = []
+    monkeypatch.setattr(threading, "excepthook", raised.append)
+    yield
+    assert not raised, raised
+    assert not multiprocessing.active_children()
+    err = capfd.readouterr().err
+    assert "Traceback" not in err and "OSError" not in err, err
+
+
+@pytest.mark.usefixtures("no_stray_errors")
+@pytest.mark.parametrize("attempt", range(3))
+def test_the_first_error_stops_the_queued_items_from_starting(tmp_path: Path, attempt: int) -> None:
     record = tmp_path / "started.txt"
     quick = [f"quick-{i}" for i in range(15)]
     items = [(n, (record, n)) for n in ["slow-first", "second", *quick]]
     with pytest.raises(ValueError, match="second failed") as raised:
         parallel.each(_probe, items, jobs=2, setup=_ten, doing="scoring")
     assert "while scoring second," in " ".join(raised.value.__notes__)
+    assert "slow-first" in record.read_text().split()  # it ran to its end first
+    time.sleep(1)  # nothing starts later, either
     begun = record.read_text().split()
-    # Only what the pool had already handed a worker; the serial loop would start none.
-    assert len(set(begun) & set(quick)) <= 3, begun
+    assert not set(begun) & set(quick), begun
 
 
-def test_a_worker_that_dies_names_each_item_it_may_have_been_working_on(tmp_path: Path) -> None:
+@pytest.mark.usefixtures("no_stray_errors")
+def test_a_worker_that_dies_lists_the_destinations_in_progress(tmp_path: Path) -> None:
     record = tmp_path / "started.txt"
     items = [(n, (record, n)) for n in ["slow-first", "dies", "quick-1", "quick-2"]]
     with pytest.raises(BrokenProcessPool) as raised:
         parallel.each(_probe, items, jobs=2, setup=_ten, doing="scoring")
     notes = " ".join(raised.value.__notes__)
-    assert "while scoring slow-first" not in notes  # not pinned on the slow one
-    assert "a worker process died while scoring one of: slow-first, dies" in notes
-    assert "--jobs 1" in notes
+    assert "while scoring" not in notes  # no one destination is blamed
+    # Which ran beside it depends on how fast the workers started; the one that died is listed.
+    listed = notes.split("in progress were: ")[1].split(".")[0].split(", ")
+    assert "dies" in listed, notes
+    assert "while starting up (--jobs 1 runs them in this process)" in notes
+
+
+@pytest.mark.usefixtures("no_stray_errors")
+@pytest.mark.parametrize("attempt", range(3))
+def test_a_worker_that_dies_starting_up_blames_no_destination(tmp_path: Path, attempt: int) -> None:
+    record = tmp_path / "started.txt"
+    items = [(n, (record, n)) for n in ["slow-first", "quick-1", "quick-2", "quick-3"]]
+    setup = partial(_dies_in_one_setup, tmp_path / "claimed")
+    with pytest.raises(BrokenProcessPool) as raised:
+        parallel.each(_probe, items, jobs=2, setup=setup, doing="scoring")
+    notes = " ".join(raised.value.__notes__)
+    assert "while scoring" not in notes
+    assert "It may have died on one of them or while starting up" in notes
 
 
 def test_workers_give_results_in_the_order_asked(caplog: pytest.LogCaptureFixture) -> None:
@@ -212,14 +259,6 @@ def test_a_worker_error_is_raised_here_naming_the_destination() -> None:
     notes = " ".join(raised.value.__notes__)
     assert "while scoring place-2" in notes
     assert "--jobs 1" in notes
-
-
-def test_a_worker_that_dies_alone_is_named(tmp_path: Path) -> None:
-    record = tmp_path / "started.txt"
-    items = [(n, (record, n)) for n in ["quick-1", "quick-2", "dies"]]
-    with pytest.raises(BrokenProcessPool) as raised:
-        parallel.each(_probe, items, jobs=2, setup=_ten, doing="scoring")
-    assert "a worker process died while scoring dies" in " ".join(raised.value.__notes__)
 
 
 def test_a_missing_run_file_stops_the_rebuild_with_its_error(tmp_path: Path) -> None:
