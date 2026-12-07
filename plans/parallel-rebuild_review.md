@@ -493,3 +493,36 @@ core.
   the current code.
 - **Results:** `make check` 1393 passed. The parallel tests passed 3 of 3
   runs, and `make validation-check` passed 58.
+
+## Reviewer verdict, loop parallel-rebuild-3, round 2
+
+Target `272fbd961cbf634b1178fe300853bd0c648bc92c` to
+`d79d0ce7bf63616d55454b2af6583a9c58ab81d3` (Critical). Accepted under the
+settled cache threat model and the one-process narrow-fill decision.
+
+### Verification
+
+- PRB-5. A cold two-job request and a warm two-job request from a
+  one-job fill both returned the same serial tables after changing the
+  worker-only display label. The cold fill logged one-process scoring.
+  At `272fbd9`, a cold two-job request used workers and returned the
+  edited value while the warm request reused the older value.
+- PRB-6. The scoring module's initializer ran in both spawned workers
+  during a cold fill at `272fbd9`. The same cold two-job request at
+  `d79d0ce` produced no worker startup markers. Explicit fresh
+  two-job scoring still started both workers and saved the edited
+  value under the full key, as allowed by the settled decision.
+- A display import in serial scoring triggered the full-key fallback.
+  It used two workers and refreshed the tables after the display edit.
+  With the cache disabled by a package link, scoring used two workers
+  and produced no cache files.
+- Ordinary cold one-job, cold two-job and warm two-job reports matched
+  the base across 15 HTML, Markdown and JSON outputs and 47 saved figure
+  payloads. Cold two-job and fresh default-job site export matched
+  across 10 render outputs and 46 saved payloads. Cold site export
+  scored serially and drew destination maps in two workers. The
+  payload comparison excluded cache directory keys and JSON checksum
+  prefixes.
+- All 17 focused scheduler and cache tests passed.
+- `make validation-check` passed all 58 tests. `git diff --check` passed.
+- `make check` passed all 1,393 tests with Chromium outside the sandbox.
