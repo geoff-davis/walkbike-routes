@@ -2,15 +2,15 @@
 
 ## Current state
 
-- Status: complete: accepted at `53fd337975df01242760acc3070c4c17b99f400b` (loop `map-layout-2`, round 1)
-- Next action: the user decides on the push and the pull request
-- Review target: `7391643` -> `53fd337975df01242760acc3070c4c17b99f400b`
-- Open findings: ML-10 (non-blocking), focus leaves Layer help's Close button on a width change; deferred to #126
+- Status: ready for reviewer
+- Next action: reviewer, loop `map-layout-2` round 2 (a CI fix after acceptance)
+- Review target: `7391643` -> `ecda2c9a1320b4d2d735d4d8cfbeb9fe709cfb6e` (round 2 change: `af7907c` -> `ecda2c9a1320b4d2d735d4d8cfbeb9fe709cfb6e`)
+- Open findings: none; ML-10 deferred to #126
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `map-layout-2`, round 1 of at most 3. The user started
+- Loop ID and round: `map-layout-2`, round 2 of at most 3. The user started
   this loop after `map-layout-1` used its three rounds.
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
@@ -386,3 +386,21 @@ and Enter closed the help.
   validation tests.
 - `git diff --check` passed on the full target and on the changes since
   `cf70b7d`.
+
+## Handoff, loop map-layout-2, round 2
+
+- Tier: Small (one CSS rule set; no guard changed).
+- Target: `af7907c` -> `ecda2c9a1320b4d2d735d4d8cfbeb9fe709cfb6e`, one commit to `map.html`'s title bar.
+- Why: PR #127's CI failed `test_a_laptop_gets_one_row_..._on_the_map[size0]`
+  with "the notice is not beside the title" on Python 3.12 and 3.14 (run
+  47898803041); 1327 other tests passed. CI's browser falls back to a wider
+  font, so the demo's long notice wrapped under the title at 1280 px.
+- Fix: `#titlebar` no longer wraps; the title and the badge both shrink
+  (`flex:0 1 auto`, title at least 8em), so a long notice wraps inside its
+  badge beside the title. A phone is unchanged (its rules set `#titlebar`
+  to `display:contents`).
+- Evidence: with "DejaVu Sans" put first in `--font` (a local stand-in for
+  CI's font), the laptop test fails on `af7907c` at both sizes with the same
+  message and passes its badge check on `ecda2c9a1320b4d2d735d4d8cfbeb9fe709cfb6e` (the only failure left is its
+  font-stack check, which sees the stand-in). `make check` at `ecda2c9a1320b4d2d735d4d8cfbeb9fe709cfb6e`: 1328
+  passed.
