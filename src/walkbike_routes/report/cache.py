@@ -7,7 +7,10 @@ What a rebuild works out is saved in two parts, each under its own key:
   ``<run>/.render-cache/scored-<key>/``, keyed on the run's own files (its
   manifest, and the name, size and time of each file it lists) and every file of
   this package except the page templates and the modules that only word and draw
-  the lists (:data:`DISPLAY_ONLY`; see :func:`scoring_fingerprint`);
+  the lists (:data:`DISPLAY_ONLY`; see :func:`scoring_fingerprint`).  Lists are
+  saved under that key only when worked out in a process of their own that
+  loaded no display-only module; otherwise they are saved under a key on all the
+  code, as the page data is;
 - each map's page data, in ``<run>/.render-cache/<key>/``, keyed on the run's
   files and every file of this package except the page templates, which only
   draw them (:func:`code_fingerprint`).
@@ -25,7 +28,6 @@ of the same part.
 
 from __future__ import annotations
 
-import ast
 import hashlib
 import io
 import json
@@ -34,6 +36,8 @@ import os
 import re
 import shutil
 import stat
+import subprocess
+import sys
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -57,9 +61,8 @@ MARK = "walkbike-routes-cache"
 # Files that only draw the figures: a change to them keeps the saved ones.
 DRAWING_ONLY = ("report/map.html", "report/guide/")
 PACKAGE = "walkbike_routes"
-# Modules that only word and draw the scored lists, and read the run's manifest
-# for them unchanged: a change to them keeps the saved lists, as long as no other
-# module imports them (:func:`display_imported`).
+# Modules that only word and draw the scored lists: a change to them keeps the
+# saved lists, which are worked out without them (report/fill.py).
 DISPLAY_ONLY = (
     "report/text.py",
     "report/tables.py",
@@ -80,10 +83,9 @@ def code_fingerprint() -> str:
 
 def scoring_fingerprint() -> str:
     """A hash of every file of the package the scored lists can depend on: all but
-    :data:`DRAWING_ONLY` and :data:`DISPLAY_ONLY`, or all but the templates (as
-    :func:`code_fingerprint`) if any other module may import a display-only one."""
-    if display_imported():
-        return "all code\0" + code_fingerprint()
+    :data:`DRAWING_ONLY` and :data:`DISPLAY_ONLY`.  Lists saved under it are only
+    ever worked out in a process of their own that loads no display-only module
+    (:mod:`walkbike_routes.report.fill`)."""
     return "scoring code\0" + _hash(lambda name: name not in DISPLAY_ONLY)
 
 
@@ -104,116 +106,9 @@ def _dotted(name: str) -> str:
     return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
 
 
-def display_imported() -> bool:
-    """Whether any module outside :data:`DISPLAY_ONLY` may import one inside it, or
-    any display-only module may change another module as it loads; also when a
-    module does not parse.  A plain reading of the code, erring towards yes."""
-    root = _package()
-    display = {_dotted(name) for name in DISPLAY_ONLY}
-    for path in sorted(_files(root)):
-        name = path.relative_to(root).as_posix()
-        if "__pycache__" in name:
-            continue
-        if name.endswith((".so", ".pyd", ".pyc", ".pyo")):  # importable, but not readable here
-            logging.info("%s is compiled: keying the scored lists on all code", name)
-            return True
-        if not name.endswith(".py"):
-            continue
-        try:
-            tree = ast.parse(path.read_bytes(), filename=name)
-        except (SyntaxError, ValueError) as error:
-            logging.info("%s does not parse (%s): keying the scored lists on all code", name, error)
-            return True
-        module = _dotted(name)
-        package = module if name.endswith("__init__.py") else module.rpartition(".")[0]
-        found = (
-            _sets_imported(tree)
-            if name in DISPLAY_ONLY
-            else _imports_display(tree, package, display)
-        )
-        if found:
-            logging.info("%s %s: keying the scored lists on all code", name, found)
-            return True
-    return False
-
-
-def _imports_display(tree: ast.Module, package: str, display: set[str]) -> str:
-    """How a module may import a display-only module (any of ``display``), or ""."""
-
-    def names_display(module: str) -> bool:
-        return any(module == d or module.startswith(f"{d}.") for d in display)
-
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                if names_display(alias.name):
-                    return f"imports {alias.name}"
-        elif isinstance(node, ast.ImportFrom):
-            base = node.module or ""
-            if node.level:
-                parts = package.split(".")
-                if node.level - 1 >= len(parts):
-                    return "imports from above the package"
-                base = ".".join(parts[: len(parts) - (node.level - 1)] + ([base] if base else []))
-            if names_display(base):
-                return f"imports from {base}"
-            for alias in node.names:
-                if alias.name == "*" and any(d.startswith(f"{base}.") for d in display):
-                    return f"imports * from {base}"
-                if names_display(f"{base}.{alias.name}"):
-                    return f"imports {base}.{alias.name}"
-        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
-            if names_display(node.value):
-                return f"names {node.value}"
-    return ""
-
-
-def _sets_imported(tree: ast.Module) -> str:
-    """How a display-only module may change another module of the package as it
-    runs: assigning to, or deleting, an attribute or item of a name it imported
-    from the package, or ``setattr`` on one; or ""."""
-    imported: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            imported.update(
-                a.asname or a.name.partition(".")[0]
-                for a in node.names
-                if a.name == PACKAGE or a.name.startswith(f"{PACKAGE}.")
-            )
-        elif isinstance(node, ast.ImportFrom) and (
-            node.level or (node.module or "").partition(".")[0] == PACKAGE
-        ):
-            imported.update(a.asname or a.name for a in node.names)
-
-    def rooted(target: ast.AST) -> bool:
-        while isinstance(target, (ast.Attribute, ast.Subscript)):
-            target = target.value
-            if isinstance(target, ast.Name) and target.id in imported:
-                return True
-        return False
-
-    for node in ast.walk(tree):
-        targets: list[ast.expr] = []
-        if isinstance(node, ast.Assign):
-            targets = node.targets
-        elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):
-            targets = [node.target]
-        elif isinstance(node, ast.Delete):
-            targets = node.targets
-        elif (
-            isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id in ("setattr", "delattr")
-            and node.args
-            and isinstance(node.args[0], ast.Name)
-            and node.args[0].id in imported
-        ):
-            return f"calls {node.func.id} on {node.args[0].id}"
-        for target in targets:
-            for part in ast.walk(target):
-                if rooted(part):
-                    return f"changes {ast.unparse(part)}"
-    return ""
+def display_modules() -> list[str]:
+    """The dotted names of :data:`DISPLAY_ONLY`."""
+    return [_dotted(name) for name in DISPLAY_ONLY]
 
 
 def _package() -> Path:
@@ -227,7 +122,12 @@ def _files(root: Path) -> list[Path]:
     if root.is_symlink():
         raise UnhashablePackage(f"{root} is a link")
     found = []
-    for folder, folders, files in os.walk(root):  # does not follow links
+
+    def unlistable(error: OSError) -> None:
+        raise UnhashablePackage(f"{error.filename} cannot be listed ({error.strerror})")
+
+    # Does not follow links; a folder it cannot list stops it, not skipped.
+    for folder, folders, files in os.walk(root, onerror=unlistable):
         for name in [*folders, *files]:
             path = Path(folder) / name
             mode = path.lstat().st_mode
@@ -260,6 +160,41 @@ class _Part:
     names: re.Pattern[str]  # what this part's folders are named: only these are removed
 
 
+def _list_part(root: Path, key: str) -> _Part:
+    return _Part(key, root / f"{SCORED}{key[:KEY_LENGTH]}", _SCORED_KEY)
+
+
+# How the process of its own ends (report/fill.py).
+FILL_SAVED, FILL_DISPLAY = 0, 3
+
+
+def fill_command(out: Path, key: str) -> list[str]:
+    """The command that works out a run's lists in a process of its own, isolated
+    from the environment, and saves them under ``key``."""
+    return [
+        sys.executable, "-I", "-m", "walkbike_routes.report.fill", str(out), key, str(_package())
+    ]  # fmt: skip
+
+
+def fill(out: Path, key: str, package: str) -> int:
+    """Work out a run's lists and save them under ``key`` (the narrow key), unless
+    this process imports another copy of the package than ``package``, the one the
+    key hashed, or a display-only module was loaded while scoring; how the process
+    should end."""
+    if Path(package).resolve() != _package().resolve():
+        print(f"{_package()}, not {package}")
+        return FILL_DISPLAY
+    scored = score(out)
+    loaded = sorted(set(display_modules()) & set(sys.modules))
+    if loaded:
+        print(", ".join(loaded))
+        return FILL_DISPLAY
+    cache = RenderCache.__new__(RenderCache)
+    cache.out, cache.root, cache.fresh, cache.usable = out, out / FOLDER, False, True
+    cache._save_scored(_list_part(cache.root, key), scored)
+    return FILL_SAVED
+
+
 class RenderCache:
     """The saved figures of one run, for the code and run files as they are now.
 
@@ -278,14 +213,18 @@ class RenderCache:
         try:
             code, scoring_code = code_fingerprint(), scoring_fingerprint()
             hashable = True
-        except UnhashablePackage as error:
+        except OSError as error:  # a link, an odd file, a folder or file it cannot read
             logging.warning("%s: working every figure out, saving none", error)
             code, scoring_code, hashable = "unhashable", "unhashable", False
         pages = hashlib.sha256((code + run).encode()).hexdigest()
         lists = hashlib.sha256((scoring_code + run).encode()).hexdigest()
+        every = hashlib.sha256(("all code\0" + code + run).encode()).hexdigest()
         self._pages = _Part(pages, self.root / pages[:KEY_LENGTH], _KEY)
-        self._lists = _Part(lists, self.root / f"{SCORED}{lists[:KEY_LENGTH]}", _SCORED_KEY)
-        parts = (self._pages, self._lists)
+        # The lists under the key that leaves the display-only modules out, saved only
+        # by a process that loaded none of them; else under a key on all the code.
+        self._lists = _list_part(self.root, lists)
+        self._every = _list_part(self.root, every)
+        parts = (self._pages, self._lists, self._every)
         self.usable = _plain_folder(self.root) and all(
             not _exists(p.folder) or _owned(p.folder) for p in parts
         )
@@ -301,16 +240,51 @@ class RenderCache:
         self._written: set[str] = set()
 
     def scored(self) -> Scored:
-        """The run's lists: saved ones if there are any for this key, else worked out.
-        Worked out from the run's own manifest, which the key hashes, never one a
-        caller hands over (a display-only module could have changed it)."""
+        """The run's lists: saved ones if there are any for this code and run, else
+        worked out from the run's own manifest, which the keys hash.
+
+        On a miss they are worked out in a process of their own and saved under the
+        key that leaves the display-only modules out, if that process loaded none of
+        them.  If it did, or failed, or with ``fresh``, they are worked out here and
+        saved under the key on all the code."""
         if self._scored is None:
             if self.usable and not self.fresh:
-                self._scored = self._load_scored()
+                self._scored = self._load_scored(self._lists) or self._load_scored(self._every)
+                if self._scored is None and self._score_apart():
+                    self._scored = self._load_scored(self._lists)
             if self._scored is None:
                 self._scored = score(self.out)
-                self._saving(lambda: self._save_scored(self._scored or {}))
+                self._saving(lambda: self._save_scored(self._every, self._scored or {}))
         return self._scored
+
+    def _score_apart(self) -> bool:
+        """Work the lists out in a process of their own, which saves them under the
+        narrow key unless it loaded a display-only module; whether it saved them."""
+        if not (
+            _plain_folder(self.root)
+            and (not _exists(self._lists.folder) or _owned(self._lists.folder))
+        ):
+            return False
+        try:
+            done = subprocess.run(
+                fill_command(self.out, self._lists.key), capture_output=True, text=True
+            )
+        except OSError as error:
+            logging.warning("could not start scoring apart (%s): scoring here", error)
+            return False
+        if done.returncode == FILL_SAVED:
+            return True
+        if done.returncode == FILL_DISPLAY:
+            logging.info(
+                "scoring apart used %s: saving the lists under all code", done.stdout.strip()
+            )
+        else:
+            logging.warning(
+                "scoring apart failed (exit %s): scoring here\n%s",
+                done.returncode,
+                done.stderr.strip()[-2000:],
+            )
+        return False
 
     def data(self, name: str, compute: Callable[[], Any]) -> Any:
         """Page data called ``name`` (an object, or None): saved if there is any for
@@ -346,9 +320,9 @@ class RenderCache:
             return False
         return True
 
-    def _load_scored(self) -> Scored | None:
+    def _load_scored(self, part: _Part) -> Scored | None:
         """The saved lists, or None if any part of them is missing, changed or unreadable."""
-        text = self._read_checked(self._lists, self._lists.folder / "scored" / "index.json")
+        text = self._read_checked(part, part.folder / "scored" / "index.json")
         index = _json(text) if text is not None else None
         if not (isinstance(index, dict) and isinstance(index.get("tables"), list)):
             return None
@@ -359,8 +333,8 @@ class RenderCache:
                 place = Path(relative)
                 if place.is_absolute() or ".." in place.parts or not isinstance(geo, bool):
                     return None
-                path = self._lists.folder / "scored" / f"{i}.parquet"
-                data = _read_regular(path) if self._inside(self._lists, path) else None
+                path = part.folder / "scored" / f"{i}.parquet"
+                data = _read_regular(path) if self._inside(part, path) else None
                 if data is None or hashlib.sha256(data).hexdigest() != digest:
                     return None
                 buffer: Any = io.BytesIO(data)
@@ -372,9 +346,9 @@ class RenderCache:
             return None
         return found
 
-    def _save_scored(self, scored: Scored) -> None:
-        self._claim(self._lists)
-        staging = Path(tempfile.mkdtemp(dir=self._lists.folder))  # a new, empty folder of its own
+    def _save_scored(self, part: _Part, scored: Scored) -> None:
+        self._claim(part)
+        staging = Path(tempfile.mkdtemp(dir=part.folder))  # a new, empty folder of its own
         tables = []
         for i, (path, table) in enumerate(scored.items()):
             buffer = io.BytesIO()
@@ -384,8 +358,8 @@ class RenderCache:
             digest = hashlib.sha256(buffer.getvalue()).hexdigest()
             tables.append([path.relative_to(self.out).as_posix(), geo, digest])
         text = json.dumps({"tables": tables})
-        (staging / "index.json").write_text(self._checked(self._lists, text))
-        target = self._lists.folder / "scored"
+        (staging / "index.json").write_text(self._checked(part, text))
+        target = part.folder / "scored"
         if target.is_symlink() or (target.exists() and not target.is_dir()):
             target.unlink()
         elif target.is_dir():

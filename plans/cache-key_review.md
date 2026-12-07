@@ -284,3 +284,52 @@ _Copied into this file by the implementer from the reviewer's draft (`/tmp/cache
     (`.update()`) is not seen. The subprocess comparison catches it for the
     demo only.
   - Library and Python versions are in neither key.
+
+## Reviewer verdict, loop cache-key-2, round 1
+
+Target `194f348d9f70f9a655cba2191328683cc1d46e1c` to
+`c09f69e4ba593fe859e7f8a5e7e02c92ff817fdb` (Critical). Changes requested.
+
+### CK-3 (High, blocking)
+
+`src/walkbike_routes/report/cache.py:146` looks for import statements and
+dotted strings, so the guard misses a static attribute reference to a
+display module. A synthetic scoring module used
+`from walkbike_routes import report as parent` followed by
+`parent.text.VALUE`. The caller had already imported `report.text`, as a
+reporting entry point can. Editing `text.py` changed the live score. Base
+recomputed. Target's guard returned false, its scoring key stayed the same,
+and the cache returned the old table. A direct `from . import text` control
+did trigger the fallback. Account for qualified references through a
+parent package when deciding whether to exclude display modules.
+
+### CK-4 (High, blocking)
+
+`src/walkbike_routes/report/cache.py:208` detects `setattr` only when the
+first argument is a bare imported name. A synthetic display module imported
+`scoring` and called `setattr(scoring.state, "VALUE", ...)`. Scoring read
+that attribute. Changing the assigned value made base recompute. Target
+redrew the page while reusing the old scored table. The guard should detect
+this literal `setattr` on an object rooted in an imported package binding.
+
+### CK-5 (High, blocking)
+
+`src/walkbike_routes/report/cache.py:230` uses `os.walk` without an error
+callback. If a package directory can be searched but cannot be listed,
+the walk silently skips it and still enables reuse. In a temporary fixture,
+scoring read a named YAML file through such a directory. The file remained
+directly readable. Editing it left both fingerprints unchanged and returned
+the previous score on both snapshots. The target's full-package hash must
+either enumerate the directory or bypass reuse when enumeration fails.
+
+### Verification
+
+- **Prior CK-1 and CK-2 resolved.** The target bypassed both caches for the
+  linked-package fixture and recalculated both values. Editing the module
+  referenced by a re-export beside a same-named submodule changed both keys
+  and refreshed both values.
+- The committed package uses its display-only exclusion without fallback.
+- All 33 rendered files from the two-destination demo were byte-identical
+  across base and target and across cold, warm and `--fresh` rebuilds.
+- `make check` passed all 1,365 tests, `make validation-check` passed all 58
+  validation tests, and `git diff --check` passed.

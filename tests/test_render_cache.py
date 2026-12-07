@@ -5,7 +5,6 @@ from the saved lists."""
 
 from __future__ import annotations
 
-import ast
 import hashlib
 import inspect
 import io
@@ -25,6 +24,7 @@ import yaml
 from tests.test_render_from_run import DEMO, _build
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config
+from walkbike_routes.analysis import exposure_rules
 from walkbike_routes.report import cache, scoring, site_export, tables, text
 from walkbike_routes.report import map as report_map
 
@@ -54,7 +54,23 @@ class _Counts:
             self.pages += 1
             return real_data(*args, **kwargs)
 
+        # Absent before scoring apart existed, so these tests also run on older code.
+        real_apart: Callable[[cache.RenderCache], bool] | None = getattr(
+            cache.RenderCache, "_score_apart", None
+        )
+
+        def apart(cache_: cache.RenderCache) -> bool:
+            # Scored in a process of its own: counted when it saved the lists.
+            assert real_apart is not None
+            saved = real_apart(cache_)
+            self.scored += saved
+            self.apart += saved
+            return saved
+
+        self.apart = 0
         monkeypatch.setattr(cache, "score", score)
+        if real_apart is not None:
+            monkeypatch.setattr(cache.RenderCache, "_score_apart", apart)
         monkeypatch.setattr(report_map, "_destination_data", data)
 
 
@@ -458,7 +474,7 @@ def test_scoring_imports_no_display_module(tmp_path: Path) -> None:
             [sys.executable, "-c", script], check=True, capture_output=True, text=True
         ).stdout.splitlines()[-1]
     )
-    display = {cache._dotted(name) for name in cache.DISPLAY_ONLY}
+    display = set(cache.display_modules())
     assert "walkbike_routes.report.scoring" in found["loaded"]
     assert not display & set(found["loaded"])
     assert found["tables"] == {
@@ -469,7 +485,6 @@ def test_scoring_imports_no_display_module(tmp_path: Path) -> None:
 def test_the_display_only_modules_are_the_package_s_own() -> None:
     root = cache._package()
     assert all((root / name).is_file() for name in cache.DISPLAY_ONLY)
-    assert not cache.display_imported()
 
 
 def _copy_package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -522,57 +537,129 @@ def test_an_edit_to_any_other_file_changes_both_keys(
     assert cache.code_fingerprint() != pages
 
 
+def _fill_from(package: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Score apart from the copy of the package, as the installed one would be."""
+
+    def command(out: Path, key: str) -> list[str]:
+        code = (
+            f"import sys; sys.path.insert(0, {str(package.parent)!r}); "
+            "from walkbike_routes.report.fill import main; "
+            f"sys.exit(main({[str(out), key, str(package)]!r}))"
+        )
+        return [sys.executable, "-I", "-c", code]
+
+    monkeypatch.setattr(cache, "fill_command", command, raising=False)
+
+
+def _lists_folders(out: Path) -> list[Path]:
+    return sorted(p for p in (out / cache.FOLDER).iterdir() if p.name.startswith(cache.SCORED))
+
+
+def _which_key(out: Path) -> str:
+    """Which key the saved lists are under: "narrow" (display modules left out) or "all"."""
+    saved = cache.RenderCache(out)
+    (folder,) = _lists_folders(out)
+    return {saved._lists.folder: "narrow", saved._every.folder: "all"}[folder]
+
+
+SCORE_TAIL = """
+_real_score = score
+
+
+def score(out, manifest=None):
+    found = _real_score(out, manifest)
+{body}
+    return found
+"""
+
+
 @pytest.mark.parametrize(
-    ("where", "added"),
+    "body",
     [
-        ("analysis/exposure.py", "from walkbike_routes.report import text\n"),
-        ("analysis/exposure.py", "import walkbike_routes.report.tables\n"),
-        ("analysis/exposure.py", "import walkbike_routes.report.map as drawing\n"),
-        ("analysis/exposure.py", "from walkbike_routes.report.text import capital\n"),
-        ("analysis/exposure.py", "from walkbike_routes import __main__\n"),
-        ("analysis/exposure.py", "from ..report import site_export\n"),
-        ("analysis/exposure.py", "from ..report.text import capital\n"),
-        ("analysis/exposure.py", "def later():\n    from walkbike_routes.report import text\n"),
-        ("analysis/exposure.py", "NAME = 'walkbike_routes.report.text'\n"),
-        ("analysis/exposure.py", "from walkbike_routes.report import *\n"),
-        ("analysis/exposure.py", "from .... import far\n"),
-        ("analysis/exposure.py", "def broken(:\n"),
-        ("analysis/compiled.cpython-315-x86_64-linux-gnu.so", ""),
-        ("report/scoring.py", "from . import text\n"),
-        ("report/scoring.py", "from .text import capital\n"),
-        ("report/scoring.py", "from . import *\n"),
-        ("report/__init__.py", "from . import tables\n"),
-        ("report/__init__.py", "from .map import build_maps\n"),
-        ("__init__.py", "from .report import text\n"),
-        # A display-only module changing another as it loads.
-        ("report/map.py", "\nfrom walkbike_routes.report import scoring\nscoring.RUN_FORMAT = 4\n"),
-        (
-            "report/map.py",
-            "\nfrom walkbike_routes.report import scoring\nsetattr(scoring, 'RUN_FORMAT', 4)\n",
-        ),
-        ("report/map.py", "\nfrom walkbike_routes.report import scoring\ndel scoring.RUN_FORMAT\n"),
-        ("report/text.py", "\nfix_first_rule.__defaults__ = None\n"),
-        (
-            "report/tables.py",
-            "\nimport walkbike_routes.analysis.exposure_rules as r\nr.BAND_WORDS[0] = 'x'\n",
-        ),
+        # CK-3: a display module reached through its parent package, preloaded here.
+        "    from walkbike_routes import report as parent\n    parent.text.SYNTHETIC",
+        # A display module loaded by a name worked out while running.
+        "    import importlib\n    importlib.import_module('walkbike_routes.report.' + 'te' + 'xt')",
+        "    import walkbike_routes.report.tables",
     ],
 )
-def test_a_path_into_display_code_keys_the_lists_on_all_code(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, where: str, added: str
+def test_scoring_that_reaches_display_code_saves_under_all_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str
 ) -> None:
+    """Scored apart, a display module loaded (or failing to be found unloaded) means
+    no lists under the narrow key: they are saved under the key on all the code, so a
+    wording edit works them out again."""
+    out = _build(tmp_path)
     package = _copy_package(tmp_path, monkeypatch)
-    if not (package / where).exists():
-        (package / where).write_text("")
-    _edit(package, where, "\n" + added)
-    if "broken" not in added and where.endswith(
-        ".py"
-    ):  # found for what it does, not for failing to parse
-        ast.parse((package / where).read_text())
-    assert cache.display_imported()
-    scored = cache.scoring_fingerprint()
-    _edit(package, "report/text.py")  # now a wording change is a new key for the lists too
-    assert cache.scoring_fingerprint() != scored
+    _edit(package, "report/scoring.py", SCORE_TAIL.format(body=body))
+    _fill_from(package, monkeypatch)
+    counts = _Counts(monkeypatch)
+    _rebuild(out)
+    assert counts.apart == 0 and counts.scored == 1
+    _edit(package, "report/text.py")
+    _rebuild(out)
+    assert counts.scored == 2  # never the old lists
+    assert _which_key(out) == "all"
+
+
+def test_scoring_apart_from_another_copy_of_the_package_saves_under_all_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The process of its own imports the installed package, but the key hashed a
+    copy: nothing under the narrow key, the lists under all code."""
+    out = _build(tmp_path)
+    _copy_package(tmp_path, monkeypatch)  # the key reads the copy; the child does not
+    counts = _Counts(monkeypatch)
+    _rebuild(out)
+    assert counts.apart == 0 and counts.scored == 1
+    assert _which_key(out) == "all"
+
+
+def test_a_failing_score_apart_scores_here_and_saves_under_all_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = _build(tmp_path)
+    monkeypatch.setattr(
+        cache, "fill_command", lambda out, key: [sys.executable, "-c", "raise SystemExit(1)"]
+    )
+    counts = _Counts(monkeypatch)
+    _rebuild(out)
+    first = _written(out)
+    assert counts.apart == 0 and counts.scored == 1 and _which_key(out) == "all"
+    _rebuild(out)
+    assert counts.scored == 1  # reused, under all code
+    assert _written(out) == first
+    monkeypatch.setattr(cache, "fill_command", lambda out, key: ["/nonexistent/python"])
+    _rebuild(out, "--fresh")
+    assert counts.scored == 2 and _which_key(out) == "all"
+
+
+def test_a_display_module_changing_scoring_state_does_not_reach_saved_lists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CK-4: what display code changes in this process (here, the noun the tier
+    reasons use) does not reach lists saved under the narrow key, worked out apart."""
+    out = _build_both(tmp_path)
+    clean = _scored_bytes(out)
+    monkeypatch.setattr(exposure_rules, "flow_noun", lambda unit, decayed: "CHANGED")
+    monkeypatch.setattr(scoring, "flow_noun", lambda unit, decayed: "CHANGED")
+    assert _scored_bytes(out) != clean  # the change reaches scoring done here
+    lists = cache.RenderCache(out).scored()
+    saved = {}
+    for path, table in lists.items():
+        buffer = io.BytesIO()
+        table.to_parquet(buffer)
+        saved[path.relative_to(out).as_posix()] = buffer.getvalue()
+    assert saved == clean
+    assert _which_key(out) == "narrow"
+
+
+def _unlistable_folder(package: Path) -> None:
+    """CK-5: a folder that can be searched but not listed, which a walk would skip."""
+    folder = package / "presets" / "hidden"
+    folder.mkdir()
+    (folder / "rules.yaml").write_text("a: 1\n")
+    folder.chmod(0o311)
 
 
 def test_a_re_export_beside_a_same_named_module_is_in_the_scored_key(
@@ -612,7 +699,7 @@ def _pipe(package: Path) -> None:
     os.mkfifo(package / "report" / "pipe.py")
 
 
-@pytest.mark.parametrize("make", [_linked_file, _linked_folder, _pipe])
+@pytest.mark.parametrize("make", [_linked_file, _linked_folder, _pipe, _unlistable_folder])
 def test_a_link_or_odd_file_in_the_package_turns_the_cache_off(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make: Callable[[Path], None]
 ) -> None:
@@ -638,6 +725,7 @@ def test_a_wording_change_reuses_the_scored_lists_and_redraws_the_pages(
 ) -> None:
     out = _build(tmp_path)
     package = _copy_package(tmp_path, monkeypatch)
+    _fill_from(package, monkeypatch)
     counts = _Counts(monkeypatch)
     _rebuild(out)
     first, lists = _written(out), _scored_key(out)
