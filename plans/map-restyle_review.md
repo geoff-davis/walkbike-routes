@@ -122,3 +122,23 @@ Target `194f348` -> `447f6d2` (fixes in `524b0d7..447f6d2`).
   exactly one "Connector Rd" at zoom 13 and at zoom 17). At `524b0d7` it
   fails with two.
 - `make check` at `447f6d2`: 1319 passed.
+
+## Reviewer verdict, loop map-restyle-1, round 2
+
+Target `194f348d9f70f9a655cba2191328683cc1d46e1c` to
+`447f6d27a7826f4520fcd82bc1f37d6a8e25e0fb`. Accepted at
+`447f6d27a7826f4520fcd82bc1f37d6a8e25e0fb` (Standard). No open findings.
+
+- **MR-1 resolved.** A 55 m primary segment kept its zoom 13 label beside
+  a 100 m residential continuation of the same name in the same cell.
+  `524b0d7` lost the label. With two qualifying arterial segments, the
+  longer one won regardless of input order.
+- **MR-2 resolved.** “Connector Road” and “Connector Rd” drew one
+  “Connector Rd” at 350 px separation at zoom 13 and at 186 px separation at
+  zoom 17. `524b0d7` drew two labels at both distances. Both labels still
+  appeared beyond the respective repeat thresholds, and the trip popup used
+  “Connector Road.”
+- Chrome checks passed at 390 and 1,120 px. Three ordinary demo map payloads
+  and `site.json` matched round 1 exactly.
+- `make check` passed all 1,319 tests, `make validation-check` passed all 58
+  validation tests, and `git diff --check` passed.
