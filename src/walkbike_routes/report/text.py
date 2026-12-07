@@ -13,12 +13,18 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+# NO_DECAY, decayed, flow_noun and unit_words word the scored lists' tier reasons,
+# so they live with scoring's code (see report/cache.py); still importable from here.
+from walkbike_routes.analysis.exposure_rules import NO_DECAY as NO_DECAY
 from walkbike_routes.analysis.exposure_rules import (
     ExposureRules,
     FixFirst,
     fix_first_rule,
     signal_words,
 )
+from walkbike_routes.analysis.exposure_rules import decayed as decayed
+from walkbike_routes.analysis.exposure_rules import flow_noun as flow_noun
+from walkbike_routes.analysis.exposure_rules import unit_words as unit_words
 
 SYNTHETIC = "Made-up town: every street, home and person here is invented; nothing is real."
 NOT_COUNTS = "Flows show where trips would go, not how many happen: they are not counts."
@@ -28,7 +34,6 @@ DRAFT = "Draft: still being checked; treat every figure as provisional."
 MODES = ("walk", "bike", "car")  # the order modes are listed in, everywhere
 MODE_NAMES = {"walk": "Walking", "bike": "Cycling", "car": "Driving"}
 MODE_VERBS = {"walk": "walk", "bike": "cycle", "car": "drive"}
-NO_DECAY = "none"
 FIX_FIRST, WATCH = "priority", "watch"
 
 
@@ -112,25 +117,9 @@ def capital(text_: str) -> str:
     return text_[:1].upper() + text_[1:]
 
 
-def unit_words(unit: object) -> str:
-    """The run's unit of people as words; "people" when it has none."""
-    text_ = str(unit or "").replace("_", " ").strip()
-    return text_ if text_ and text_ != "nan" else "people"
-
-
-def decayed(curve: object) -> bool:
-    """Whether a run weights each home by a distance-decay curve."""
-    return str(curve or "") not in ("", NO_DECAY, "nan", "None")
-
-
 def flow_heading(unit: str, is_decayed: bool) -> str:
     """The heading over a place's flow: who is counted there."""
     return "Weighted trips" if is_decayed else capital(unit)
-
-
-def flow_noun(unit: str, is_decayed: bool) -> str:
-    """What a place's flow counts, as the noun in its sentence: "about 12 <flow_noun> use it"."""
-    return "weighted trips" if is_decayed else unit
 
 
 def flow_words(unit: str, is_decayed: bool) -> str:

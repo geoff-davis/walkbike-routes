@@ -26,12 +26,11 @@ import geopandas as gpd
 import pandas as pd
 
 from walkbike_routes.analysis import exposure
-from walkbike_routes.analysis.exposure_rules import ExposureRules
+from walkbike_routes.analysis.exposure_rules import ExposureRules, decayed, flow_noun, unit_words
 from walkbike_routes.analysis.overlap import overlap
 from walkbike_routes.config import parse_exposure
 from walkbike_routes.costs import presets
 from walkbike_routes.network import build_signal_wait_inventory, prepare
-from walkbike_routes.report import text
 from walkbike_routes.study_context import limit_folder
 
 log = logging.getLogger(__name__)
@@ -129,7 +128,7 @@ def score(out: Path, manifest: Mapping[str, Any] | None = None) -> dict[Path, gp
                 continue
             folder = out / destination / f"{mode}-{main[mode]}"
             unit, curve = rows[destination, mode]
-            noun = text.flow_noun(text.unit_words(unit), text.decayed(curve))
+            noun = flow_noun(unit_words(unit), decayed(curve))
             limits: list[float | None] = [None, *(m for m in shorter if m < caps[mode])]
             for limit in limits:
                 where = folder if limit is None else limit_folder(folder, limit)
