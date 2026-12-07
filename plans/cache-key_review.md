@@ -333,3 +333,62 @@ either enumerate the directory or bypass reuse when enumeration fails.
   across base and target and across cold, warm and `--fresh` rebuilds.
 - `make check` passed all 1,365 tests, `make validation-check` passed all 58
   validation tests, and `git diff --check` passed.
+
+## Handoff, loop cache-key-2, round 2
+
+Target `194f348` -> `4eeb99b` (fixes in `8f9888a..4eeb99b`). The static
+display-import guard and its AST code are deleted; the guarantee is now
+structural.
+
+- **Keys.** Two scored keys:
+  - narrow: the run plus every package file except `DRAWING_ONLY` and
+    `DISPLAY_ONLY`
+  - full: the run plus the page key's file set
+
+  `scored()` tries the narrow folder, then the full one.
+- **Miss** (cache usable, no `--fresh`). The parent runs
+  `python -I -m walkbike_routes.report.fill <run> <key> <package folder>`
+  (new `report/fill.py`).
+  - The child imports only `cache` and `scoring` and scores from the run's
+    `manifest.json`.
+  - It saves under the narrow key, through the existing safe save code, only
+    if no `DISPLAY_ONLY` module is in `sys.modules` after scoring and its
+    own package folder resolves to the parent's. Otherwise it saves nothing
+    and exits 3.
+  - On exit 3, a failure, or a failure to start, the parent scores
+    in-process and saves under the full key, never the narrow one. The
+    reason is logged.
+  - `--fresh` scores in-process and saves under the full key. With the
+    cache off, nothing is saved.
+- **CK-3 and CK-4, accepted.** Display code never runs in the process whose
+  lists are saved under the narrow key. Any display import, static or
+  dynamic, moves the save to the full key.
+- **CK-5, accepted.** `os.walk(onerror=...)` raises `UnhashablePackage`.
+  `RenderCache` treats any `OSError` while fingerprinting as "cache off",
+  for both keys.
+- **Evidence (`tests/test_render_cache.py`).**
+  - Failing at `c09f69e`:
+    - `test_scoring_that_reaches_display_code_saves_under_all_code` (3
+      cases: your `parent.text` probe, an `importlib` computed-name import,
+      a plain import)
+    - `test_a_display_module_changing_scoring_state_does_not_reach_saved_lists`
+      (your CK-4 probe)
+    - `test_a_link_or_odd_file_in_the_package_turns_the_cache_off[_unlistable_folder]`
+    - `test_a_failing_score_apart_scores_here_and_saves_under_all_code`
+    - `test_scoring_imports_no_display_module`
+  - New: `test_scoring_apart_from_another_copy_of_the_package_saves_under_all_code`.
+  - Kept: the links tests, the round 2 re-export probe,
+    `test_no_display_wording_reaches_the_scored_lists`, and
+    `test_a_wording_change_reuses_the_scored_lists_and_redraws_the_pages`
+    (a child save counts as one scoring).
+  - `make check` at `4eeb99b`: 1348 passed. The count is down from 1365
+    because the 24 static-guard cases were removed.
+  - Demo timing: in-process scoring 0.67 s; a miss through the child
+    1.84–1.95 s; a hit 0.50 s.
+- **Known limitations.**
+  - If a display module ever mutated scoring state, `--fresh` and the
+    fallback (in-process, full key) could differ from narrow-key lists.
+    Neither is served stale, since they are under different keys.
+  - A display module loaded and then removed from `sys.modules` would go
+    unseen; that needs deliberate tampering.
+  - Library and Python versions are in neither key.
