@@ -135,8 +135,12 @@ along or across traffic.
 
 - **S** is a stretch of street and **C** is a crossing. They are numbered
   by rank, so S1 is the top street.
-- **Black, marked "!"** is priority: enough traffic danger points and enough
-  people. **Orange** is watch: it has traffic danger points, but fewer points or fewer people.
+- **Dark ink** is priority: enough traffic danger points and enough
+  people. **Amber** is watch: it has traffic danger points, but fewer points or fewer people.
+- **The label** beside each place's small white dot gives its rank, on a dark
+  pill for priority and an amber one for watch. A thin line joins a label
+  set a little away from its place, so labels in a crowd do not cover each
+  other.
 - **Click a row in the list** to go to that place on the map. Its popup
   says why it is ranked.
 

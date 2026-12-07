@@ -1960,3 +1960,56 @@ def test_a_window_that_crosses_the_phone_width_rearranges_the_controls(
         assert _dump(outer, (1300, 720)) == ['data-ok="ok"']
     finally:
         inner.unlink()
+
+
+# The danger layer as the redesign draws it: ink and amber lines on a white casing, between
+# the trips and the destinations; rank-only pills beside a dot, clear of each other.
+DANGER = """
+const fail = why => { throw new Error(why); };
+$("mode").value = "walk"; $("mode").dispatchEvent(new Event("change"));
+$("limit").value = ""; $("limit").dispatchEvent(new Event("change"));
+$("showexposure").checked = true; draw();
+const r = run(), cols = new Set(), cases = [];
+exposureLayer.eachLayer(l => { if (l.options.pane === "exposure" && l.getLatLngs) cols.add(l.options.color + "/" + l.options.opacity + "/" + l.options.weight);
+  if (l.options.pane === "dcase") cases.push(l.options); });
+if (r.exposure.some(e => e.lines.length) && !cases.length) fail("no casing under the lines");
+if (cases.some(o => o.color !== "#fff" || o.weight !== 12)) fail("the casing is not 3px of white each side");
+for (const c of cols) if (!["#14202b/1/6", "#e39a12/1/6"].includes(c)) fail("a danger line drawn as " + c);
+const z = p => +map.getPane(p).style.zIndex;
+if (!(z("dcase") < z("exposure") && z("exposure") < z("dest") && z("dest") < z("dlabels"))) fail("draw order: " + ["dcase", "exposure", "dest", "dlabels"].map(z));
+if (z("exposure") <= 400) fail("the danger lines are under the trips");
+// At the zoom where every label shows, Main Street's places crowd together.
+map.setView(PLACE[r.exposure[0].tag].at, BADGE_ZOOM, {animate: false}); badges();
+const pills = [...document.querySelectorAll(".leaflet-dlabels-pane .rk .tm")];
+const placed = BADGES.filter(([e]) => true).length;
+if (pills.length !== placed) fail("labels: " + pills.length + " of " + placed);
+for (const p of pills) {
+  const s = getComputedStyle(p), e = r.exposure.find(x => x.tag === p.textContent);
+  if (!e || p.textContent.includes("!")) fail("a label reads " + p.textContent);
+  const want = e.tier === "priority" ? ["rgb(20, 32, 43)", "rgb(255, 255, 255)"] : ["rgb(227, 154, 18)", "rgb(20, 32, 43)"];
+  if (s.backgroundColor !== want[0] || s.color !== want[1]) fail(e.tag + " is " + s.backgroundColor + " on " + s.color);
+  if (s.fontSize !== "12px" || s.fontWeight !== "700" || !s.boxShadow.includes("1.3px")) fail(e.tag + "'s type or outline: " + s.fontSize + " " + s.fontWeight + " " + s.boxShadow);
+  const mark = p.parentElement.querySelector("svg"), dot = mark.querySelector("circle"), leader = mark.querySelector("line");
+  if (!dot || dot.getAttribute("fill") !== "#fff" || !leader || leader.getAttribute("stroke-width") !== "1") fail(e.tag + " has no dot or leader");
+}
+// Clear of each other and of the other places' dots.
+const boxes = pills.map(p => p.getBoundingClientRect()), dots = pills.map(p => p.parentElement.querySelector("circle").getBoundingClientRect());
+const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+boxes.forEach((a, i) => { boxes.forEach((b, j) => { if (j > i && hit(a, b)) fail(pills[i].textContent + " covers " + pills[j].textContent); });
+  dots.forEach((d, j) => { if (j !== i && hit(a, d)) fail(pills[i].textContent + " covers the place of " + pills[j].textContent); }); });
+if (r.exposure.length > 10 && !pills.some(p => Math.abs(parseFloat(p.style.left)) > 12 || Math.abs(parseFloat(p.style.top)) > 12)) fail("no label had to move: the crowd is not exercised");
+if (pills.some(p => p.dataset.bad !== "0")) fail("no clear place for " + pills.filter(p => p.dataset.bad !== "0").map(p => p.textContent));
+// The key: Priority and Watch, each with its pill.
+const rows = [...document.querySelectorAll(".legend .kb div")].filter(d => d.querySelector(".tm"));
+const words = rows.map(d => d.textContent.replace(d.querySelector(".tm").textContent, "").trim());
+if (words.join() !== "Priority,Watch" || !rows[0].querySelector(".tm.pri") || !rows[1].querySelector(".tm.wat")) fail("the key: " + words);
+// The panel's list uses the same pills.
+if (!document.querySelector("#panel .tm.pri") || [...document.querySelectorAll("#panel .tm")].some(t => t.textContent.includes("!"))) fail("the panel's labels");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_danger_layer_is_ink_and_amber_with_labels_set_clear(pages: list[Path]) -> None:
+    for page in pages:
+        if page.parent.name != "downtown":
+            assert _result(page, DANGER, size=(1280, 800)) == ['data-ok="ok"'], page.parent.name
