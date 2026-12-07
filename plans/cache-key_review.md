@@ -1,0 +1,98 @@
+# Review: cache-key
+
+## Current state
+
+- Status: ready for reviewer
+- Next action: reviewer reviews round 1
+- Review target: `194f348` -> `d83788e`
+- Open findings: none
+- Decisions needed from the user: none
+
+## Loop
+
+- Loop ID and round: `cache-key-1`, round 1 of at most 3
+- Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
+- Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
+- Authorized scope: review requests and replies only
+- Expires (UTC): `2026-12-07 17:05`
+
+## Handoff, round 1
+
+- Tier: Critical. A missed scoring dependency would serve stale figures
+  silently (issue #124).
+- Scope: `report/cache.py` keying; the move of three wording helpers out of
+  `report/text.py`; tests; one sentence each in README and
+  `docs/site-export.md`.
+- Acceptance criteria:
+  - The scored lists live in `.render-cache/scored-<20 hex>/`. Their key is
+    `run_fingerprint` plus `scoring_fingerprint()`. That fingerprint hashes:
+    - the `.py` files in scoring's static import closure, from
+      `report/cache.py`, which imports `score` and defines the saved format
+    - every non-`.py` package file except `DRAWING_ONLY`
+  - Page data stays in `.render-cache/<20 hex>/`, keyed as before.
+  - How the closure is found:
+    - It follows `import` and `from`, relative imports, imports inside
+      functions and under `TYPE_CHECKING`, parent `__init__`s, module names
+      written as strings (e.g. `resources.files("walkbike_routes.presets")`),
+      and attribute chains.
+    - It falls back to all code on anything it can't follow:
+      - dynamic loading (`__import__`, `import_module`, `reload`, `exec`,
+        `eval`, `compile`, `entry_points`, `.modules`)
+      - importlib other than `resources` and `metadata`, or `runpy`,
+        `pkgutil`, `imp`, `zipimport` or `builtins`
+      - an unresolved package module, `import *` from a package, a relative
+        import above the top, a symlinked module, or a parse error
+  - Today the closure is 59 files and never falls back. `report/text.py`,
+    `tables.py`, `map.py`, `site_export.py` and `__main__.py` are outside it.
+  - `text.py` was in the closure before: `scoring.py` built the
+    `tier_reason` wording with `text.flow_noun(text.unit_words(...),
+    text.decayed(...))`.
+    - Those three helpers and `NO_DECAY` moved unchanged to
+      `analysis/exposure_rules.py`, and `text.py` re-exports them.
+    - An edit to that wording now counts as a scoring change.
+  - Every existing safety rule still applies per part: MARK ownership,
+    `_inside`, `_read_regular`, mkstemp then `os.replace`, the sha256 first
+    line, and per-table sha256.
+    - `_claim(part)` removes only owned folders matching that part's
+      pattern, never the other part's or the current one.
+    - `--fresh` bypasses both parts.
+- Evidence (all in `tests/test_render_cache.py`; against `194f348` the file
+  has 40 failing and 5 passing tests):
+  - `test_no_display_wording_reaches_the_scored_lists`:
+    - Setup: the full demo with both destinations and a shorter limit.
+    - It alters every public function and string constant in `text`,
+      `tables`, `map`, `site_export` and `__main__`.
+    - Result: the scored Parquet bytes are identical and none of those
+      functions is called.
+    - On base: fails on differing bytes in `all-destinations/.../exposure_crossings.parquet`.
+  - `test_scoring_imports_nothing_outside_its_code`: scoring the demo in a
+    fresh subprocess loads only modules in the closure.
+  - `test_the_scored_key_follows_scoring_code_only`:
+    - Edits to `text.py`, `tables.py`, `map.py` and `map.html` keep the
+      scored key.
+    - Edits to `scoring.py`, `cache.py`, `exposure_rules.py`,
+      `network/prepare.py`, `__init__.py` and a preset yaml change both keys.
+  - `test_an_import_that_cannot_be_followed_keys_the_lists_on_all_code`
+    (14 cases) and `test_every_way_of_importing_a_module_is_followed`
+    (8 cases).
+  - `test_a_wording_change_reuses_the_scored_lists_and_redraws_the_pages`:
+    - After a `text.py` edit, `score` runs once and page data is computed
+      twice.
+    - An `exposure_rules.py` edit, or `--fresh`, recomputes both.
+  - `test_a_new_key_removes_only_the_old_keys_folders` now also keeps the
+    scored folder across a page-key change, and keeps an unmarked
+    `scored-000…` lookalike.
+  - `make check` at `d83788e`: 1342 passed. `make validation-check`: 58
+    passed.
+- Settled decisions:
+  - Static closure, not runtime tracing; fall back to all code on anything
+    unfollowable.
+  - All non-`.py` package files count toward the scored key.
+- Known limitations:
+  - A module name built at runtime outside the listed calls
+    (`resources.files(variable)`, `getattr` on a package for a submodule
+    loaded elsewhere) is not seen. The runtime subprocess test covers the
+    demo's code paths only.
+  - Library and Python versions are in neither key (unchanged from #120).
+  - Wording generated in `analysis/` and `network/` (labels, factors, tier
+    reasons) is in the closure, so editing it still re-scores.
