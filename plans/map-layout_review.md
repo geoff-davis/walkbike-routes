@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer, loop `map-layout-2` round 1 (verify ML-7 to ML-9)
-- Review target: `7391643` -> `53fd337975df01242760acc3070c4c17b99f400b` (changes since the last review: `cf70b7d` -> `6ed013d`)
-- Open findings: ML-7 and ML-8 (blocking) and ML-9, fixed in `6ed013d`, to verify
+- Status: complete: accepted at `53fd337975df01242760acc3070c4c17b99f400b` (loop `map-layout-2`, round 1)
+- Next action: the user decides on the push and the pull request
+- Review target: `7391643` -> `53fd337975df01242760acc3070c4c17b99f400b`
+- Open findings: ML-10 (non-blocking), focus leaves Layer help's Close button on a width change; home to be decided with the user
 - Decisions needed from the user: none
 
 ## Loop
@@ -347,3 +347,42 @@ Commit `6ed013d` answers all three; loop `map-layout-2` reviews it.
   `cf70b7d`, because the key check before them stops the test; the 390 px
   frame does not change the pop-up's width, so ML-9 has no test. A probe at
   1280 to 320 px, as in the round 3 repro, would cover it.
+
+## Reviewer verdict, loop map-layout-2, round 1
+
+Target `739164359d7f495faf1ed5e85aa35c025b550231` to
+`53fd337975df01242760acc3070c4c17b99f400b` (Standard). Accepted.
+Reviewed the code changes from `cf70b7d545b5dec62e2e2a5d8e9f46fb27ca569d`
+to `6ed013d0f7ecbae20d78acedccc40ebb8f9b33bf`.
+
+### Verified fixes
+
+- ML-7. The demo school's key retains all 16 entries, including Trips and
+  Where routes meet traffic danger, when resizing between 1,280 and 390 px
+  in both directions. On `cf70b7d` the key body emptied on crossing the
+  breakpoint.
+- ML-8. Open Layer help says “Longest trip (under More options)” at 390 px
+  and “Longest trip” at 1,280 px after resizing in either direction. On
+  `cf70b7d` help kept the wording from the original viewport.
+- ML-9. The open S1 popup fits within a 320 px viewport after resizing from
+  1,280 px, with and without Layer help open. The popup spans 5–302 px on
+  the target and −21–326 px on `cf70b7d`. S1 stays in the share link, and
+  the trip limit and traffic-danger layer stay selected on round trips.
+
+### ML-10 (Low, non-blocking)
+
+At `src/walkbike_routes/report/map.html:732`, the new `helpBox()` call
+replaces the open Layer help's focused Close button. In Chrome, focus the
+button and resize between 1,280 and 390 px in either direction. The target
+moves focus to the page body, so Enter no longer closes Layer help until
+the reader focuses the button again. On `cf70b7d` the button kept focus
+and Enter closed the help.
+
+### Verification
+
+- Chrome retained the responsive control placement and five-place preview.
+  Focus on zoom-out still dismisses More options and Enter still zooms out.
+- `make check` passed all 1,328 tests. `make validation-check` passed all 58
+  validation tests.
+- `git diff --check` passed on the full target and on the changes since
+  `cf70b7d`.
