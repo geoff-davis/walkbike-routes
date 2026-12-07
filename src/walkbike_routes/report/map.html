@@ -727,7 +727,10 @@ lg.addTo(map);
 function onWidth(){if(NARROWQ.matches===NARROW)return;NARROW=NARROWQ.matches;showMore(false);lc.remove();arrange();if(!NARROW)lc.addTo(map);
   lg.setPosition(NARROW?"bottomright":"bottomleft");lg.getContainer().querySelector("details").open=!NARROW;popupWidth();
   // Nothing drawn depends on the width, so nothing is redrawn: an open pop-up stays open, and in the link.
-  map.invalidateSize({animate:false});fit();}
+  // Moving the key builds it again, so fill it; the help names where each control now is; an
+  // open pop-up is laid out again at its new width.
+  const r=run();legend(r,shownBands(bandsOf(r.summary),capOf(r)));helpBox();
+  map.invalidateSize({animate:false});const pp=map._popup;if(pp&&map.hasLayer(pp))pp.update();fit();}
 NARROWQ.addEventListener("change",onWidth);addEventListener("resize",onWidth);
 ["run","showflow","showcells","showagree","showexposure","showscreen","showoverlap","showoutline","showcrash","showcrashes","showunusual"].forEach(i=>$(i).addEventListener("change",draw));
 function filters(){const r=run(),t=[`${MODE[r.mode]||r.mode}, route model ${r.label||r.preset}: ${r.title}`];
