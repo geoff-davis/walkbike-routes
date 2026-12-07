@@ -64,3 +64,43 @@
   - The key stays bottom right for now (slice B moves it).
   - The tertiary step colour `#c3cacf` is an interpolation; the spec names
     only local and arterial colours.
+
+## Reviewer verdict, loop map-restyle-1, round 1
+
+Target `194f348d9f70f9a655cba2191328683cc1d46e1c` to
+`524b0d7ac55a95e0d672f3b2c20366350d75c007` (Standard). Changes requested.
+
+### MR-1 (Medium, blocking)
+
+`src/walkbike_routes/report/map.py:968` selects the longest segment for a
+name in a 300 m cell before applying class priority. A longer local segment
+can remove the only eligible arterial label. I put two connected segments
+named “Connector Road” in one cell, a 55 m primary section and a 100 m
+residential continuation. Both snapshots retained only the residential
+candidate. In target Chrome at zoom 13, the primary section alone showed
+“Connector Rd.” Adding the continuation made the label disappear. Apply
+class priority when choosing a cell's representative, before comparing
+length within the class.
+
+### MR-2 (Medium, blocking)
+
+`src/walkbike_routes/report/map.html:291` measures repeat spacing by the
+original OSM name. Two labels that render as the same name can bypass it.
+With arterial labels “Connector Road” and “Connector Rd,” target Chrome
+drew two copies of “Connector Rd” 350 px apart at zoom 13 and 186 px apart
+at zoom 17. The repeat thresholds are 900 px and 320 px. Base showed the
+two distinct names at zoom 17. Measure repeat spacing using the displayed
+label while retaining the original name for popups.
+
+### Verification
+
+- The synthetic demo passed headless Chrome checks at 390 and 1,120 px for
+  the restyled ground, trip ramp and solid or dashed outlines. Area names
+  appeared from zoom 15 and disappeared when boundaries were turned off.
+- The spatial probe confirmed that a street exactly 150 m away stays
+  unfaded, a street just beyond fades, and a street entering that distance
+  stays unfaded. Synthetic label points lay inside their outlines.
+- Three private and exported map payloads matched across snapshots outside
+  the basemap fields and new area label points. `site.json` was byte-identical.
+- `make check` passed all 1,317 tests, `make validation-check` passed all 58
+  validation tests, and `git diff --check` passed.

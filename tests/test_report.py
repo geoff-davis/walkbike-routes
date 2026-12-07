@@ -434,6 +434,19 @@ def test_basemap_classes_and_labels() -> None:
     assert labels[0][5] == 0 and not any(lines[k] for k in "mtlsp")  # nothing faded
 
 
+def test_an_arterial_keeps_its_name_over_a_longer_minor_stretch_in_its_square() -> None:
+    # A short primary section and a longer residential continuation of the same street,
+    # in one 300 m square: the square's label is the arterial's, so it shows at city zoom.
+    links = gpd.GeoDataFrame(
+        {"name": ["Connector Road", "Connector Road"], "highway": ["primary", "residential"]},
+        geometry=[LineString([(0, 0), (0, 55)]), LineString([(0, 55), (0, 155)])],
+        crs=demo.CRS,
+    )  # fmt: skip
+    to_degrees = Transformer.from_crs(links.crs, report.WGS84, always_xy=True)
+    _, labels = report.basemap(links, to_degrees)
+    assert [(label[0], label[4]) for label in labels] == [("Connector Road", "M")]
+
+
 def test_basemap_fades_streets_beyond_any_trip_and_orders_labels_by_class() -> None:
     links = gpd.GeoDataFrame(
         {"name": ["Oak Road", "Main Street", "Far Avenue", None],

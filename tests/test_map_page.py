@@ -1675,3 +1675,23 @@ def test_streets_beyond_every_trip_fade_and_areas_carry_their_names(pages: list[
         assert _result(copy, FADED) == ['data-ok="ok"']
     finally:
         copy.unlink()
+
+
+# Two names written the same once shortened ("Connector Road", "Connector Rd") are one
+# name for spacing: only one shows within the repeat distance.
+SAME_SHORT = """
+const fail = why => { throw new Error(why); };
+const c = map.getCenter();
+LABELS.length = 0;
+LABELS.push(["Connector Road", c.lat, c.lng, 0, "M", 0], ["Connector Rd", c.lat + .001, c.lng, 0, "M", 0]);
+for (const zoom of [13, 17]) {
+  map.setView(c, zoom, {animate: false}); base();
+  const shown = labs.getLayers().map(m => m.options.icon.options.html.replace(/<[^>]+>/g, ""));
+  if (shown.join() !== "Connector Rd") fail("zoom " + zoom + ": " + shown);
+}
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_names_alike_once_shortened_are_spaced_as_one(pages: list[Path]) -> None:
+    assert _result(pages[0], SAME_SHORT) == ['data-ok="ok"']

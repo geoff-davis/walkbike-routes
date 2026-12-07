@@ -288,9 +288,10 @@ function base(){const z=map.getZoom(),f=Math.max(.35,Math.min(6,Math.pow(2,z-16)
   for(const [nm,la,lo,ang,k,far] of LABELS){if(z<(LABEL_ZOOM[k]??99)||!b.contains([la,lo]))continue;
     const p=map.latLngToContainerPoint([la,lo]),gx=Math.floor(p.x/cell),gy=Math.floor(p.y/cell);let clash=false;
     for(let dx=-1;dx<=1&&!clash;dx++)for(let dy=-1;dy<=1&&!clash;dy++)clash=(grid.get((gx+dx)+","+(gy+dy))||[]).some(q=>near(p,q,apart));
-    if(clash||(byName.get(nm)||[]).some(q=>near(p,q,same)))continue;
-    const key=gx+","+gy;grid.set(key,[...(grid.get(key)||[]),p]);byName.set(nm,[...(byName.get(nm)||[]),p]);
-    L_.marker([la,lo],{pane:"labels",interactive:false,keyboard:false,icon:L_.divIcon({className:far?"sl far":"sl",iconSize:[0,0],html:`<span style="transform:translate(-50%,-50%) rotate(${ang}deg)">${esc(shortName(nm))}</span>`})}).addTo(labs);}}
+    // Spaced by the name as written, so two spellings shortened alike count as one.
+    const shown=shortName(nm);if(clash||(byName.get(shown)||[]).some(q=>near(p,q,same)))continue;
+    const key=gx+","+gy;grid.set(key,[...(grid.get(key)||[]),p]);byName.set(shown,[...(byName.get(shown)||[]),p]);
+    L_.marker([la,lo],{pane:"labels",interactive:false,keyboard:false,icon:L_.divIcon({className:far?"sl far":"sl",iconSize:[0,0],html:`<span style="transform:translate(-50%,-50%) rotate(${ang}deg)">${esc(shown)}</span>`})}).addTo(labs);}}
 map.on("zoomend moveend",base);base();
 // Back on the built-in streets, which return on top: redraw the layers above them.
 map.on("baselayerchange",()=>{base();draw();});

@@ -957,7 +957,9 @@ def basemap(
         near[:] = False
         near[hit] = True
     lines: dict[str, list[Any]] = {key: [] for key in "MTLSPmtlsp"}
-    labels: dict[tuple[str, int, int], tuple[float, list[Any]]] = {}
+    # Each square's label: the most important class first, then the longest line in it.
+    rank = {key: i for i, key in enumerate(STREET_CLASSES)}
+    labels: dict[tuple[str, int, int], tuple[tuple[int, float], list[Any]]] = {}
     names = links.name.fillna("").astype(str)
     for line, name, key, close in zip(links.geometry, names, kind, near, strict=True):
         lines[key if close else key.lower()].append(_line(line, to_degrees))
@@ -965,15 +967,15 @@ def basemap(
             continue
         middle = line.interpolate(0.5, normalized=True)
         cell = (name, int(middle.x // 300), int(middle.y // 300))
-        if cell in labels and line.length <= labels[cell][0]:
+        priority = (rank[key], -line.length)
+        if cell in labels and priority >= labels[cell][0]:
             continue
         a, b = line.interpolate(0.4, normalized=True), line.interpolate(0.6, normalized=True)
         angle = float(np.degrees(np.arctan2(b.x - a.x, b.y - a.y))) % 180 - 90
         lon, lat = to_degrees.transform(middle.x, middle.y)
         entry = [name, round(lat, 5), round(lon, 5), round(angle, 1), key, 0 if close else 1]
-        labels[cell] = (line.length, entry)
-    rank = {key: i for i, key in enumerate(STREET_CLASSES)}
-    ordered = sorted(labels.values(), key=lambda kept: (rank[kept[1][4]], -kept[0]))
+        labels[cell] = (priority, entry)
+    ordered = sorted(labels.values(), key=lambda kept: kept[0])
     return lines, [entry for _, entry in ordered]
 
 
