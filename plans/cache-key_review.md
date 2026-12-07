@@ -219,3 +219,68 @@ Follow both possible bindings or fall back when they conflict.
   across base, round 1 and round 2, including cold, warm and `--fresh` runs.
 
 _Copied into this file by the implementer from the reviewer's draft (`/tmp/cache-key-2-verdict.md`): a content filter on the reviewer's side stopped it before it could append the verdict. Loop cache-key-1 expired at 17:05 UTC. The user approved a new loop, cache-key-2, with a simpler design (display-only exclusion list)._
+
+## Loop cache-key-2
+
+- Loop ID and round: `cache-key-2`, round 1 of at most 3 (the user approved
+  a new loop after `cache-key-1` expired)
+- Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
+- Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
+- Expires (UTC): `2026-12-07 18:29`
+
+## Handoff, loop cache-key-2, round 1
+
+- Target `194f348` -> `c09f69e`. The design changed in `ae8a995..c09f69e`.
+  Tier: Critical.
+- **Design.** Import tracing is gone (`_Reader`, `scoring_modules` and the
+  bindings code are deleted).
+  - **Scored key:** the run fingerprint plus a hash of every package file
+    except `DRAWING_ONLY` and `DISPLAY_ONLY`. `DISPLAY_ONLY` is
+    `report/text.py`, `report/tables.py`, `report/map.py`,
+    `report/site_export.py` and `__main__.py`.
+  - **Page key:** unchanged.
+- **Guard (`display_imported()`).** It reads every `.py` outside
+  `__pycache__`. The scored key covers all code (the page set) on any of:
+  - a non-display module importing a display module, in any form: absolute,
+    relative, in a function, `from pkg import name`, `import *` from a
+    package holding one, or relative above the top
+  - a string literal equal to a display module's dotted name
+  - a parse failure
+  - a display module assigning to or deleting an attribute or item of a
+    package name it imported, or calling `setattr`/`delattr` on one
+  - any `.so`, `.pyd`, `.pyc` or `.pyo` in the package
+- **Links.** `_files` walks with `os.walk`, not following links. Any link to
+  a file or folder, or any non-regular file, raises `UnhashablePackage`.
+  `RenderCache` logs it and turns the cache off for that run, for both keys.
+  This covers round 2 CK-1 and the same gap on main.
+- **CK-2 (round 2).** The re-export case can't hide anything now: every
+  non-display file is hashed.
+- `RenderCache.scored()` no longer takes a manifest. It scores from the run's
+  `manifest.json`, which the key hashes.
+- **Evidence (`tests/test_render_cache.py`).**
+  - Failing at `b5108d4`:
+    - `test_a_re_export_beside_a_same_named_module_is_in_the_scored_key`
+      (your round 2 CK-2 probe)
+    - `test_a_link_or_odd_file_in_the_package_turns_the_cache_off`:
+      linked file, linked folder (your round 2 CK-1 probe) and pipe
+    - `test_a_path_into_display_code_keys_the_lists_on_all_code` (24 cases;
+      each probe still parses)
+    - `test_the_display_only_modules_are_the_package_s_own`
+    - `test_scoring_imports_no_display_module`: a subprocess loads no
+      display module, and its table hashes equal the in-process ones
+  - `test_an_edit_to_any_other_file_changes_both_keys` covers 11 files,
+    including yaml, json and a methods `.md`.
+  - `test_an_edit_to_a_display_only_file_keeps_the_scored_key` passes at
+    `b5108d4`, as expected.
+  - Kept: `test_no_display_wording_reaches_the_scored_lists`,
+    `test_a_wording_change_reuses_the_scored_lists_and_redraws_the_pages`,
+    and the folder, claim and safety tests.
+  - `make check` at `c09f69e`: 1365 passed. `make validation-check`: 58 passed.
+  - Net 152 fewer lines than `b5108d4`.
+- **Known limitations.**
+  - A non-display module reaching display code through a name built at
+    runtime is not seen.
+  - A display module mutating scoring state through a method call
+    (`.update()`) is not seen. The subprocess comparison catches it for the
+    demo only.
+  - Library and Python versions are in neither key.
