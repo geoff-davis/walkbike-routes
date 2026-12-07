@@ -2,19 +2,22 @@
 
 ## Current state
 
-- Status: stopped: the loop's three rounds are used; waiting on the user
-- Next action: the user decides whether a new loop reviews the ML-7 to ML-9 fixes (uncommitted for review; see below)
-- Review target: `7391643` -> `cf70b7d545b5dec62e2e2a5d8e9f46fb27ca569d` (round 3 changes: `679b7e9` -> `cf70b7d545b5dec62e2e2a5d8e9f46fb27ca569d`)
-- Open findings: ML-5 and ML-6, fixed in `cf70b7d545b5dec62e2e2a5d8e9f46fb27ca569d`, to verify
+- Status: ready for reviewer
+- Next action: reviewer, loop `map-layout-2` round 1 (verify ML-7 to ML-9)
+- Review target: `7391643` -> `53fd337975df01242760acc3070c4c17b99f400b` (changes since the last review: `cf70b7d` -> `6ed013d`)
+- Open findings: ML-7 and ML-8 (blocking) and ML-9, fixed in `6ed013d`, to verify
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `map-layout-1`, round 3 of at most 3
+- Loop ID and round: `map-layout-2`, round 1 of at most 3. The user started
+  this loop after `map-layout-1` used its three rounds.
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): 2026-12-07T19:01Z
+- Expires (UTC): 2026-12-07T19:43Z
+- Previous loop: `map-layout-1`, three rounds, ended with ML-7 and ML-8
+  open; its record follows unchanged.
 
 ## Handoff, round 1
 
@@ -316,7 +319,7 @@ those bounds on `cf70b7d` and kept `S1` in the share link.
 ## After round 3 (not reviewed)
 
 The loop ended at round 3 with ML-7 and ML-8 blocking and ML-9 non-blocking.
-Commit `6ed013d` answers all three; no review has been requested for it.
+Commit `6ed013d` answers all three; loop `map-layout-2` reviews it.
 
 - ML-7 and ML-8: after a width change, `onWidth()` refills the key
   (`legend()`) and rebuilds an open Layer help (`helpBox()`).
@@ -329,3 +332,18 @@ Commit `6ed013d` answers all three; no review has been requested for it.
   pop-up checks come after that one, so they were not seen failing there,
   and at the test's 390 px the pop-up's width does not change, so ML-9 is
   not exercised by it.
+
+## Handoff, loop map-layout-2, round 1
+
+- Tier: Standard.
+- Target: `7391643` -> `53fd337975df01242760acc3070c4c17b99f400b`. The change since the last reviewed revision is
+  `cf70b7d` -> `6ed013d` (`onWidth()` and one test); `53fd337` and this
+  commit only touch this record.
+- Acceptance: ML-7 to ML-9 resolved as described under "After round 3",
+  with no regression of ML-1 to ML-6 or the slice's criteria.
+- Evidence: `make check` at `6ed013d`, 1328 passed. The crossing test fails
+  on `cf70b7d` with "resized: the key is empty".
+- Verification gaps: the help and pop-up checks were not seen failing on
+  `cf70b7d`, because the key check before them stops the test; the 390 px
+  frame does not change the pop-up's width, so ML-9 has no test. A probe at
+  1280 to 320 px, as in the round 3 repro, would cover it.
