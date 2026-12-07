@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer, round 2 (verify ML-1 to ML-4)
-- Review target: `7391643` -> `679b7e961f43c79dd1f2d4c79cc18d77860f11c4` (round 2 changes: `0e73b13` -> `679b7e961f43c79dd1f2d4c79cc18d77860f11c4`)
-- Open findings: ML-1 to ML-4, fixed in `679b7e961f43c79dd1f2d4c79cc18d77860f11c4`, to verify
+- Next action: reviewer, round 3 (verify ML-5 and ML-6); the last round
+- Review target: `7391643` -> `cf70b7d545b5dec62e2e2a5d8e9f46fb27ca569d` (round 3 changes: `679b7e9` -> `cf70b7d545b5dec62e2e2a5d8e9f46fb27ca569d`)
+- Open findings: ML-5 and ML-6, fixed in `cf70b7d545b5dec62e2e2a5d8e9f46fb27ca569d`, to verify
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `map-layout-1`, round 2 of at most 3
+- Loop ID and round: `map-layout-1`, round 3 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -201,3 +201,65 @@ Layers panel. This desktop viewport has room for the required open default.
   403 window", and pass on `679b7e961f43c79dd1f2d4c79cc18d77860f11c4`. `make check`: 1328 passed.
 - Known limitations: the background switch keeps the collapsed setting it
   had at load when the width crosses 760 px (Leaflet sets it at creation).
+
+## Reviewer verdict, loop map-layout-1, round 2
+
+Target `739164359d7f495faf1ed5e85aa35c025b550231` to
+`679b7e961f43c79dd1f2d4c79cc18d77860f11c4` (Standard). Changes requested.
+Verified the fixes in `0e73b13eaa4ced5db555f0a3b1553551cf91d741` to
+`679b7e961f43c79dd1f2d4c79cc18d77860f11c4`.
+
+### ML-5 (Medium, blocking)
+
+`src/walkbike_routes/report/map.html:727` calls `draw()` when the viewport
+crosses 760 px. The redraw removes the layer that owns an open priority
+popup, and the `popupclose` handler clears the selected place from the
+share-link fragment. On the demo school map, select a 15-minute trip limit
+and open S1 from the priorities list. In Chrome, resizing from 1,280 to
+390 px or from 390 to 1,280 px retained the popup and `S1` in the fragment
+on `0e73b13`. On `679b7e9`, both resizes cleared the popup and its fragment
+entry while keeping the trip limit and traffic-danger layer selected.
+Preserve the open place and its share link when the layout changes.
+
+### ML-6 (Low, non-blocking)
+
+At `src/walkbike_routes/report/map.html:305–306`, the pointer capture fixes
+ML-3 for mouse input. With More options open, moving focus to the map's
+zoom-out button and pressing Enter still leaves the menu open after zooming
+out. Chrome sent a trusted click with no pointer press on both revisions.
+Escape closes the menu and returns focus to its button.
+
+### Verification
+
+- ML-1. The preview shows S1, C1, C2, C3 and C4 from six priority places.
+  The All button enables the traffic-danger layer.
+- ML-2. Actual Chrome viewport changes in both directions moved Layers,
+  the key, Longest trip and Print to their expected positions. The selected
+  trip limit and layer survived. ML-5 covers the popup regression.
+- ML-3. Clicking the zoom-in button with the mouse closes More options
+  and zooms in. The previous revision left the menu open.
+- ML-4. The key starts open and scrolls clear of the other map controls at
+  viewport sizes of 900 × 403, 800 × 485 and 761 × 403, with the background
+  switch present and every layer selected.
+- `make check` passed all 1,328 tests. `make validation-check` passed all 58
+  validation tests.
+- `git diff --check` passed for the full target and the round 2 changes.
+
+## Handoff, round 3
+
+- Target: `679b7e9` -> `cf70b7d545b5dec62e2e2a5d8e9f46fb27ca569d`, one commit.
+- ML-5, fixed. `onWidth()` no longer calls `draw()`: nothing drawn
+  depends on the width (the layers' visibility is set on the elements and
+  moves with them; the short names are CSS). It now only rearranges, sizes
+  the map and calls `fit()`, so an open pop-up stays open and stays in the
+  link. Test: `test_a_window_that_crosses_the_phone_width_...` opens S1
+  from the list before resizing, and after each resize checks that a pop-up
+  is open and the link's place part is still S1. On `679b7e9` it fails with
+  "resized: the open place was lost".
+- ML-6, fixed (it was non-blocking). Focus moving onto anything in the map,
+  such as a zoom button reached by Tab, closes More options. Focus moving
+  within the row of controls does not, so Tab can still go on to Copy link,
+  Print and the menu. Test: `test_a_wide_screen_opens_with_the_settings_closed`
+  focuses the zoom-out button; on `679b7e9` it fails with "focus on the zoom
+  buttons left the settings open".
+- `make check`:  passed.
