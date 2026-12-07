@@ -12,8 +12,8 @@ uv run --locked walkbike-routes site-export --out output/<study>
 To write the maps and report again too, `walkbike-routes report --site --out
 output/<study>` does both from one scoring of the routes.
 Either command reuses the figures saved in `.render-cache/` by an earlier
-one while the code and the run are unchanged (the scored lists while the code
-scoring imports is unchanged); `--fresh` works them out again.
+one while the code and the run are unchanged (the scored lists while all but the
+report's display-only modules are unchanged); `--fresh` works them out again.
 
 The command writes `site/` inside the run's folder:
 

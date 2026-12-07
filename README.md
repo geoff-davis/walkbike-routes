@@ -447,9 +447,11 @@ Both commands save the figures they work out in the run's `.render-cache/`
 folder. A later run reuses them while the code and the run's files are
 unchanged, except the map page template (`report/map.html`) and the guide, so
 a change to how the maps look redraws every page in seconds. The scored lists
-are saved apart, keyed only on the code scoring imports, so a change to other
-code, such as the report's wording in `report/text.py`, draws the pages again
-from the saved lists without scoring again. Add `--fresh` to work everything
+are saved apart, keyed on all the code except the modules that only word and
+draw them (`report/text.py`, `report/tables.py`, `report/map.py`,
+`report/site_export.py` and the command line), so a wording change draws the
+pages again from the saved lists without scoring again. A package holding a
+link turns the cache off. Add `--fresh` to work everything
 out again.
 
 For a public site, `walkbike-routes site-export --out out/` writes a small

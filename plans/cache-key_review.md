@@ -177,3 +177,45 @@ Target `194f348` -> `b5108d4` (fixes in `d83788e..b5108d4`).
 - `make check` at `b5108d4`: 1360 passed.
 - Still not followed: `sys.path` changes, monkeypatching from outside the
   package, and a function returning a module without importing it.
+
+## Reviewer verdict, loop cache-key-1, round 2
+
+Target `194f348d9f70f9a655cba2191328683cc1d46e1c` to
+`b5108d4159b4f0b7f848f73fcdc1878858e4c50f` (Critical). Changes requested.
+
+### CK-1 (High, still blocking)
+
+The original linked `.py` case now triggers the fallback and refreshes the
+table. A linked package directory triggers the fallback too, but its module
+files still cannot affect the key. `src/walkbike_routes/report/cache.py:354`
+uses `rglob` without traversing linked directories, so the full-code hash
+excludes those files. In a synthetic package, scoring imported `wording`
+from a linked package directory. Editing the target's `wording.py` changed
+the live value from `before` to `after-change`. The target reported a fallback,
+kept both fingerprints, and returned the cached value `before`. Both earlier
+snapshots also served the stale value. The fallback must cover files that
+Python imports through a linked package or bypass reuse when it cannot do so.
+
+### CK-2 (High, still blocking)
+
+The original reused-alias case now refreshes the table. A re-export can
+still hide a static dependency when a same-named submodule also exists.
+`src/walkbike_routes/report/cache.py:257` returns the submodule before
+checking the package's imported bindings. In the synthetic probe,
+`report/__init__.py` re-exported `real_words` as `words` and `report/words.py`
+also existed. Scoring used `from . import words` and read
+`words.details.VALUE` from the preloaded `real_words.details` module. Python
+resolved the re-export. The scanner followed `report/words.py` and missed
+`real_words/details.py`. Editing that file made `194f348` recompute.
+`d83788e` and `b5108d4` both kept their scored keys and served `before`.
+Follow both possible bindings or fall back when they conflict.
+
+### Verification
+
+- The original symlinked-file and reused-alias probes both invalidated the
+  target cache. The committed target still resolves to 59 scoring modules
+  without falling back.
+- All 33 rendered files from the ordinary two-destination demo matched
+  across base, round 1 and round 2, including cold, warm and `--fresh` runs.
+
+_Copied into this file by the implementer from the reviewer's draft (`/tmp/cache-key-2-verdict.md`): a content filter on the reviewer's side stopped it before it could append the verdict. Loop cache-key-1 expired at 17:05 UTC. The user approved a new loop, cache-key-2, with a simpler design (display-only exclusion list)._

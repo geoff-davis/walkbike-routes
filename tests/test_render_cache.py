@@ -5,6 +5,7 @@ from the saved lists."""
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import inspect
 import io
@@ -435,27 +436,40 @@ def test_no_display_wording_reaches_the_scored_lists(
     assert text.SYNTHETIC.endswith("[CHANGED]")
 
 
-def test_scoring_imports_nothing_outside_its_code(tmp_path: Path) -> None:
-    """Run on its own, scoring loads only package modules its fingerprint covers."""
+def test_scoring_imports_no_display_module(tmp_path: Path) -> None:
+    """Run on its own, scoring loads no display-only module, and gives the same
+    lists as it does with every display module loaded."""
     out = _build_both(tmp_path)
     script = (
-        "import json, sys\n"
+        "import hashlib, io, json, sys\n"
         "from pathlib import Path\n"
         "from walkbike_routes.report import cache\n"
-        f"cache.RenderCache(Path({str(out)!r}), fresh=True).scored()\n"
-        "print(json.dumps(sorted(m for m in sys.modules if m.split('.')[0] == cache.PACKAGE)))\n"
+        f"out = Path({str(out)!r})\n"
+        "tables = {}\n"
+        "for path, table in cache.RenderCache(out, fresh=True).scored().items():\n"
+        "    buffer = io.BytesIO()\n"
+        "    table.to_parquet(buffer)\n"
+        "    tables[path.relative_to(out).as_posix()] = hashlib.sha256(buffer.getvalue()).hexdigest()\n"
+        "loaded = sorted(m for m in sys.modules if m.split('.')[0] == cache.PACKAGE)\n"
+        "print(json.dumps({'loaded': loaded, 'tables': tables}))\n"
     )
-    loaded = json.loads(
+    found = json.loads(
         subprocess.run(
             [sys.executable, "-c", script], check=True, capture_output=True, text=True
         ).stdout.splitlines()[-1]
     )
-    covered = cache.scoring_modules()
-    assert covered is not None and "report/text.py" not in covered
+    display = {cache._dotted(name) for name in cache.DISPLAY_ONLY}
+    assert "walkbike_routes.report.scoring" in found["loaded"]
+    assert not display & set(found["loaded"])
+    assert found["tables"] == {
+        name: hashlib.sha256(data).hexdigest() for name, data in _scored_bytes(out).items()
+    }
+
+
+def test_the_display_only_modules_are_the_package_s_own() -> None:
     root = cache._package()
-    assert "walkbike_routes.report.scoring" in loaded
-    for module in loaded:
-        assert cache._Reader(root).file(module) in covered, module
+    assert all((root / name).is_file() for name in cache.DISPLAY_ONLY)
+    assert not cache.display_imported()
 
 
 def _copy_package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -471,82 +485,152 @@ def _edit(package: Path, name: str, added: str = "\n# changed\n") -> None:
     path.write_text(path.read_text() + added)
 
 
-def test_the_scored_key_follows_scoring_code_only(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("name", [*cache.DISPLAY_ONLY, "report/map.html"])
+def test_an_edit_to_a_display_only_file_keeps_the_scored_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
     package = _copy_package(tmp_path, monkeypatch)
     scored, pages = cache.scoring_fingerprint(), cache.code_fingerprint()
-    # Display wording and drawing: the lists keep their key.
-    for name in ("report/text.py", "report/tables.py", "report/map.py", "report/map.html"):
-        _edit(package, name)
-        assert cache.scoring_fingerprint() == scored, name
-    assert cache.code_fingerprint() != pages
-    # Scoring's code, near or deep, the cache's own, and any data file: a new key for both.
-    for name in (
-        "report/scoring.py",
-        "report/cache.py",
-        "analysis/exposure_rules.py",
-        "network/prepare.py",
-        "__init__.py",
-        "presets/walk/broach-2016.yaml",
-    ):
-        pages = cache.code_fingerprint()
-        _edit(package, name)
-        assert cache.scoring_fingerprint() != scored, name
-        assert cache.code_fingerprint() != pages, name
-        scored = cache.scoring_fingerprint()
+    _edit(package, name)
+    assert cache.scoring_fingerprint() == scored
+    assert (cache.code_fingerprint() == pages) == (name == "report/map.html")
 
 
 @pytest.mark.parametrize(
-    "added",
+    "name",
     [
-        "import importlib\nimportlib.import_module('walkbike_routes.report.text')\n",
-        "from importlib import import_module\n",
-        "x = __import__('walkbike_routes.report.text')\n",
-        "import importlib.util\n",
-        "import sys\nsys.modules.get('walkbike_routes.report.text')\n",
-        "import sys as system\nsystem.modules.get('walkbike_routes.report.text')\n",
-        "from sys import modules\n",
-        "from importlib.metadata import entry_points\n",
-        "import builtins\n",
-        "exec('import walkbike_routes.report.text')\n",
-        "from walkbike_routes.report.nowhere import thing\n",
-        "from walkbike_routes.report import *\n",
-        "from .... import far\n",
-        "def broken(:\n",
+        "report/scoring.py",
+        "report/cache.py",
+        "report/__init__.py",
+        "__init__.py",
+        "analysis/exposure_rules.py",
+        "network/prepare.py",
+        "config.py",
+        "demo.py",
+        "presets/walk/broach-2016.yaml",
+        "report/assumption_sections.json",
+        "report/methods/risk.md",
     ],
 )
-def test_an_import_that_cannot_be_followed_keys_the_lists_on_all_code(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, added: str
+def test_an_edit_to_any_other_file_changes_both_keys(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
     package = _copy_package(tmp_path, monkeypatch)
-    _edit(package, "analysis/exposure.py", "\n" + added)
-    assert cache.scoring_modules() is None
+    scored, pages = cache.scoring_fingerprint(), cache.code_fingerprint()
+    _edit(package, name)
+    assert cache.scoring_fingerprint() != scored
+    assert cache.code_fingerprint() != pages
+
+
+@pytest.mark.parametrize(
+    ("where", "added"),
+    [
+        ("analysis/exposure.py", "from walkbike_routes.report import text\n"),
+        ("analysis/exposure.py", "import walkbike_routes.report.tables\n"),
+        ("analysis/exposure.py", "import walkbike_routes.report.map as drawing\n"),
+        ("analysis/exposure.py", "from walkbike_routes.report.text import capital\n"),
+        ("analysis/exposure.py", "from walkbike_routes import __main__\n"),
+        ("analysis/exposure.py", "from ..report import site_export\n"),
+        ("analysis/exposure.py", "from ..report.text import capital\n"),
+        ("analysis/exposure.py", "def later():\n    from walkbike_routes.report import text\n"),
+        ("analysis/exposure.py", "NAME = 'walkbike_routes.report.text'\n"),
+        ("analysis/exposure.py", "from walkbike_routes.report import *\n"),
+        ("analysis/exposure.py", "from .... import far\n"),
+        ("analysis/exposure.py", "def broken(:\n"),
+        ("analysis/compiled.cpython-315-x86_64-linux-gnu.so", ""),
+        ("report/scoring.py", "from . import text\n"),
+        ("report/scoring.py", "from .text import capital\n"),
+        ("report/scoring.py", "from . import *\n"),
+        ("report/__init__.py", "from . import tables\n"),
+        ("report/__init__.py", "from .map import build_maps\n"),
+        ("__init__.py", "from .report import text\n"),
+        # A display-only module changing another as it loads.
+        ("report/map.py", "\nfrom walkbike_routes.report import scoring\nscoring.RUN_FORMAT = 4\n"),
+        (
+            "report/map.py",
+            "\nfrom walkbike_routes.report import scoring\nsetattr(scoring, 'RUN_FORMAT', 4)\n",
+        ),
+        ("report/map.py", "\nfrom walkbike_routes.report import scoring\ndel scoring.RUN_FORMAT\n"),
+        ("report/text.py", "\nfix_first_rule.__defaults__ = None\n"),
+        (
+            "report/tables.py",
+            "\nimport walkbike_routes.analysis.exposure_rules as r\nr.BAND_WORDS[0] = 'x'\n",
+        ),
+    ],
+)
+def test_a_path_into_display_code_keys_the_lists_on_all_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, where: str, added: str
+) -> None:
+    package = _copy_package(tmp_path, monkeypatch)
+    if not (package / where).exists():
+        (package / where).write_text("")
+    _edit(package, where, "\n" + added)
+    if "broken" not in added and where.endswith(
+        ".py"
+    ):  # found for what it does, not for failing to parse
+        ast.parse((package / where).read_text())
+    assert cache.display_imported()
     scored = cache.scoring_fingerprint()
     _edit(package, "report/text.py")  # now a wording change is a new key for the lists too
     assert cache.scoring_fingerprint() != scored
 
 
-@pytest.mark.parametrize(
-    "added",
-    [
-        "from . import text\n",
-        "from .text import capital\n",
-        "from walkbike_routes.report import text\n",
-        "import walkbike_routes.report.text as words\n",
-        "import walkbike_routes\nwalkbike_routes.report.text.capital('a')\n",
-        "from walkbike_routes import report\nreport.text.capital('a')\n",
-        "from importlib import resources\nresources.files('walkbike_routes.report.text')\n",
-        "def later():\n    from walkbike_routes.report import text\n",
-    ],
-)
-def test_every_way_of_importing_a_module_is_followed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, added: str
+def test_a_re_export_beside_a_same_named_module_is_in_the_scored_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Round 2, CK-2: report/__init__.py re-exports real_words as words beside a
+    report/words.py; scoring reads words.details.VALUE.  Every one of those files is
+    in the scored key, so an edit to real_words/details.py is a new key."""
     package = _copy_package(tmp_path, monkeypatch)
-    assert "report/text.py" not in (cache.scoring_modules() or {"report/text.py"})
-    _edit(package, "report/scoring.py", "\n" + added)
-    assert "report/text.py" in (cache.scoring_modules() or set())
+    (package / "report" / "real_words").mkdir()
+    (package / "report" / "real_words" / "__init__.py").write_text("")
+    (package / "report" / "real_words" / "details.py").write_text("VALUE = 'before'\n")
+    (package / "report" / "words.py").write_text("VALUE = 'decoy'\n")
+    _edit(package, "report/__init__.py", "\nfrom . import real_words as words\n")
+    _edit(package, "report/scoring.py", "\nfrom . import words\nWORDS = words.details.VALUE\n")
+    scored = cache.scoring_fingerprint()
+    (package / "report" / "real_words" / "details.py").write_text("VALUE = 'after-change'\n")
+    assert cache.scoring_fingerprint() != scored
+
+
+def _linked_file(package: Path) -> None:
+    target = package.parent / "elsewhere.py"
+    target.write_text("VALUE = 'before'\n")
+    (package / "report" / "wording.py").symlink_to(target)
+
+
+def _linked_folder(package: Path) -> None:
+    """Round 2, CK-1: a package folder that is a link, which a walk does not enter."""
+    target = package.parent / "elsewhere"
+    target.mkdir()
+    (target / "__init__.py").write_text("")
+    (target / "wording.py").write_text("VALUE = 'before'\n")
+    (package / "report" / "wording").symlink_to(target)
+
+
+def _pipe(package: Path) -> None:
+    os.mkfifo(package / "report" / "pipe.py")
+
+
+@pytest.mark.parametrize("make", [_linked_file, _linked_folder, _pipe])
+def test_a_link_or_odd_file_in_the_package_turns_the_cache_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make: Callable[[Path], None]
+) -> None:
+    """Nothing is saved or reused while a package file cannot be hashed for certain."""
+    out = _build(tmp_path)
+    package = _copy_package(tmp_path, monkeypatch)
+    make(package)
+    _edit(package, "report/scoring.py", "\nfrom walkbike_routes.report import wording\n")
+    with pytest.raises(cache.UnhashablePackage):
+        cache.code_fingerprint()
+    with pytest.raises(cache.UnhashablePackage):
+        cache.scoring_fingerprint()
+    assert not cache.RenderCache(out).usable
+    counts = _Counts(monkeypatch)
+    _rebuild(out)
+    _rebuild(out)
+    assert counts.scored == 2  # worked out each time, so never stale
+    assert not (out / cache.FOLDER).exists() or not any((out / cache.FOLDER).iterdir())
 
 
 def test_a_wording_change_reuses_the_scored_lists_and_redraws_the_pages(
@@ -569,132 +653,3 @@ def test_a_wording_change_reuses_the_scored_lists_and_redraws_the_pages(
     assert not lists.exists() and _parts(out) == ["pages", "scored"]
     _rebuild(out, "--fresh")  # and --fresh works out both
     assert (counts.scored, counts.pages) == (3, 4)
-
-
-def _linked_module(package: Path) -> None:
-    """CK-1: a module of the package that is a link to a file elsewhere."""
-    target = package.parent / "elsewhere.py"
-    target.write_text("VALUE = 1\n")
-    (package / "report" / "wording.py").symlink_to(target)
-
-
-def _linked_package(package: Path) -> None:
-    target = package.parent / "elsewhere"
-    target.mkdir()
-    (target / "__init__.py").write_text("VALUE = 1\n")
-    (package / "report" / "wording").symlink_to(target)
-
-
-def _linked_init(package: Path) -> None:
-    target = package.parent / "elsewhere.py"
-    target.write_text("VALUE = 1\n")
-    (package / "report" / "wording").mkdir()
-    (package / "report" / "wording" / "__init__.py").symlink_to(target)
-
-
-def _package_without_init(package: Path) -> None:
-    """A folder Python imports as a namespace package."""
-    (package / "report" / "wording").mkdir()
-    (package / "report" / "wording" / "inner.py").write_text("VALUE = 1\n")
-
-
-def _compiled_module(package: Path) -> None:
-    """A compiled module, which Python imports before the .py beside it."""
-    (package / "report" / "wording.py").write_text("VALUE = 1\n")
-    (package / "report" / "wording.cpython-315-x86_64-linux-gnu.so").write_bytes(b"\0")
-
-
-def _compiled_init(package: Path) -> None:
-    (package / "report" / "wording").mkdir()
-    (package / "report" / "wording" / "__init__.py").write_text("VALUE = 1\n")
-    (package / "report" / "wording" / "__init__.cpython-315-x86_64-linux-gnu.so").write_bytes(b"\0")
-
-
-def _bytecode_only(package: Path) -> None:
-    (package / "report" / "wording.pyc").write_bytes(b"\0")
-
-
-@pytest.mark.parametrize(
-    "make",
-    [
-        _linked_module,
-        _linked_package,
-        _linked_init,
-        _package_without_init,
-        _compiled_module,
-        _compiled_init,
-        _bytecode_only,
-    ],
-)
-def test_a_module_that_is_not_a_plain_source_file_keys_the_lists_on_all_code(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make: Callable[[Path], None]
-) -> None:
-    """CK-1: a name imported from a package that is a module Python can load, but not
-    as a plain .py file of the package, is never taken for an attribute."""
-    package = _copy_package(tmp_path, monkeypatch)
-    make(package)
-    _edit(package, "report/scoring.py", "\nfrom walkbike_routes.report import wording\n")
-    assert cache.scoring_modules() is None
-    scored = cache.scoring_fingerprint()
-    _edit(package, "report/text.py")
-    assert cache.scoring_fingerprint() != scored
-
-
-def test_a_linked_module_edited_elsewhere_changes_the_scored_key(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """CK-1, the reviewer's probe: editing the file a linked module points to."""
-    package = _copy_package(tmp_path, monkeypatch)
-    _linked_module(package)
-    _edit(package, "report/scoring.py", "\nfrom walkbike_routes.report import wording\n")
-    scored = cache.scoring_fingerprint()
-    (package.parent / "elsewhere.py").write_text("VALUE = 2\n")
-    assert cache.scoring_fingerprint() != scored
-
-
-@pytest.mark.parametrize(
-    "added",
-    [
-        # CK-2, the reviewer's probe: one alias, two modules, in two functions.
-        "def a():\n    import walkbike_routes as pkg\n    return pkg.report.text.SYNTHETIC\n\n"
-        "def b():\n    import walkbike_routes.network as pkg\n    return pkg.routable_links_to_graph\n",
-        "def a():\n    import walkbike_routes as pkg\n    return pkg.report.text.SYNTHETIC\n\n"
-        "def b():\n    from walkbike_routes import network as pkg\n    return pkg.routable_links_to_graph\n",
-        "def a():\n    from walkbike_routes import report as pkg\n    return pkg.text.SYNTHETIC\n\n"
-        "def b():\n    from walkbike_routes.analysis import exposure as pkg\n    return pkg.exposure\n",
-        # A package re-exported by another module of the package.
-        "from walkbike_routes.report.again import pkg\npkg.text.SYNTHETIC\n",
-        "from walkbike_routes.report import again\nagain.pkg.text.SYNTHETIC\n",
-    ],
-)
-def test_every_module_an_alias_is_bound_to_is_followed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, added: str
-) -> None:
-    """CK-2: an alias stands for every module it is ever bound to in the file."""
-    package = _copy_package(tmp_path, monkeypatch)
-    (package / "report" / "again.py").write_text("from walkbike_routes import report as pkg\n")
-    _edit(package, "report/scoring.py", "\n" + added)
-    assert "report/text.py" in (cache.scoring_modules() or set())
-    scored = cache.scoring_fingerprint()
-    _edit(package, "report/text.py")
-    assert cache.scoring_fingerprint() != scored
-
-
-@pytest.mark.parametrize(
-    "added",
-    [
-        "import walkbike_routes.report as r\nalias = r\nalias.text.SYNTHETIC\n",
-        "import walkbike_routes.report as r\ngetattr(r, 'text')\n",
-        "from walkbike_routes import report\n\ndef f(m=report):\n    return m.text\n",
-        "import walkbike_routes\npackages = [walkbike_routes.report]\n",
-        "from walkbike_routes.report.again import *\npkg.text.SYNTHETIC\n",
-    ],
-)
-def test_a_module_used_as_a_value_keys_the_lists_on_all_code(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, added: str
-) -> None:
-    """A module assigned, passed or star-imported may be reached through anywhere."""
-    package = _copy_package(tmp_path, monkeypatch)
-    (package / "report" / "again.py").write_text("from walkbike_routes import report as pkg\n")
-    _edit(package, "report/scoring.py", "\n" + added)
-    assert cache.scoring_modules() is None
