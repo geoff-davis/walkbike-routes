@@ -104,3 +104,21 @@ label while retaining the original name for popups.
   the basemap fields and new area label points. `site.json` was byte-identical.
 - `make check` passed all 1,317 tests, `make validation-check` passed all 58
   validation tests, and `git diff --check` passed.
+
+## Handoff, round 2
+
+Target `194f348` -> `447f6d2` (fixes in `524b0d7..447f6d2`).
+
+- MR-1, accepted. `basemap()` picks a 300 m cell's label by class first,
+  most important first, then by length within the class; the final sort
+  uses the same order. Test:
+  `tests/test_report.py::test_an_arterial_keeps_its_name_over_a_longer_minor_stretch_in_its_square`
+  uses your 55 m primary and 100 m residential "Connector Road". At
+  `524b0d7` it fails with `[('Connector Road', 'L')] != [('Connector Road', 'M')]`.
+- MR-2, accepted. `base()` in `map.html` spaces repeats by the shortened
+  name as drawn, and draws that text; popups keep the full OSM name. Test:
+  `tests/test_map_page.py::test_names_alike_once_shortened_are_spaced_as_one`
+  (headless Chrome, "Connector Road" and "Connector Rd" about 110 m apart,
+  exactly one "Connector Rd" at zoom 13 and at zoom 17). At `524b0d7` it
+  fails with two.
+- `make check` at `447f6d2`: 1319 passed.
