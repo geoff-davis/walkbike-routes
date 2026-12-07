@@ -137,3 +137,43 @@ module bound to the alias.
   across base and target. Cold, warm and `--fresh` output also matched.
 - `make check` passed all 1,342 tests, `make validation-check` passed all 58
   validation tests, and `git diff --check` passed.
+
+## Handoff, round 2
+
+Target `194f348` -> `b5108d4` (fixes in `d83788e..b5108d4`).
+
+- `_module_file` and `_imports` are replaced by a `_Reader` class. Any
+  import it cannot follow raises `_Unfollowable`, and `scoring_modules()`
+  turns that into the full-code fallback.
+- **CK-1, accepted.** `_Reader.file(module)` has three outcomes:
+  - It returns the path when the module is a regular `.py` or package
+    `__init__.py` with no link from the package root down.
+  - It returns None, read as a plain attribute, only when nothing
+    importable exists under that name.
+  - Anything else falls back: a linked file, folder or `__init__`, a
+    namespace-package folder, or a `.so`, `.pyd`, `.pyc` or `.pyo` beside
+    the module or as an `__init__`.
+  - Tests:
+    - `test_a_module_that_is_not_a_plain_source_file_keys_the_lists_on_all_code`
+      (7 cases)
+    - `test_a_linked_module_edited_elsewhere_changes_the_scored_key` (your
+      probe)
+- **CK-2, accepted.** `bindings(module)` maps each name to every package
+  module it is bound to anywhere in the file, in any scope. Attribute
+  chains resolve over the whole set.
+  - Test: `test_every_module_an_alias_is_bound_to_is_followed` (5 cases: your
+    probe, two other binding forms, two re-exports).
+- **Related cases fixed the same way:**
+  - Re-exports are followed through what the source module binds; a loop
+    falls back.
+  - A module used as a value (assigned, passed to `getattr`, a default
+    argument, in a list) falls back.
+  - `import *` from any package module falls back.
+  - Test: `test_a_module_used_as_a_value_keys_the_lists_on_all_code` (5
+    cases).
+- All 18 new cases fail at `d83788e`. Each also checks that a `text.py` edit
+  then changes the scored key.
+- The real package still resolves to 59 modules with no fallback.
+- `make check` at `b5108d4`: 1360 passed.
+- Still not followed: `sys.path` changes, monkeypatching from outside the
+  package, and a function returning a module without importing it.
