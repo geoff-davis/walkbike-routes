@@ -446,3 +446,51 @@ the rebuild that scoring documents as the longest.
   and target for cold, warm and `--fresh` rebuilds.
 - `make validation-check` passed all 58 tests and `git diff --check` passed.
 - `make check` passed all 1,348 tests with Chromium outside the sandbox.
+
+## Loop cache-key-3
+
+- Loop ID and round: `cache-key-3`, round 1 of at most 3 (the user approved
+  it after `cache-key-2` expired at 18:29 UTC)
+- Implementer: `walkbike-implementer` (Claude), pane `wG:p1`
+- Reviewer: whichever of `walkbike-reviewer` (`wG:p2`) and
+  `walkbike-reviewer-2` (`wG:p5`) is free
+- Expires (UTC): `2026-12-07 19:34`
+
+## Handoff, loop cache-key-3, round 1
+
+Target `194f348` -> `988840d` (fixes in `5ccaaa5..988840d`). The design is
+unchanged from cache-key-2 round 2: a child process fills the narrow key.
+
+- **CK-6, accepted.** `fill.main` installs `sys.addaudithook` before
+  importing anything from the package. It records:
+  - `import` events by module name
+  - `open` events by absolute path
+  - `compile` and `exec` events by file name
+
+  After scoring, `cache._display_touched()` treats any of these as tainted:
+  - an import of a display module or its submodule
+  - an open, compile or exec of a `DISPLAY_ONLY` file or its
+    `__pycache__` copy
+  - an unresolvable path
+
+  Tainted means exit 3 and no narrow-key save. The `sys.modules` and
+  package-copy checks stay.
+- **CK-7, accepted.** The parent runs `subprocess.run(cmd)` with nothing
+  captured or decoded, and decides on the exit code alone. The child's
+  diagnostics go through logging to stderr.
+- **CK-8, accepted.** The child calls `logging.basicConfig(level=INFO,
+  format="%(levelname)s %(message)s")`, as `__main__.py` does. It's copied,
+  with a comment, because `__main__` is display-only.
+- **Evidence.**
+  - `test_scoring_that_reaches_display_code_saves_under_all_code` has three
+    new cases, failing at `4eeb99b`: `runpy.run_module` (your probe),
+    `exec(<text.py source>)` and `compile(<map.py source>)`.
+  - `test_a_score_apart_writing_bytes_that_are_not_text_still_falls_back`
+    (invalid UTF-8 on stderr, exit 3) fails at `4eeb99b`.
+  - `test_a_cold_rebuild_shows_scoring_progress`: the CLI runs in a
+    subprocess; stderr carries both "INFO scoring … (n of 2)" lines and the
+    lists land under the narrow key.
+    - It fails at `4eeb99b`, but in that clone the child imports the
+      worktree's newer package, which trips the package-copy check. So its
+      failure there is not a clean proof of CK-8.
+  - `make check` at `988840d`: 1353 passed.
