@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer, round 1
+- Status: complete: accepted at `b59c30c671cee96503bd52e2d254ea490ddb2e03`
+- Next action: pull request; merge when the user says
 - Review target: `3eb101b` -> `b59c30c671cee96503bd52e2d254ea490ddb2e03`
-- Open findings: none yet
+- Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
@@ -44,3 +44,20 @@
 
 - Settled decisions: none.
 - Known limitations: none known.
+
+## Reviewer verdict, loop layer-help-focus-1, round 1
+
+Target `3eb101b0c1c5abd75c5419a2489e89600c0e72ee` to
+`b59c30c671cee96503bd52e2d254ea490ddb2e03` (Small). Accepted.
+
+- Chrome restored focus to Close and to the guide link when the viewport
+  crossed from 1,280 to 390 px and back in independent runs. The baseline
+  left focus on the page body in both directions.
+- Enter on Close hid Layer help and returned focus to its opener. Enter on
+  the guide link produced a trusted click, intercepted locally for the
+  check.
+- A redraw triggered by changing the Trips layer restored each focused
+  Layer help control. Copy link kept focus during the redraw and zoom-out
+  kept focus during a breakpoint change while Layer help was open.
+- `make check` passed all 1,328 tests.
+- `git diff --check` passed for the full target.
