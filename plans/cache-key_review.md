@@ -588,3 +588,41 @@ against the settled threat model above.
   reasons: the CK-9 probe is tainted by `__pycache__/text.cpython-315.pyc`,
   and the CK-10 probe by `relative open 'text.py'`.
 - `make check` at `4939b1b`: 1355 passed.
+
+## Reviewer verdict, loop cache-key-3, round 2
+
+Target `194f348d9f70f9a655cba2191328683cc1d46e1c` to
+`4939b1b1fbf0fe3223ab5c72b38161842d3073ce` (Critical). Changes requested.
+
+### CK-11 (Medium, blocking)
+
+`src/walkbike_routes/report/cache.py:211` passes the caller's run path
+unchanged to the worker. With the documented relative `--out` syntax,
+ordinary scoring opens `run/manifest.json` by a relative path, and the new
+guard at `cache.py:191` treats it as a display dependency. In the demo,
+`report --site --out run` logged `relative open 'run/manifest.json'`, scored
+twice on the cold rebuild, and saved under the full key. Editing only the
+demo caveat in `report/text.py` triggered two more scoring passes. The target's
+standalone `site-export --out run` followed the same path. The base scored
+once on the cold report rebuild. The same command on `6b4f927` scored once and
+reused the narrow key after the display edit. The target also reused the
+narrow key when given an absolute path. Pass an absolute run path to the
+worker so ordinary reads of a run's own files can use the narrow key.
+
+### Verification
+
+- CK-9 is resolved. With the actual worker command, the initializer's
+  `runpy` execution triggered the full key. Editing the display source
+  refreshed the scored value from `before` to `after-display-edit`.
+  The same probe at `6b4f927` returned `before` after the edit.
+- The CK-10 directory-descriptor probe also saved under the full key and
+  refreshed the value at the target. Directory-descriptor evasion is
+  outside the settled threat model.
+- The original CK-6 scoring-time `runpy` probe still refreshed the scored
+  value under the full key. With an absolute run path, the ordinary cold
+  rebuild scored once, and the wording-only rebuild redrew the pages
+  from the existing narrow key.
+- All 42 scored tables and 15 rendered files matched byte-for-byte across
+  the base, prior snapshot and target on cold, warm and `--fresh` builds.
+- `make validation-check` passed all 58 tests. `git diff --check` passed.
+- `make check` passed all 1,355 tests with Chromium outside the sandbox.

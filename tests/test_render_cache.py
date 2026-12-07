@@ -679,6 +679,22 @@ def test_a_cold_rebuild_shows_scoring_progress(tmp_path: Path) -> None:
     assert _which_key(out) == "narrow"
 
 
+def test_a_relative_run_path_still_uses_the_narrow_key(tmp_path: Path) -> None:
+    """CK-11: ``--out`` given relative to the working folder, as the docs show,
+    scores once, under the narrow key, not as a relative open in the child."""
+    out = _build_both(tmp_path)
+    done = subprocess.run(
+        [sys.executable, "-m", "walkbike_routes", "report", "--out", out.name],
+        capture_output=True,
+        check=True,
+        cwd=out.parent,
+    )
+    log = done.stderr.decode(errors="replace")
+    assert "relative open" not in log
+    assert log.count("INFO scoring school (1 of 2)") == 1
+    assert _which_key(out) == "narrow"
+
+
 def test_a_failing_score_apart_scores_here_and_saves_under_all_code(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

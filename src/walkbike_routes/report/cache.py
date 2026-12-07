@@ -208,7 +208,9 @@ def fill_command(out: Path, key: str) -> list[str]:
     """The command that works out a run's lists in a process of its own, isolated
     from the environment, and saves them under ``key``."""
     code = FILL_WATCH + FILL_RUN
-    return [sys.executable, "-I", "-c", code, str(out), key, str(_package())]
+    # Absolute, so the child's ordinary reads of the run's own files are not
+    # relative opens, which its hook counts as display reads (CK-11).
+    return [sys.executable, "-I", "-c", code, str(out.absolute()), key, str(_package())]
 
 
 def fill(out: Path, key: str, package: str, seen: list[tuple[str, Any]] | None = None) -> int:
