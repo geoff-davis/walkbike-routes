@@ -4,78 +4,120 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
-:root{--bg:#f6f5f2;--fg:#1d2126;--muted:#5d646c;--line:#d5d3cd;--panel:#ffffff;--warn-bg:#fff3d6;--warn-fg:#5c4300;
+/* The site's font, linked and never inlined: a map opened on its own falls back to the device's. */
+@font-face{font-family:'Public Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/public-sans-latin.woff2) format('woff2')}
+:root{--bg:#f3f5f3;--fg:#14202b;--muted:#55636e;--line:#d0d7d4;--hair:#e6eae8;--accent:#17643a;--accent-hover:#0f4a2a;--panel:#ffffff;--warn-bg:#fbeebf;--warn-fg:#5c4400;
+--font:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--card:0 2px 10px rgba(20,32,43,.14);
 --walk:#7a3fb8;--bike:#c8342a;--car:#2563c9;--hi:#ffe066;--first:#111111;--watch:#f0a500}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
-body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font:14px/1.45 var(--font);background:var(--panel);color:var(--fg);display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+a{color:var(--accent);text-underline-offset:3px}a:hover{color:var(--accent-hover)}
+.leaflet-container{font-family:var(--font)}.leaflet-control-attribution a,.leaflet-popup a{color:var(--accent)}
 /* The site's slot (docs/site-export.md): empty here, filled by a site that copies the page. */
 #site-bar{flex:none}#site-bar:empty{display:none}
-.warn{background:var(--warn-bg);color:var(--warn-fg);padding:6px 16px;font-weight:600;font-size:13px}.warn:empty{display:none}
 [hidden]{display:none!important}
-header{padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;border-bottom:1px solid var(--line);background:var(--panel)}
-h1{font-size:16px;margin:0 8px 0 0}
-/* The controls in groups: where and how, the layers, the tools, and the settings fewer readers need. */
-.grp{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;min-width:0;max-width:100%}
-/* On a wide screen the settings follow the button that opens them, in the same rows. */
-#more{display:contents}
-#runnote{flex-basis:100%;color:var(--muted);font-size:12.5px}
-#help{flex-basis:100%;border-top:1px solid var(--line);padding-top:6px;font-size:13px;line-height:1.4;max-width:60rem}
-#help dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:3px 12px}#help dt{font-weight:600}#help dd{margin:0;color:var(--muted)}
+header{flex:none;border-bottom:1px solid var(--line);background:var(--panel)}
+/* The title, with the draft notice as a badge beside it. */
+/* One line: a long notice wraps inside its badge rather than dropping under the title. */
+#titlebar{display:flex;gap:4px 12px;align-items:center;padding:5px 16px 0}
+h1{font-size:16px;line-height:1.4;margin:0;flex:0 1 auto;min-width:8em}
+.warn{background:var(--warn-bg);color:var(--warn-fg);border-radius:4px;padding:2px 8px;font-weight:600;font-size:13px;flex:0 1 auto;min-width:0;line-height:1.35}.warn:empty{display:none}
+/* One row of controls: where, how and how far, the settings fewer readers need, the guide, then the tools at the right. */
+#bar{position:relative;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:6px 16px}
+.grp{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;min-width:0;max-width:100%}
+#tools{margin-left:auto}
+#runnote{color:var(--muted);font-size:13px;max-width:26rem}
+#help{border-top:1px solid var(--line);padding:8px 16px;font-size:13px;line-height:1.4}
+#help dl{margin:0;max-width:60rem;display:grid;grid-template-columns:max-content 1fr;gap:3px 12px}#help dt{font-weight:600}#help dd{margin:0;color:var(--muted)}
 #help .where{font-weight:400;color:var(--muted)}#help p{margin:0 0 6px;display:flex;gap:14px;align-items:center}
-#helpbtn{padding:1px 9px;font-size:13px}
 #morebtn::after{content:" \25BE"}#morebtn[aria-expanded=true]::after{content:" \25B4"}
-label{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:13px;min-width:0;max-width:100%}
-select{font:inherit;padding:2px 4px;max-width:22em;min-width:0}
-button{font:inherit;padding:3px 10px;border:1px solid var(--line);border-radius:5px;background:var(--panel);cursor:pointer}button:hover{background:var(--bg)}
+label{display:inline-flex;gap:6px;align-items:center;color:var(--muted);font-size:13px;min-width:0;max-width:100%}
+input[type=checkbox]{accent-color:var(--accent)}
+select,button{font:inherit;color:var(--fg);border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+select{padding:2px 6px;max-width:16em;min-width:0}
+button{padding:3px 12px;cursor:pointer}button:hover{background:var(--bg)}
+/* A button that reads as a link: it changes the page, not the address. */
+button.link{border:0;padding:0;background:none;color:var(--accent);text-decoration:underline;text-underline-offset:3px;text-align:left}button.link:hover{color:var(--accent-hover);background:none}
+/* Walking or cycling as a switch; a phone keeps the menu. */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;border-left:1px solid var(--line)}.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff;font-weight:600}
+#modesw{display:none}
 main{flex:1;display:flex;min-height:0}
-#banner{padding:6px 16px 7px 12px;border-bottom:1px solid var(--line);background:var(--panel);border-left:6px solid #444}#btitle{font-size:20px;font-weight:700;line-height:1.25}#bsub{font-size:13px;color:#5d646c}
+/* The title is the side panel's on a screen; a printed page has no panel beside the map, so it prints this one. */
+#banner{display:none;padding:6px 16px 7px 12px;border-bottom:1px solid var(--line);background:var(--panel);border-left:6px solid #444}#btitle{font-size:20px;font-weight:700;line-height:1.25}#bsub{font-size:13px;color:var(--muted)}
+body.printing #banner{display:block}
 #map{flex:1;min-height:300px;background:#fbfbf9}
-/* Street names: grey on a halo of the ground colour, drawn under every marker. No web font is loaded. */
-.sl span{position:absolute;white-space:nowrap;font:600 11.5px/1 "Public Sans","Helvetica Neue",Arial,sans-serif;color:#3c4852;
+/* Street names: grey on a halo of the ground colour, drawn under every marker. */
+.sl span{position:absolute;white-space:nowrap;font:600 11.5px/1 var(--font);color:#3c4852;
   text-shadow:-1.5px -1.5px 0 #fbfbf9,1.5px -1.5px 0 #fbfbf9,-1.5px 1.5px 0 #fbfbf9,1.5px 1.5px 0 #fbfbf9,0 -2px 0 #fbfbf9,0 2px 0 #fbfbf9,-2px 0 0 #fbfbf9,2px 0 0 #fbfbf9,0 0 3px #fbfbf9;pointer-events:none}
 .sl.far span{opacity:.35}.noareanames .ol{display:none}
 /* Area names, small and muted, inside each outline. */
-.ol span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:600 11px/1.2 "Public Sans","Helvetica Neue",Arial,sans-serif;color:#7f8a91;letter-spacing:.02em;
+.ol span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:600 11px/1.2 var(--font);color:#7f8a91;letter-spacing:.02em;
   text-shadow:-1px -1px 0 #fbfbf9,1px -1px 0 #fbfbf9,-1px 1px 0 #fbfbf9,1px 1px 0 #fbfbf9,0 0 3px #fbfbf9;pointer-events:none}
 .rk{background:none;border:none;font-size:11px;font-weight:700;color:#fff;text-align:center;line-height:16px}
 .rk span{display:inline-block;min-width:16px;height:16px;border-radius:8px;background:#222;padding:0 4px;white-space:nowrap}
-#panel{width:340px;overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:10px 14px;font-size:12.5px}
-#panel h2{font-size:13px;margin:12px 0 4px}#panel h2:first-child{margin-top:0}
-#panel table{border-collapse:collapse;width:100%}#panel td,#panel th{text-align:left;vertical-align:top;padding:2px 6px 2px 0;border-bottom:1px solid #eeece8}
-#panel th{font-weight:600;color:var(--muted)}#panel .n{text-align:right;font-variant-numeric:tabular-nums}
-.gl{border-bottom:1px dotted currentColor;cursor:help}#panel .note{color:var(--muted)}#panel tr.on td{background:var(--hi)}
-#tip{position:fixed;z-index:10000;max-width:20rem;background:var(--fg);color:#fff;padding:5px 8px;border-radius:4px;font-size:12px;line-height:1.35;pointer-events:none}
-#panel tr[data-go]{cursor:pointer}#panel tr[data-go]:hover td{background:#f3f1ec}
-#panel details{margin-top:12px}#panel summary{cursor:pointer;font-weight:600}
+#panel{width:340px;overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:16px 18px;font-size:13.5px}
+#panel h2{font-size:15px;margin:18px 0 6px}#panel h2.pt{font-size:20px;line-height:1.25;margin:0}
+#panel table{border-collapse:collapse;width:100%}#panel td,#panel th{text-align:left;vertical-align:top;padding:4px 6px 4px 0;border-bottom:1px solid var(--hair)}
+#panel th{font-weight:600;color:var(--muted);font-size:13px}#panel .n{text-align:right;font-variant-numeric:tabular-nums}
+.gl{border-bottom:1px dotted currentColor;cursor:help}#panel .note{color:var(--muted);font-size:13px}#panel tr.on td{background:var(--hi)}
+#tip{position:fixed;z-index:10000;max-width:20rem;background:var(--fg);color:#fff;padding:5px 8px;border-radius:4px;font-size:13px;line-height:1.35;pointer-events:none}
+#panel tr[data-go]{cursor:pointer}#panel tr[data-go]:hover td{background:var(--bg)}
+#panel details{margin-top:4px}#panel summary{cursor:pointer;color:var(--muted);padding:4px 0}#panel details[open]>summary{color:var(--fg);font-weight:600}
+#panel .lead{margin:10px 0;font-size:14px}#panel .top td{padding:8px 8px 8px 0;font-weight:600}
+/* Three figures a reader wants first: the priority places, and how many are streets and crossings. */
+.tiles{display:flex;gap:8px;margin:10px 0;font-variant-numeric:tabular-nums}.tile{flex:1 1 0;min-width:0;border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.tile b{display:block;font-size:26px;line-height:1.1}.tile span{font-size:13px;color:var(--muted)}
 .figs{margin:2px 0 8px;border:1px solid var(--line);border-radius:6px}.fig{display:flex;gap:10px;align-items:baseline;padding:5px 10px;border-bottom:1px solid var(--line)}.fig:last-child{border-bottom:0}
 .fig b{font-size:20px;line-height:1.2;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}.fig span{color:var(--muted);line-height:1.3}
 .tm{display:inline-block;border-radius:8px;padding:0 5px;font-size:11px;font-weight:700;white-space:nowrap}
 #pfoot,#pkey{display:none}
-.leaflet-control-layers{font-size:12px}
+.leaflet-control-layers{font-size:13px}
 .leaflet-bottom.leaflet-right{left:0}
 .leaflet-control-attribution{display:flex;align-items:baseline;column-gap:.3em;white-space:nowrap;max-width:calc(100% - 110px)}.leaflet-control-attribution>*{flex-shrink:0}.leaflet-control-attribution>.srcs{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 #sources ul{margin:4px 0 0;padding-left:18px}#sources li{margin:2px 0}
 .leaflet-tile-pane{filter:grayscale(1) contrast(.85) brightness(1.08)}
-.legend{background:var(--panel);padding:8px 10px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.3);font-size:12px;line-height:1.5;max-width:250px}
+/* The layers, in a panel on the map; a phone keeps them with the controls above it. */
+#layers .lh{display:none}
+#layers.onmap{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:2px;width:280px;max-width:calc(100vw - 20px);max-height:var(--layers-max,60vh);overflow-y:auto;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--card);font-size:14px}
+#layers.onmap .lh{display:block;padding-bottom:4px}
+#layers.onmap label{color:var(--fg);font-size:14px;line-height:1.3;min-height:30px;gap:10px;cursor:pointer}
+#layers.onmap input{width:16px;height:16px;margin:0;flex:none}
+#layers.onmap #helpbtn{align-self:stretch;margin-top:8px;padding:10px 0 0;border-top:1px solid var(--hair);border-radius:0}
+.legend{background:var(--panel);padding:10px 14px;border:1px solid var(--line);border-radius:8px;box-shadow:var(--card);font-size:13px;line-height:1.5;max-width:250px}
 .legend b{display:block;margin-top:4px}.legend b:first-child{margin-top:0}
-.legend .dest{cursor:pointer}.legend .dest:hover{background:#f3f1ec}
+.legend .dest{cursor:pointer}.legend .dest:hover{background:var(--bg)}
 .legend summary{cursor:pointer;font-weight:700;list-style-position:inside}.legend details[open] summary{margin-bottom:4px}
-.legend .kb{max-height:calc(100vh - 260px - var(--site-bar,0px));overflow-y:auto}
+/* The key stays clear of the controls above it: its body scrolls within the room the map leaves (fit). */
+.legend .kb{max-height:var(--key-max,50vh);overflow-y:auto}
 .sw{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .sq{display:inline-block;width:12px;height:12px;vertical-align:middle;margin-right:6px;border:1px solid rgba(0,0,0,.15)}
-.pop h3{margin:0 0 4px;font-size:14px}.pop table{border-collapse:collapse;margin-top:4px}.pop td{padding:1px 8px 1px 0;font-size:12.5px}.pop .n{text-align:right;font-variant-numeric:tabular-nums}
-@media (max-width:760px){/* The credits wrap as ordinary text, a few short lines, not a tall column beside the links. */
-  .leaflet-control-attribution{display:block;white-space:normal}main{flex-direction:column;flex:1 0 auto}#map{min-height:calc(60vh - var(--site-bar,0px));min-height:calc(60dvh - var(--site-bar,0px))}#panel{width:auto;border-left:0;border-top:1px solid var(--line);max-height:40vh;max-height:40dvh}
-  /* A phone: the controls take as little of the first screen as they can, and the map the rest. */
-  .warn{padding:4px 10px;font-size:12px;line-height:1.3}
-  header{padding:6px 10px;gap:6px 12px}.grp{flex-basis:100%;gap:2px 14px}#more{display:flex;border-top:1px solid var(--line);padding-top:6px}
-  h1{font-size:15px;flex-basis:100%;margin:0}body.multi h1{display:none}
-  label{min-height:28px}button{padding:5px 10px}
-  #pick{flex-wrap:nowrap}#destwrap,#destwrap select{flex:1 1 auto}#destwrap select{max-width:none}#modewrap{flex:none}#modewrap .lab{display:none}
-  .legend summary{padding:3px 4px;font-size:13px}.legend .kb{max-height:min(calc(100vh - 260px - var(--site-bar,0px)),34vh)}
+.pop h3{margin:0 0 4px;font-size:14px}.pop table{border-collapse:collapse;margin-top:4px}.pop td{padding:1px 8px 1px 0;font-size:13px}.pop .n{text-align:right;font-variant-numeric:tabular-nums}
+@media (min-width:761px){
+  /* Controls a finger can hit, and menus named by what they show, not by a label beside them. */
+  #bar>button,#bar .grp>button,#bar select{min-height:44px;font-size:14px}#bar>button,#bar .grp>button{padding:0 14px}#bar select{padding:0 8px}
+  #bar .seg button{min-height:42px;padding:0 14px;font-size:14px}
+  #mode{display:none}#modesw{display:inline-flex}
+  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #guidelink{padding:10px 4px}
+  /* More options opens under its button, over the map, so the controls stay one row. */
+  #more{position:absolute;z-index:1500;top:100%;margin-top:-4px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px 14px;max-width:min(30rem,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--card)}
+  #more label{color:var(--fg)}
+  .legend details[open] .kb{width:220px}
 }
-/* The panel under the map repeats the banner's title, so a phone's screen leaves the banner out. */
-@media screen and (max-width:760px){body:not(.printing) #banner{display:none}}
+@media (max-width:760px){/* The credits wrap as ordinary text, a few short lines, not a tall column beside the links. */
+  .leaflet-control-attribution{display:block;white-space:normal}main{flex-direction:column;flex:1 0 auto}#map{min-height:calc(60vh - var(--site-bar,0px));min-height:calc(60dvh - var(--site-bar,0px))}#panel{width:auto;border-left:0;border-top:1px solid var(--line);max-height:40vh;max-height:40dvh;padding:10px 14px}
+  /* A phone: the controls take as little of the first screen as they can, and the map the rest. */
+  header{display:flex;flex-wrap:wrap;align-items:center;padding:6px 10px;gap:6px 12px}#titlebar,#bar{display:contents}
+  .warn{order:-1;flex:0 0 calc(100% + 20px);margin:-6px -10px 0;border-radius:0;padding:4px 10px;font-size:12px;line-height:1.3}
+  .grp{flex-basis:100%;gap:2px 14px}#tools{margin-left:0}#more{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;flex-basis:100%;border-top:1px solid var(--line);padding-top:6px}
+  #runnote{flex-basis:100%;max-width:none;font-size:12.5px}#help{flex-basis:100%;padding:6px 0 0}
+  h1{font-size:15px;flex-basis:100%;margin:0}body.multi h1{display:none}
+  label{min-height:28px}button{padding:5px 10px}#helpbtn{padding:1px 9px;font-size:13px}
+  #pick{flex-wrap:nowrap}#destwrap,#destwrap select{flex:1 1 auto}#destwrap select{max-width:none}#modewrap{flex:none}#modewrap .lab{display:none}
+  .legend{padding:8px 10px}.legend summary{padding:3px 4px;font-size:13px}.legend .kb{max-height:min(calc(100vh - 260px - var(--site-bar,0px)),34vh)}
+}
 @media (max-width:760px){#help dl{display:block}#help dd{margin:0 0 5px}}
 @media (max-width:350px){#guidelink{display:none}}
 /* A phone has room for shorter names, and starts the two crash layers on a row of their own. */
@@ -83,13 +125,13 @@ main{flex:1;display:flex;min-height:0}
 @media (max-width:760px){#layers .full{display:none}#layers .short{display:inline}#layers .brk{display:block;flex-basis:100%;height:0}}
 body.printing main{display:block}
 body.printing #map{width:10.2in;height:5.5in;flex:none;border:1px solid #999}
-body.printing .leaflet-control-attribution,body.printing #sources{display:none}
+body.printing .leaflet-control-attribution,body.printing #sources{display:none}body.printing #layers.onmap{display:none}
 @media print{
   @page{size:landscape;margin:.35in}
   html,body{height:auto;display:block;background:#fff}
-  html body #site-bar,header,.leaflet-control-layers,.leaflet-control-zoom{display:none!important}
+  html body #site-bar,header,.leaflet-control-layers,.leaflet-control-zoom,#layers{display:none!important}
+  #banner{display:block}
   #pfoot{display:block;margin:4px 0 0;font-size:10px;line-height:1.3}
-  .warn{padding:4px 8px}
   main{display:block}
   #map{width:10.2in;height:5.5in;flex:none}
   #panel{width:auto;max-height:none;overflow:visible;border:0;padding:8px 0 0;font-size:11px;columns:2;column-gap:24px}
@@ -101,36 +143,38 @@ body.printing .leaflet-control-attribution,body.printing #sources{display:none}
 }
 </style></head><body>
 <div id="site-bar"></div>
-<div class="warn">/*WARN*/</div>
 <header>
-<h1>/*TITLE*/</h1>
+<div id="titlebar"><h1>/*TITLE*/</h1><span class="warn">/*WARN*/</span></div>
+<div id="bar">
 <div class="grp" id="pick">
-<label id="destwrap" title="Open another destination's map, or the map of all of them together. It opens on the same way of getting there, with the same layers on">Destination <select id="dest" autocomplete="off"></select></label>
-<label id="modewrap" title="Whose routes the map shows: people walking, cycling or, where the study has it, driving"><span class="lab">Getting there by</span> <select id="mode" aria-label="Getting there by"></select></label>
+<label id="destwrap" title="Open another destination's map, or the map of all of them together. It opens on the same way of getting there, with the same layers on"><span class="lab vh">Destination</span> <select id="dest" autocomplete="off"></select></label>
+<label id="modewrap" title="Whose routes the map shows: people walking, cycling or, where the study has it, driving"><span class="lab vh">Getting there by</span> <select id="mode" aria-label="Getting there by"></select><span class="seg" id="modesw" role="group" aria-label="Getting there by"></span></label>
+<label id="limitwrap" title="The longest trip counted. A shorter one drops homes and routes past it and splits the trips again, and the barriers count only the homes left">Longest trip <select id="limit"></select></label>
 </div>
 <div class="grp" id="layers">
+<b class="lh">Layers</b>
+<label id="flowwrap" title="Modelled potential trips, not counts. Line width: how many people's routes would use each street"><input type="checkbox" id="showflow" checked> Trips</label>
+<label id="cellswrap" title="Shading: the median trip time from the homes in each area"><input type="checkbox" id="showcells" checked> Travel time</label>
 <label id="exposurewrap" title="Priority places, and places to watch"><input type="checkbox" id="showexposure"> <span class="full">Where routes meet traffic danger</span><span class="short">Traffic danger</span></label>
+<label id="outlinewrap"><input type="checkbox" id="showoutline" checked> <span id="outlinelab">attendance area</span></label>
 <label id="screenwrap" title="Barriers: where a change would open new routes"><input type="checkbox" id="showscreen"> Barriers</label>
 <span class="brk" aria-hidden="true"></span><label id="crasheswrap" title="Bike crashes in police reports (California, from TIMS and CCRS); not used in this map's routes or lists"><input type="checkbox" id="showcrashes"> <span class="full">Recorded bike crashes</span><span class="short">Bike crashes</span></label>
 <label id="unusualwrap" title="Corners with more bike crashes on record than a corner like them would usually have (from the crash model); not used in this map's routes or lists"><input type="checkbox" id="showunusual"> <span class="full">Corners with unusually many crashes</span><span class="short">Unusual corners</span></label>
-<label id="flowwrap" title="Modelled potential trips, not counts. Line width: how many people's routes would use each street"><input type="checkbox" id="showflow" checked> Trips</label>
-<label id="cellswrap" title="Shading: the median trip time from the homes in each area"><input type="checkbox" id="showcells" checked> Travel time</label>
-<button id="helpbtn" type="button" aria-expanded="false" aria-controls="help" title="What each layer and setting shows. Opens a list of them; it does not turn anything on or off">Layer help</button>
-<a id="guidelink" target="_blank" rel="noopener" hidden>How to use this map</a>
+<label id="crashwrap" title="Corners where the crash model on bikesafetyca.org expects the most police-recorded bike crashes; not used in this map's routes or lists"><input type="checkbox" id="showcrash"> Risky intersections</label>
+<button id="helpbtn" class="link" type="button" aria-expanded="false" aria-controls="help" title="What each layer and setting shows. Opens a list of them; it does not turn anything on or off">Layer help</button>
 </div>
+<button id="morebtn" type="button" aria-expanded="false" aria-controls="more" title="The route model, and the layers that compare models">More options</button>
+<a id="guidelink" target="_blank" rel="noopener" hidden>How to use this map</a>
 <div class="grp" id="tools">
-<button id="copy" type="button" aria-live="polite" title="Copies this page's address, which opens the map as it is now: this destination, way of getting there, route model, longest trip counted, position, layers, background and any open pop-up">Copy link to this view</button>
-<button id="morebtn" type="button" aria-expanded="false" aria-controls="more" title="The route model and longest trip counted, the layers that compare models, and printing">More options</button>
+<button id="copy" type="button" aria-live="polite" title="Copies this page's address, which opens the map as it is now: this destination, way of getting there, route model, longest trip counted, position, layers, background and any open pop-up">Copy link</button>
+<button id="print" type="button" title="Prints the map as it is now, with its key and lists">Print</button>
 </div>
 <div class="grp" id="more" hidden>
 <label id="runwrap" title="The rules used to pick each route: how much extra each preset charges for busy streets, hills, crossings and turns">Route model <select id="run"></select></label>
-<label id="limitwrap" title="The longest trip counted. A shorter one drops homes and routes past it and splits the trips again, and the barriers count only the homes left">Longest trip counted <select id="limit"></select></label>
 <label id="agreewrap" title="Compares the route models tested for this way of getting there and longest trip counted. Grey: streets among the busiest 10% of streets with trips under every model. Orange: among them under only some"><input type="checkbox" id="showagree"> Model agreement</label>
 <label id="overlapwrap" title="Streets with both car trips and this mode's trips. The car trips are modelled trips to this map's destination only, not all the traffic on the street"><input type="checkbox" id="showoverlap"> Car overlap</label>
-<label id="crashwrap" title="Corners where the crash model on bikesafetyca.org expects the most police-recorded bike crashes; not used in this map's routes or lists"><input type="checkbox" id="showcrash"> Risky intersections</label>
-<label id="outlinewrap"><input type="checkbox" id="showoutline" checked> <span id="outlinelab">attendance area</span></label>
-<button id="print" type="button">Print this view</button>
 <div id="runnote"></div>
+</div>
 </div>
 <div id="help" role="region" aria-label="Layer help" hidden></div>
 </header>
@@ -166,7 +210,8 @@ const MODE=/*MODES*/;
 const capOf=r=>{const c=r.summary.time_cap_min;return c===null||c===undefined||!isFinite(c)?null:Number(c);};
 // Travel-time bands, from the summary's within_<n>_min_weight columns.
 const bandsOf=s=>Object.keys(s).map(k=>/^within_([0-9.]+)_min_weight$/.exec(k)).filter(Boolean).map(m=>+m[1]).sort((a,b)=>a-b);
-const SEQ=["#14574a","#2f8a6c","#6db98e","#b9dfb0","#ecefc8","#f6e2b5"],LATE="#e2c9b8",NEVER="#bdbdbd";
+// Sand, not teal, so the bands do not clash with the green trips: the nearest band deepest, each further one paler toward the ground.
+const SEQ=["#dccfae","#ece5d3","#f3eee1","#f7f4ec"],LATE="#e2c9b8",NEVER="#bdbdbd";
 const VERB={walk:"walked",bike:"cycled",car:"drove"},CAN={walk:"walk",bike:"cycle",car:"drive"};
 // Two choices: the mode, then one of that mode's route models (its main one first).
 const modeSel=$("mode"),runSel=$("run"),limitSel=$("limit");
@@ -184,6 +229,9 @@ function fillLimits(){const keep=limitSel.value,ofMode=D.runs.filter(r=>r.mode==
   limitSel.value=[...limitSel.options].some(o=>o.value===keep)?keep:"";
   $("limitwrap").style.display=limitSel.options.length>1?"":"none";}
 for(const m of [...new Set(D.runs.map(r=>r.mode))]){const o=document.createElement("option");o.value=m;o.textContent=MODE[m]||m;modeSel.appendChild(o);}
+// The same choice as a switch, where the screen is wide enough for one.
+for(const o of modeSel.options){const b=document.createElement("button");b.type="button";b.dataset.mode=o.value;b.textContent=o.textContent;$("modesw").append(b);
+  b.addEventListener("click",()=>{if(modeSel.value===o.value)return;modeSel.value=o.value;modeSel.dispatchEvent(new Event("change"));});}
 function fillRuns(){const was=D.runs.find(r=>r.id===runSel.value);runSel.replaceChildren();
   for(const r of D.runs.filter(r=>r.mode===modeSel.value&&limitKey(r)===limitSel.value)){const o=document.createElement("option");o.value=r.id;o.textContent=(r.label||r.preset)+(r.main?" (main)":"");o.title=r.title;runSel.appendChild(o);}
   const same=was&&D.runs.find(r=>r.mode===modeSel.value&&r.preset===was.preset&&limitKey(r)===limitSel.value);if(same)runSel.value=same.id;}
@@ -240,12 +288,28 @@ map.on("moveend",remember);
 map.on("popupopen",e=>{const s=e.popup._source;OPEN=(s&&s.options.key)||"";remember();});
 map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===OPEN){OPEN="";remember();}});
 // A phone: the key, the choice of background and the settings fewer readers need start closed.
-const NARROW=matchMedia("(max-width:760px)").matches;
-if(NARROW)L_.Popup.mergeOptions({maxWidth:Math.max(180,Math.min(300,innerWidth-70))});
-function showMore(on){$("more").hidden=!on;$("morebtn").setAttribute("aria-expanded",String(on));}
+const NARROWQ=matchMedia("(max-width:760px)");let NARROW=NARROWQ.matches;
+const popupWidth=()=>L_.Popup.mergeOptions({maxWidth:NARROW?Math.max(180,Math.min(300,innerWidth-70)):300});popupWidth();
+// A phone keeps its own arrangement: the layers in rows with the controls, and the longest
+// trip, the outlines, the risky intersections and printing under More options.
+// The page as written is the wide screen's arrangement; arrange() goes back to it before
+// making a phone's, so a window that crosses the width can go either way, as often as it likes.
+const AUTHORED=["pick","layers","bar","tools","more"].map(id=>[$(id),[...$(id).children]]);
+function arrange(){for(const [el,kids] of AUTHORED)el.append(...kids);$("helpbtn").classList.toggle("link",!NARROW);if(!NARROW)return;
+  const g=$("layers");g.append($("exposurewrap"),$("screenwrap"),g.querySelector(".brk"),$("crasheswrap"),$("unusualwrap"),$("flowwrap"),$("cellswrap"),$("helpbtn"),$("guidelink"));
+  $("runwrap").after($("limitwrap"));$("runnote").before($("crashwrap"),$("outlinewrap"),$("print"));$("tools").append($("morebtn"));}
+arrange();
+// On a wide screen More options opens under its button; a click elsewhere or Escape closes it.
+function showMore(on){$("more").hidden=!on;$("morebtn").setAttribute("aria-expanded",String(on));if(on&&!NARROW)$("more").style.left=$("morebtn").offsetLeft+"px";}
 $("morebtn").addEventListener("click",()=>showMore($("more").hidden));showMore(false);
+// Leaflet's own controls stop a click from bubbling, so the press is caught on its way down too.
+const outside=e=>{if(!NARROW&&!$("more").hidden&&!e.target.closest("#more,#morebtn"))showMore(false);};
+// A keyboard reaches the map's buttons without a press: moving focus onto the map closes it too.
+document.addEventListener("click",outside);document.addEventListener("pointerdown",outside,true);
+document.addEventListener("focusin",e=>{if(e.target.closest("#map"))outside(e);});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!NARROW&&!$("more").hidden){showMore(false);$("morebtn").focus();}});
 // The controls take more or less room as they open, close and wrap: size the map again.
-if(window.ResizeObserver)new ResizeObserver(()=>map.invalidateSize({animate:false})).observe($("map"));
+if(window.ResizeObserver)new ResizeObserver(()=>{map.invalidateSize({animate:false});fit();}).observe($("map"));
 // A bar the site puts above the page takes room from the map: size the map again
 // whenever the bar's height changes, and keep the key within the map.
 const bar=$("site-bar");
@@ -255,6 +319,7 @@ const STREETS=D.streets,LABELS=D.labels;
 // Grey streets on white: no yellow, which is kept for data.  Arterials (M) widest and darkest.
 const SW={P:[.8,"#c9ced1"],S:[1,"#dde1e3"],L:[2.6,"#dde1e3"],T:[3.6,"#c3cacf"],M:[5,"#a7b0b6"]},cv=L_.canvas({padding:.4,tolerance:4});
 // Streets beyond any modelled trip (their class's key in lower case) are faded, not hidden.
+let whites=[];
 const FADED=.35,fadedAny=Object.keys(SW).some(k=>(STREETS[k.toLowerCase()]||[]).length);
 const lines=Object.keys(SW).flatMap(k=>[[k,STREETS[k],1],[k,STREETS[k.toLowerCase()]||[],FADED]]).filter(x=>x[1].length)
   .map(([k,g,o])=>[k,L_.polyline(g,{renderer:cv,color:SW[k][1],opacity:o,interactive:false,lineCap:"round",dashArray:k==="P"?"3 4":null})]);
@@ -267,7 +332,16 @@ map.attributionControl.getContainer().addEventListener("click",e=>{if(!e.target.
   SOURCES_OPEN=true;const d=$("sources");if(!d)return;d.open=true;d.scrollIntoView({block:"start"});d.querySelector("summary").focus({preventScroll:true});});
 const osm=TILES?L_.tileLayer(TILES,{maxZoom:19,attribution:""}):null;
 if(osm)L_.control.layers({"Built-in streets":builtin,"OpenStreetMap tiles (need the internet)":osm},null,{position:"topright",collapsed:NARROW}).addTo(map);
+// The layers' panel, on the map under the choice of background.
+// Held by reference: once Leaflet takes the panel off the page, looking it up by id finds nothing.
+const LAYERS=$("layers"),lc=L_.control({position:"topright"});lc.onAdd=()=>{LAYERS.classList.add("onmap");return LAYERS;};lc.onRemove=()=>LAYERS.classList.remove("onmap");
+L_.DomEvent.disableClickPropagation($("layers"));L_.DomEvent.disableScrollPropagation($("layers"));
+if(!NARROW)lc.addTo(map);
 L_.control.scale({position:"bottomleft"}).addTo(map);
+// A name reads left to right, or upward on a street that runs up the map: never upside down.
+// A street within 5 degrees of straight up reads upward whichever way it leans, so its names agree.
+const upright=a=>{a=((a%180)+180)%180;return a>85?a-180:a;};
+const streetW=k=>Math.max(.6,SW[k][0]*Math.max(.35,Math.min(6,Math.pow(2,map.getZoom()-16))));
 // Street names, shorter: Road to Rd, Avenue to Ave, Expressway to Expwy.
 const ABBR={Road:"Rd",Avenue:"Ave",Expressway:"Expwy"};
 const shortName=nm=>String(nm).replace(/\b(Road|Avenue|Expressway)\b/g,w=>ABBR[w]);
@@ -278,8 +352,8 @@ const LABEL_ZOOM={M:13,T:14,L:16,S:17};
 const SAME_NAME_PX=320,ANY_NAME_PX=30,CITY_ZOOM=14,CITY_NAME_PX=260,CITY_SAME_NAME_PX=900;
 // Area names show from this zoom: at city zoom the outlines go unnamed.
 const AREA_NAME_ZOOM=15;
-function base(){const z=map.getZoom(),f=Math.max(.35,Math.min(6,Math.pow(2,z-16)));
-  for(const [k,l] of lines)l.setStyle({weight:Math.max(.6,SW[k][0]*f)});
+function base(){const z=map.getZoom();
+  for(const [k,l] of [...lines,...whites])l.setStyle({weight:streetW(k)});
   map.getContainer().classList.toggle("noareanames",z<AREA_NAME_ZOOM);
   labs.clearLayers();if(!map.hasLayer(builtin))return;const b=map.getBounds().pad(.05);
   // The labels come most important first, so a busier street's name wins a crowded spot.
@@ -291,7 +365,7 @@ function base(){const z=map.getZoom(),f=Math.max(.35,Math.min(6,Math.pow(2,z-16)
     // Spaced by the name as written, so two spellings shortened alike count as one.
     const shown=shortName(nm);if(clash||(byName.get(shown)||[]).some(q=>near(p,q,same)))continue;
     const key=gx+","+gy;grid.set(key,[...(grid.get(key)||[]),p]);byName.set(shown,[...(byName.get(shown)||[]),p]);
-    L_.marker([la,lo],{pane:"labels",interactive:false,keyboard:false,icon:L_.divIcon({className:far?"sl far":"sl",iconSize:[0,0],html:`<span style="transform:translate(-50%,-50%) rotate(${ang}deg)">${esc(shown)}</span>`})}).addTo(labs);}}
+    L_.marker([la,lo],{pane:"labels",interactive:false,keyboard:false,icon:L_.divIcon({className:far?"sl far":"sl",iconSize:[0,0],html:`<span style="transform:translate(-50%,-50%) rotate(${upright(ang)}deg)">${esc(shown)}</span>`})}).addTo(labs);}}
 map.on("zoomend moveend",base);base();
 // Back on the built-in streets, which return on top: redraw the layers above them.
 map.on("baselayerchange",()=>{base();draw();});
@@ -402,6 +476,29 @@ const tripColour=t=>{t=Math.min(1,Math.max(0,t||0));return `rgb(${TRIP_FEW.map((
 const shownBands=(bands,cap)=>bands.filter(b=>cap===null||b<=cap);
 function band(min,bands,cap){if(min===null)return NEVER;if(cap!==null&&min>cap)return LATE;
   for(let i=0;i<bands.length;i++)if(min<=bands[i])return SEQ[Math.min(i,SEQ.length-1)];return SEQ[Math.min(bands.length,SEQ.length-1)];}
+// Local streets and paths inside a travel-time band are white on its sand, cut at the band's
+// edge; busier streets keep their grey, to find the way by.  Drawn over the grey streets and
+// under the trips, which share their canvas and are added after.
+function whiten(shaded){for(const [,l] of whites)l.remove();whites=[];if(!shaded.length||!map.hasLayer(builtin))return;
+  // The shaded squares by a coarse grid of degrees, to find the one a point is in.
+  const G=.002,grid=new Map();
+  for(const s of shaded)for(let a=Math.floor(s[0]/G);a<=Math.floor(s[2]/G);a++)for(let b=Math.floor(s[1]/G);b<=Math.floor(s[3]/G);b++){const k=a+","+b;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(s);}
+  const inside=(la,lo)=>(grid.get(Math.floor(la/G)+","+Math.floor(lo/G))||[]).some(s=>la>=s[0]&&la<=s[2]&&lo>=s[1]&&lo<=s[3]);
+  const STEP=.0003; // about 30 m: a street is cut to within that of a band's edge
+  for(const k of ["P","S","L"]){const parts=[];
+    for(const g of [STREETS[k]||[],STREETS[k.toLowerCase()]||[]])for(const line of g){let part=null;
+      for(let i=1;i<line.length;i++){const [a,b]=line[i-1],[c,d]=line[i],n=Math.max(1,Math.ceil(Math.max(Math.abs(c-a),Math.abs(d-b))/STEP));
+        for(let j=0;j<n;j++){const p=[a+(c-a)*j/n,b+(d-b)*j/n],q=[a+(c-a)*(j+1)/n,b+(d-b)*(j+1)/n];
+          if(inside((p[0]+q[0])/2,(p[1]+q[1])/2)){if(!part){part=[p];parts.push(part);}part.push(q);}else part=null;}}}
+    if(parts.length)whites.push([k,L_.polyline(parts,{renderer:cv,color:"#fff",opacity:1,weight:streetW(k),interactive:false,lineCap:"round",dashArray:k==="P"?"3 4":null}).addTo(map)]);}}
+// The key and the Layers panel keep to the room the map leaves them: the key below the zoom
+// buttons, and below the panel and the choice of background where the map is too narrow to
+// hold them side by side.  Neither then covers the other, the scale bar or the credits.
+function fit(){const m=$("map"),h=m.clientHeight,w=m.clientWidth,tall=s=>{const e=m.querySelector(s);return e?e.offsetHeight:0;};
+  const lay=$("layers").classList.contains("onmap")?$("layers"):null,tight=w<590&&!!m.querySelector(".legend details[open]");
+  // Side by side, the panel may take the map's height; stacked over the key, it shares it.
+  if(lay)m.style.setProperty("--layers-max",Math.max(tight?64:110,(tight?(h-110)/2:h-70)-lay.offsetTop)+"px");
+  m.style.setProperty("--key-max",Math.max(40,h-(tight?Math.max(tall(".leaflet-top.leaflet-left"),tall(".leaflet-top.leaflet-right")):tall(".leaflet-top.leaflet-left"))-110)+"px");}
 function draw(){
   const r=run(),col=modeColour(r.mode),cap=capOf(r),bands=shownBands(bandsOf(r.summary),cap);
   for(const k in PLACE)delete PLACE[k];BADGES.length=0;
@@ -417,9 +514,13 @@ function draw(){
     if(drawn.length)PLACE[e.tag]={layer:drawn[0],at:at,box:L_.latLngBounds([...e.lines.flat(),...e.spots])};}
   // With a trip limit, only squares whose median home is within it are shaded, as
   // only those homes' trips are drawn.
-  if($("showcells").checked)for(const [c,min,w] of r.cells){if(cap!==null&&(min===null||min>cap))continue;const s=D.cells[c];
-    L_.rectangle([[s[0],s[1]],[s[2],s[3]]],{renderer:cellR,key:"h:"+c,stroke:false,fillColor:band(min,bands,cap),fillOpacity:.6})
+  // Over the built-in streets the bands are their own colours; over map tiles they let the tiles show through.
+  const shaded=[],solid=map.hasLayer(builtin);
+  if($("showcells").checked)for(const [c,min,w] of r.cells){if(cap!==null&&(min===null||min>cap))continue;const s=D.cells[c];shaded.push(s);
+    L_.rectangle([[s[0],s[1]],[s[2],s[3]]],{renderer:cellR,key:"h:"+c,stroke:false,fillColor:band(min,bands,cap),fillOpacity:solid?1:.6})
       .bindPopup(`<div class="pop"><b>${min===null?"Most homes here cannot get there":"Median "+dec(min)+" min"}</b><div>${num(w)} ${esc(r.unit)}</div></div>`).addTo(cellLayer).bringToBack();}
+  whiten(shaded);
+  for(const b of $("modesw").children)b.setAttribute("aria-pressed",String(b.dataset.mode===modeSel.value));
   let top=0;for(const [,f] of r.flow)top=Math.max(top,f);
   const flowShare=new Map(r.flow.map(([i,f])=>[i,Math.sqrt(f/(top||1))])),flowWidth=new Map([...flowShare].map(([i,t])=>[i,1+11*t]));
   // Overlap is a band in the car colour around the trips line, wider than
@@ -450,7 +551,7 @@ function draw(){
   $("agreewrap").style.display=ag?"":"none";$("screenwrap").style.display=screenOf(r).length?"":"none";$("exposurewrap").style.display=r.exposure.length?"":"none";$("overlapwrap").style.display=overlapOf(r).length?"":"none";
   for(const g of ["pick","layers"])$(g).style.display=[...$(g).children].some(c=>c.style.display!=="none")?"":"none";
   $("runnote").textContent=`Route model: the rules for choosing each route, such as how far people go to avoid busy streets, hills and crossings. In use: ${r.label||r.preset}${r.main&&runSel.options.length>1?", the study's main choice":""}.`;
-  badges();heading(r,col);panel(r,bandsOf(r.summary));legend(r,bands);remember();outlineNote();describe();helpBox();
+  badges();heading(r,col);panel(r,bandsOf(r.summary));legend(r,bands);remember();outlineNote();describe();helpBox();fit();
 }
 // Name tags: zoomed out, only each list's top ten, so they do not bury the map.
 const BADGES=[],BADGE_TOP=10,BADGE_ZOOM=15,badgeLayer=L_.layerGroup().addTo(map);
@@ -481,14 +582,17 @@ function heading(r,col){const cap=capOf(r),m=MODE[r.mode]||r.mode;
   $("flowwrap").title="Modelled potential trips, not counts: "+(decayed?`from homes within ${dec(cap)} min (nearer homes count more)`
     :cap!==null?`if everyone within ${dec(cap)} min ${VERB[r.mode]||"went"}`:`if everyone ${VERB[r.mode]||"went"}`)+". Line width: how many people's routes would use each street";
   $("cellswrap").title=cap!==null?`Time to get there, for areas within ${dec(cap)} min`:"Time to get there from each area";}
-// The three figures a reader wants first.
-function figures(r){const s=r.summary,cap=capOf(r),f=[],first=r.fix_first||{street:0,crossing:0},n=first.street+first.crossing;
+// The three figures a reader wants first: the priority places, and how many are streets and crossings.
+const firstOf=r=>r.fix_first||{street:0,crossing:0};
+function tiles(r){const first=firstOf(r),n=first.street+first.crossing;if(!r.exposure.length&&!n)return "";
+  return `<div class="tiles">${[[n,n===1?"priority place":"priority places"],[first.street,first.street===1?"street":"streets"],[first.crossing,first.crossing===1?"crossing":"crossings"]].map(([a,b])=>`<div class="tile"><b>${num(a)}</b><span>${b}</span></div>`).join("")}</div>`;}
+// Who can get there, and how long it takes them.
+function figures(r){const s=r.summary,cap=capOf(r),f=[];
   if(!ALL&&s.within_cap_weight!==null&&s.within_cap_weight!==undefined){
     // A destination with no area of its own (homes_counted empty) has no total to take a share of.
     const area=!("homes_counted" in s)||!!s.homes_counted,share=area&&s.total_weight?` (${Math.round(100*s.within_cap_weight/s.total_weight)}%)`:"";
     f.push([few(s.within_cap_weight),`${area?`of ${num(s.total_weight)} `:""}${esc(r.unit)} can ${CAN[r.mode]||"get"} there${cap!==null?` within ${dec(cap)} min`:""}${share}`]);
     if(s.median_minutes_within_cap!==null&&s.median_minutes_within_cap!==undefined)f.push([dec(s.median_minutes_within_cap),cap!==null?"minutes, the median trip within the limit":"minutes, the median trip"]);}
-  if(r.exposure.length||n)f.push([num(n),`priority: ${num(first.street)} ${first.street===1?"street":"streets"}, ${num(first.crossing)} ${first.crossing===1?"crossing":"crossings"}`]);
   return f.length?`<div class="figs">${f.map(([a,b])=>`<div class="fig"><b>${a}</b><span>${b}</span></div>`).join("")}</div>`:"";}
 // Whose homes the figures count, and how the trip lines weight them, said beside the figures.
 function counted(r){const s=r.summary,cap=capOf(r);if(ALL||s.within_cap_weight===null||s.within_cap_weight===undefined)return "";
@@ -503,14 +607,14 @@ function expectedTip(r){const s=r.summary,c=(D.curves||{})[s.decay_curve],u=r.un
   const how=c?`the share of trips in the 2017 National Household Travel Survey (${c.title.toLowerCase()}) that are at least as long as the home's route. Half of those trips are under ${dec(c.median_miles)} miles, so a home that far away counts half its ${u}, nearer homes more and farther ones less`:"the national share of trips at least as long as the home's route (the named distance-decay curve)";
   return `Not a count of trips. Each home counts only in part, by how often people make a trip that long: ${how}. Added up, it is roughly how many trips there would be if people here travelled as far as people do nationally. The figures above count everyone who can get there in full; people here may go farther where streets are easy, or less far where they are not.`;}
 function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
-  let h=`<h2>${esc(MODE[r.mode]||r.mode)} to ${esc(TO)}</h2>`+figures(r)+counted(r)+`<div class="note">${TRIPS_ARE}</div>`,how="";
+  let h=`<h2 class="pt">${esc(MODE[r.mode]||r.mode)} to ${esc(TO)}</h2>`+tiles(r)+figures(r)+`<p class="lead">${TRIPS_ARE}</p>`+counted(r),how="",lists="";
   const guideAt=k=>DOCS.guide?` · ${away(DOCS.guide+"#"+GUIDE_AT[k],"How to read this list")}`:"";
   // Each list's help goes under its first heading, once.
   let riskHelp=`<div class="note">Places where many people’s routes meet traffic, priority places first, each with the reasons for its points. ${away(DOCS.risk,"How are priorities chosen?")}${guideAt("risk")}</div>`;
   let barHelp=`<div class="note">Each change is scored on its own by the route-cost minutes it would save: travel time plus the route model’s extra minutes for traffic stress, crossings and turns, added up over everyone helped. ${away(DOCS.barriers,"How are barrier improvements ranked?")}${guideAt("barriers")}</div>`;
   const full=limitKey(r)!==""&&D.runs.find(x=>x.mode===r.mode&&x.preset===r.preset&&limitKey(x)==="");
   if(full)h+=`<div class="note">Trips cut at ${dec(r.limit)} minutes: homes and routes past it are left out and the trips split again.${r.screened?" Barriers count only the homes within it.":full.screen.length?` This run did not work barriers out at this limit; choose ${dec(capOf(full))} minutes to see them.`:""}</div>`;
-  if(ALL)h+=`<div class="note">${esc(allOf()[0].toUpperCase()+allOf().slice(1))}, added up. Each place's figure is the sum over them; its priority is judged on that sum, and each place says how many come from each.<details class="places"><summary>The ${D.combined.length} destination${D.combined.length===1?"":"s"}</summary>${esc(D.combined.join(", "))}</details></div>`;
+  const places=ALL?`<details class="places"><summary>The ${D.combined.length} destination${D.combined.length===1?"":"s"}</summary><div class="note">${esc(allOf()[0].toUpperCase()+allOf().slice(1))}, added up. Each place's figure is the sum over them; its priority is judged on that sum, and each place says how many come from each.</div><div class="note">${esc(D.combined.join(", "))}</div></details>`:"";
   // Model details: the figures a reviewer checks a run by, below the results a reader came for.
   const ag=D.agreement[r.agree||r.mode],mode=esc(MODE[r.mode]||r.mode);
   let det=`<p class="note">Route model in use: <b>${esc(r.label||r.preset)}</b>${r.main?" (the study’s main choice)":""}${r.title?`: ${esc(r.title)}`:""}.${r.doc?` ${away(r.doc,"How this route model works")}`:""}</p>`;
@@ -529,39 +633,51 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   if(r.exposure.length&&$("showexposure").checked){
     for(const [k,title] of [["street","Along streets"],["crossing","Crossings"]]){const rows=r.exposure.filter(x=>x.kind===k).sort((a,b)=>(b.tier==="priority")-(a.tier==="priority")||a.rank-b.rank);if(!rows.length)continue;
       const nf=(r.fix_first||{})[k]||0,more=rows.length-rows.filter(x=>x.tier==="priority").length;
-      h+=`<h2>${title}: ${num(nf)} priority${more?`, and the top ${more} to watch`:""}</h2>${[riskHelp,riskHelp=""][0]}<table><tr><th>#</th><th>Place</th><th class="n">${esc(r.flow_heading)}</th><th class="n">${tip("Points",GL["traffic danger points"]||"")}</th></tr>`+
+      lists+=`<h2>${title}: ${num(nf)} priority${more?`, and the top ${more} to watch`:""}</h2>${[riskHelp,riskHelp=""][0]}<table><tr><th>#</th><th>Place</th><th class="n">${esc(r.flow_heading)}</th><th class="n">${tip("Points",GL["traffic danger points"]||"")}</th></tr>`+
       rows.map(x=>`<tr data-go="${esc(x.tag)}" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}<div class="note">${x.tier==="priority"&&D.plain_rule?"":`<b>${gl(x.reason||x.tier)}</b> `}${gl(x.factors)}${x.from?`<br>From each destination: ${esc(x.from)}`:""}</div></td><td class="n">${esc(x.people)}</td><td class="n">${esc(x.points)}</td></tr>`).join("")+"</table>";}
     how+=`<p>${esc(D.exposure_note||"")} ${away(DOCS.risk,"How traffic danger points and priority work")}</p>`;}
+  // With that layer off, the first few priority places, and a way to the whole list.
+  // Streets and crossings each have their own ranks: the first of each, then the second of each, and so on.
+  else if(r.exposure.length){const pri=r.exposure.filter(x=>x.tier==="priority"),first=firstOf(r);
+    const rows=pri.sort((a,b)=>a.rank-b.rank||(a.kind==="street"?0:1)-(b.kind==="street"?0:1)).slice(0,TOP_PLACES),n=(v,one)=>v?[`${num(v)} ${v===1?one:one+"s"}`]:[];
+    if(rows.length)lists+=`<h2>${rows.every(x=>x.kind==="street")?"Top priorities along streets":rows.every(x=>x.kind!=="street")?"Top priority crossings":"Top priorities"}</h2><table class="top">${rows.map(x=>`<tr data-go="${esc(x.tag)}" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}</td></tr>`).join("")}</table>`;
+    lists+=`<p><button type="button" class="link" id="alllist" title="Turns on Where routes meet traffic danger, which lists every place here and marks it on the map">${rows.length?`All ${[...n(first.street,"street"),...n(first.crossing,"crossing")].join(" and ")}`:"All the places to watch"}</button></p>`;}
   const S=screenOf(r);
   if(S.length&&$("showscreen").checked){for(const t of treatments(S)){const rows=S.filter(x=>x.treatment===t);
     const b=rows[0];
-    h+=`<h2>Barriers: where a ${esc(t)} would open new routes, top ${rows.length}</h2>${[barHelp,barHelp=""][0]}${b.helped!==null&&b.counted!==null?`<div class="note">The best helps ${esc(b.helped_text)} of the ${esc(b.counted_text)} ${esc(r.flow_words)} counted${b.share!==null?` (${b.share}%)`:""}.</div>`:""}<table><tr><th class="n">#</th><th>Place</th><th class="n">${esc(r.flow_heading)} helped</th><th class="n" title="The drop in route cost, added up over everyone helped, in minutes. Route cost is travel time plus extra minutes for traffic stress, crossings and turns (often called generalized cost).">Route-cost min saved</th></tr>`+
+    lists+=`<h2>Barriers: where a ${esc(t)} would open new routes, top ${rows.length}</h2>${[barHelp,barHelp=""][0]}${b.helped!==null&&b.counted!==null?`<div class="note">The best helps ${esc(b.helped_text)} of the ${esc(b.counted_text)} ${esc(r.flow_words)} counted${b.share!==null?` (${b.share}%)`:""}.</div>`:""}<table><tr><th class="n">#</th><th>Place</th><th class="n">${esc(r.flow_heading)} helped</th><th class="n" title="The drop in route cost, added up over everyone helped, in minutes. Route cost is travel time plus extra minutes for traffic stress, crossings and turns (often called generalized cost).">Route-cost min saved</th></tr>`+
     rows.map(x=>`<tr data-go="${esc(screenTag(x))}" title="Show on the map"><td class="n">${x.rank}</td><td>${esc(x.label)}${x.part?`<div class="note">${esc(x.part)}</div>`:""}${x.from?`<div class="note">From each destination: ${esc(x.from)}</div>`:""}</td><td class="n">${esc(x.helped_text)}</td><td class="n">${dec(x.minutes)}</td></tr>`).join("")+"</table>";}
     how+=`<p>Barriers: route-cost minutes saved by each change on its own, added up over everyone helped: the route model's cost (often called generalized cost), in minutes, which counts stress and crossings as well as clock time (<a href="https://github.com/geoff-davis/walkbike-routes/blob/main/docs/routing-methods.md#route-cost-minutes" target="_blank" rel="noopener">more</a>). Helped: those whose route gets cheaper, many of whom would only switch to the place once it is treated. Each change is ranked on its own; a street is listed once, with the best of its three busiest sections; places that save nothing are left out. A screen of where to look, not a design.${ALL?" Here each change's minutes and people are added up over the destinations that list it; a destination that ranked it too low to list adds nothing, so the sums are at least what is shown.":""} ${away(DOCS.barriers,"How barriers are found")}</p>`;}
   if(r.source)how+=`<p>Route model: ${esc(r.title)}. ${esc(r.source)}${DOCS.assumptions?` ${away(DOCS.assumptions,"List of assumptions")}`:""}</p>`;
   const decayed=s.decay_curve&&s.decay_curve!=="none";
   if(ALL)how=`<p>Line width: potential flow, the ${u} who would use each street on the way to any of the destinations, added up as each destination's map counts them. It shows where trips would go, not how many happen; these are not counts.</p>`+how;
   else how=`<p>Line width: potential flow, the ${u} who would use each street, ${decayed?`each home counted at the share of trips this long nationally (curve ${esc(s.decay_curve)})`:r.mode==="car"?"counting everyone, there and back":"counting everyone within the longest trip counted"}. It shows where trips would go, not how many happen; these are not counts. Squares: median travel time from the homes in each 150 m square${cap!==null?`, shaded only where it is within the ${dec(cap)}-minute limit`:""}.</p>`+how;
-  h+=`<details id="modeldetails"${DETAILS_OPEN||saved?" open":""}><summary>Model details</summary>${det}</details>`;
+  h+=places+`<details id="modeldetails"${DETAILS_OPEN||saved?" open":""}><summary>Model details</summary>${det}</details>`;
   h+=`<details id="how"${HOW_OPEN||saved?" open":""}><summary>How this map is made</summary><div class="note">${how}${DOCS.maps?`<p>${away(DOCS.maps,"How the route maps are made")}</p>`:""}</div></details>`;
   h+=`<details id="sources"${SOURCES_OPEN?" open":""}><summary>Sources</summary><ul class="note">${CREDITS.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></details>`;
-  h+=`<p class="note">${DOCS.guide?away(DOCS.guide,"How to use this map")+" · ":""}${D.repo?away(D.repo,"Route model code"):""}</p>`;
+  h+=lists+`<p class="note">${DOCS.guide?away(DOCS.guide,"How to use this map")+" · ":""}${D.repo?away(D.repo,"Route model code"):""}</p>`;
   $("panel").innerHTML=h;
   $("modeldetails").addEventListener("toggle",e=>{if(!saved)DETAILS_OPEN=e.target.open;});
   $("how").addEventListener("toggle",e=>{if(!saved)HOW_OPEN=e.target.open;});
   $("sources").addEventListener("toggle",e=>{SOURCES_OPEN=e.target.open;});}
 let HOW_OPEN=false,SOURCES_OPEN=false,DETAILS_OPEN=false;
+// How many priority places the panel lists while their layer is off.
+const TOP_PLACES=5;
 // What the routes average counts.  A starting point is whatever the study counts trips from.
 const ROUTES_ARE="How many routes the model gives a starting point, on average. It can give one starting point several likely routes and split its trips among them. A starting point is a home, or a group of residents counted at one place.";
 // What Model agreement compares, for the panel; the checkbox's note and the key say the same.
 const AGREE_IS="Grey: streets among the busiest 10% of streets with trips under every route model tested for this way of getting there and longest trip counted. Orange dashes: among them under only some. It says where the models agree, not which is right.";
 const TRIPS_ARE="Trips on this map are modelled potential trips: where people’s routes would go if they made the trip this way. They are not counts of who does.";
 // A row of the lists shows its place on the map.
-$("panel").addEventListener("click",ev=>{const row=ev.target.closest("tr[data-go]"),p=row&&PLACE[row.dataset.go];if(!p)return;
+$("panel").addEventListener("click",ev=>{const row=ev.target.closest("tr[data-go]");
+  // The whole list, or one of the first few places, turns its layer on: the place is then on the map to show.
+  if(ev.target.closest("#alllist")||(row&&row.closest(".top")&&!PLACE[row.dataset.go])){$("showexposure").checked=true;draw();}
+  const p=row&&PLACE[row.dataset.go];if(!p)return;
   // On a phone the map moves at once: a popup opened while it glides is not brought wholly into view.
   map.fitBounds(p.box.pad(.6),{maxZoom:17,animate:!NARROW});p.layer.openPopup(p.at||p.box.getCenter());
   if(NARROW)$("map").scrollIntoView({block:"nearest"});});
-const lg=L_.control({position:"bottomright"});
+// The key: bottom left, above the scale bar; a phone keeps it at the right, closed.
+const lg=L_.control({position:NARROW?"bottomright":"bottomleft"});
 function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h="";
   if($("showflow").checked)h+=`<b>Trips: modelled potential trips, not counts</b><div><span class="sw" style="background:${tripColour(0)};height:2px"></span>Few</div><div><span class="sw" style="background:${tripColour(.5)};height:5px"></span></div><div><span class="sw" style="background:${tripColour(1)};height:9px"></span>Many</div>`;
   if(!ALL&&$("showcells").checked){h+="<b>Median travel time from homes</b>";let lo=0;bands.forEach((b,i)=>{h+=`<div><span class="sq" style="background:${SEQ[Math.min(i,SEQ.length-1)]}"></span>${lo?dec(lo)+"–":"up to "}${dec(b)} min</div>`;lo=b;});
@@ -590,19 +706,33 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
   if(UNUSUAL.length&&$("showunusual").checked)h+=`<b>Corners with unusually many crashes</b><div>Corners with more on record${crashSpan?` in ${crashSpan}`:""} than a corner like them would usually have, by how many more; bigger and deeper is more:</div>${keyRefs(UMAX,unusualR,unusualStyle)}<div class="note" style="color:#5d646c">Listed by the crash model, from police reports. Not proof of a badly built corner: more people may ride through it than its streets suggest. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these corners are picked")}</div>`;
   // The swatch is the mark drawn: a ring for a point, a dashed line for an area.
   const drawnAs=D.places||[D.outline];
-  h+=`<b>${drawnAs.length>1?"Destinations":"Destination"}</b>`;
-  drawnAs.forEach((o,i)=>{h+=`<div class="dest" data-dest="${i}"><span class="${o.point?"sq":"sw"}" style="${o.point?"background:#fff;border:2px solid #111;border-radius:50%":"background:repeating-linear-gradient(90deg,#111 0 6px,transparent 6px 10px)"}"></span>${esc(o.name??D.name)}</div>`;});
+  // Many destinations are one entry: each names itself on the map, and the side panel lists them.
+  if(drawnAs.length>OUTLINES_BY_NAME)h+=`<div class="dests"><span class="sq" style="background:#fff;border:2px solid #111;border-radius:50%"></span>Destination (${drawnAs.length} on this map)</div>`;
+  else h+=`<b>${drawnAs.length>1?"Destinations":"Destination"}</b>`;
+  if(drawnAs.length<=OUTLINES_BY_NAME)drawnAs.forEach((o,i)=>{h+=`<div class="dest" data-dest="${i}"><span class="${o.point?"sq":"sw"}" style="${o.point?"background:#fff;border:2px solid #111;border-radius:50%":"background:repeating-linear-gradient(90deg,#111 0 6px,transparent 6px 10px)"}"></span>${esc(o.name??D.name)}</div>`;});
   if(D.entrances.length)h+=`<div><span class="sq" style="background:#ffe066;border-radius:50%"></span>entrance</div>`;
   if(fadedAny&&map.hasLayer(builtin))h+=`<div class="faded"><span class="sw" style="background:${SW.M[1]};opacity:${FADED};height:4px"></span>Faded: beyond any modelled trip</div>`;
   d.innerHTML=h;}
 lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");
-  // Open on a tall, wide screen; on a small one the key would cover the map, so it starts closed.
-  d.innerHTML=`<details${!NARROW&&innerHeight>=800?" open":""}><summary>Key</summary><div class="kb"></div></details>`;
+  // Open on a wide screen, where fit() keeps it within the map; a phone's starts closed.
+  d.innerHTML=`<details${!NARROW?" open":""}><summary>Key</summary><div class="kb"></div></details>`;
   L_.DomEvent.disableClickPropagation(d);L_.DomEvent.disableScrollPropagation(d);
+  d.querySelector("details").addEventListener("toggle",fit);
   d.addEventListener("click",ev=>{const row=ev.target.closest("[data-dest]"),m=row&&DEST[+row.dataset.dest];if(!m)return;
     const at=m.getLatLng?m.getLatLng():m.getBounds().getCenter();if(!map.getBounds().contains(at))map.panTo(at);m.openTooltip(at);});
   return d;};
 lg.addTo(map);
+// A window that crosses the phone's width takes that width's arrangement: the controls, the
+// Layers panel, where the key is and whether it is open, and how wide a pop-up may be.
+// Some browsers fire no change event when a frame is resized, so a resize checks the width too.
+function onWidth(){if(NARROWQ.matches===NARROW)return;NARROW=NARROWQ.matches;showMore(false);lc.remove();arrange();if(!NARROW)lc.addTo(map);
+  lg.setPosition(NARROW?"bottomright":"bottomleft");lg.getContainer().querySelector("details").open=!NARROW;popupWidth();
+  // Nothing drawn depends on the width, so nothing is redrawn: an open pop-up stays open, and in the link.
+  // Moving the key builds it again, so fill it; the help names where each control now is; an
+  // open pop-up is laid out again at its new width.
+  const r=run();legend(r,shownBands(bandsOf(r.summary),capOf(r)));helpBox();
+  map.invalidateSize({animate:false});const pp=map._popup;if(pp&&map.hasLayer(pp))pp.update();fit();}
+NARROWQ.addEventListener("change",onWidth);addEventListener("resize",onWidth);
 ["run","showflow","showcells","showagree","showexposure","showscreen","showoverlap","showoutline","showcrash","showcrashes","showunusual"].forEach(i=>$(i).addEventListener("change",draw));
 function filters(){const r=run(),t=[`${MODE[r.mode]||r.mode}, route model ${r.label||r.preset}: ${r.title}`];
   for(const [id,txt] of [["showcells","time to get there"],["showexposure","where routes meet traffic danger: priority places and places to watch"],["showscreen","barriers: where a change would open new routes"],["showagree","model agreement: streets busy under every route model tested, or under only some"],["showoverlap","car overlap"],["showoutline","outlines"],["showcrash","risky intersections"],["showcrashes","recorded bike crashes"],["showunusual","corners with unusually many crashes"]])if($(id).checked&&$(id).parentElement.style.display!=="none")t.push(txt);
@@ -643,7 +773,7 @@ $("helpbtn").addEventListener("click",()=>showHelp($("help").hidden));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("help").hidden){showHelp(false);$("helpbtn").focus();}});
 if(DOCS.guide){$("guidelink").href=DOCS.guide;$("guidelink").hidden=false;}
 // Each control's note is also its description for a screen reader, whatever has been hovered.
-function describe(){for(const el of document.querySelectorAll("header [title],header [data-tip]")){const c=el.matches("label")?el.querySelector("input,select"):el;if(c&&noteOf(el))c.setAttribute("aria-description",noteOf(el));}}
+function describe(){for(const el of document.querySelectorAll("header [title],header [data-tip],#layers [title],#layers [data-tip]")){const c=el.matches("label")?el.querySelector("input,select"):el;if(c&&noteOf(el))c.setAttribute("aria-description",noteOf(el));}}
 // A tap on a control would leave its note over the controls below, so a touch shows none
 // there: the help above is for that.  A mouse or a keyboard after it shows them again.
 let TOUCHED=false;
@@ -652,7 +782,7 @@ addEventListener("keydown",()=>{TOUCHED=false;},true);
 // A title moves to data-tip on first hover, so the native one stays quiet; code may set it again.
 (function(){const t=document.body.appendChild(document.createElement("div"));t.id="tip";t.setAttribute("role","tooltip");t.hidden=true;
 function show(e){const el=e.target.closest&&e.target.closest("[title],[data-tip]");if(!el||el.tagName==="OPTION"||el.tagName==="SELECT")return;
-  if(TOUCHED&&el.closest("header"))return;
+  if(TOUCHED&&el.closest("header,#layers"))return;
   over=el;
   if(el.hasAttribute("title")){el.dataset.tip=el.title;el.removeAttribute("title");}
   if(!el.dataset.tip)return;t.textContent=el.dataset.tip;t.hidden=false;const r=el.getBoundingClientRect();
@@ -661,7 +791,7 @@ function show(e){const el=e.target.closest&&e.target.closest("[title],[data-tip]
 function hide(){t.hidden=true;over=null;}
 // A touch also puts away a note already showing over the controls.
 let over=null;
-addEventListener("pointerdown",e=>{TOUCHED=e.pointerType==="touch";if(TOUCHED&&over&&over.closest("header"))hide();},true);
+addEventListener("pointerdown",e=>{TOUCHED=e.pointerType==="touch";if(TOUCHED&&over&&over.closest("header,#layers"))hide();},true);
 ["mouseover","focusin"].forEach(n=>document.addEventListener(n,show));
 ["mouseout","focusout"].forEach(n=>document.addEventListener(n,hide));
 document.addEventListener("scroll",hide,true);addEventListener("wheel",hide,{passive:true});})();

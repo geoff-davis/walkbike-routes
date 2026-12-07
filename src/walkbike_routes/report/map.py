@@ -6,7 +6,7 @@ are busy under every route-choice preset of a mode and those busy under only
 some, the improvement screen's top sections, and where car flow overlaps
 the mode's own (walking or cycling; either for driving).  When the study wrote lists for all its destinations
 together, ``out/all-destinations/map.html`` shows those, over every
-destination's trips added up.  A switcher picks the run; "Print this view" prints the map at
+destination's trips added up.  A switcher picks the run; "Print" prints the map at
 its current zoom with the key and a summary.
 
 It is a single HTML file with the study's own streets drawn as a background,
