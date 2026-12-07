@@ -1046,6 +1046,12 @@ $("morebtn").click();
 if (!$("more").hidden || $("runnote").offsetParent) throw new Error("the settings did not close");
 $("morebtn").click(); $("map").click();
 if (!$("more").hidden) throw new Error("a click elsewhere left the settings open");
+// The map's own buttons stop a click from bubbling: a press on one closes the settings too.
+const zoom = document.querySelector(".leaflet-control-zoom-in");
+$("morebtn").click(); zoom.dispatchEvent(new PointerEvent("pointerdown", {bubbles: true})); zoom.click();
+if (!$("more").hidden) throw new Error("the zoom button left the settings open");
+$("morebtn").click(); $("showflow").dispatchEvent(new PointerEvent("pointerdown", {bubbles: true}));
+if (!$("more").hidden) throw new Error("a press in the Layers panel left the settings open");
 """
 
 
@@ -1793,7 +1799,7 @@ const apart = (a, b) => { const p = box(a), q = box(b); return p.right <= q.left
 for (const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) b.checked = true;
 draw();
 const key = q(".legend"), fold = key.querySelector("details");
-fold.open = true; fit();
+if (!fold.open) fail("the key starts closed in a " + innerWidth + " x " + innerHeight + " window");
 if (box(key).height < 60) fail("the open key shows nothing");
 for (const o of [q(".leaflet-control-layers"), q(".leaflet-control-scale"), q(".leaflet-control-attribution"), q(".leaflet-control-zoom"), $("layers")])
   if (!apart(key, o)) fail("the key covers " + (o.id || o.className) + " in a " + innerWidth + " px window");
@@ -1802,7 +1808,7 @@ if (box($("layers")).bottom > box(q(".leaflet-control-attribution")).top) fail("
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
-@pytest.mark.parametrize("size", [(800, 600), (900, 700), (1024, 640)])
+@pytest.mark.parametrize("size", [(800, 600), (900, 490), (900, 700), (1024, 640)])
 def test_the_key_clears_the_other_controls_in_a_small_window(
     pages: list[Path], size: tuple[int, int]
 ) -> None:
@@ -1859,7 +1865,9 @@ const names = [...document.querySelectorAll("#panel > details > summary")].map(s
 if (names !== (ALL ? "The " + D.combined.length + " destinations," : "") + "Model details,How this map is made,Sources") fail("disclosures: " + names);
 if ($("showexposure").checked) fail("the danger layer starts on");
 const top = [...document.querySelectorAll("#panel .top tr[data-go]")];
-if (!top.length || top.length > 5 || !document.querySelector("#panel .top").previousElementSibling.textContent.startsWith("Top priorit")) fail("the top list: " + top.length);
+const pri = run().exposure.filter(x => x.tier === "priority"), kinds = new Set(top.map(r => r.dataset.go[0]));
+if (top.length !== Math.min(5, pri.length) || !document.querySelector("#panel .top").previousElementSibling.textContent.startsWith("Top priorit")) fail("the top list: " + top.length + " of " + pri.length);
+if (pri.some(x => x.kind === "street") && pri.some(x => x.kind !== "street") && kinds.size !== 2) fail("the top list leaves out streets or crossings: " + top.map(r => r.dataset.go));
 if (document.querySelector("#panel .top").compareDocumentPosition($("sources")) & Node.DOCUMENT_POSITION_FOLLOWING) fail("the list is ahead of the disclosures");
 const all = $("alllist"), n = run().exposure.filter(x => x.tier === "priority").length;
 if (!/^All \\d+ (street|crossing)/.test(all.textContent)) fail("the link: " + all.textContent);
@@ -1883,3 +1891,56 @@ def test_travel_time_is_sand_names_stay_upright_and_the_panel_leads_with_priorit
     assert names in SAND[start:]
     panel = "const fail = why => { throw new Error(why); };\n" + SAND[start:]
     assert _result(joint, panel, size=(1280, 800)) == ['data-ok="ok"']
+
+
+# A window that crosses the phone's width takes that width's arrangement, either way.
+RESIZE_FRAME = """<!doctype html><meta charset="utf-8"><body style="margin:0">
+<iframe src="%s" width="%d" height="700" style="border:0"></iframe>
+<script>addEventListener("message", e => {
+  if (e.data[0] === "resize") { document.querySelector("iframe").width = e.data[1];
+    setTimeout(() => document.querySelector("iframe").contentWindow.postMessage("resized", "*"), 300); }
+  else document.body.setAttribute("data-" + e.data[0], e.data[1]); });</script>
+</body>"""
+RESIZE = r"""<script>window.addEventListener("load", () => setTimeout(async () => {
+  const width = w => new Promise(done => { addEventListener("message", function once(e) {
+    if (e.data === "resized") { removeEventListener("message", once);
+      // Headless Chrome fires no resize event in a frame under virtual time: send the one a browser would.
+      dispatchEvent(new Event("resize")); setTimeout(done, 200); } }); parent.postMessage(["resize", w], "*"); });
+  const box = e => e.getBoundingClientRect();
+  const wide = where => {
+    if (!$("map").contains($("layers")) || !$("layers").classList.contains("onmap")) throw new Error(where + ": the layers are not on the map");
+    if (box(document.querySelector(".legend")).left - box($("map")).left > 20) throw new Error(where + ": the key is not at the left");
+    if (!document.querySelector(".legend details").open) throw new Error(where + ": the key is closed");
+    if ($("more").contains($("limitwrap")) || $("more").contains($("print"))) throw new Error(where + ": Longest trip or Print under More options");
+    if (!$("helpbtn").classList.contains("link")) throw new Error(where + ": Layer help is a button");
+    if ($("pick").contains($("limitwrap")) !== true || $("tools").lastElementChild !== $("print")) throw new Error(where + ": the row's order"); };
+  const narrow = where => {
+    if ($("map").contains($("layers")) || $("layers").classList.contains("onmap")) throw new Error(where + ": the layers are on the map");
+    if (box($("map")).right - box(document.querySelector(".legend")).right > 20) throw new Error(where + ": the key is not at the right");
+    if (document.querySelector(".legend details").open) throw new Error(where + ": the key is open");
+    if (!$("more").contains($("limitwrap")) || !$("more").contains($("print"))) throw new Error(where + ": Longest trip or Print outside More options");
+    if ($("layers").firstElementChild.nextElementSibling !== $("exposurewrap")) throw new Error(where + ": the layers' order"); };
+  try {
+    (%s)("opened");
+    await width(%d); (%s)("resized");
+    await width(%d); (%s)("resized back");
+    draw(); parent.postMessage(["ok", "ok"], "*");
+  } catch (e) { parent.postMessage(["err", String(e && e.stack || e).replace(/file:[^)]*\//g, "").slice(0, 300)], "*"); }
+}, 500));</script></body>"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("start", ["wide", "narrow"])
+def test_a_window_that_crosses_the_phone_width_rearranges_the_controls(
+    pages: list[Path], start: str
+) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    first, second = (1280, 390) if start == "wide" else (390, 1280)
+    a, b = ("wide", "narrow") if start == "wide" else ("narrow", "wide")
+    inner, outer = page.with_name("_resize.html"), page.with_name("_frame.html")
+    inner.write_text(page.read_text().replace("</body>", RESIZE % (a, second, b, first, a), 1))
+    outer.write_text(RESIZE_FRAME % (inner.name, first))
+    try:
+        assert _dump(outer, (1300, 720)) == ['data-ok="ok"']
+    finally:
+        inner.unlink()

@@ -287,16 +287,23 @@ map.on("moveend",remember);
 map.on("popupopen",e=>{const s=e.popup._source;OPEN=(s&&s.options.key)||"";remember();});
 map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===OPEN){OPEN="";remember();}});
 // A phone: the key, the choice of background and the settings fewer readers need start closed.
-const NARROW=matchMedia("(max-width:760px)").matches;
-if(NARROW)L_.Popup.mergeOptions({maxWidth:Math.max(180,Math.min(300,innerWidth-70))});
+const NARROWQ=matchMedia("(max-width:760px)");let NARROW=NARROWQ.matches;
+const popupWidth=()=>L_.Popup.mergeOptions({maxWidth:NARROW?Math.max(180,Math.min(300,innerWidth-70)):300});popupWidth();
 // A phone keeps its own arrangement: the layers in rows with the controls, and the longest
 // trip, the outlines, the risky intersections and printing under More options.
-if(NARROW){const g=$("layers");g.append($("exposurewrap"),$("screenwrap"),g.querySelector(".brk"),$("crasheswrap"),$("unusualwrap"),$("flowwrap"),$("cellswrap"),$("helpbtn"),$("guidelink"));
-  $("runwrap").after($("limitwrap"));$("runnote").before($("crashwrap"),$("outlinewrap"),$("print"));$("tools").append($("morebtn"));$("helpbtn").classList.remove("link");}
+// The page as written is the wide screen's arrangement; arrange() goes back to it before
+// making a phone's, so a window that crosses the width can go either way, as often as it likes.
+const AUTHORED=["pick","layers","bar","tools","more"].map(id=>[$(id),[...$(id).children]]);
+function arrange(){for(const [el,kids] of AUTHORED)el.append(...kids);$("helpbtn").classList.toggle("link",!NARROW);if(!NARROW)return;
+  const g=$("layers");g.append($("exposurewrap"),$("screenwrap"),g.querySelector(".brk"),$("crasheswrap"),$("unusualwrap"),$("flowwrap"),$("cellswrap"),$("helpbtn"),$("guidelink"));
+  $("runwrap").after($("limitwrap"));$("runnote").before($("crashwrap"),$("outlinewrap"),$("print"));$("tools").append($("morebtn"));}
+arrange();
 // On a wide screen More options opens under its button; a click elsewhere or Escape closes it.
 function showMore(on){$("more").hidden=!on;$("morebtn").setAttribute("aria-expanded",String(on));if(on&&!NARROW)$("more").style.left=$("morebtn").offsetLeft+"px";}
 $("morebtn").addEventListener("click",()=>showMore($("more").hidden));showMore(false);
-document.addEventListener("click",e=>{if(!NARROW&&!$("more").hidden&&!e.target.closest("#more,#morebtn"))showMore(false);});
+// Leaflet's own controls stop a click from bubbling, so the press is caught on its way down too.
+const outside=e=>{if(!NARROW&&!$("more").hidden&&!e.target.closest("#more,#morebtn"))showMore(false);};
+document.addEventListener("click",outside);document.addEventListener("pointerdown",outside,true);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!NARROW&&!$("more").hidden){showMore(false);$("morebtn").focus();}});
 // The controls take more or less room as they open, close and wrap: size the map again.
 if(window.ResizeObserver)new ResizeObserver(()=>{map.invalidateSize({animate:false});fit();}).observe($("map"));
@@ -323,7 +330,10 @@ map.attributionControl.getContainer().addEventListener("click",e=>{if(!e.target.
 const osm=TILES?L_.tileLayer(TILES,{maxZoom:19,attribution:""}):null;
 if(osm)L_.control.layers({"Built-in streets":builtin,"OpenStreetMap tiles (need the internet)":osm},null,{position:"topright",collapsed:NARROW}).addTo(map);
 // The layers' panel, on the map under the choice of background.
-if(!NARROW){const lc=L_.control({position:"topright"});lc.onAdd=()=>{const el=$("layers");el.classList.add("onmap");L_.DomEvent.disableClickPropagation(el);L_.DomEvent.disableScrollPropagation(el);return el;};lc.addTo(map);}
+// Held by reference: once Leaflet takes the panel off the page, looking it up by id finds nothing.
+const LAYERS=$("layers"),lc=L_.control({position:"topright"});lc.onAdd=()=>{LAYERS.classList.add("onmap");return LAYERS;};lc.onRemove=()=>LAYERS.classList.remove("onmap");
+L_.DomEvent.disableClickPropagation($("layers"));L_.DomEvent.disableScrollPropagation($("layers"));
+if(!NARROW)lc.addTo(map);
 L_.control.scale({position:"bottomleft"}).addTo(map);
 // A name reads left to right, or upward on a street that runs up the map: never upside down.
 // A street within 5 degrees of straight up reads upward whichever way it leans, so its names agree.
@@ -483,7 +493,8 @@ function whiten(shaded){for(const [,l] of whites)l.remove();whites=[];if(!shaded
 // hold them side by side.  Neither then covers the other, the scale bar or the credits.
 function fit(){const m=$("map"),h=m.clientHeight,w=m.clientWidth,tall=s=>{const e=m.querySelector(s);return e?e.offsetHeight:0;};
   const lay=$("layers").classList.contains("onmap")?$("layers"):null,tight=w<590&&!!m.querySelector(".legend details[open]");
-  if(lay)m.style.setProperty("--layers-max",Math.max(110,(tight?h/2:h-70)-lay.offsetTop)+"px");
+  // Side by side, the panel may take the map's height; stacked over the key, it shares it.
+  if(lay)m.style.setProperty("--layers-max",Math.max(tight?64:110,(tight?(h-110)/2:h-70)-lay.offsetTop)+"px");
   m.style.setProperty("--key-max",Math.max(40,h-(tight?Math.max(tall(".leaflet-top.leaflet-left"),tall(".leaflet-top.leaflet-right")):tall(".leaflet-top.leaflet-left"))-110)+"px");}
 function draw(){
   const r=run(),col=modeColour(r.mode),cap=capOf(r),bands=shownBands(bandsOf(r.summary),cap);
@@ -623,9 +634,10 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
       rows.map(x=>`<tr data-go="${esc(x.tag)}" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}<div class="note">${x.tier==="priority"&&D.plain_rule?"":`<b>${gl(x.reason||x.tier)}</b> `}${gl(x.factors)}${x.from?`<br>From each destination: ${esc(x.from)}`:""}</div></td><td class="n">${esc(x.people)}</td><td class="n">${esc(x.points)}</td></tr>`).join("")+"</table>";}
     how+=`<p>${esc(D.exposure_note||"")} ${away(DOCS.risk,"How traffic danger points and priority work")}</p>`;}
   // With that layer off, the first few priority places, and a way to the whole list.
-  else if(r.exposure.length){const pri=r.exposure.filter(x=>x.tier==="priority"),k=pri.some(x=>x.kind==="street")?"street":"crossing",first=firstOf(r);
-    const rows=pri.filter(x=>x.kind===k).sort((a,b)=>a.rank-b.rank).slice(0,TOP_PLACES),n=(v,one)=>v?[`${num(v)} ${v===1?one:one+"s"}`]:[];
-    if(rows.length)lists+=`<h2>${k==="street"?"Top priorities along streets":"Top priority crossings"}</h2><table class="top">${rows.map(x=>`<tr data-go="${esc(x.tag)}" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}</td></tr>`).join("")}</table>`;
+  // Streets and crossings each have their own ranks: the first of each, then the second of each, and so on.
+  else if(r.exposure.length){const pri=r.exposure.filter(x=>x.tier==="priority"),first=firstOf(r);
+    const rows=pri.sort((a,b)=>a.rank-b.rank||(a.kind==="street"?0:1)-(b.kind==="street"?0:1)).slice(0,TOP_PLACES),n=(v,one)=>v?[`${num(v)} ${v===1?one:one+"s"}`]:[];
+    if(rows.length)lists+=`<h2>${rows.every(x=>x.kind==="street")?"Top priorities along streets":rows.every(x=>x.kind!=="street")?"Top priority crossings":"Top priorities"}</h2><table class="top">${rows.map(x=>`<tr data-go="${esc(x.tag)}" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}</td></tr>`).join("")}</table>`;
     lists+=`<p><button type="button" class="link" id="alllist" title="Turns on Where routes meet traffic danger, which lists every place here and marks it on the map">${rows.length?`All ${[...n(first.street,"street"),...n(first.crossing,"crossing")].join(" and ")}`:"All the places to watch"}</button></p>`;}
   const S=screenOf(r);
   if(S.length&&$("showscreen").checked){for(const t of treatments(S)){const rows=S.filter(x=>x.treatment===t);
@@ -699,14 +711,21 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
   if(fadedAny&&map.hasLayer(builtin))h+=`<div class="faded"><span class="sw" style="background:${SW.M[1]};opacity:${FADED};height:4px"></span>Faded: beyond any modelled trip</div>`;
   d.innerHTML=h;}
 lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");
-  // Open unless the map is too small to hold it: a phone's, or a very short window's.
-  d.innerHTML=`<details${!NARROW&&$("map").clientHeight>=420?" open":""}><summary>Key</summary><div class="kb"></div></details>`;
+  // Open on a wide screen, where fit() keeps it within the map; a phone's starts closed.
+  d.innerHTML=`<details${!NARROW?" open":""}><summary>Key</summary><div class="kb"></div></details>`;
   L_.DomEvent.disableClickPropagation(d);L_.DomEvent.disableScrollPropagation(d);
   d.querySelector("details").addEventListener("toggle",fit);
   d.addEventListener("click",ev=>{const row=ev.target.closest("[data-dest]"),m=row&&DEST[+row.dataset.dest];if(!m)return;
     const at=m.getLatLng?m.getLatLng():m.getBounds().getCenter();if(!map.getBounds().contains(at))map.panTo(at);m.openTooltip(at);});
   return d;};
 lg.addTo(map);
+// A window that crosses the phone's width takes that width's arrangement: the controls, the
+// Layers panel, where the key is and whether it is open, and how wide a pop-up may be.
+// Some browsers fire no change event when a frame is resized, so a resize checks the width too.
+function onWidth(){if(NARROWQ.matches===NARROW)return;NARROW=NARROWQ.matches;showMore(false);lc.remove();arrange();if(!NARROW)lc.addTo(map);
+  lg.setPosition(NARROW?"bottomright":"bottomleft");lg.getContainer().querySelector("details").open=!NARROW;popupWidth();
+  map.invalidateSize({animate:false});draw();}
+NARROWQ.addEventListener("change",onWidth);addEventListener("resize",onWidth);
 ["run","showflow","showcells","showagree","showexposure","showscreen","showoverlap","showoutline","showcrash","showcrashes","showunusual"].forEach(i=>$(i).addEventListener("change",draw));
 function filters(){const r=run(),t=[`${MODE[r.mode]||r.mode}, route model ${r.label||r.preset}: ${r.title}`];
   for(const [id,txt] of [["showcells","time to get there"],["showexposure","where routes meet traffic danger: priority places and places to watch"],["showscreen","barriers: where a change would open new routes"],["showagree","model agreement: streets busy under every route model tested, or under only some"],["showoverlap","car overlap"],["showoutline","outlines"],["showcrash","risky intersections"],["showcrashes","recorded bike crashes"],["showunusual","corners with unusually many crashes"]])if($(id).checked&&$(id).parentElement.style.display!=="none")t.push(txt);
