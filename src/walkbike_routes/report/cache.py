@@ -104,13 +104,14 @@ class RenderCache:
         # file when asked again, even with ``fresh``, rather than held in memory.
         self._written: set[str] = set()
 
-    def scored(self, manifest: dict[str, Any] | None = None) -> Scored:
-        """The run's lists: saved ones if there are any for this key, else worked out."""
+    def scored(self, manifest: dict[str, Any] | None = None, *, jobs: int = 1) -> Scored:
+        """The run's lists: saved ones if there are any for this key, else worked out
+        (``jobs`` destinations at once)."""
         if self._scored is None:
             if self.usable and not self.fresh:
                 self._scored = self._load_scored()
             if self._scored is None:
-                self._scored = score(self.out, manifest)
+                self._scored = score(self.out, manifest, jobs=jobs)
                 self._saving(lambda: self._save_scored(self._scored or {}))
         return self._scored
 

@@ -1,0 +1,219 @@
+"""``report`` and ``site-export`` with ``--jobs``: each destination worked out in a
+worker process, with the same files as one process writes."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import time
+from collections.abc import Callable
+from concurrent.futures.process import BrokenProcessPool
+from pathlib import Path
+from typing import Any
+
+import geopandas as gpd
+import pytest
+import yaml
+from shapely.geometry import Point
+
+from walkbike_routes import __main__ as cli
+from walkbike_routes import config, demo
+from walkbike_routes.report import cache, parallel
+
+DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
+# Made-up schools on the demo town's grid: (row, column) of each block's corner.
+SPOTS = ((1, 1), (1, 10), (4, 3), (8, 1), (10, 10), (11, 5))
+
+
+def _demo_run(folder: Path) -> Path:
+    """The demo run to both its destinations, with the site published."""
+    raw = yaml.safe_load(DEMO.read_text())
+    raw["site"] = {"publish": True}
+    raw["shorter_limits_min"] = [10]
+    path = folder / "study.yaml"
+    path.write_text(yaml.safe_dump(raw))
+    cli.build(config.load(path), folder / "out")
+    return folder / "out"
+
+
+def _many_run(folder: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A run to six made-up schools on the demo town's streets."""
+    ids = [f"school-{i}" for i in range(len(SPOTS))]
+    real = demo.build
+
+    def town(seed: int = demo.SEED) -> demo.Town:
+        points = [Point(x + 60, y + 60) for x, y in (demo.xy(r, c) for r, c in SPOTS)]
+        schools = gpd.GeoDataFrame(
+            {"destination_id": ids, "name": ids, "kind": ["point"] * len(ids)},
+            geometry=points,
+            crs=demo.CRS,
+        )
+        no_gates = gpd.GeoDataFrame(
+            {"destination_id": [], "access_point_id": []}, geometry=[], crs=demo.CRS
+        )
+        return demo.Town(real(seed).nodes, real(seed).links, real(seed).homes, schools, no_gates)
+
+    monkeypatch.setattr(demo, "build", town)
+    raw = yaml.safe_load(DEMO.read_text())
+    raw.update(
+        site={"publish": True},
+        destinations=[{"id": i, "name": i, "kind": "point"} for i in ids],
+        presets={"walk": ["shortest"], "bike": ["shortest"], "car": ["central"]},
+        shorter_limits_min=[10],
+    )
+    path = folder / "study.yaml"
+    path.write_text(yaml.safe_dump(raw))
+    cli.build(config.load(path), folder / "out")
+    return folder / "out"
+
+
+def _written(out: Path) -> dict[str, bytes]:
+    """Every file a rebuild writes, the saved figures' tables included."""
+    found = {
+        str(p.relative_to(out)): p.read_bytes()
+        for p in sorted(out.rglob("*"))
+        if p.is_file() and p.suffix in (".html", ".md", ".json") and cache.FOLDER not in p.parts
+    }
+    for p in sorted((out / cache.FOLDER).rglob("*")):
+        if p.is_file():  # by name within the key's folder, which is the same in both
+            found[str(p.relative_to(out))] = p.read_bytes()
+    return found
+
+
+def _same_with_one_and_several_jobs(out: Path, jobs: str) -> None:
+    one, several = out.parent / "one", out.parent / "several"
+    shutil.copytree(out, one)
+    shutil.copytree(out, several)
+    cli.main(["report", "--site", "--jobs", "1", "--out", str(one)])
+    cli.main(["report", "--site", "--jobs", jobs, "--out", str(several)])
+    first, second = _written(one), _written(several)
+    assert any(name.endswith(".parquet") for name in first)  # the saved lists are compared too
+    assert list(first) == list(second)
+    assert first == second
+    # site-export on its own, working everything out again.
+    cli.main(["site-export", "--fresh", "--jobs", "1", "--out", str(one)])
+    cli.main(["site-export", "--fresh", "--jobs", jobs, "--out", str(several)])
+    assert _written(one) == _written(several)
+
+
+def test_one_job_and_two_write_the_same_files_for_the_demo_town(tmp_path: Path) -> None:
+    _same_with_one_and_several_jobs(_demo_run(tmp_path), "2")
+
+
+def test_one_job_and_four_write_the_same_files_for_six_destinations(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = _many_run(tmp_path, monkeypatch)
+    _same_with_one_and_several_jobs(out, "4")
+    assert len(list((out.parent / "one").glob("school-*/map.html"))) == len(SPOTS)
+
+
+@pytest.mark.parametrize("command", ["report", "site-export"])
+def test_jobs_is_read_and_must_be_one_or_more(
+    command: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "manifest.json").write_text('{"run_format": 3, "files": {}}')
+    asked: list[int] = []
+
+    def ask(*_: object, jobs: int, **__: object) -> Path:
+        asked.append(jobs)
+        return out
+
+    monkeypatch.setattr(cli, "_write_reports", ask)
+    monkeypatch.setattr(cli, "export_site", ask)
+    cli.main([command, "--jobs", "3", "--out", str(out)])
+    cli.main([command, "--out", str(out)])
+    assert asked == [3, parallel.DEFAULT_JOBS]
+    for bad in ("0", "-2", "two"):
+        with pytest.raises(SystemExit) as stopped:
+            cli.main([command, "--jobs", bad, "--out", str(out)])
+        assert stopped.value.code == 2
+        assert "--jobs" in capsys.readouterr().err
+
+
+def _slow_square(context: int, item: float) -> str:
+    time.sleep(item)
+    return f"{context}: {item}"
+
+
+def _fails_on_two(context: int, item: int) -> int:
+    if item == 2:
+        raise ValueError(f"no {item}")
+    return item
+
+
+def _dies(context: int, item: int) -> int:
+    os._exit(3)
+
+
+def _ten() -> int:
+    return 10
+
+
+def test_workers_give_results_in_the_order_asked(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level("INFO")
+    # The first finishes last.
+    items = [("a", 0.4), ("b", 0.0), ("c", 0.1)]
+    found = parallel.each(_slow_square, items, jobs=3, setup=_ten, doing="squaring")
+    assert found == ["10: 0.4", "10: 0.0", "10: 0.1"]
+    assert "squaring c (3 of 3 done)" not in caplog.text  # logged as each finishes
+    assert "squaring a (3 of 3 done)" in caplog.text
+    # One process: the context given, each logged before it starts.
+    found = parallel.each(_slow_square, items, jobs=1, setup=_ten, doing="squaring", local=2)
+    assert found == ["2: 0.4", "2: 0.0", "2: 0.1"]
+    assert "squaring b (2 of 3)" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("work", "error"), [(_fails_on_two, ValueError), (_dies, BrokenProcessPool)]
+)
+def test_a_worker_error_is_raised_here_naming_the_destination(
+    work: Callable[[int, int], int], error: type[Exception]
+) -> None:
+    items = [(f"place-{i}", i) for i in range(1, 6)]
+    with pytest.raises(error) as raised:
+        parallel.each(work, items, jobs=2, setup=_ten, doing="scoring")
+    notes = " ".join(getattr(raised.value, "__notes__", []))
+    assert "while scoring place-" in notes
+    if error is ValueError:
+        assert "while scoring place-2" in notes
+        assert "--jobs 1" in notes
+
+
+def test_a_missing_run_file_stops_the_rebuild_with_its_error(tmp_path: Path) -> None:
+    out = _demo_run(tmp_path)
+    (out / "downtown" / "walk-broach-2016" / "route_shares.parquet").unlink()
+    with pytest.raises(FileNotFoundError) as raised:
+        cli.main(["report", "--jobs", "2", "--out", str(out)])
+    assert "while scoring downtown" in " ".join(raised.value.__notes__)
+
+
+def test_the_saved_figures_are_reused_with_several_jobs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = _demo_run(tmp_path)
+    sent: list[tuple[str, list[str]]] = []
+    real = parallel.each
+
+    def each(work: Any, items: Any, **kwargs: Any) -> Any:
+        sent.append((kwargs["doing"], [name for name, _ in items]))
+        return real(work, items, **kwargs)
+
+    monkeypatch.setattr(parallel, "each", each)
+    cli.main(["report", "--site", "--jobs", "2", "--out", str(out)])
+    first = _written(out)
+    assert sent == [
+        ("scoring", ["school", "downtown"]),
+        ("drawing the map of", ["school", "downtown"]),
+        ("drawing the map of", []),  # the site's maps: saved a moment ago
+    ]
+    sent.clear()
+    cli.main(["report", "--site", "--jobs", "2", "--out", str(out)])
+    # Nothing scored or worked out again: every destination's page data read back.
+    assert sent == [("drawing the map of", []), ("drawing the map of", [])]
+    assert _written(out) == first

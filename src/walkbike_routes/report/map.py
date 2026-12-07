@@ -23,7 +23,7 @@ import math
 import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from importlib import resources
 from pathlib import Path
@@ -43,7 +43,7 @@ from walkbike_routes.analysis.overlap import mode_tiers
 from walkbike_routes.analysis.screens import priorities
 from walkbike_routes.costs import presets
 from walkbike_routes.demand import decay
-from walkbike_routes.report import text
+from walkbike_routes.report import parallel, text
 from walkbike_routes.report.scoring import Scored, run_rules, score
 
 if TYPE_CHECKING:
@@ -261,6 +261,61 @@ def _destination_data(out: Path, got: _Inputs, destination_id: str) -> dict[str,
     )  # fmt: skip
 
 
+def _each_destination_data(
+    out: Path, got: _Inputs, ids: list[str], cache: RenderCache | None, jobs: int
+) -> dict[str, dict[str, Any]]:
+    """Each destination's page data, by id in ``ids``' order: saved data where the
+    cache has it, the rest worked out ``jobs`` destinations at once.
+
+    Only this process reads and writes the cache; the workers only work out.
+    """
+    found: dict[str, dict[str, Any]] = {}
+    if cache is not None:
+        for destination_id in ids:
+            try:
+                found[destination_id] = cache.data(f"destination-{destination_id}", _not_saved)
+            except _NotSavedError:
+                pass
+    missing = [d for d in ids if d not in found]
+    # Each destination's own lists only: a worker is sent those, not every one's.
+    lists: dict[str, dict[Path, gpd.GeoDataFrame]] = defaultdict(dict)
+    for path, table in got.scored.items():
+        if path.is_relative_to(out) and path != out:
+            lists[path.relative_to(out).parts[0]][path] = table
+    worked = parallel.each(
+        _own_destination_data,
+        [(d, (out, d, lists.get(d, {}))) for d in missing],
+        jobs=jobs,
+        setup=partial(_inputs, out, {}),
+        doing="drawing the map of",
+        local=got,
+    )
+    for destination_id, data in zip(missing, worked, strict=True):
+        name = f"destination-{destination_id}"
+        found[destination_id] = data if cache is None else cache.data(name, partial(_as_is, data))
+    return {d: found[d] for d in ids}
+
+
+class _NotSavedError(Exception):
+    """Page data the cache has not saved: raised to ask it without working any out."""
+
+
+def _not_saved() -> Any:
+    raise _NotSavedError
+
+
+def _as_is(data: Any) -> Any:
+    return data
+
+
+def _own_destination_data(
+    got: _Inputs, item: tuple[Path, str, Mapping[Path, gpd.GeoDataFrame]]
+) -> dict[str, Any]:
+    """One destination's page data, from the run's inputs and that destination's lists."""
+    out, destination_id, lists = item
+    return _destination_data(out, replace(got, scored=lists), destination_id)
+
+
 def site_maps(
     out: Path,
     files: Mapping[str, str],
@@ -270,6 +325,7 @@ def site_maps(
     scored: Scored | None = None,
     crash_layers: bool = False,
     cache: RenderCache | None = None,
+    jobs: int = 1,
 ) -> tuple[str, dict[str, str], dict[str, str]]:
     """The maps a site export publishes: every destination together, or the
     only one; then each destination in ``files`` that has runs, by id; then
@@ -281,6 +337,7 @@ def site_maps(
 
     ``files`` names each destination's page and ``joint`` the joint map's, all
     in one folder: the pages' Destination menus link to each other by them.
+    ``jobs`` destinations' page data are worked out at once.
     """
     got = _inputs(out, scored)
     crashes = (
@@ -294,10 +351,11 @@ def site_maps(
         out, got.summary, got.links, got.destinations, got.listed, got.outlines, got.scored
     ))  # fmt: skip
     menu = _menu(got, joint if data is not None else None, shown)
+    each = _each_destination_data(out, got, list(shown), cache, jobs)
     own = {
         d: page(
             {
-                **_saved(cache, f"destination-{d}", partial(_destination_data, out, got, d)),
+                **each[d],
                 **crashes,
                 "pages": _pages(menu, d),
             },  # fmt: skip
@@ -390,11 +448,13 @@ def build_maps(
     offline: bool = False,
     scored: Scored | None = None,
     cache: RenderCache | None = None,
+    jobs: int = 1,
 ) -> list[Path]:
     """Write ``map.html`` for each destination in a run folder; return the paths.
 
     ``scored`` is the run's :func:`~walkbike_routes.report.scoring.score`, when
-    the caller has it already.
+    the caller has it already.  ``jobs`` destinations' page data are worked out
+    at once.
     """
     got = _inputs(out, scored)
     summary, listed = got.summary, got.listed
@@ -412,10 +472,8 @@ def build_maps(
         {d: f"../{d}/map.html" for d in ids},
     )
     written = []
-    for number, destination_id in enumerate(ids, 1):
-        log.info("drawing the map of %s (%d of %d)", destination_id, number, len(ids))
-        data = _saved(cache, f"destination-{destination_id}",
-                      partial(_destination_data, out, got, destination_id))  # fmt: skip
+    each = _each_destination_data(out, got, ids, cache, jobs)
+    for destination_id, data in each.items():
         path = out / destination_id / "map.html"
         path.write_text(
             page(

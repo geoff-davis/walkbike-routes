@@ -449,6 +449,11 @@ unchanged, except the map page template (`report/map.html`) and the guide, so
 a change to how the maps look redraws every page in seconds. Add `--fresh`
 to work everything out again.
 
+Both work out each destination's lists and map in up to eight processes at
+once (`--jobs N`; `--jobs 1` for one process). Each process holds its own copy
+of the run's streets and homes, so when several studies are rebuilt at once,
+give each a smaller `--jobs`.
+
 For a public site, `walkbike-routes site-export --out out/` writes a small
 export of the run (its maps and a `site.json` that names them), without
 homes, routes or crash layers, once the config
