@@ -56,8 +56,10 @@ body.printing #banner{display:block}
 .ol span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:600 11px/1.2 var(--font);color:#7f8a91;letter-spacing:.02em;
   text-shadow:-1px -1px 0 #fbfbf9,1px -1px 0 #fbfbf9,-1px 1px 0 #fbfbf9,1px 1px 0 #fbfbf9,0 0 3px #fbfbf9;pointer-events:none}
 /* A danger place's label: a dot on the place, a leader, and a pill with its rank, set clear of the others. */
-.rk{background:none;border:none}.rk svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
-.rk .tm{position:absolute;box-sizing:border-box;height:16px;line-height:16px;text-align:center;box-shadow:0 0 0 1.3px #fff;cursor:pointer}
+.rk{background:none;border:none;font-size:11px;font-weight:700;color:#fff;text-align:center;line-height:16px}
+.rk span{display:inline-block;min-width:16px;height:16px;border-radius:8px;background:#222;padding:0 4px;white-space:nowrap}
+.dk{background:none;border:none}.dk svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.dk .tm{position:absolute;box-sizing:border-box;height:16px;line-height:16px;text-align:center;box-shadow:0 0 0 1.3px #fff;cursor:pointer}
 #panel{width:340px;overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:16px 18px;font-size:13.5px}
 #panel h2{font-size:15px;margin:18px 0 6px}#panel h2.pt{font-size:20px;line-height:1.25;margin:0}
 #panel table{border-collapse:collapse;width:100%}#panel td,#panel th{text-align:left;vertical-align:top;padding:4px 6px 4px 0;border-bottom:1px solid var(--hair)}
@@ -503,7 +505,7 @@ function fit(){const m=$("map"),h=m.clientHeight,w=m.clientWidth,tall=s=>{const 
   m.style.setProperty("--key-max",Math.max(40,h-(tight?Math.max(tall(".leaflet-top.leaflet-left"),tall(".leaflet-top.leaflet-right")):tall(".leaflet-top.leaflet-left"))-110)+"px");}
 function draw(){
   const r=run(),col=modeColour(r.mode),cap=capOf(r),bands=shownBands(bandsOf(r.summary),cap);
-  for(const k in PLACE)delete PLACE[k];BADGES.length=0;DLINES.length=0;
+  for(const k in PLACE)delete PLACE[k];BADGES.length=0;DLINES.length=0;DSPOTS.length=0;
   cellLayer.clearLayers();flowLayer.clearLayers();agreeLayer.clearLayers();overlapLayer.clearLayers();screenLayer.clearLayers();exposureLayer.clearLayers();
   if($("showexposure").checked)for(const e of r.exposure){const first=e.tier==="priority",c=first?TIER_COL["priority"]:TIER_COL.watch,
     pop=`<div class="pop"><h3>${esc(e.tag)}. ${esc(e.label)}</h3><div>${e.kind==="street"?"Along the street":"Crossing"}: ${esc(e.people)} ${esc(r.flow_words)}${e.kind==="street"?` at the busiest point, over ${esc(e.length)}`:""}</div><div><b>${gl(e.reason||e.tier)}</b></div><div>${gl(`Why ${e.points} traffic danger points: ${e.factors}`)}</div>${e.from?`<div>From each destination: ${esc(e.from)}</div>`:""}</div>`;
@@ -511,7 +513,7 @@ function draw(){
     // A white casing, in its own pane under every line, keeps the lines apart from the trips beneath.
     for(const ln of e.lines){L_.polyline(ln,{pane:"dcase",color:"#fff",weight:12,opacity:1,lineCap:"round",interactive:false}).addTo(exposureLayer);
       drawn.push(L_.polyline(ln,{pane:"exposure",key:e.tag,color:c,weight:6,opacity:1,lineCap:"round"}).bindPopup(pop).addTo(exposureLayer));DLINES.push(ln);}
-    for(const pt of e.spots)drawn.push(L_.circleMarker(pt,{pane:"exposure",key:e.tag,radius:8,color:"#fff",weight:2,fillColor:c,fillOpacity:.95}).bindPopup(pop).addTo(exposureLayer));
+    for(const pt of e.spots){drawn.push(L_.circleMarker(pt,{pane:"exposure",key:e.tag,radius:8,color:"#fff",weight:2,fillColor:c,fillOpacity:.95}).bindPopup(pop).addTo(exposureLayer));DSPOTS.push(pt);}
     const at=e.spots.length?e.spots[0]:e.lines.length?e.lines[0][Math.floor(e.lines[0].length/2)]:null;
     if(at)BADGES.push([e,at,pop]);
     if(drawn.length)PLACE[e.tag]={layer:drawn[0],at:at,box:L_.latLngBounds([...e.lines.flat(),...e.spots])};}
@@ -559,7 +561,8 @@ function draw(){
 // Name tags: zoomed out, only each list's top ten, so they do not bury the map.  Each sits in
 // the first of eight directions, at three distances, that covers no other tag, no other place
 // and no danger line, priority places first; a 1px leader joins it to a dot on its place.
-const BADGES=[],DLINES=[],BADGE_TOP=10,BADGE_ZOOM=15,badgeLayer=L_.layerGroup().addTo(map);
+// A crossing's circle reaches SPOT_R px from its point: radius 8 and half its 2px rim.
+const BADGES=[],DLINES=[],DSPOTS=[],SPOT_R=9,BADGE_TOP=10,BADGE_ZOOM=15,badgeLayer=L_.layerGroup().addTo(map);
 const TAG_H=16,TAG_PAD=10,TAG_GAP=[9,20,32],TAG_DIRS=[[1,0],[1,-1],[1,1],[0,-1],[0,1],[-1,0],[-1,-1],[-1,1]];
 let tagMeasure=null;
 function tagWidth(s){if(!tagMeasure){tagMeasure=document.createElement("canvas").getContext("2d");}
@@ -568,7 +571,7 @@ function tagWidth(s){if(!tagMeasure){tagMeasure=document.createElement("canvas")
 function segHits(a,b,x0,y0,x1,y1){let t0=0,t1=1;const dx=b.x-a.x,dy=b.y-a.y;
   for(const [p,q] of [[-dx,a.x-x0],[dx,x1-a.x],[-dy,a.y-y0],[dy,y1-a.y]]){if(p===0){if(q<0)return false;continue;}
     const r=q/p;if(p<0){if(r>t1)return false;if(r>t0)t0=r;}else{if(r<t0)return false;if(r<t1)t1=r;}}return true;}
-function placeTags(list){const pts=list.map(([e,at])=>map.latLngToLayerPoint(at)),segs=[];
+function placeTags(list){const pts=list.map(([e,at])=>map.latLngToLayerPoint(at)),segs=[],circles=DSPOTS.map(s=>map.latLngToLayerPoint(s));
   for(const ln of DLINES){let prev=null;for(const ll of ln){const q=map.latLngToLayerPoint(ll);if(prev)segs.push([prev,q]);prev=q;}}
   const boxes=[];
   return list.map(([e],i)=>{const p=pts[i],w=tagWidth(e.tag),near=segs.filter(([a,b])=>Math.min(a.x,b.x)<p.x+w+50&&Math.max(a.x,b.x)>p.x-w-50&&Math.min(a.y,b.y)<p.y+70&&Math.max(a.y,b.y)>p.y-70);
@@ -578,6 +581,8 @@ function placeTags(list){const pts=list.map(([e,at])=>map.latLngToLayerPoint(at)
       let bad=boxes.filter(b=>x0<b[2]+2&&x1>b[0]-2&&y0<b[3]+2&&y1>b[1]-2).length;
       bad+=pts.filter((q,j)=>j!==i&&q.x>x0-4&&q.x<x1+4&&q.y>y0-4&&q.y<y1+4).length;
       bad+=near.filter(([a,b])=>segHits(a,b,x0-4,y0-4,x1+4,y1+4)).length;
+      // Every crossing circle but the one the label belongs to, by its painted edge.
+      bad+=circles.filter(q=>(q.x!==p.x||q.y!==p.y)&&Math.hypot(Math.max(x0-q.x,0,q.x-x1),Math.max(y0-q.y,0,q.y-y1))<SPOT_R+1).length;
       if(!best||bad<best.bad)best={bad,x0,y0,x1,y1};if(!bad)break;}
       if(best.bad===0)break;}
     boxes.push([best.x0,best.y0,best.x1,best.y1]);
@@ -587,7 +592,7 @@ function badges(){badgeLayer.clearLayers();const near=map.getZoom()>=BADGE_ZOOM;
   const list=BADGES.filter(([e])=>near||e.rank<=BADGE_TOP).sort(([a],[b])=>(b.tier==="priority")-(a.tier==="priority")||a.rank-b.rank);
   const spots=placeTags(list);
   list.forEach(([e,at,pop],i)=>{const s=spots[i],ink=TIER_COL.priority;
-    L_.marker(at,{pane:"dlabels",key:e.tag,keyboard:false,icon:L_.divIcon({className:"rk",iconSize:[0,0],iconAnchor:[0,0],
+    L_.marker(at,{pane:"dlabels",key:e.tag,keyboard:false,icon:L_.divIcon({className:"dk",iconSize:[0,0],iconAnchor:[0,0],
       html:`<svg width="1" height="1"><line x1="0" y1="0" x2="${s.lx}" y2="${s.ly}" stroke="${ink}" stroke-width="1"/><circle r="3" fill="#fff" stroke="${ink}" stroke-width="1.5"/></svg>`+
         tierMark(e).replace('<span class="tm','<span data-bad="'+s.bad+'" style="left:'+s.x+'px;top:'+s.y+'px;width:'+s.w+'px" class="tm')})}).bindPopup(pop).addTo(badgeLayer);});}
 map.on("zoomend",badges);

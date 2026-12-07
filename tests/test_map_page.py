@@ -1980,7 +1980,7 @@ if (!(z("dcase") < z("exposure") && z("exposure") < z("dest") && z("dest") < z("
 if (z("exposure") <= 400) fail("the danger lines are under the trips");
 // At the zoom where every label shows, Main Street's places crowd together.
 map.setView(PLACE[r.exposure[0].tag].at, BADGE_ZOOM, {animate: false}); badges();
-const pills = [...document.querySelectorAll(".leaflet-dlabels-pane .rk .tm")];
+const pills = [...document.querySelectorAll(".leaflet-dlabels-pane .dk .tm")];
 const placed = BADGES.filter(([e]) => true).length;
 if (pills.length !== placed) fail("labels: " + pills.length + " of " + placed);
 for (const p of pills) {
@@ -1997,6 +1997,18 @@ const boxes = pills.map(p => p.getBoundingClientRect()), dots = pills.map(p => p
 const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 boxes.forEach((a, i) => { boxes.forEach((b, j) => { if (j > i && hit(a, b)) fail(pills[i].textContent + " covers " + pills[j].textContent); });
   dots.forEach((d, j) => { if (j !== i && hit(a, d)) fail(pills[i].textContent + " covers the place of " + pills[j].textContent); }); });
+// Clear of every crossing circle as painted (radius 8 and a 2px rim), but its own.
+const origin = $("map").getBoundingClientRect();
+exposureLayer.eachLayer(l => { if (!l.getRadius) return; const c = map.latLngToContainerPoint(l.getLatLng()), x = c.x + origin.left, y = c.y + origin.top;
+  pills.forEach((p, i) => { const b = boxes[i], own = dots[i], ox = (own.left + own.right) / 2, oy = (own.top + own.bottom) / 2;
+    if (Math.hypot(x - ox, y - oy) < 1) return;
+    if (Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)) < 9) fail(p.textContent + " covers a crossing circle of " + l.options.key); }); });
+// Barriers keep their own numbered pills.
+$("showscreen").checked = true; draw();
+for (const s of document.querySelectorAll(".leaflet-screen-pane .rk span")) { const c = getComputedStyle(s);
+  if (c.height !== "16px" || c.fontWeight !== "700" || c.color !== "rgb(255, 255, 255)") fail("a barrier's number is " + c.height + " " + c.fontWeight + " " + c.color); }
+if (screenOf(r).length && !document.querySelector(".leaflet-screen-pane .rk span")) fail("no barrier numbers");
+$("showscreen").checked = false; draw();
 if (r.exposure.length > 10 && !pills.some(p => Math.abs(parseFloat(p.style.left)) > 12 || Math.abs(parseFloat(p.style.top)) > 12)) fail("no label had to move: the crowd is not exercised");
 if (pills.some(p => p.dataset.bad !== "0")) fail("no clear place for " + pills.filter(p => p.dataset.bad !== "0").map(p => p.textContent));
 // The key: Priority and Watch, each with its pill.
