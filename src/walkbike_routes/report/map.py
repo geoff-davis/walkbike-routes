@@ -35,7 +35,7 @@ import pandas as pd
 from pyproj import Transformer
 from shapely.geometry import Point, box
 from shapely.geometry.base import BaseGeometry
-from shapely.ops import unary_union
+from shapely.ops import polylabel, unary_union
 
 from walkbike_routes.analysis import screens
 from walkbike_routes.analysis.exposure import ALL_DESTINATIONS
@@ -64,6 +64,7 @@ TOP_SHARE = 0.10  # "busy": the top tenth of a run's streets with flow
 JUNCTION_REACH_M = 1.0  # streets meeting at a junction end within this of its point
 OPENING_FLOW_SHARE = 0.05  # the opening view frames streets with this share of the top flow
 MARGIN_M = 400.0  # background streets drawn this far beyond the flows and homes
+REACH_M = 150.0  # background streets farther than this from any street with trips are faded
 STREET_CLASSES = {  # basemap line classes, most important first
     "M": ("motorway", "trunk", "primary", "secondary"),
     "T": ("tertiary",),
@@ -696,7 +697,9 @@ def combined_page_data(
     )  # fmt: skip
     west, south, east, north = opening_view(flow, None, links.iloc[:0], places, drawn)
     box_ = box(*(drawn.total_bounds + np.array([-MARGIN_M, -MARGIN_M, MARGIN_M, MARGIN_M])))
-    lines, street_labels = basemap(links[links.intersects(box_)], to_degrees)
+    lines, street_labels = basemap(
+        links[links.intersects(box_)], to_degrees, drawn if order else None
+    )
     w, s_ = to_degrees.transform(west, south)
     e, n = to_degrees.transform(east, north)
     kept = (
@@ -715,7 +718,7 @@ def combined_page_data(
             for d, shape in zip(shown.destination_id.astype(str), shown.geometry, strict=True)
         ],
         "outlines": [
-            {"name": str(name), "served": bool(served), "rings": _rings(shape, to_degrees)}
+            _outline_entry(name, served, shape, to_degrees)
             for name, served, shape in (
                 [] if kept is None else zip(kept.name, kept.served, kept.geometry, strict=True)
             )
@@ -866,17 +869,13 @@ def page_data(
     )  # fmt: skip
     w, s_ = to_degrees.transform(west, south)
     e, n = to_degrees.transform(east, north)
-    lines, labels = basemap(links[links.intersects(box_)], to_degrees)
+    lines, labels = basemap(links[links.intersects(box_)], to_degrees, drawn if order else None)
     return {
         "id": destination_id,
         "name": str(target.name.iloc[0]) if "name" in target else destination_id,
         "outline": _outline(shape, to_degrees),
         "outlines": [
-            {
-                "name": str(name),
-                "served": bool(served),
-                "rings": _rings(shape, to_degrees),
-            }
+            _outline_entry(name, served, shape, to_degrees)
             for name, served, shape in (
                 []
                 if shown is None
@@ -997,29 +996,45 @@ def catchment(routes: pd.DataFrame, cell_index: pd.Series) -> list[list[Any]]:
 
 
 def basemap(
-    links: gpd.GeoDataFrame, to_degrees: Transformer
+    links: gpd.GeoDataFrame, to_degrees: Transformer, trips: gpd.GeoSeries | None = None
 ) -> tuple[dict[str, list[Any]], list[list[Any]]]:
-    """Street lines by class and street-name labels, in latitude and longitude."""
+    """Street lines by class and street-name labels, in latitude and longitude.
+
+    With ``trips``, the streets carrying modelled trips, a street farther than
+    ``REACH_M`` from all of them is beyond any trip's reach: its line goes under
+    its class's key in lower case (the page fades it) and its label ends in 1.
+    Labels come most important first: by class, then the longest line.
+    """
     highway = links.highway.fillna("").astype(str)
     kind = pd.Series("P", index=links.index)
     for key, classes in reversed(list(STREET_CLASSES.items())):
         kind[highway.isin(classes)] = key
-    lines: dict[str, list[Any]] = {key: [] for key in "MTLSP"}
-    labels: dict[tuple[str, int, int], tuple[float, list[Any]]] = {}
+    near = np.ones(len(links), dtype=bool)
+    if trips is not None and not trips.empty and not links.empty:
+        hit = trips.sindex.query(links.geometry, predicate="dwithin", distance=REACH_M)[0]
+        near[:] = False
+        near[hit] = True
+    lines: dict[str, list[Any]] = {key: [] for key in "MTLSPmtlsp"}
+    # Each square's label: the most important class first, then the longest line in it.
+    rank = {key: i for i, key in enumerate(STREET_CLASSES)}
+    labels: dict[tuple[str, int, int], tuple[tuple[int, float], list[Any]]] = {}
     names = links.name.fillna("").astype(str)
-    for line, name, key in zip(links.geometry, names, kind, strict=True):
-        lines[key].append(_line(line, to_degrees))
+    for line, name, key, close in zip(links.geometry, names, kind, near, strict=True):
+        lines[key if close else key.lower()].append(_line(line, to_degrees))
         if not (name and key != "P" and line.length > 40):
             continue
         middle = line.interpolate(0.5, normalized=True)
         cell = (name, int(middle.x // 300), int(middle.y // 300))
-        if cell in labels and line.length <= labels[cell][0]:
+        priority = (rank[key], -line.length)
+        if cell in labels and priority >= labels[cell][0]:
             continue
         a, b = line.interpolate(0.4, normalized=True), line.interpolate(0.6, normalized=True)
         angle = float(np.degrees(np.arctan2(b.x - a.x, b.y - a.y))) % 180 - 90
         lon, lat = to_degrees.transform(middle.x, middle.y)
-        labels[cell] = (line.length, [name, round(lat, 5), round(lon, 5), round(angle, 1), key])
-    return lines, [entry for _, entry in labels.values()]
+        entry = [name, round(lat, 5), round(lon, 5), round(angle, 1), key, 0 if close else 1]
+        labels[cell] = (priority, entry)
+    ordered = sorted(labels.values(), key=lambda kept: kept[0])
+    return lines, [entry for _, entry in ordered]
 
 
 def _start(manifest: Mapping[str, Any]) -> dict[str, Any]:
@@ -1142,6 +1157,23 @@ def _outline(shape: BaseGeometry, to_degrees: Transformer) -> dict[str, Any]:
     parts = getattr(shape, "geoms", [shape])
     rings = [_line(part.exterior, to_degrees) for part in parts if hasattr(part, "exterior")]
     return {"rings": rings}
+
+
+def _outline_entry(
+    name: object, served: object, shape: BaseGeometry, to_degrees: Transformer
+) -> dict[str, Any]:
+    """A drawn outline: its name, whether only homes inside count, its rings, and
+    ``at``, a point well inside its largest part where the page writes its name."""
+    entry: dict[str, Any] = {
+        "name": str(name), "served": bool(served), "rings": _rings(shape, to_degrees),
+    }  # fmt: skip
+    parts = [part for part in getattr(shape, "geoms", [shape]) if part.geom_type == "Polygon"]
+    if parts:
+        largest = max(parts, key=lambda part: part.area)
+        inside = polylabel(largest, tolerance=max(1.0, math.sqrt(largest.area) / 50))
+        lon, lat = to_degrees.transform(inside.x, inside.y)
+        entry["at"] = [round(lat, 5), round(lon, 5)]
+    return entry
 
 
 def _rings(shape: BaseGeometry, to_degrees: Transformer) -> list[list[list[float]]]:
