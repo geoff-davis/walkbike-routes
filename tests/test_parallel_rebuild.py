@@ -6,7 +6,6 @@ from __future__ import annotations
 import os
 import shutil
 import time
-from collections.abc import Callable
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 from typing import Any
@@ -147,12 +146,49 @@ def _fails_on_two(context: int, item: int) -> int:
     return item
 
 
-def _dies(context: int, item: int) -> int:
-    os._exit(3)
-
-
 def _ten() -> int:
     return 10
+
+
+def _probe(context: int, item: tuple[Path, str]) -> str:
+    """Note the item's start in a file, then act as its name says."""
+    record, name = item
+    with record.open("a") as file:
+        file.write(name + "\n")
+    if name == "slow-first":
+        time.sleep(2)
+    elif name == "second":
+        time.sleep(0.3)  # while the slow one runs
+        raise ValueError("second failed")
+    elif name == "dies":
+        time.sleep(0.3)
+        os._exit(3)
+    else:
+        time.sleep(0.2)
+    return name
+
+
+def test_the_first_error_stops_the_queued_items_from_starting(tmp_path: Path) -> None:
+    record = tmp_path / "started.txt"
+    quick = [f"quick-{i}" for i in range(15)]
+    items = [(n, (record, n)) for n in ["slow-first", "second", *quick]]
+    with pytest.raises(ValueError, match="second failed") as raised:
+        parallel.each(_probe, items, jobs=2, setup=_ten, doing="scoring")
+    assert "while scoring second," in " ".join(raised.value.__notes__)
+    begun = record.read_text().split()
+    # Only what the pool had already handed a worker; the serial loop would start none.
+    assert len(set(begun) & set(quick)) <= 3, begun
+
+
+def test_a_worker_that_dies_names_each_item_it_may_have_been_working_on(tmp_path: Path) -> None:
+    record = tmp_path / "started.txt"
+    items = [(n, (record, n)) for n in ["slow-first", "dies", "quick-1", "quick-2"]]
+    with pytest.raises(BrokenProcessPool) as raised:
+        parallel.each(_probe, items, jobs=2, setup=_ten, doing="scoring")
+    notes = " ".join(raised.value.__notes__)
+    assert "while scoring slow-first" not in notes  # not pinned on the slow one
+    assert "a worker process died while scoring one of: slow-first, dies" in notes
+    assert "--jobs 1" in notes
 
 
 def test_workers_give_results_in_the_order_asked(caplog: pytest.LogCaptureFixture) -> None:
@@ -169,20 +205,21 @@ def test_workers_give_results_in_the_order_asked(caplog: pytest.LogCaptureFixtur
     assert "squaring b (2 of 3)" in caplog.text
 
 
-@pytest.mark.parametrize(
-    ("work", "error"), [(_fails_on_two, ValueError), (_dies, BrokenProcessPool)]
-)
-def test_a_worker_error_is_raised_here_naming_the_destination(
-    work: Callable[[int, int], int], error: type[Exception]
-) -> None:
+def test_a_worker_error_is_raised_here_naming_the_destination() -> None:
     items = [(f"place-{i}", i) for i in range(1, 6)]
-    with pytest.raises(error) as raised:
-        parallel.each(work, items, jobs=2, setup=_ten, doing="scoring")
-    notes = " ".join(getattr(raised.value, "__notes__", []))
-    assert "while scoring place-" in notes
-    if error is ValueError:
-        assert "while scoring place-2" in notes
-        assert "--jobs 1" in notes
+    with pytest.raises(ValueError, match="no 2") as raised:
+        parallel.each(_fails_on_two, items, jobs=2, setup=_ten, doing="scoring")
+    notes = " ".join(raised.value.__notes__)
+    assert "while scoring place-2" in notes
+    assert "--jobs 1" in notes
+
+
+def test_a_worker_that_dies_alone_is_named(tmp_path: Path) -> None:
+    record = tmp_path / "started.txt"
+    items = [(n, (record, n)) for n in ["quick-1", "quick-2", "dies"]]
+    with pytest.raises(BrokenProcessPool) as raised:
+        parallel.each(_probe, items, jobs=2, setup=_ten, doing="scoring")
+    assert "a worker process died while scoring dies" in " ".join(raised.value.__notes__)
 
 
 def test_a_missing_run_file_stops_the_rebuild_with_its_error(tmp_path: Path) -> None:

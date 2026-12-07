@@ -91,3 +91,47 @@
   - The cache-key branch (#124, in review separately) also changes
     `cache.py`. Whichever merges second will resolve a one-line conflict,
     and that merge gets a follow-up check.
+
+## Reviewer verdict, loop parallel-rebuild-1, round 1
+
+Target `739164359d7f495faf1ed5e85aa35c025b550231` to
+`2f19b32ad5e7df3570e407ff90b7e87f7978f2ca` (Standard).
+Changes requested. Reviewed `347d9ce81a10198e308eee2370073c9b6ee99740`
+and confirmed the merge contains no manual conflict resolution.
+
+### PRB-1 (Medium, blocking)
+
+At `src/walkbike_routes/report/parallel.py:82–93`, the parent consumes
+futures in input order and requests cancellation only after encountering
+an exception in that order. With two workers, run a slow first
+destination, a second destination that raises while the first is still
+running, and 15 short queued destinations. All 15 began after the second
+raised, before the parent reached its failed future. The same work stopped
+at the second destination in the baseline serial loop and on the target
+with one job. Detect a failed future as it completes and cancel queued
+work while preserving input order for successful results.
+
+### PRB-2 (Medium, blocking)
+
+At `src/walkbike_routes/report/parallel.py:87–101`, a `BrokenProcessPool`
+from the pool-wide failure is annotated with the first unfinished item
+read by the parent. In a two-worker probe, `slow-first` began and waited
+while `second` exited with `os._exit(3)`. The parent raised
+`BrokenProcessPool` with “while scoring slow-first”. The pool marks
+outstanding futures broken, so that future's item cannot identify the
+worker that died. Report the affected destinations accurately, with
+uncertainty where the failing destination cannot be established.
+
+### Verification
+
+- On a synthetic six-destination study with walking, cycling, driving and
+  two shorter limits, the installed CLI produced 24 identical HTML,
+  Markdown and JSON files on the baseline and target with `--jobs 1` and
+  `--jobs 4`. All 111 saved figure payloads matched too, including the
+  Parquet bytes. Cache directory keys and JSON checksum prefixes vary
+  with the package revision and were excluded from this comparison.
+- Warm `report --site` and fresh `site-export` at the default job count
+  produced the same report and site artifacts.
+- `make check` passed all 1,328 tests. `make validation-check` passed all 58
+  validation tests.
+- `git diff --check` passed on the full target.
