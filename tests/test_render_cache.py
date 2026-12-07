@@ -25,7 +25,7 @@ from tests.test_render_from_run import DEMO, _build
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config
 from walkbike_routes.analysis import exposure_rules
-from walkbike_routes.report import cache, scoring, site_export, tables, text
+from walkbike_routes.report import cache, parallel, scoring, site_export, tables, text
 from walkbike_routes.report import map as report_map
 
 
@@ -386,10 +386,10 @@ def _build_both(folder: Path) -> Path:
     return folder / "out"
 
 
-def _scored_bytes(out: Path) -> dict[str, bytes]:
+def _scored_bytes(out: Path, jobs: int = 1) -> dict[str, bytes]:
     """Each scored table as the cache saves it."""
     found = {}
-    for path, table in scoring.score(out).items():
+    for path, table in scoring.score(out, jobs=jobs).items():
         buffer = io.BytesIO()
         table.to_parquet(buffer)
         found[path.relative_to(out).as_posix()] = buffer.getvalue()
@@ -668,8 +668,7 @@ def test_a_cold_rebuild_shows_scoring_progress(tmp_path: Path) -> None:
     """CK-8: scoring apart logs its progress as the command line does."""
     out = _build_both(tmp_path)
     done = subprocess.run(
-        # One process, for its progress lines (test_parallel_rebuild has the others).
-        [sys.executable, "-m", "walkbike_routes", "report", "--jobs", "1", "--out", str(out)],
+        [sys.executable, "-m", "walkbike_routes", "report", "--out", str(out)],
         capture_output=True,
         check=True,
     )
@@ -683,7 +682,7 @@ def test_a_relative_run_path_still_uses_the_narrow_key(tmp_path: Path) -> None:
     scores once, under the narrow key, not as a relative open in the child."""
     out = _build_both(tmp_path)
     done = subprocess.run(
-        [sys.executable, "-m", "walkbike_routes", "report", "--jobs", "1", "--out", out.name],
+        [sys.executable, "-m", "walkbike_routes", "report", "--out", out.name],
         capture_output=True,
         check=True,
         cwd=out.parent,
@@ -822,22 +821,23 @@ def test_a_wording_change_reuses_the_scored_lists_and_redraws_the_pages(
     assert (counts.scored, counts.pages) == (3, 4)
 
 
-def _scored_folder(out: Path) -> dict[str, bytes]:
-    """The saved lists' files, by name within their key's folder."""
+def _saved_lists(out: Path) -> dict[str, bytes]:
+    """The saved lists' tables, by their place in the run, as saved."""
     (folder,) = _lists_folders(out)
-    return {p.name: p.read_bytes() for p in sorted((folder / "scored").iterdir())}
+    index = json.loads((folder / "scored" / "index.json").read_text().partition("\n")[2])
+    return {
+        relative: (folder / "scored" / f"{i}.parquet").read_bytes()
+        for i, (relative, _, _) in enumerate(index["tables"])
+    }
 
 
-def test_scoring_apart_gets_jobs_and_saves_the_same_lists_with_one_or_two(
+def test_scoring_apart_is_not_given_jobs_and_saves_what_two_jobs_score(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The process of its own is told how many destinations to score at once, as its
-    last argument after fill_command's own, and two give the same saved lists as one,
-    under the narrow key."""
+    """The process of its own is started as fill_command says, whatever ``--jobs``:
+    it scores on one core, under its own audit hook.  Its lists are the same as
+    scoring with two jobs here."""
     out = _build_both(tmp_path)
-    one, two = tmp_path / "one", tmp_path / "two"
-    shutil.copytree(out, one)
-    shutil.copytree(out, two)
     commands: list[list[str]] = []
     real_run = subprocess.run
 
@@ -846,19 +846,53 @@ def test_scoring_apart_gets_jobs_and_saves_the_same_lists_with_one_or_two(
         return real_run(command, *args, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", run)  # as cache.py calls it
-    cli.main(["report", "--jobs", "1", "--out", str(one)])
-    cli.main(["report", "--jobs", "2", "--out", str(two)])
-    keys = [cache.RenderCache(folder)._lists.key for folder in (one, two)]
-    assert commands == [
-        [*cache.fill_command(one, keys[0]), "1"],
-        [*cache.fill_command(two, keys[1]), "2"],
-    ]
-    assert commands[1][1:3] == ["-I", "-c"] and Path(commands[1][4]).is_absolute()
-    assert _which_key(one) == _which_key(two) == "narrow"
-    assert keys[0] == keys[1]  # the copies' files have the same names, sizes and times
-    assert _scored_folder(one) == _scored_folder(two)
+    cli.main(["report", "--jobs", "2", "--out", str(out)])
+    assert commands == [cache.fill_command(out, cache.RenderCache(out)._lists.key)]
+    assert _which_key(out) == "narrow"
+    assert _saved_lists(out) == _scored_bytes(out, jobs=2)
 
 
+NO_POOL = """\
+import concurrent.futures.process as _process
+def _no_pool(*args, **kwargs):
+    raise SystemExit(9)
+_process.ProcessPoolExecutor.__init__ = _no_pool
+"""
+
+
+def test_scoring_apart_never_starts_worker_processes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Workers would run code its audit hook cannot see (their start-up included), so
+    the process of its own never starts any: here starting one fails it, and the lists
+    would be saved under all code instead."""
+    out = _build_both(tmp_path)
+    real_command = cache.fill_command
+
+    def command(out: Path, key: str) -> list[str]:
+        real = real_command(out, key)
+        return [*real[:3], cache.FILL_WATCH + NO_POOL + cache.FILL_RUN, *real[4:]]
+
+    monkeypatch.setattr(cache, "fill_command", command)
+    counts = _Counts(monkeypatch)
+    cli.main(["report", "--jobs", "2", "--out", str(out)])
+    assert counts.apart == 1 and _which_key(out) == "narrow"
+
+
+def test_filling_the_narrow_key_scores_in_one_process(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = _build_both(tmp_path)
+
+    def no_pool(*args: Any, **kwargs: Any) -> None:
+        raise AssertionError("fill started worker processes")
+
+    monkeypatch.setattr(parallel, "ProcessPoolExecutor", no_pool)
+    # This test process has display modules loaded, so nothing is saved; it scored.
+    assert cache.fill(out, "0" * 64, str(cache._package()), []) == cache.FILL_DISPLAY
+
+
+# Display code reached only in a worker process: the lists would differ by --jobs.
 WORKER_ONLY_DISPLAY = """
 _real_lists = _destination_lists
 
@@ -872,16 +906,46 @@ def _destination_lists(ground, destination):
 """
 
 
-@pytest.mark.parametrize(("jobs", "key"), [("1", "narrow"), ("2", "all")])
-def test_display_code_reached_only_in_a_worker_keeps_the_lists_from_the_narrow_key(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, jobs: str, key: str
+def test_the_narrow_key_is_filled_the_same_way_whatever_jobs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The process of its own cannot see its workers' imports with its own audit hook:
-    each worker sets the same hook and sends back what it saw, so a display module
-    loaded only in a worker keeps the lists from the narrow key too."""
+    """Lists saved under the narrow key come from the one way of scoring whose display
+    independence the audit hook checked, so a cold run with two jobs saves what one
+    job saves, and a later run with either reuses it."""
     out = _build_both(tmp_path)
     package = _copy_package(tmp_path, monkeypatch)
     _edit(package, "report/scoring.py", WORKER_ONLY_DISPLAY)
     _fill_from(package, monkeypatch)
-    cli.main(["report", "--jobs", jobs, "--out", str(out)])
-    assert _which_key(out) == key
+    saved = {}
+    for jobs in ("1", "2"):
+        shutil.rmtree(out / cache.FOLDER, ignore_errors=True)
+        cli.main(["report", "--jobs", jobs, "--out", str(out)])
+        assert _which_key(out) == "narrow"
+        saved[jobs] = _saved_lists(out)
+    assert saved["1"] == saved["2"]
+
+
+# Run wherever scoring is imported: marks a worker process that imports it.
+WORKER_START_MARK = """
+import multiprocessing as _mp
+import os as _os
+
+if _mp.current_process().name != "MainProcess":
+    open(_os.path.join({folder!r}, f"worker-{{_os.getpid()}}"), "w").close()
+"""
+
+
+def test_scoring_apart_starts_no_worker_that_imports_scoring(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A worker imports scoring as it starts, before any hook of its own could be set;
+    the process of its own starts none, so nothing runs that its hook did not see."""
+    out = _build_both(tmp_path)
+    marks = tmp_path / "marks"
+    marks.mkdir()
+    package = _copy_package(tmp_path, monkeypatch)
+    _edit(package, "report/scoring.py", WORKER_START_MARK.format(folder=str(marks)))
+    _fill_from(package, monkeypatch)
+    cli.main(["report", "--jobs", "2", "--out", str(out)])
+    assert _which_key(out) == "narrow"
+    assert list(marks.iterdir()) == []

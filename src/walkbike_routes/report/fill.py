@@ -28,5 +28,5 @@ def main(argv: list[str], seen: list[tuple[str, Any]]) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     from walkbike_routes.report.cache import fill
 
-    out, key, package, *more = argv  # then, if given, how many destinations at once
-    return fill(Path(out), key, package, seen, jobs=int(more[0]) if more else 1)
+    out, key, package = argv
+    return fill(Path(out), key, package, seen)

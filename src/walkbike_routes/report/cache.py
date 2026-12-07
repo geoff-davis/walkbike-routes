@@ -48,7 +48,6 @@ from typing import Any
 import geopandas as gpd
 import pandas as pd
 
-from walkbike_routes.report import parallel
 from walkbike_routes.report.scoring import Scored, score
 
 FOLDER = ".render-cache"
@@ -214,33 +213,21 @@ def fill_command(out: Path, key: str) -> list[str]:
     return [sys.executable, "-I", "-c", code, str(out.absolute()), key, str(_package())]
 
 
-def fill(
-    out: Path,
-    key: str,
-    package: str,
-    seen: list[tuple[str, Any]] | None = None,
-    jobs: int = 1,
-) -> int:
+def fill(out: Path, key: str, package: str, seen: list[tuple[str, Any]] | None = None) -> int:
     """Work out a run's lists and save them under ``key`` (the narrow key); how the
     process should end.  Nothing is saved (:data:`FILL_DISPLAY`) if this process
     imports another copy of the package than ``package``, the one the key hashed,
     or if a display-only module was loaded, or its file read or run, while scoring:
     ``seen`` holds what the process's audit hook saw (:data:`FILL_WATCH`).
 
-    With ``jobs`` above 1 the destinations are scored in worker processes, which
-    this process's hook cannot see: each sets the same hook before its setup and
-    sends back what it saw with each destination, and that counts as well."""
+    Always on one core, in this one process: worker processes would run code this
+    process's hook does not see (``--jobs`` applies only to scoring elsewhere)."""
     if Path(package).resolve() != _package().resolve():
         logging.info("scoring apart imports %s, not %s", _package(), package)
         return FILL_DISPLAY
-    parallel.audit_workers(FILL_WATCH)
-    try:
-        scored = score(out, jobs=jobs)
-        in_workers = parallel.worker_events()
-    finally:
-        parallel.audit_workers(None)
+    scored = score(out, jobs=1)
     loaded = sorted(set(display_modules()) & set(sys.modules))
-    touched = _display_touched([*(seen or []), *in_workers])
+    touched = _display_touched(seen or [])
     if loaded or touched:
         logging.info("scoring apart used %s", ", ".join([*loaded, *touched][:1]))
         return FILL_DISPLAY
@@ -328,27 +315,26 @@ class RenderCache:
 
     def scored(self, *, jobs: int = 1) -> Scored:
         """The run's lists: saved ones if there are any for this code and run, else
-        worked out from the run's own manifest, which the keys hash, ``jobs``
-        destinations at once.
+        worked out from the run's own manifest, which the keys hash.
 
-        On a miss they are worked out in a process of their own and saved under the
-        key that leaves the display-only modules out, if that process loaded none of
-        them.  If it did, or failed, or with ``fresh``, they are worked out here and
-        saved under the key on all the code."""
+        On a miss they are worked out in a process of their own, on one core, and
+        saved under the key that leaves the display-only modules out, if that process
+        loaded none of them.  If it did, or failed, or with ``fresh``, they are worked
+        out here, ``jobs`` destinations at once, and saved under the key on all the
+        code."""
         if self._scored is None:
             if self.usable and not self.fresh:
                 self._scored = self._load_scored(self._lists) or self._load_scored(self._every)
-                if self._scored is None and self._score_apart(jobs):
+                if self._scored is None and self._score_apart():
                     self._scored = self._load_scored(self._lists)
             if self._scored is None:
                 self._scored = score(self.out, jobs=jobs)
                 self._saving(lambda: self._save_scored(self._every, self._scored or {}))
         return self._scored
 
-    def _score_apart(self, jobs: int = 1) -> bool:
-        """Work the lists out in a process of their own (``jobs`` destinations at once,
-        its last argument), which saves them under the narrow key unless it or any of
-        its workers loaded a display-only module; whether it saved them."""
+    def _score_apart(self) -> bool:
+        """Work the lists out in a process of their own, which saves them under the
+        narrow key unless it loaded a display-only module; whether it saved them."""
         if not (
             _plain_folder(self.root)
             and (not _exists(self._lists.folder) or _owned(self._lists.folder))
@@ -356,7 +342,7 @@ class RenderCache:
             return False
         try:
             # Its output goes where this process's does, undecoded: only its status counts.
-            done = subprocess.run([*fill_command(self.out, self._lists.key), str(jobs)])
+            done = subprocess.run(fill_command(self.out, self._lists.key))
         except OSError as error:
             logging.warning("could not start scoring apart (%s): scoring here", error)
             return False

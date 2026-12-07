@@ -411,3 +411,55 @@ both revisions.
   (from main), which passed on reruns.
 - Judge against the cache threat model settled in #124
   (`plans/cache-key_review.md`).
+
+## Reviewer verdict, loop parallel-rebuild-3, round 1
+
+Target merge `272fbd961cbf634b1178fe300853bd0c648bc92c` (Critical).
+Reviewed against parents `b34dd8833e2ddc269583e94d8a11eddb03981285` and
+`186fe159d63ee1f72f093f439d8498852e62dc97`. Changes requested under the
+settled cache threat model.
+
+### PRB-5 (High, blocking)
+
+`src/walkbike_routes/report/cache.py:340` can reuse a scored entry from
+another execution mode before the mode's audit runs. I added a normal
+import of a label from `report.text` inside a scoring worker, following
+the handoff's worker-only import case. Scoring in one process initially
+produced the same label as scoring in workers. A one-job cold rebuild
+saved the narrow entry. After editing only the label in `text.py`, a
+two-job rebuild reused the old `before` tables, while live two-job
+scoring produced `after-display-edit` for both destinations. The same
+sequence on the parallel parent `b34dd88` refreshed the cached tables.
+On the target, a run started cold with two jobs also refreshed them
+under the full key. Reuse must account for the execution mode whose
+display independence was checked.
+
+### PRB-6 (High, blocking)
+
+At `src/walkbike_routes/report/parallel.py:99`, the spawn arguments
+include a setup callable from scoring. The worker imports the callable's
+module while unpickling the process, before the audit hook at
+`parallel.py:172` runs. In the demo probe, a scoring module initializer
+used the public multiprocessing process name to choose report labels
+for workers and imported `report.text` at that point. A two-job cold
+build saved under the narrow key. Editing the display label left both
+cached values at `before` while live two-job scoring returned
+`after-display-edit`. The parallel parent refreshed the tables. A second
+probe using `runpy.run_module` in the initializer reproduced the result.
+Install observation before worker package initialization, or fall back
+when startup has already run unobserved.
+
+### Verification
+
+- With either one or two jobs, the ordinary demo saved under the narrow
+  key and matched main's 15 HTML, Markdown and JSON outputs and all 47
+  figure payloads. The warm two-job report reused the cached figures.
+  Fresh default-job site export matched main across 10 render outputs
+  and 46 figure payloads. I compared payloads without the cache directory
+  keys and JSON checksum prefixes.
+- The parallel parent matched those saved figures. Its rendered files
+  matched after applying the map-help focus change already on main.
+- All 12 focused scheduler and worker-failure tests passed.
+- `make validation-check` passed all 58 tests. `git diff --check` passed
+  against both parents.
+- `make check` passed all 1,391 tests with Chromium outside the sandbox.
