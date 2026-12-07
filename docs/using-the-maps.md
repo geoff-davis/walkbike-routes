@@ -52,20 +52,28 @@ destination has a single map and no Destination menu.
 - **Trips** (green lines): the wider and darker the line, the more people's routes
   use that street. These are modelled potential trips, not counts: where
   people's routes would go if they made the trip this way.
-- **Travel time** (green shading): the middle (median) trip time from the homes in
-  each area. Areas past the longest trip counted are not
-  shaded.
-- **The list on the right** starts with how many people can get there
-  within the limit, and the middle trip time among them.
-- **Getting there by** switches between walking and cycling.
-- **The layers** come next. **Where routes meet traffic danger**, **Barriers**
-  and, where a study has them, **Recorded bike crashes** and **Corners
-  with unusually many crashes** are first: they are the ones to tick when you are looking into
-  a street or a crossing.
+- **Travel time** (sand shading): the middle (median) trip time from the homes in
+  each area, deepest where the trip is shortest. Local streets inside the
+  shading are white. Areas past the longest trip counted are not shaded.
+- **The list on the right** starts with how many priority places the map
+  has, then how many people can get there within the limit and the middle
+  trip time among them. Under them are the first few priority places and a
+  link that lists them all.
+- **The row above the map** has the **Destination** menu, a switch between
+  **Walking** and **Cycling**, the **Longest trip** menu, **More options**
+  and **How to use this map**, which opens this guide. **Copy link** and
+  **Print** are at its right.
+- **Layers**, the panel at the top right of the map, turns each layer on
+  and off. **Where routes meet traffic danger**, **Barriers** and, where a
+  study has them, **Recorded bike crashes** and **Corners with unusually
+  many crashes** are the ones to tick when you are looking into a street or
+  a crossing.
+- **The key** is at the bottom left of the map. Click **Key** to close it
+  or open it again.
 
-- **Layer help**, after the layers, opens a list of what each layer and
-  setting shows. It turns nothing on or off. **Close**, or the Esc key,
-  puts it away. **How to use this map**, beside it, opens this guide.
+- **Layer help**, at the foot of the Layers panel, opens a list of what
+  each layer and setting shows. It turns nothing on or off. **Close**, or
+  the Esc key, puts it away.
 
 A menu or checkbox appears only when the study has something to show for
 it, so your map may have fewer than these pictures.
@@ -79,8 +87,8 @@ or ranked, and links to the method and to this guide's section on it.
 
 ![The More options button, and the settings it opens](images/guide/more-controls.png)
 
-**More options** opens the settings fewer readers need. It starts closed, so
-the map has the room; click it to show them, and again to put them away.
+**More options** opens the settings fewer readers need, in a box under the
+button. Click the button again, or anywhere else, to put them away.
 
 - **Route model** switches the rules used to choose each route, such as how
   far people go to avoid busy streets, hills and crossings, when a study ran
@@ -88,19 +96,19 @@ the map has the room; click it to show them, and again to put them away.
   "Adults, typical"; the one marked "(main)" is the study's choice. A line
   under the settings says in words which one the map is using, and Model
   details links to its full description.
-- **Longest trip counted** is the longest trip the map counts (below).
 - **Model agreement** and **Car overlap** are layers that compare route
   models and modes (sections 3 and 5).
-- **Print this view** is here too.
 
 ### On a phone
 
 ![The demo school's map on a phone, with Where routes meet traffic danger on](images/guide/phone.png)
 
-On a narrow screen the map comes first. The page opens with
-**More options** and the **Key** closed; tap either to open it. The list
-is under the map: scroll down to read it, and tap a row to see its place
-on the map.
+On a narrow screen the map comes first. The layers are in rows above the
+map, with a menu in place of the Walking and Cycling switch, and the page
+opens with **More options** and the **Key** closed; tap either to open it.
+**Longest trip**, the outlines, **Risky intersections** and **Print** are
+under **More options** there. The list is under the map: scroll down to
+read it, and tap a row to see its place on the map.
 
 A tap on a checkbox turns its layer on or off and shows no note. Tap
 **Layer help** to read what each layer shows. On the narrowest screens
@@ -108,11 +116,11 @@ the link to this guide is at the top of that list.
 
 ### A shorter longest trip
 
-![The Longest trip counted menu, under More options](images/guide/limit-controls.png)
+![The Longest trip menu](images/guide/limit-controls.png)
 
 ![The same map at a 10-minute limit](images/guide/limit.png)
 
-**Longest trip counted**, under **More options**, sets the longest trip the
+**Longest trip** sets the longest trip the
 map counts. A shorter one, where a study offers it, keeps only the homes within it. Use
 it to look at the trips most likely to be made on foot.
 
@@ -287,9 +295,9 @@ without them is not saying that the area has no crashes.
 
 ## 7. Sharing and printing
 
-![The Copy link to this view button](images/guide/share-controls.png)
+![The Copy link button](images/guide/share-controls.png)
 
-- **Sharing:** click **Copy link to this view** and paste the link into a
+- **Sharing:** click **Copy link** and paste the link into a
   message. It opens the map as you have it: the destination, the way of
   getting there, the route model and longest trip counted, where the map is and how
   far it is zoomed in, the layers you have ticked, the background, and the
@@ -298,7 +306,7 @@ without them is not saying that the area has no crashes.
 - **Older links** still open. A link made before the layers were part of
   it opens its view with the layers a map starts with; one made before the
   background was part of it opens on the built-in streets.
-- **Printing:** **Print this view**, under **More options**, prints the map
+- **Printing:** **Print** prints the map
   as you see it, with its key and a line saying which view it is.
 
 ## 8. What the maps are not

@@ -31,30 +31,31 @@ SIZE = (1300, 900)
 VIEW = """
 const pick=(id,v)=>{const s=$(id);if(s&&[...s.options].some(o=>o.value===v)){s.value=v;s.dispatchEvent(new Event("change"));}};
 pick("mode",%(mode)r);pick("limit",%(limit)r);showMore(%(more)s);
-for(const b of document.querySelectorAll("header input[type=checkbox]"))b.checked=%(on)r.includes(b.id);
+for(const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]"))b.checked=%(on)r.includes(b.id);
 draw();
 """
 # Then, for a picture of the map: show a list row's place, as a click on it does.
 ROW = 'const row=document.querySelector("#panel tr[data-go]");if(row)row.click();'
 # Or open Model details, as a click on it does.
 DETAILS = 'document.querySelector("#modeldetails").open=true;'
-# Or, for a picture of the controls alone: nothing but the bar and the named controls
-# in one row, one of them boxed.
+# Or, for a picture of the controls alone: nothing but the row of controls (with More
+# options under it when open), or the Layers panel when the control is one of its layers,
+# with that control boxed.
 BAR = """
-const css=document.createElement("style");
-css.textContent="body>*:not(header),header h1,#runnote,#help,header :is(label,button,a)%(others)s{display:none!important}"+
-  "header{width:max-content;border:0}.grp{display:contents!important}"+
-  "#%(box)s{outline:3px solid #c8102e;outline-offset:4px;border-radius:4px}";
+const b=$(%(box)r),inLayers=!!(b&&b.closest("#layers")),css=document.createElement("style");
+if(inLayers)document.body.prepend($("layers"));
+css.textContent=(inLayers?"body>*:not(#layers){display:none!important}#layers{margin:8px;box-shadow:none}"
+  :"body>*:not(header),#help,#titlebar{display:none!important}header{border:0;align-self:flex-start}#bar{width:max-content;flex-wrap:nowrap}")+
+  "#%(box)s{outline:3px solid #c8102e;outline-offset:3px;border-radius:4px}";
 document.head.append(css);
-const r=document.querySelector("header").getBoundingClientRect();
-document.body.setAttribute("data-size",Math.ceil(r.right)+"x"+Math.ceil(r.bottom));
+if(!$("more").hidden)showMore(true);
+const rs=[inLayers?$("layers"):document.querySelector("header"),$("more")].filter(e=>e.getClientRects().length).map(e=>e.getBoundingClientRect());
+document.body.setAttribute("data-size",Math.ceil(Math.max(...rs.map(r=>r.right)))+"x"+Math.ceil(Math.max(...rs.map(r=>r.bottom))));
 """
 
 
-# The controls a map opens with, and the ones behind "More options".
-FIRST = ("destwrap", "modewrap", "exposurewrap", "screenwrap", "flowwrap", "cellswrap")
-TOOLS = ("copy", "morebtn")
-MORE = ("runwrap", "limitwrap", "agreewrap", "overlapwrap", "outlinewrap", "print")
+# The button for the settings fewer readers need, and the settings it opens.
+MORE = ("morebtn", "runwrap", "agreewrap", "overlapwrap")
 # A phone's screen. Headless Chrome will not open a window this narrow, so the page is
 # shown in a frame of this size.
 PHONE = (390, 700)
@@ -74,27 +75,23 @@ class Shot:
     limit: str = ""  # "" for the full limit
     row: bool = False  # show the first listed place
     details: bool = False  # open Model details in the list
-    keep: tuple[str, ...] = FIRST  # the controls the close-up shows
     whole: bool = True  # take the picture of the map too
     phone: bool = False  # the map's picture is of a phone's screen
 
 
 SHOTS = (
-    Shot("destination", "all-destinations", ("showflow",), box="destwrap",
-         keep=("destwrap", "modewrap")),
+    Shot("destination", "all-destinations", ("showflow",), box="destwrap"),
     Shot("reading", "school", ("showflow", "showcells", "showoutline"), box="none"),
     Shot("more", "school", ("showflow", "showcells", "showoutline"), box="morebtn",
-         keep=(*TOOLS, *MORE), whole=False),
-    Shot("limit", "school", ("showflow", "showcells", "showoutline"), box="limitwrap", limit="10",
-         keep=MORE),
+         whole=False),
+    Shot("limit", "school", ("showflow", "showcells", "showoutline"), box="limitwrap", limit="10"),
     Shot("risk", "school", ("showflow", "showexposure", "showoutline"), box="exposurewrap", row=True),
-    Shot("car-overlap", "school", ("showflow", "showoverlap", "showoutline"), box="overlapwrap",
-         keep=MORE),
+    Shot("car-overlap", "school", ("showflow", "showoverlap", "showoutline"), box="overlapwrap"),
     Shot("barriers", "school", ("showflow", "showscreen", "showoutline"), box="screenwrap", row=True),
-    Shot("agreement", "school", ("showagree", "showoutline"), box="agreewrap", keep=MORE,
+    Shot("agreement", "school", ("showagree", "showoutline"), box="agreewrap",
          details=True),
     Shot("all-destinations", "all-destinations", ("showflow", "showscreen"), row=True),
-    Shot("share", "school", ("showflow", "showexposure", "showoutline"), box="copy", keep=TOOLS,
+    Shot("share", "school", ("showflow", "showexposure", "showoutline"), box="copy",
          whole=False),
     Shot("phone", "school", ("showflow", "showexposure", "showoutline"), phone=True),
 )  # fmt: skip
@@ -137,14 +134,9 @@ def main() -> None:
         build_maps(out, offline=True)
         for shot in SHOTS:
             page = out / shot.page / "map.html"
-            # More options starts closed: open it for the pictures of the settings behind it.
-            more = "true" if set(shot.keep) & set(MORE) else "false"
-            view = VIEW % {
-                "mode": shot.mode,
-                "limit": shot.limit,
-                "on": list(shot.on),
-                "more": more,
-            }
+            # More options starts closed: open it for the close-ups of the settings behind it.
+            chosen = {"mode": shot.mode, "limit": shot.limit, "on": list(shot.on)}
+            view = VIEW % {**chosen, "more": "false"}
             whole = IMAGES / f"{shot.name}.png"
             size = (PHONE[0] + 110, PHONE[1] + 18) if shot.phone else SIZE
             if shot.whole:
@@ -154,8 +146,8 @@ def main() -> None:
                 print(whole.relative_to(ROOT))
             if not shot.box:
                 continue
-            others = "".join(f":not(#{name})" for name in shot.keep)
-            bar = view + BAR % {"box": shot.box, "others": others}
+            more = "true" if shot.box in MORE else "false"
+            bar = VIEW % {**chosen, "more": more} + BAR % {"box": shot.box}
             dom = _chrome(browser, page, bar, "--dump-dom")
             if failed := re.search(r'data-err="([^"]*)"', dom):
                 raise SystemExit(f"{shot.name}: {failed[1]}")

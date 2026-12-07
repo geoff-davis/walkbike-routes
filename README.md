@@ -339,10 +339,9 @@ With `network_flows`, also `out/jobs.parquet` (jobs by block) and
 ### The map
 
 Each destination also gets `out/<destination>/map.html`, a single page that
-opens from disk. Tick boxes above the map turn each layer on and off; hover
-over one for what it shows. The route model, the longest trip counted and the
-layers that compare models are under **More options**, which starts closed on a
-phone. **Copy link to this view** copies an address that opens the map as it
+opens from disk. The **Layers** panel on the map turns each layer on and off; hover
+over one for what it shows. The route model and the
+layers that compare models are under **More options**. **Copy link** copies an address that opens the map as it
 is: its mode, route model and longest trip counted, its position and its
 layers. The
 **Destination** menu opens another destination's map on the same view.
@@ -350,7 +349,7 @@ layers. The
 - **Trips.** Each run's potential flow is drawn as line width. One menu picks
   the mode and a second its route model (preset), when there is more than one,
   by the preset's short name ("Children, cautious", "Adults, typical"); a
-  title above the map says which is showing and the longest trip counted.
+  title beside the map says which is showing.
 - **Travel time.** The median from homes, shaded in 150 m squares. With
   a longest trip counted, only squares whose median home is within it are
   shaded, so
@@ -405,7 +404,7 @@ the method and the preset's source, and "Sources" lists every data credit.
 The map itself carries a one-line credit: OpenStreetMap first (every real
 study uses its streets), then the short name of each other source the run
 used (U.S. Census Bureau, Overture Maps, FHWA, USGS, "local data" for local
-layers and outlines), and an "All sources" link that opens the full list. "Print this view" prints the map at its
+layers and outlines), and an "All sources" link that opens the full list. "Print" prints the map at its
 current zoom with the key, the figures and every credit.
 
 The page loads Leaflet from cdnjs. With `--offline`, the page has Leaflet
