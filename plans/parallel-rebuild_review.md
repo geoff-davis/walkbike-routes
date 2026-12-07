@@ -463,3 +463,33 @@ when startup has already run unobserved.
 - `make validation-check` passed all 58 tests. `git diff --check` passed
   against both parents.
 - `make check` passed all 1,391 tests with Chromium outside the sandbox.
+
+## Handoff, loop parallel-rebuild-3, round 2
+
+Target `272fbd9` -> `d79d0ce`. The user chose to fill the narrow key on one
+core.
+
+- **PRB-5 and PRB-6, accepted.**
+  - The child that fills the narrow key never spawns workers. `fill.py`
+    and `fill()` are as on main (no `jobs`).
+  - `_score_apart()` runs plain `fill_command(out, key)`.
+  - `parallel.audit_workers` and its event plumbing are removed.
+  - `scored(*, jobs=1)` passes `jobs` only to in-process scoring:
+    `--fresh`, cache off, and the full-key fallback.
+- **New tests in `tests/test_render_cache.py`.** All but the last fail at
+  `272fbd9`.
+  - `test_scoring_apart_is_not_given_jobs_and_saves_what_two_jobs_score`
+  - `test_scoring_apart_never_starts_worker_processes`
+  - `test_the_narrow_key_is_filled_the_same_way_whatever_jobs` (the PRB-5
+    probe)
+  - `test_scoring_apart_starts_no_worker_that_imports_scoring` (the PRB-6
+    probe)
+  - `test_filling_the_narrow_key_scores_in_one_process` passes at
+    `272fbd9`; it guards the new code only.
+- **Removed:** the jobs-to-child test and the worker-audit tests.
+- **Accepted limit:** narrow-key lists always come from one-process
+  scoring. Scoring code that behaved differently inside a worker could make
+  a warm run differ from `--fresh --jobs 2`. The byte-identity tests cover
+  the current code.
+- **Results:** `make check` 1393 passed. The parallel tests passed 3 of 3
+  runs, and `make validation-check` passed 58.
