@@ -364,3 +364,50 @@ both revisions.
 - `make check` passed all 1,346 tests. `make validation-check` passed all 58
   validation tests.
 - `git diff --check` passed for the full target.
+
+## Loop parallel-rebuild-3
+
+- Loop ID and round: `parallel-rebuild-3`, round 1 of at most 3 (the user
+  approved it to review the merge of #124 into this branch)
+- Implementer: `walkbike-implementer` (Claude), pane `wG:p1`
+- Reviewer: `walkbike-reviewer-2` (Codex), pane `wG:p5`
+- Expires (UTC): `2026-12-07 23:29`
+
+## Handoff, loop parallel-rebuild-3, round 1
+
+- Tier: Critical. The merge combines `--jobs` with #124's narrow scored
+  key and adds new guard code.
+- Target: merge commit `272fbd9`. Review it against both parents:
+  `b34dd88` (this branch, accepted at `10c8aa2`) and `186fe15` (main, with
+  #124 as PR #128). The key diff is `git diff 186fe15 272fbd9`.
+- **Resolution.**
+  - `RenderCache.scored(*, jobs=1)` passes `jobs` to in-process scoring
+    (`--fresh`, fallback, cache off) and to the child, as
+    `[*fill_command(out, key), str(jobs)]`. `fill_command` is unchanged
+    (`-I -c`, absolute path).
+  - `fill.py` reads the optional 4th argument as `jobs` (default 1).
+  - `scoring.py` imports only `parallel` from `report`, and the helpers
+    from `analysis/exposure_rules`. `parallel.py` is stdlib-only.
+- **New guard.** The child's audit hook couldn't see imports in its spawned
+  workers. A package copy importing `report.text` only in a worker was saved
+  under the narrow key.
+  - The fix: `parallel.audit_workers(code)`, which `fill()` calls with
+    `FILL_WATCH`. Each worker installs that hook before `setup()` and
+    returns its events with each result.
+  - `fill()` merges those events before `_display_touched`.
+  - Gap to judge: imports while unpickling a task, before the hook is set,
+    are of the same scoring modules the child imports under its own hook.
+- **Tests.**
+  - `test_scoring_apart_gets_jobs_and_saves_the_same_lists_with_one_or_two`:
+    the child commands end in `"1"` and `"2"`, both save under the narrow
+    key, and the scored tables are byte-identical.
+  - `test_display_code_reached_only_in_a_worker_keeps_the_lists_from_the_narrow_key[1-narrow|2-all]`.
+    The `[2-all]` case failed before the worker audit.
+  - Adjusted: two CLI tests pass `--jobs 1`; the reuse test no longer
+    expects scoring in the parent.
+- `make check` at `272fbd9`: 1391 passed, and the parallel tests passed 3 of
+  3 runs. One earlier full run failed once in
+  `test_map_page.py::test_an_older_link_pasted_over_an_open_map_shows_the_starting_layers`
+  (from main), which passed on reruns.
+- Judge against the cache threat model settled in #124
+  (`plans/cache-key_review.md`).
