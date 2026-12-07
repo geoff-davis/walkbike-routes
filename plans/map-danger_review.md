@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer, round 2 (verify DNG-1 and DNG-2)
-- Review target: `186fe15` -> `ff5012347742418c8f8aaac7127adb61a45f92aa` (round 2 change: `be67bc1` -> `ff5012347742418c8f8aaac7127adb61a45f92aa`)
-- Open findings: DNG-1 and DNG-2, fixed in `ff5012347742418c8f8aaac7127adb61a45f92aa`, to verify
+- Status: complete: accepted at `ff5012347742418c8f8aaac7127adb61a45f92aa` (round 2)
+- Next action: pull request; merge when the user says
+- Review target: `186fe15` -> `ff5012347742418c8f8aaac7127adb61a45f92aa`
+- Open findings: none; DNG-3 (guide pictures) fixed in `04f7c1c`, a `docs/` change exempt from review
 - Decisions needed from the user: none
 
 ## Loop
@@ -137,3 +137,39 @@ crossing points and their painted footprints.
   label is at least 9 px from every crossing circle but its own; on
   `bc0de8a` it fails with "C7 covers a crossing circle of C1".
 - `make check`: 1371 passed.
+
+## Reviewer verdict, loop map-danger-1, round 2
+
+Target `186fe159d63ee1f72f093f439d8498852e62dc97` to
+`ff5012347742418c8f8aaac7127adb61a45f92aa` (Standard). Accepted.
+Reviewed the fixes from `be67bc1f2e6d09fa7020f7ed7addb66627dcf1ba`.
+
+### Verified fixes
+
+- DNG-1. On the school and all-destinations maps, Chrome showed all ten
+  Barriers markers as rounded 16 × 16 px pills with bold white ranks.
+  On `bc0de8a` the ranks were regular dark text in 7 px rectangles.
+- DNG-2. At zoom 15 on both demo maps, Chrome found no pill-body overlap
+  with another crossing circle beyond 0.01 px of rendering precision.
+  The synthetic two-crossing probe clears C2's second point by about
+  1.55 px. It also clears the point at zoom 14 when the second crossing
+  is ranked 11 and has no label. The prior revision covered the point
+  in both cases.
+- A click on S1 still opens its popup and records S1 in the share link.
+  Turning the danger layer off removes its circles and pills.
+
+### DNG-3 (Low, non-blocking)
+
+The guide still embeds the previous Barriers styling at
+`docs/using-the-maps.md:184`. In the committed `barriers.png`, the rank
+digits along D Street are narrow and dark. Running the guide screenshot
+generator on the target produced bold white digits on the restored pills
+in the same view. Refresh the guide image to show the repaired markers.
+
+### Verification
+
+- The three demo maps' data blocks matched the prior revision byte for
+  byte.
+- `make check` passed all 1,371 tests. `make validation-check` passed all
+  58 validation tests.
+- `git diff --check` passed for the full target and round 2 changes.
