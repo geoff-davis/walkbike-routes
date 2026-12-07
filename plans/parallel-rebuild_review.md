@@ -251,3 +251,47 @@ reworked so it no longer fights the executor's queue.
     your setup-death probe.
 - All new probe runs fail at `f923978`. They passed 5 of 5 local repeats.
 - `make check` at `152e6a7`: 1334 passed.
+
+## Reviewer verdict, loop parallel-rebuild-1, round 3
+
+Target `739164359d7f495faf1ed5e85aa35c025b550231` to
+`152e6a75713cf4f6d03687f9cd0c457dc757395f` (Standard, final round).
+Changes requested. Reviewed the fixes from
+`ec8be8ef1233dba73f23be12c1fcba7578b1eb9f`.
+
+### PRB-1 (Medium, still blocking)
+
+At `src/walkbike_routes/report/parallel.py:83–104`, the loop refills the
+pool before checking for failures that completed while it handled the
+previous batch. With two jobs, the first item succeeds and its progress
+log is delayed while the second item raises. A read-only observer of the
+`wait()` results confirmed the second future was already done with an
+exception before the first item's progress log returned. The next
+iteration still submitted the third item, which started after the error
+in all three repetitions. The same extra item started in three repeats
+using only the delayed log and regular executor calls. The ordinary
+slow-first probe now leaves all 15 queued items unstarted. This refill
+path can dispatch new work with a completed failure waiting to be read.
+Check completed futures for errors before refilling.
+
+### Verified fixes
+
+- PRB-2. Both the in-task death and a startup death while another PID was
+  scoring produced `BrokenProcessPool` and a note that includes startup
+  as a possibility. The previous revision attributed the startup death
+  to the destination handled by the other PID.
+- PRB-3. When the second item raised behind a still-running first item,
+  the first item finished before `each()` returned the error. No child
+  processes or callback errors remained. The prior revision returned
+  with two children still active and logged closed-queue callback errors.
+
+### Verification
+
+- The installed CLI produced byte-identical demo output with one or two
+  jobs and fresh default-job site export across the two revisions. The
+  comparison covered 16 HTML, Markdown and JSON files and 47 saved figure
+  payloads, including Parquet. It excluded the revision-specific cache
+  directory keys and JSON checksum prefixes.
+- `make check` passed all 1,334 tests. `make validation-check` passed all 58
+  validation tests.
+- `git diff --check` passed for the full target and the round 3 fixes.

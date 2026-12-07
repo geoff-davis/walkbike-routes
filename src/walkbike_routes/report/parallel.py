@@ -79,8 +79,37 @@ def each[C, T, R](
         initializer=_start,
         initargs=(setup, logging.getLogger().getEffectiveLevel()),
     ) as pool:
+        done_unlogged: list[int] = []
+        logged = 0
+
+        def report_done() -> None:
+            """Log the items finished since last time, after any error has been taken in."""
+            nonlocal logged
+            for index in done_unlogged:
+                logged += 1
+                log.info("%s %s (%d of %d done)", doing, items[index][0], logged, len(items))
+            done_unlogged.clear()
+
+        def settle() -> None:
+            """Take in every finished item: its result, or its error."""
+            for future in [f for f in running if f.done()]:
+                index = running.pop(future)
+                problem = future.exception()
+                if problem is None:
+                    found[index] = future.result()
+                    done_unlogged.append(index)
+                else:
+                    failed[index] = problem
+                    if isinstance(problem, BrokenProcessPool):
+                        broken.append(index)
+
         while True:
-            while not failed and len(running) < workers:
+            while len(running) < workers:
+                # Checked right before each item is handed out, with nothing (not even
+                # logging) between: once any item has failed, no other starts.
+                settle()
+                if failed:
+                    break
                 index = next(upcoming, None)
                 if index is None:
                     break
@@ -90,18 +119,10 @@ def each[C, T, R](
                     failed.setdefault(index, refused)
             if not running:
                 break
-            finished, _ = wait(running, return_when=FIRST_COMPLETED)
-            for future in finished:
-                index = running.pop(future)
-                problem = future.exception()
-                if problem is None:
-                    found[index] = future.result()
-                    log.info("%s %s (%d of %d done)", doing, items[index][0], len(found),
-                             len(items))  # fmt: skip
-                else:
-                    failed[index] = problem
-                    if isinstance(problem, BrokenProcessPool):
-                        broken.append(index)
+            wait(running, return_when=FIRST_COMPLETED)
+            settle()
+            report_done()
+        report_done()
     if failed:
         first = min(failed)
         error = failed[first]

@@ -9,6 +9,7 @@ import shutil
 import threading
 import time
 from collections.abc import Iterator
+from concurrent.futures import ALL_COMPLETED, Future, wait
 from concurrent.futures.process import BrokenProcessPool
 from functools import partial
 from pathlib import Path
@@ -161,6 +162,8 @@ def _probe(context: int, item: tuple[Path, str]) -> str:
         file.write(name + "\n")
     if name == "slow-first":
         time.sleep(1)
+    elif name == "first":
+        pass
     elif name == "second":
         time.sleep(0.3)  # while the slow one runs
         raise ValueError("second failed")
@@ -209,6 +212,35 @@ def test_the_first_error_stops_the_queued_items_from_starting(tmp_path: Path, at
     time.sleep(1)  # nothing starts later, either
     begun = record.read_text().split()
     assert not set(begun) & set(quick), begun
+
+
+@pytest.mark.usefixtures("no_stray_errors")
+@pytest.mark.parametrize("attempt", range(3))
+def test_an_error_that_lands_while_a_success_is_logged_stops_the_next_item(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, attempt: int
+) -> None:
+    """The first item's progress line is held until the second has failed: the item
+    after them must not be handed out."""
+    record = tmp_path / "started.txt"
+    items = [(n, (record, n)) for n in ["first", "second", "third", "fourth"]]
+    handed: list[Future[Any]] = []
+    real_wait = wait
+
+    def watched(futures: Any, **kwargs: Any) -> Any:
+        handed.extend(f for f in futures if f not in handed)
+        return real_wait(futures, **kwargs)
+
+    class HeldLog:
+        def info(self, message: str, *args: object) -> None:
+            if "(1 of" in message % args:  # the first success: wait for every item handed out
+                wait(handed, return_when=ALL_COMPLETED)
+
+    monkeypatch.setattr(parallel, "wait", watched)
+    monkeypatch.setattr(parallel, "log", HeldLog())
+    with pytest.raises(ValueError, match="second failed") as raised:
+        parallel.each(_probe, items, jobs=2, setup=_ten, doing="scoring")
+    assert "while scoring second," in " ".join(raised.value.__notes__)
+    assert sorted(record.read_text().split()) == ["first", "second"]
 
 
 @pytest.mark.usefixtures("no_stray_errors")
