@@ -33,12 +33,12 @@ for (const mode of [...$("mode").options].map(o => o.value)) {
   $("mode").value = mode; $("mode").dispatchEvent(new Event("change"));
   for (const limit of [...$("limit").options].map(o => o.value)) {
     $("limit").value = limit; $("limit").dispatchEvent(new Event("change"));
-    for (const box of document.querySelectorAll("header input[type=checkbox]")) box.checked = true;
+    for (const box of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) box.checked = true;
     draw();
     const row = document.querySelector("tr[data-go]"); if (row) row.click();
     map.setZoom(16); map.setZoom(12);
     toPrint(); fromPrint();
-    for (const box of document.querySelectorAll("header input[type=checkbox]")) box.checked = false;
+    for (const box of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) box.checked = false;
     draw();
   }
 }
@@ -75,7 +75,9 @@ RUN_WAITING = """<script>window.addEventListener("load", () => setTimeout(async 
 }, 500));</script></body>"""
 
 
-def _result(page: Path, exercise: str = EXERCISE, run: str = RUN) -> list[str]:
+def _result(
+    page: Path, exercise: str = EXERCISE, run: str = RUN, size: tuple[int, int] | None = None
+) -> list[str]:
     """What the page reports after drawing and being exercised: ok, or its script errors."""
     assert CHROME is not None
     text = page.read_text()
@@ -85,16 +87,17 @@ def _result(page: Path, exercise: str = EXERCISE, run: str = RUN) -> list[str]:
     )
     copy = page.with_name("_smoke.html")
     copy.write_text(text.replace("</body>", run % exercise, 1))
-    return _dump(copy)
+    return _dump(copy, size)
 
 
-def _dump(copy: Path) -> list[str]:
+def _dump(copy: Path, size: tuple[int, int] | None = None) -> list[str]:
     """Open the exercised copy headless and read its result; the copy is then removed,
     so a check run on a real output folder leaves nothing behind."""
     assert CHROME is not None
     try:
         dom = subprocess.run(
             [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
+             *([f"--window-size={size[0]},{size[1]}"] if size else []),
              "--virtual-time-budget=20000", "--dump-dom", copy.resolve().as_uri()],
             capture_output=True, text=True, timeout=180, check=False,
         ).stdout  # fmt: skip
@@ -537,9 +540,9 @@ def test_a_phone_keeps_both_crash_layers_on_one_row(marked: Path, width: int) ->
     inner, outer = marked.with_name("_phone.html"), marked.with_name("_frame.html")
     # The notice over the map is a real study's: the draft notice every map has,
     # without the made-up town's own sentence, which only this town's maps carry.
-    notice = f'<div class="warn">{SYNTHETIC} {DRAFT}</div>'
+    notice = f'<span class="warn">{SYNTHETIC} {DRAFT}</span>'
     assert text.count(notice) == 1
-    text = text.replace(notice, f'<div class="warn">{DRAFT}</div>', 1)
+    text = text.replace(notice, f'<span class="warn">{DRAFT}</span>', 1)
     both = text.replace('"crashes":[]', f'"crashes":{crashes}', 1)
     width_is = f'if (innerWidth !== {width}) throw new Error("the frame is " + innerWidth);'
     inner.write_text(both.replace("</body>", TELL % (width_is + BESIDE), 1))
@@ -861,8 +864,8 @@ if (location.hash.startsWith("#,,,")) throw new Error("the address was not tidie
 const sel = $("dest");
 if (sel.options[sel.selectedIndex].textContent !== "%s") throw new Error("chosen: " + sel.selectedIndex);
 if ($("mode").value !== "walk") throw new Error("mode: " + $("mode").value);
-const on = [...document.querySelectorAll("header input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
-if (on !== "showexposure,showscreen,showflow,showoverlap,showoutline") throw new Error("layers: " + on);
+const on = [...document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
+if (on !== "showoverlap,showflow,showexposure,showoutline,showscreen") throw new Error("layers: " + on);
 if (!location.hash.endsWith(",,trips-risk-barriers-cars-outline")) throw new Error("address: " + location.hash);
 if (!overlapOf(run()).length && $("overlapwrap").style.display !== "none") throw new Error("a layer with nothing to show");
 """
@@ -909,17 +912,17 @@ def test_the_destination_menu_opens_another_page_on_the_same_mode(pages: list[Pa
 VIEW_LINK = "39.75700,-104.99000,16,walk-broach-2016@5,,trips-risk-barriers"
 VIEW = """
 const fail = why => { throw new Error(why); };
-const boxes = () => [...document.querySelectorAll("header input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
+const boxes = () => [...document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
 const at = (lat, lng, zoom) => { const c = map.getCenter();
   if (map.getZoom() !== zoom || Math.abs(c.lat - lat) > 1e-4 || Math.abs(c.lng - lng) > 1e-4) fail("view: " + [c.lat, c.lng, map.getZoom()]); };
 if (run().id !== "walk-broach-2016@5" || $("mode").value !== "walk" || $("limit").value !== "5") fail("run: " + run().id);
 at(39.757, -104.99, 16);
-if (boxes() !== "showexposure,showscreen,showflow") fail("layers: " + boxes());
+if (boxes() !== "showflow,showexposure,showscreen") fail("layers: " + boxes());
 if (!/,16,walk-broach-2016%405,,trips-risk-barriers$/.test(location.hash)) fail("address: " + location.hash);
-if ($("copy").textContent !== "Copy link to this view") fail("button: " + $("copy").textContent);
+if ($("copy").textContent !== "Copy link") fail("button: " + $("copy").textContent);
 $("showagree").checked = true; $("showflow").checked = false; draw();
 if (!location.href.endsWith(",,risk-barriers-agreement")) fail("address after a change: " + location.href);
-for (const b of document.querySelectorAll("header input[type=checkbox]")) b.checked = false; draw();
+for (const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) b.checked = false; draw();
 if (!location.href.endsWith(",,none")) fail("address with every layer off: " + location.href);
 history.replaceState(null, "", "#39.75500,-104.99200,14,bike-broach-2011,,time-outline");
 dispatchEvent(new HashChangeEvent("hashchange"));
@@ -942,7 +945,7 @@ def test_a_link_opens_the_same_run_position_and_layers(pages: list[Path]) -> Non
 # Links made before the layers were in them, and the address the Destination menu used
 # to open: each still shows its run, with the layers a map starts with.
 OLD_LINK = """
-const boxes = [...document.querySelectorAll("header input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
+const boxes = [...document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
 if (boxes !== "showflow,showcells,showoutline") throw new Error("layers: " + boxes);
 if (run().id !== "%s") throw new Error("run: " + run().id);
 if (%s) throw new Error("zoom: " + map.getZoom());
@@ -993,7 +996,7 @@ for (const id of ["exposurewrap", "screenwrap", "flowwrap"])
 $("morebtn").click();
 if ($("more").hidden || !$("runwrap").offsetParent && !$("limitwrap").offsetParent) fail("the settings did not open");
 if (!/^Route model: the rules for choosing each route/.test($("runnote").textContent)) fail("note: " + $("runnote").textContent);
-for (const b of document.querySelectorAll("header input[type=checkbox]")) b.checked = true;
+for (const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) b.checked = true;
 draw();
 document.querySelector(".legend summary").click();
 if (!/Trips: modelled potential trips, not counts/.test(document.querySelector(".legend").textContent)) fail("the key on trips");
@@ -1033,11 +1036,16 @@ def test_the_map_fits_a_phone_and_opens_on_the_map(pages: list[Path], width: int
 # A wide screen opens with More options closed too, so the map has the room.
 WIDE = """
 if (!$("more").hidden || $("morebtn").getAttribute("aria-expanded") !== "false") throw new Error("the settings start open");
-if (getComputedStyle($("banner")).display === "none") throw new Error("no banner");
+if (getComputedStyle($("banner")).display !== "none") throw new Error("the banner repeats the panel's title");
+if (!document.querySelector("#panel h2.pt")) throw new Error("no title in the panel");
+const mapTop = () => $("map").getBoundingClientRect().top, closed = mapTop();
 $("morebtn").click();
-if ($("more").hidden || !$("limitwrap").offsetParent) throw new Error("the settings did not open");
+if ($("more").hidden || !$("runnote").offsetParent) throw new Error("the settings did not open");
+if (mapTop() !== closed) throw new Error("the open settings push the map down");
 $("morebtn").click();
-if (!$("more").hidden || $("limitwrap").offsetParent) throw new Error("the settings did not close");
+if (!$("more").hidden || $("runnote").offsetParent) throw new Error("the settings did not close");
+$("morebtn").click(); $("map").click();
+if (!$("more").hidden) throw new Error("a click elsewhere left the settings open");
 """
 
 
@@ -1071,7 +1079,7 @@ def test_the_all_destinations_banner_counts_its_places(pages: list[Path]) -> Non
 # A link that lists its layers shows exactly those, even with a place in it: only a
 # link from before the layers were listed turns Where routes meet traffic danger on for its place.
 PLACE_AND_LAYERS = """
-const boxes = [...document.querySelectorAll("header input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
+const boxes = [...document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
 if (boxes !== "showflow") throw new Error("layers: " + boxes);
 if (!location.hash.endsWith(",walk-broach-2016,,trips")) throw new Error("address: " + location.hash);
 """
@@ -1091,10 +1099,10 @@ def test_a_place_in_a_link_does_not_add_to_the_layers_it_lists(pages: list[Path]
 # that is no view changes nothing.
 PASTED_OLD_LINK = """
 const fail = why => { throw new Error(why); };
-const boxes = () => [...document.querySelectorAll("header input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
+const boxes = () => [...document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
 const pasted = async fragment => { const shown = new Promise(done => addEventListener("hashchange", done, {once: true}));
   location.hash = fragment; await shown; };
-for (const b of document.querySelectorAll("header input[type=checkbox]")) b.checked = b.id === "showexposure";
+for (const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) b.checked = b.id === "showexposure";
 draw();
 if (boxes() !== "showexposure") fail("before: " + boxes());
 await pasted("#39.75600,-104.99000,16,walk-broach-2016");
@@ -1107,7 +1115,7 @@ if (run().id !== "walk-broach-2016" || map.getZoom() !== 15) fail("position only
 if (boxes() !== "showflow,showcells,showoutline") fail("position only, layers: " + boxes());
 $("showagree").checked = true; draw();
 await pasted("#sources");
-if (boxes() !== "showflow,showcells,showagree,showoutline" || map.getZoom() !== 15) fail("not a view: " + boxes());
+if (boxes() !== "showagree,showflow,showcells,showoutline" || map.getZoom() !== 15) fail("not a view: " + boxes());
 if (!location.hash.endsWith(",,trips-time-agreement-outline")) fail("address not tidied: " + location.hash);
 """
 
@@ -1144,12 +1152,13 @@ const before = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITIO
 $("mode").value = "bike"; $("mode").dispatchEvent(new Event("change"));
 if (!details() || details().open) fail("Model details is missing or starts open");
 if (details().querySelector("summary").textContent !== "Model details") fail("its label");
-for (const table of document.querySelectorAll("#panel table")) if (!details().contains(table)) fail("a table before any layer is on");
+for (const table of document.querySelectorAll("#panel table")) if (!details().contains(table) && !table.matches(".top")) fail("a table before any layer is on");
 if (!document.querySelector("#panel .figs")) fail("no headline figures");
 $("showexposure").checked = true; $("showscreen").checked = true; draw();
 const rows = [...document.querySelectorAll("#panel tr[data-go]")];
 if (!rows.length || !rows.some(r => r.dataset.go.startsWith("b:"))) fail("no results listed");
-if (!rows.every(r => before(r, details()))) fail("results after Model details");
+if (!rows.every(r => before($("sources"), r))) fail("results ahead of the disclosures");
+if (!before(document.querySelector("#panel .lead"), details())) fail("the explanation after Model details");
 for (const table of document.querySelectorAll("#panel table"))
   if (!details().contains(table) && !table.querySelector("tr[data-go]")) fail("a table of figures ahead of Model details");
 if (!before(details(), $("how"))) fail("Model details after How this map is made");
@@ -1208,7 +1217,7 @@ if ($("modeldetails").querySelector("table")) throw new Error("a table of one de
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
-def test_the_panel_lists_results_ahead_of_model_details(pages: list[Path]) -> None:
+def test_the_panel_lists_its_disclosures_then_its_results(pages: list[Path]) -> None:
     school = next(p for p in pages if p.parent.name == "school")
     assert _result(school, DETAILS) == ['data-ok="ok"']
     together = next(p for p in pages if p.parent.name == "all-destinations")
@@ -1226,7 +1235,7 @@ def test_model_details_compares_route_models_and_explains_agreement(compared: li
 HELP = """
 const fail = why => { throw new Error(why); };
 const help = $("help"), btn = $("helpbtn"), link = $("guidelink");
-const boxes = () => [...document.querySelectorAll("header input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
+const boxes = () => [...document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
 if (!help.hidden || btn.getAttribute("aria-expanded") !== "false") fail("the help starts open");
 if (link.hidden || !link.closest("header") || link.textContent !== "How to use this map" || link.href !== D.docs.guide)
   fail("no guide link by the controls");
@@ -1238,7 +1247,7 @@ const terms = [...help.querySelectorAll("dt")];
 const said = name => { const t = terms.find(t => t.textContent.startsWith(name)); return t ? t.nextElementSibling.textContent : fail("the help lacks " + name); };
 for (const name of ["Destination", "Getting there by", "Barriers", "Trips", "Travel time"]) said(name);
 if (!said("Where routes meet traffic danger").includes("Priority places")) fail("the note on risk: " + said("Where routes meet traffic danger"));
-if (!terms.some(t => t.textContent === "Longest trip counted (under More options)")) fail("settings under More options: " + terms.map(t => t.textContent));
+if (!terms.some(t => t.textContent === "Longest trip") || !terms.some(t => t.textContent.endsWith(" (under More options)"))) fail("settings under More options: " + terms.map(t => t.textContent));
 if (terms.some(t => !t.textContent.trim())) fail("a control with no name in the help");
 for (const w of document.querySelectorAll("#layers label, #more label"))
   if (w.style.display === "none" && terms.some(t => t.textContent.startsWith(nameOf(w)))) fail("the help lists a control this map lacks: " + nameOf(w));
@@ -1695,3 +1704,182 @@ for (const zoom of [13, 17]) {
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
 def test_names_alike_once_shortened_are_spaced_as_one(pages: list[Path]) -> None:
     assert _result(pages[0], SAME_SHORT) == ['data-ok="ok"']
+
+
+# A laptop's window: one row of controls, the layers and the key on the map, and the map
+# most of the window's height.
+LAYOUT = """
+const fail = why => { throw new Error(why); };
+const box = e => e.getBoundingClientRect(), seen = e => !!e && e.offsetParent !== null;
+const apart = (a, b) => { const p = box(a), q = box(b); return p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top; };
+// One row, in order: destination, the walking or cycling switch, the longest trip, More
+// options and the guide, then Copy link and Print at the right.
+const row = [$("dest"), $("modesw"), $("limit"), $("morebtn"), $("guidelink"), $("copy"), $("print")].filter(seen);
+if (row.length < 6) fail("controls missing from the row: " + row.map(e => e.id));
+if (Math.max(...row.map(e => box(e).top)) >= Math.min(...row.map(e => box(e).bottom))) fail("the controls take more than one row");
+row.forEach((e, i) => { if (i && box(e).left < box(row[i - 1]).right) fail(e.id + " is out of order"); });
+if (innerWidth - box($("print")).right > 40) fail("Print is not at the right");
+if (seen($("mode"))) fail("the menu of modes shows beside its switch");
+if ($("copy").textContent !== "Copy link" || $("print").textContent !== "Print") fail("the tools' names");
+// The draft notice is a badge beside the title, with the made-up town's own sentence.
+const badge = document.querySelector(".warn"), h1 = document.querySelector("h1");
+if (!seen(badge) || !badge.textContent.includes(%(draft)r) || !badge.textContent.includes(%(synthetic)r)) fail("the notice: " + badge.textContent);
+if (!h1.parentElement.contains(badge) || box(badge).top >= box(h1).bottom || box(badge).left < box(h1).right) fail("the notice is not beside the title");
+if (getComputedStyle(badge).backgroundColor !== "rgb(251, 238, 191)") fail("the badge's colour");
+if (box($("map")).height < 0.85 * innerHeight) fail("the map is " + Math.round(box($("map")).height) + " px of " + innerHeight);
+// The switch picks the mode.
+const other = [...$("modesw").children].find(b => b.getAttribute("aria-pressed") !== "true");
+other.click();
+if ($("mode").value !== other.dataset.mode || other.getAttribute("aria-pressed") !== "true" || run().mode !== other.dataset.mode) fail("the switch did not pick " + other.dataset.mode);
+// The Layers panel is on the map, top right, and lists the layers this page has and no other.
+const layers = $("layers"), r = run();
+if (!$("map").contains(layers) || !layers.classList.contains("onmap")) fail("the layers are not on the map");
+if (Math.abs(box(layers).width - 280) > 1 || box($("map")).right - box(layers).right > 20 || box(layers).top - box($("map")).top > 120) fail("the panel's place");
+const has = {showflow: true, showcells: !ALL, showexposure: r.exposure.length > 0, showoutline: D.outlines.length > 0, showscreen: r.screen.length > 0,
+  showcrashes: (D.crashes || []).length > 0, showunusual: (D.unusual || []).length > 0, showcrash: (D.crash || []).length > 0};
+const want = Object.keys(has).filter(k => has[k]).join(), shown = [...layers.querySelectorAll("label")].filter(seen).map(w => w.querySelector("input").id).join();
+if (shown !== want) fail("layers listed: " + shown + ", not " + want);
+if (!shown.includes("showexposure")) fail("this page should have places where routes meet traffic danger");
+if (!seen($("helpbtn")) || !layers.contains($("helpbtn")) || box($("helpbtn")).top < box(layers.querySelector("label:last-of-type")).top) fail("Layer help is not at the foot of the panel");
+if (layers.firstElementChild.textContent !== "Layers" || !seen(layers.firstElementChild)) fail("the panel has no heading");
+// The key is open, bottom left, and covers nothing: not the background switch, the scale
+// bar, the credits, the zoom buttons or the Layers panel.
+const key = document.querySelector(".legend"), q = s => document.querySelector(s);
+if (!key.querySelector("details").open) fail("the key starts closed");
+if (box(key).left - box($("map")).left > 20 || box(key).width > 252) fail("the key's place");
+const others = () => [q(".leaflet-control-layers"), q(".leaflet-control-scale"), q(".leaflet-control-attribution"), q(".leaflet-control-zoom"), layers];
+for (const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) b.checked = true;
+draw();
+for (const o of others()) { if (!seen(o)) fail("a control is missing"); if (!apart(key, o)) fail("the key covers " + (o.id || o.className)); }
+if (!apart(layers, q(".leaflet-control-layers")) || !apart(layers, q(".leaflet-control-attribution"))) fail("the Layers panel covers a control");
+// The site's font, linked; the stack falls back to the device's.
+const stack = '"Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+map.setZoom(16, {animate: false});
+for (const e of [document.body, $("copy"), $("dest"), key, q(".sl span"), q("#panel h2")])
+  if (getComputedStyle(e).fontFamily !== stack) fail("font of " + (e.id || e.className || e.tagName) + ": " + getComputedStyle(e).fontFamily);
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("size", [(1280, 800), (1440, 900)])
+def test_a_laptop_gets_one_row_of_controls_and_the_layers_and_key_on_the_map(
+    pages: list[Path], size: tuple[int, int]
+) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    text = page.read_text()
+    assert text.count(map_module.NO_TILES) == 1
+    font = (
+        "@font-face{font-family:'Public Sans';font-style:normal;font-weight:400 700;"
+        "font-display:swap;src:url(/fonts/public-sans-latin.woff2) format('woff2')}"
+    )
+    # The font is linked from the site's root and never inside the page.
+    assert text.count(font) == 1 and "font/woff" not in text and "data:font" not in text
+    tiled = page.with_name("_tiled.html")
+    tiled.write_text(
+        text.replace(map_module.NO_TILES, 'const TILES="file:///nowhere/{z}/{x}/{y}.png";')
+    )
+    try:
+        exercise = LAYOUT % {"draft": DRAFT, "synthetic": SYNTHETIC}
+        assert _result(tiled, exercise, size=size) == ['data-ok="ok"']
+    finally:
+        tiled.unlink(missing_ok=True)
+
+
+# A small window: the key, opened, still clears the background switch and the Layers panel.
+SMALL_WINDOW = """
+const fail = why => { throw new Error(why); };
+const box = e => e.getBoundingClientRect(), q = s => document.querySelector(s);
+const apart = (a, b) => { const p = box(a), q = box(b); return p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top; };
+for (const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) b.checked = true;
+draw();
+const key = q(".legend"), fold = key.querySelector("details");
+fold.open = true; fit();
+if (box(key).height < 60) fail("the open key shows nothing");
+for (const o of [q(".leaflet-control-layers"), q(".leaflet-control-scale"), q(".leaflet-control-attribution"), q(".leaflet-control-zoom"), $("layers")])
+  if (!apart(key, o)) fail("the key covers " + (o.id || o.className) + " in a " + innerWidth + " px window");
+if (box($("layers")).bottom > box(q(".leaflet-control-attribution")).top) fail("the Layers panel covers the credits");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("size", [(800, 600), (900, 700), (1024, 640)])
+def test_the_key_clears_the_other_controls_in_a_small_window(
+    pages: list[Path], size: tuple[int, int]
+) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    text = page.read_text()
+    tiled = page.with_name("_tiled.html")
+    tiled.write_text(
+        text.replace(map_module.NO_TILES, 'const TILES="file:///nowhere/{z}/{x}/{y}.png";')
+    )
+    try:
+        assert _result(tiled, SMALL_WINDOW, size=size) == ['data-ok="ok"']
+    finally:
+        tiled.unlink(missing_ok=True)
+
+
+# Travel time is sand under everything, with the local streets inside it white; names
+# never read upside down; and the panel opens with a few priority places and a way to all.
+SAND = """
+const fail = why => { throw new Error(why); };
+$("mode").value = "walk"; $("mode").dispatchEvent(new Event("change"));
+$("limit").value = ""; $("limit").dispatchEvent(new Event("change"));
+if (!$("showcells").checked) fail("travel time starts off");
+const fills = new Set(), solid = [];
+cellLayer.eachLayer(l => { fills.add(l.options.fillColor); solid.push(l.options.fillOpacity); });
+if (!fills.has("#dccfae") || !fills.has("#ece5d3")) fail("band colours: " + [...fills]);
+if ([...fills].some(c => !SEQ.includes(c)) || solid.some(o => o !== 1)) fail("a band that is not sand: " + [...fills]);
+const key = document.querySelector(".legend .kb").innerHTML;
+if (!key.includes("background:#dccfae") || !key.includes("background:#ece5d3")) fail("the key's swatches");
+// White streets lie inside the bands only, above the grey streets and under the trips.
+if (!whites.length || whites.some(([k, l]) => l.options.color !== "#fff" || !"PSL".includes(k))) fail("no white streets, or a busy one whitened");
+const cells = []; cellLayer.eachLayer(l => cells.push(l.getBounds().pad(.01)));
+for (const [, l] of whites) for (const part of l.getLatLngs()) { const m = part[Math.floor(part.length / 2)];
+  if (!cells.some(c => c.contains(m))) fail("a white street outside every band"); }
+const order = []; for (let o = cv._drawFirst; o; o = o.next) order.push(o.layer);
+const at = l => order.indexOf(l), flows = []; flowLayer.eachLayer(l => flows.push(at(l)));
+const cellAt = []; cellLayer.eachLayer(l => cellAt.push(at(l)));
+const white = whites.map(([, l]) => at(l)), grey = lines.map(([, l]) => at(l));
+if (Math.max(...cellAt) > Math.min(...grey) || Math.max(...grey) > Math.min(...white) || Math.max(...white) > Math.min(...flows)) fail("drawn out of order");
+$("showcells").checked = false; draw();
+if (whites.length) fail("white streets with travel time off");
+// Names: every angle comes out between straight up and just short of it the other way.
+for (let a = -360; a <= 360; a += .5) { const u = upright(a);
+  if (!(u > -95 && u <= 85) || Math.abs(((u - a) % 180 + 180) % 180) > 1e-9) fail("upright(" + a + ") = " + u); }
+if (upright(89) !== -91 || upright(-90) !== -90 || upright(-89) !== -89 || upright(84) !== 84) fail("near straight up");
+D.labels.forEach((l, i) => { l[3] = [91, 135, 179.5, 265, -135][i % 5]; });
+map.setZoom(17, {animate: false}); base();
+const turns = [...document.querySelectorAll(".sl span")].map(s => +/rotate\\(([-0-9.]+)deg\\)/.exec(s.style.transform)[1]);
+if (!turns.length || turns.some(t => !(t > -95 && t <= 85))) fail("a name upside down: " + turns);
+// The panel: three tiles, one paragraph, the disclosures, then the first few priority places.
+const tiles = [...document.querySelectorAll("#panel .tile")].map(t => t.textContent), f = run().fix_first;
+if (tiles.length !== 3 || !tiles[0].startsWith(String(f.street + f.crossing)) || !/priority places?$/.test(tiles[0]) || !/streets?$/.test(tiles[1]) || !/crossings?$/.test(tiles[2])) fail("tiles: " + tiles);
+if (document.querySelectorAll("#panel p.lead").length !== 1) fail("the explanation");
+const names = [...document.querySelectorAll("#panel > details > summary")].map(s => s.textContent).join();
+if (names !== (ALL ? "The " + D.combined.length + " destinations," : "") + "Model details,How this map is made,Sources") fail("disclosures: " + names);
+if ($("showexposure").checked) fail("the danger layer starts on");
+const top = [...document.querySelectorAll("#panel .top tr[data-go]")];
+if (!top.length || top.length > 5 || !document.querySelector("#panel .top").previousElementSibling.textContent.startsWith("Top priorit")) fail("the top list: " + top.length);
+if (document.querySelector("#panel .top").compareDocumentPosition($("sources")) & Node.DOCUMENT_POSITION_FOLLOWING) fail("the list is ahead of the disclosures");
+const all = $("alllist"), n = run().exposure.filter(x => x.tier === "priority").length;
+if (!/^All \\d+ (street|crossing)/.test(all.textContent)) fail("the link: " + all.textContent);
+top[0].click();
+if (!$("showexposure").checked || !document.querySelector(".leaflet-popup")) fail("a top place did not open on the map");
+$("showexposure").checked = false; draw(); map.closePopup();
+$("alllist").click();
+if (!$("showexposure").checked || $("alllist") || document.querySelectorAll('#panel tr[data-go]:not([data-go^="b:"])').length < n) fail("the link did not list every place");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_travel_time_is_sand_names_stay_upright_and_the_panel_leads_with_priorities(
+    pages: list[Path],
+) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    assert _result(page, SAND, size=(1280, 800)) == ['data-ok="ok"']
+    joint = next(p for p in pages if p.parent.name == "all-destinations")
+    names = 'const names = [...document.querySelectorAll("#panel > details > summary")]'
+    start = SAND.index("// The panel:")
+    assert names in SAND[start:]
+    panel = "const fail = why => { throw new Error(why); };\n" + SAND[start:]
+    assert _result(joint, panel, size=(1280, 800)) == ['data-ok="ok"']

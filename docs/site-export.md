@@ -41,7 +41,7 @@ them must change the addresses to match: they are the `href` values of
 of one destination has no menu.
 
 The menu opens the next map on the same view, which it passes after the
-`#` of the address, and **Copy link to this view** copies the page's own
+`#` of the address, and **Copy link** copies the page's own
 address with the view in it. So keep whatever follows the `#` when
 redirecting or rewriting a map's address. Its parts, separated by commas:
 latitude, longitude, zoom, the run (mode, route model and longest trip counted), a
@@ -224,8 +224,8 @@ layout or rewrite the addresses. Every other link is an absolute address
 under `.../docs/`, most of them to the methods pages, which a site may
 point at its own copies in the same way.
 
-Every map links to the guide as "How to use this map", beside its layers
-and in its side panel, at
+Every map links to the guide as "How to use this map", in its row of
+controls and in its side panel, at
 `https://github.com/geoff-davis/walkbike-routes/blob/main/docs/using-the-maps.md`
 (`docs.guide` in the map's data block). A site that publishes the guide
 changes that address to its own page.
@@ -261,6 +261,15 @@ the short name of each other source used). The map's "All sources" link opens
 the side panel's "Sources" list, and a printed page shows every line. A site that restyles the map should keep the
 OpenStreetMap credit visible on it.
 
+### The font
+
+Every map asks for the site's font, Public Sans, at
+`/fonts/public-sans-latin.woff2` on whatever site serves the page (one
+`@font-face` rule in the page's `<style>`, weights 400 to 700). A site that
+serves that file gets the font; anywhere else, and for a map opened from
+disk, the page uses the device's own interface font. The font is never
+inside the page.
+
 ### The site bar
 
 Every map, in the run's folder and in `site/`, opens its `<body>` with an
@@ -278,8 +287,9 @@ empty slot for a site's own navigation, such as a breadcrumb:
 - A site fills it when it copies the page, by inserting its own HTML between
   the tags. The map gives the bar no style beyond a full-width block, so the
   site styles what it puts there.
-- The page is a column: the bar, then the warning, the header and the map,
-  which takes whatever height is left. A bar of any height, one line or
+- The page is a column: the bar, then the header (the title with the draft
+  notice as a badge beside it, and one row of controls) and the map, which
+  takes whatever height is left. A bar of any height, one line or
   several, pushes the header and the map down and shrinks the map; nothing
   is covered and the page does not scroll. On a phone's screen the map keeps
   most of the screen's height instead, with the lists under it, and the page
