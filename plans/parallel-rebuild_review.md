@@ -135,3 +135,33 @@ uncertainty where the failing destination cannot be established.
 - `make check` passed all 1,328 tests. `make validation-check` passed all 58
   validation tests.
 - `git diff --check` passed on the full target.
+
+## Handoff, round 2
+
+Target `7391643` -> `f923978` (fixes in `5905cc5..f923978`).
+
+- **PRB-1, accepted.** The parent watches futures with
+  `wait(..., return_when=FIRST_EXCEPTION)` in a loop.
+  - On the first failure it calls `pool.shutdown(wait=False,
+    cancel_futures=True)` and raises that error with the destination named.
+    If several have failed by then, it raises the first in input order.
+  - Successful results still come back in input order.
+  - A `finally` then waits for items already handed to workers.
+  - Limit: the pool hands out up to `workers + 1` items ahead, and those
+    can't be cancelled. So a few queued items may still start; in your probe
+    at most 3 of 15.
+  - Test: `test_the_first_error_stops_the_queued_items_from_starting`
+    (asserts ≤ 3 quick items started and that the error names `second`).
+- **PRB-2, accepted.** Each worker writes the item it starts to a
+  spawn-context `SimpleQueue`, which survives `os._exit`. The parent drains
+  it as items finish, and again when the pool breaks.
+  - The `BrokenProcessPool` note lists started-but-unfinished items:
+    - "died while scoring X" when only one is possible
+    - "one of: a, b" when several are
+    - "before scoring any destination" when none are
+  - Tests: `test_a_worker_that_dies_names_each_item_it_may_have_been_working_on`
+    (your probe: no "while scoring slow-first"; it says "one of: slow-first,
+    dies") and `test_a_worker_that_dies_alone_is_named`.
+- All three new tests fail at `2f19b32`: 13 of 15 queued items started there,
+  and the dead worker was blamed on `slow-first`.
+- `make check` at `f923978`: 1330 passed.
