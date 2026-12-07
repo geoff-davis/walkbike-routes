@@ -295,3 +295,34 @@ Check completed futures for errors before refilling.
 - `make check` passed all 1,334 tests. `make validation-check` passed all 58
   validation tests.
 - `git diff --check` passed for the full target and the round 3 fixes.
+
+## Loop parallel-rebuild-2
+
+- Loop ID and round: `parallel-rebuild-2`, round 1 of at most 3 (the user
+  approved it after `parallel-rebuild-1` used its three rounds)
+- Implementer: `walkbike-implementer` (Claude), pane `wG:p1`
+- Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
+- Expires (UTC): `2026-12-07 21:58`
+
+## Handoff, loop parallel-rebuild-2, round 1
+
+Target `3eb101b` -> `10c8aa2`. The fix is `870e40e`, and `10c8aa2` merges
+main (with #127, slice B) cleanly.
+
+- **PRB-1, last case, accepted.** A `settle()` step takes in every finished
+  future, success or error, after each wait and right before each submit.
+  Nothing is submitted once a failure has landed. Progress lines are logged
+  only after that check.
+- **Test:**
+  `test_an_error_that_lands_while_a_success_is_logged_stops_the_next_item`.
+  - It holds the first item's progress line until both handed-out futures
+    are done. No sleeps control the timing.
+  - It asserts that only `first` and `second` started and that the error
+    names `second`.
+  - It fails at `152e6a7` (`third` started) and passed 5 of 5 runs.
+- `make check` at `10c8aa2`:
+  - The first run after the merge failed in `make test`, and I didn't
+    capture which test.
+  - Two more full runs passed (1346 tests), and six runs of
+    `tests/test_parallel_rebuild.py` passed (18 tests each).
+  - Please watch for a flaky test, especially the timing probes.
