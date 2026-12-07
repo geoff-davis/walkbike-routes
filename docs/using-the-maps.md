@@ -59,7 +59,7 @@ destination has a single map and no Destination menu.
   within the limit, and the middle trip time among them.
 - **Getting there by** switches between walking and cycling.
 - **The layers** come next. **Where routes meet traffic danger**, **Barriers**
-  and, where a study has them, **Recorded cyclist crashes** and **Corners
+  and, where a study has them, **Recorded bike crashes** and **Corners
   with unusually many crashes** are first: they are the ones to tick when you are looking into
   a street or a crossing.
 
@@ -249,7 +249,7 @@ Click it to open it, as in the picture above.
 
 Some studies add up to three more checkboxes, all for bicycle crashes:
 
-- **Recorded cyclist crashes:** bike crashes in police reports. It is with the first
+- **Recorded bike crashes:** crashes in police reports. It is with the first
   layers, beside **Barriers**. Where every destination has its own area,
   such as a school's attendance area, it shows the crashes in those areas
   and up to 500 m outside them, not the whole map. Each dot is coloured by
@@ -257,7 +257,7 @@ Some studies add up to three more checkboxes, all for bicycle crashes:
   for damage only, and is bigger with more crashes there.
 - **Corners with unusually many crashes:** the corners with more crashes on
   record than a corner like them would usually have, each drawn as a ring.
-  It is beside **Recorded cyclist crashes**, and on a phone it is named **Unusual corners**.
+  It is beside **Recorded bike crashes**, and on a phone it is named **Unusual corners**.
 - **Risky intersections:** a separate crash model's expected bike crashes
   per 10 years at a corner like each one, from the police-recorded crashes
   of the years it names. It is under **More options**.

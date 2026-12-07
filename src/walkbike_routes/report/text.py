@@ -240,7 +240,7 @@ def credits(manifest: dict[str, Any]) -> list[str]:
 CRASH_CREDITS = {
     "forecast": "Risky intersections: the crash model on bikesafetyca.org, its expected bike "
     "crashes at each corner, from police-recorded crashes",
-    "recorded": "Recorded cyclist crashes: bike crashes in police reports",
+    "recorded": "Recorded bike crashes: crashes in police reports",
     "unusual": "Corners with unusually many crashes: the crash model on bikesafetyca.org, the "
     "corners with more police-recorded bike crashes than a corner like them would usually have",
 }
