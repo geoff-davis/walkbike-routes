@@ -541,12 +541,9 @@ def _fill_from(package: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Score apart from the copy of the package, as the installed one would be."""
 
     def command(out: Path, key: str) -> list[str]:
-        code = (
-            f"import sys; sys.path.insert(0, {str(package.parent)!r}); "
-            "from walkbike_routes.report.fill import main; "
-            f"sys.exit(main({[str(out), key, str(package)]!r}))"
-        )
-        return [sys.executable, "-I", "-c", code]
+        # The hook first, as in the real command; only then the path to the copy.
+        code = cache.FILL_WATCH + f"sys.path.insert(0, {str(package.parent)!r})\n" + cache.FILL_RUN
+        return [sys.executable, "-I", "-c", code, str(out), key, str(package)]
 
     monkeypatch.setattr(cache, "fill_command", command, raising=False)
 
@@ -586,6 +583,13 @@ def score(out, manifest=None):
         "    import pathlib\n    exec(pathlib.Path(__file__).with_name('text.py').read_text(), {})",
         "    import pathlib\n"
         "    compile(pathlib.Path(__file__).with_name('map.py').read_text(), 'x', 'exec')",
+        # CK-10: a display file opened by a relative path, through a folder's descriptor.
+        "    import os, pathlib\n"
+        "    folder = os.open(pathlib.Path(__file__).parent, os.O_RDONLY)\n"
+        "    opened = os.open('text.py', os.O_RDONLY, dir_fd=folder)\n"
+        "    os.read(opened, 64)\n"
+        "    os.close(opened)\n"
+        "    os.close(folder)",
     ],
 )
 def test_scoring_that_reaches_display_code_saves_under_all_code(
@@ -602,6 +606,35 @@ def test_scoring_that_reaches_display_code_saves_under_all_code(
     _rebuild(out)
     assert counts.apart == 0 and counts.scored == 1
     _edit(package, "report/text.py")
+    _rebuild(out)
+    assert counts.scored == 2  # never the old lists
+    assert _which_key(out) == "all"
+
+
+def test_display_code_run_by_the_package_init_saves_under_all_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CK-9: report/__init__.py runs text.py (leaving nothing in sys.modules) and
+    scoring reads what it found.  The hook is set before any package code runs,
+    the package's __init__ files included, so the lists are saved under all code."""
+    command = cache.fill_command(tmp_path, "key")
+    assert command[1:4] == ["-I", "-c", cache.FILL_WATCH + cache.FILL_RUN]
+    assert "walkbike_routes" not in cache.FILL_WATCH  # nothing of the package before the hook
+    out = _build(tmp_path)
+    package = _copy_package(tmp_path, monkeypatch)
+    _edit(
+        package,
+        "report/__init__.py",
+        "\nimport runpy as _runpy\n"
+        "FOUND = _runpy.run_module('walkbike_routes.report.text').get('FOUND', 'before')\n",
+    )
+    body = "    from walkbike_routes import report as parent\n    parent.FOUND"
+    _edit(package, "report/scoring.py", SCORE_TAIL.format(body=body))
+    _fill_from(package, monkeypatch)
+    counts = _Counts(monkeypatch)
+    _rebuild(out)
+    assert counts.apart == 0 and counts.scored == 1
+    _edit(package, "report/text.py", "\nFOUND = 'after-display-edit'\n")
     _rebuild(out)
     assert counts.scored == 2  # never the old lists
     assert _which_key(out) == "all"

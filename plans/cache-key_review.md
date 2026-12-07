@@ -494,3 +494,69 @@ unchanged from cache-key-2 round 2: a child process fills the narrow key.
       worktree's newer package, which trips the package-copy check. So its
       failure there is not a clean proof of CK-8.
   - `make check` at `988840d`: 1353 passed.
+
+## Reviewer verdict, loop cache-key-3, round 1
+
+Target `194f348d9f70f9a655cba2191328683cc1d46e1c` to
+`988840d26cdc826ec5c8121f5e7369ac4e2d862d` (Critical). Changes requested.
+
+### CK-9 (High, blocking)
+
+`src/walkbike_routes/report/cache.py:175` starts the worker with
+`-m walkbike_routes.report.fill`. Python initializes the parent packages
+before the hook is installed at `src/walkbike_routes/report/fill.py:48`.
+In a synthetic demo using that actual worker command, `report/__init__.py`
+obtained a value with `runpy.run_module("walkbike_routes.report.text")`,
+and scoring read that value from the package initializer. The display
+module ran before the hook and left no `sys.modules` entry. Editing only
+`text.py` changed the live value from `before` to `after-display-edit`.
+The base refreshed the table. The target kept the narrow key and returned
+`before`. Start observation before either parent package initializes,
+or use the full key when initialization has already run unobserved.
+
+### CK-10 (High, blocking)
+
+`src/walkbike_routes/report/fill.py:38` interprets relative paths in
+`open` events against the worker's current directory. For
+`os.open("text.py", os.O_RDONLY, dir_fd=folder)`, the event contains
+`text.py` and omits the directory descriptor. In the demo probe,
+`folder` was an open descriptor for the report package. Scoring read a
+value from that file and saved it in a table. The base refreshed the
+table after a display edit. The target kept the narrow key and returned
+`before` while the live value was `after-display-edit`. Passing an absolute
+path to the same `os.open` call used the full key and refreshed the table.
+Treat ambiguous relative opens that can refer to display files as
+dependencies on the full code.
+
+### Verification
+
+- The original CK-6 probe now saves under the full key and refreshes
+  after the display edit. The same probe returned stale data at `5ccaaa5`.
+- The original CK-7 walking-only demo produced all six tables under the
+  full key with a C-locale parent and a Unicode alternate-package path.
+  The same probe raised `UnicodeDecodeError` at `5ccaaa5`.
+- The ordinary cold `report --site` run emitted both scoring progress
+  messages at the target. The prior snapshot suppressed them with the
+  same package used by both processes. All 42 scored tables and 15 rendered
+  files matched byte-for-byte across base, prior and target on cold, warm
+  and `--fresh` runs.
+- `make validation-check` passed all 58 tests. `git diff --check` passed.
+- `make check` passed all 1,353 tests with Chromium outside the sandbox.
+
+## Settled decision: threat model (user, 2026-12-07)
+
+The narrow scored key guards against **accidental** dependence of scoring on
+display-only code. Package code is trusted and goes through ordinary code
+review.
+
+- **In scope:** any ordinary way scoring could come to depend on a display
+  module or file. That includes imports of every form (static, relative,
+  dynamic, through a parent package, in an initialiser), `runpy`, `exec` or
+  `compile` of display source, reading a display file by path, and display
+  code changing scoring state. A miss here is a blocking defect.
+- **Out of scope:** package code written to evade the guard. Examples: raw
+  file-descriptor tricks, removing entries from `sys.modules` to hide an
+  import, or reaching display code through deliberately obfuscated means.
+  Such code would be caught in review, not by the cache. Findings of this
+  kind are non-blocking hypotheses.
+- Library and Python versions stay out of both keys, as on main.

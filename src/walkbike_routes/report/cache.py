@@ -168,12 +168,47 @@ def _list_part(root: Path, key: str) -> _Part:
 FILL_SAVED, FILL_DISPLAY = 0, 3
 
 
+# The start of that process's code: an audit hook, the standard library only, set
+# before anything of the package runs (``-m`` would run the package's __init__
+# files first).  It records ``(event, module name or path)``; an open of a
+# relative path is kept as such, since a folder's descriptor (``dir_fd``), which
+# the event leaves out, may say where it is; an event it cannot read is kept as
+# "unreadable".  Both count as touching display code (:func:`_display_touched`).
+FILL_WATCH = """\
+import os, sys
+seen = []
+def _hook(event, args, seen=seen, fspath=os.fspath, isabs=os.path.isabs, abspath=os.path.abspath):
+    if event not in ("import", "open", "compile", "exec") or not args:
+        return
+    try:
+        value = args[0]
+        if event == "exec":
+            value = getattr(value, "co_filename", "")
+        elif event == "compile":
+            value = args[1] if len(args) > 1 else ""
+        if event != "import" and not isinstance(value, int):
+            value = fspath(value)
+            if event == "open" and not isabs(value):
+                event = "relative open"
+            else:
+                value = abspath(value)
+        seen.append((event, value))
+    except Exception:
+        seen.append(("unreadable", repr((event, args))))
+sys.addaudithook(_hook)
+"""
+# The rest, once the hook is set.
+FILL_RUN = """\
+from walkbike_routes.report.fill import main
+sys.exit(main(sys.argv[1:], seen))
+"""
+
+
 def fill_command(out: Path, key: str) -> list[str]:
     """The command that works out a run's lists in a process of its own, isolated
     from the environment, and saves them under ``key``."""
-    return [
-        sys.executable, "-I", "-m", "walkbike_routes.report.fill", str(out), key, str(_package())
-    ]  # fmt: skip
+    code = FILL_WATCH + FILL_RUN
+    return [sys.executable, "-I", "-c", code, str(out), key, str(_package())]
 
 
 def fill(out: Path, key: str, package: str, seen: list[tuple[str, Any]] | None = None) -> int:
@@ -181,7 +216,7 @@ def fill(out: Path, key: str, package: str, seen: list[tuple[str, Any]] | None =
     process should end.  Nothing is saved (:data:`FILL_DISPLAY`) if this process
     imports another copy of the package than ``package``, the one the key hashed,
     or if a display-only module was loaded, or its file read or run, while scoring:
-    ``seen`` holds what the process's audit hook saw (report/fill.py)."""
+    ``seen`` holds what the process's audit hook saw (:data:`FILL_WATCH`)."""
     if Path(package).resolve() != _package().resolve():
         logging.info("scoring apart imports %s, not %s", _package(), package)
         return FILL_DISPLAY
@@ -199,12 +234,17 @@ def fill(out: Path, key: str, package: str, seen: list[tuple[str, Any]] | None =
 
 def _display_touched(seen: list[tuple[str, Any]]) -> list[str]:
     """What, of the audit events ``seen``, touched a display-only module: an import
-    of one, or an open, compile or run of its source or its compiled file."""
+    of one, or an open, compile or run of its source or its compiled file.  An
+    open of a relative path, which may be relative to any folder, and an event
+    the hook could not read (:data:`FILL_WATCH`) count too."""
     root = _package().resolve()
     files = {(root / name).resolve() for name in DISPLAY_ONLY}
     names = display_modules()
     found = []
     for event, value in seen:
+        if event in ("relative open", "unreadable"):
+            found.append(f"{event} {value!r}")
+            continue
         if event == "import":
             if any(value == n or str(value).startswith(f"{n}.") for n in names):
                 found.append(str(value))
