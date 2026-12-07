@@ -643,3 +643,32 @@ Target `194f348` -> `f2e0701` (fix in `ae230ad..f2e0701`).
   It fails at `4939b1b` and passes at `f2e0701`.
 - `site-export` uses the same `fill_command`.
 - `make check` at `f2e0701`: 1356 passed.
+
+## Reviewer verdict, loop cache-key-3, round 3
+
+Target `194f348d9f70f9a655cba2191328683cc1d46e1c` to
+`f2e0701dbe1eb2485b2b15f2b468d21be6c1fd3e` (Critical). Accepted under the
+settled threat model.
+
+### Verification
+
+- CK-11 is resolved. On the same two-destination demo, both
+  `report --site --out run` and `site-export --out run` scored once on a
+  cold build and saved under the narrow key. Editing the demo caveat
+  in `report/text.py` changed the rendered files and page key while
+  both commands reused the same scored key. At `ae230ad`, both commands
+  scored twice on the cold build and twice again after the edit.
+- The scoring-time and initializer `runpy` probes, and the relative
+  directory-descriptor probe, all saved under the full key and refreshed
+  the table after a display edit. The alternate-package probe with
+  a C-locale parent and a Unicode path also saved all six tables under
+  the full key. Cold builds reported both destinations' progress.
+- All 42 scored tables matched byte-for-byte across base and target
+  on cold, warm and `--fresh` builds. The 15 checked HTML, Markdown and
+  JSON report and site outputs also matched for corresponding runs on
+  the base, prior snapshot and target, including after the wording edit.
+- `make validation-check` passed all 58 tests. `git diff --check` passed.
+- A standard-library-only smoke test confirmed the relative argument's
+  conversion and the audit bootstrap on Python 3.12.12 and 3.14.2.
+- `make check` passed all 1,356 tests on Python 3.15.2 with Chromium
+  outside the sandbox.
