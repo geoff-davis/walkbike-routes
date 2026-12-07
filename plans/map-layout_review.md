@@ -5,7 +5,7 @@
 - Status: complete: accepted at `53fd337975df01242760acc3070c4c17b99f400b` (loop `map-layout-2`, round 1)
 - Next action: the user decides on the push and the pull request
 - Review target: `7391643` -> `53fd337975df01242760acc3070c4c17b99f400b`
-- Open findings: ML-10 (non-blocking), focus leaves Layer help's Close button on a width change; home to be decided with the user
+- Open findings: ML-10 (non-blocking), focus leaves Layer help's Close button on a width change; deferred to #126
 - Decisions needed from the user: none
 
 ## Loop
