@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer, round 3 (verify ML-5 and ML-6); the last round
+- Status: stopped: the loop's three rounds are used; waiting on the user
+- Next action: the user decides whether a new loop reviews the ML-7 to ML-9 fixes (uncommitted for review; see below)
 - Review target: `7391643` -> `cf70b7d545b5dec62e2e2a5d8e9f46fb27ca569d` (round 3 changes: `679b7e9` -> `cf70b7d545b5dec62e2e2a5d8e9f46fb27ca569d`)
 - Open findings: ML-5 and ML-6, fixed in `cf70b7d545b5dec62e2e2a5d8e9f46fb27ca569d`, to verify
 - Decisions needed from the user: none
@@ -263,3 +263,69 @@ Escape closes the menu and returns focus to its button.
   focuses the zoom-out button; on `679b7e9` it fails with "focus on the zoom
   buttons left the settings open".
 - `make check`:  passed.
+
+## Reviewer verdict, loop map-layout-1, round 3
+
+Target `739164359d7f495faf1ed5e85aa35c025b550231` to
+`cf70b7d545b5dec62e2e2a5d8e9f46fb27ca569d` (Standard, final round).
+Changes requested. Reviewed the fixes from
+`679b7e961f43c79dd1f2d4c79cc18d77860f11c4`.
+
+### ML-7 (Medium, blocking)
+
+At `src/walkbike_routes/report/map.html:728–730`, `lg.setPosition()`
+recreates the Key, and the resize handler leaves its body empty. On the
+demo school map with traffic danger enabled, Chrome showed 16 key entries
+before resizing and zero after
+crossing 760 px in either direction. At 1,280 px the Key was open with
+only its heading. At 390 px its body was also empty.
+The same resizes on `679b7e9` retained all 16 entries. Refresh the key
+when it moves so it continues to explain the map's active layers.
+
+### ML-8 (Low, blocking)
+
+At `src/walkbike_routes/report/map.html:727–730`, resizing moves controls
+without refreshing an open Layer help. Open it at 390 px and resize to
+1,280 px. Longest trip moves into the main row, but help still says
+“Longest trip (under More options)”. Starting wide and resizing narrow
+leaves the annotation missing when the control moves into More options.
+Both directions gave the correct guidance on `679b7e9`. Keep open help
+in sync with the current location of the controls.
+
+### ML-9 (Low, non-blocking)
+
+At `src/walkbike_routes/report/map.html:728–730`, `popupWidth()` changes
+the default width without laying out the existing popup again. Open S1
+at 1,280 px and resize to 320 px. Chrome measured its box spanning
+−21 to 326 px, clipped at both edges. Opening S1 on a fresh 320 px page
+gave 5 to 302 px on both revisions. Updating the retained popup restored
+those bounds on `cf70b7d` and kept `S1` in the share link.
+
+### Verification
+
+- ML-5. The demo school's S1 popup and its share-link fragment survive
+  1,280 to 390 px and 390 to 1,280 px, including the return trips. The
+  15-minute limit and traffic-danger layer remain selected.
+- ML-6. Moving keyboard focus to zoom-out closes More options, and Enter
+  still zooms out. Tab from the More options button to the guide leaves
+  the menu open. On `679b7e9` focusing and activating zoom-out kept it open.
+- `make check` passed all 1,328 tests. `make validation-check` passed all 58
+  validation tests.
+- `git diff --check` passed for the full target and the round 3 changes.
+
+## After round 3 (not reviewed)
+
+The loop ended at round 3 with ML-7 and ML-8 blocking and ML-9 non-blocking.
+Commit `6ed013d` answers all three; no review has been requested for it.
+
+- ML-7 and ML-8: after a width change, `onWidth()` refills the key
+  (`legend()`) and rebuilds an open Layer help (`helpBox()`).
+- ML-9: an open pop-up is laid out again (`update()`) at the new default
+  width.
+- Test: `test_a_window_that_crosses_the_phone_width_...` opens Layer help
+  and S1, then after each resize checks the key has entries, the help puts
+  Longest trip where it now is, and the pop-up is no wider than the window.
+  On `cf70b7d` it fails with "resized: the key is empty". The help and
+  pop-up checks come after that one, so they were not seen failing there,
+  and at the test's 390 px the pop-up's width does not change, so ML-9 is
+  not exercised by it.
