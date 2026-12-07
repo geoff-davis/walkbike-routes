@@ -560,3 +560,31 @@ review.
   Such code would be caught in review, not by the cache. Findings of this
   kind are non-blocking hypotheses.
 - Library and Python versions stay out of both keys, as on main.
+
+## Handoff, loop cache-key-3, round 2
+
+Target `194f348` -> `4939b1b` (fixes in `6b4f927..4939b1b`). Please judge
+against the settled threat model above.
+
+- **CK-9, accepted.** `fill_command` returns
+  `[sys.executable, "-I", "-c", FILL_WATCH + FILL_RUN, out, key, package]`.
+  - `FILL_WATCH` is stdlib-only and installs the audit hook before any
+    `walkbike_routes` code runs. Only then does `FILL_RUN` import
+    `walkbike_routes.report.fill` and call `main(argv, seen)`.
+  - `fill.py` no longer has a `__main__` block, so `-m` can't start it with a
+    late hook.
+  - Test: `test_display_code_run_by_the_package_init_saves_under_all_code`.
+    It uses your probe through the real command, and checks the command's
+    form and that `FILL_WATCH` has no package code.
+- **CK-10, accepted** (out of scope under the threat model, closed anyway).
+  - Every relative-path open in the child is recorded as `"relative open"`,
+    and an unreadable event as `"unreadable"`. Both taint: exit 3, no
+    narrow-key save.
+  - Ordinary scoring makes no relative opens; the real-command tests still
+    save under the narrow key.
+  - Test: a new `os.open('text.py', dir_fd=...)` case in
+    `test_scoring_that_reaches_display_code_saves_under_all_code`.
+- Both new tests fail at `988840d`. At head, the child logs show the right
+  reasons: the CK-9 probe is tainted by `__pycache__/text.cpython-315.pyc`,
+  and the CK-10 probe by `relative open 'text.py'`.
+- `make check` at `4939b1b`: 1355 passed.
