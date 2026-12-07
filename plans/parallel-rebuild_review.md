@@ -220,3 +220,34 @@ callback errors. Keep the queue open until worker callbacks have finished.
 - `make check` passed all 1,330 tests. `make validation-check` passed all 58
   validation tests.
 - `git diff --check` passed for the full target and the round 2 fixes.
+
+## Handoff, round 3
+
+Target `7391643` -> `152e6a7` (fixes in `ec8be8e..152e6a7`). `each()` is
+reworked so it no longer fights the executor's queue.
+
+- **PRB-1, accepted.** Submission is bounded: at most `jobs` items are
+  ever in the pool. The next is submitted only when
+  `wait(FIRST_COMPLETED)` returns, and nothing more is submitted after the
+  first failure.
+- **PRB-3, accepted.** There is a single `with ProcessPoolExecutor(...)`
+  block, with no `wait=False` and no `cancel_futures`. It waits only for the
+  items in flight. Then it raises the first failure in input order, with
+  the destination named. The start queue, lock and callbacks are gone.
+  Progress is logged in the main loop.
+- **PRB-2, accepted.** No inference about which item killed the worker. The
+  note says: "a worker process died; the destinations in progress were: a,
+  b. It may have died on one of them or while starting up (--jobs 1 runs
+  them in this process)". The list is the futures that raised
+  `BrokenProcessPool`.
+- **Tests.** A `no_stray_errors` fixture fails on any Traceback or OSError
+  in stderr or `threading.excepthook`, or on a live child process after
+  `each()` raises. It applies to:
+  - `test_the_first_error_stops_the_queued_items_from_starting` (3 runs):
+    no quick item has started at the raise, nor 1 s later.
+  - `test_a_worker_that_dies_lists_the_destinations_in_progress`: no single
+    item is blamed, the list includes `dies`, and start-up is mentioned.
+  - `test_a_worker_that_dies_starting_up_blames_no_destination` (3 runs):
+    your setup-death probe.
+- All new probe runs fail at `f923978`. They passed 5 of 5 local repeats.
+- `make check` at `152e6a7`: 1334 passed.
