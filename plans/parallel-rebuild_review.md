@@ -1,0 +1,93 @@
+# Review: parallel-rebuild
+
+## Current state
+
+- Status: ready for reviewer
+- Next action: reviewer reviews round 1
+- Review target: `7391643` -> `2f19b32` (the change is `347d9ce`; `2f19b32`
+  merges main, with #125, into it cleanly)
+- Open findings: none
+- Decisions needed from the user: none
+
+## Loop
+
+- Loop ID and round: `parallel-rebuild-1`, round 1 of at most 3
+- Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
+- Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
+- Authorized scope: review requests and replies only
+- Expires (UTC): `2026-12-07 20:07`
+
+## Handoff, round 1
+
+- Tier: Standard (new execution path; outputs must not change).
+- Scope: issue #117. `report` and `site-export` score and build page data
+  for each destination on several cores.
+- **Acceptance criteria.**
+  - New `report/parallel.py`:
+    - `each(work, items, jobs=, setup=, doing=, local=)` runs a
+      `ProcessPoolExecutor` with the "spawn" context.
+    - Each worker runs `setup()` once, reading streets and homes from disk.
+    - Results come back in item order. Progress is logged in the parent as
+      each one finishes.
+    - With one job or one item it runs in the parent, with the old
+      "(n of N)" logs.
+  - Worker errors:
+    - A worker exception is re-raised in the parent with a note naming the
+      destination, and items not yet started are cancelled.
+    - A worker that dies raises `BrokenProcessPool` with the same note.
+  - `scoring.py`: the per-destination loop is `_destination_lists(ground,
+    destination)`, with shared inputs in a `_Ground` dataclass. The
+    all-destinations sums stay in the parent, in the same order.
+  - `map.py`: `_each_destination_data` serves `build_maps` and `site_maps`.
+    - All cache reads and writes are in the parent; only uncached
+      destinations go to workers.
+    - The combined page data stays a separate step in the parent.
+  - `--jobs N` on `report` and `site-export`:
+    - Default `min(8, os.cpu_count())`.
+    - `--jobs 1` is the old serial path.
+    - 0, a negative number or a non-number exits 2.
+  - Output files are byte-identical between 1 job and N jobs, and match the
+    serial code at `194f348`.
+  - `cache.py` changes by one line: `RenderCache.scored(manifest, *,
+    jobs=1)` passes `jobs` to `score`.
+- **Evidence** (`tests/test_parallel_rebuild.py`).
+  - `test_one_job_and_two_write_the_same_files_for_the_demo_town`:
+    `report --site`, then `site-export --fresh`, with the saved Parquet
+    tables compared too.
+  - `test_one_job_and_four_write_the_same_files_for_six_destinations`: a
+    6-school fixture built in the test on the demo grid.
+  - `test_jobs_is_read_and_must_be_one_or_more[report|site-export]`.
+  - `test_workers_give_results_in_the_order_asked`.
+  - `test_a_worker_error_is_raised_here_naming_the_destination[_fails_on_two|_dies]`.
+  - `test_a_missing_run_file_stops_the_rebuild_with_its_error`.
+  - `test_the_saved_figures_are_reused_with_several_jobs`: the second run
+    sends nothing to workers.
+  - `tests/conftest.py` gains an autouse fixture setting
+    `parallel.DEFAULT_JOBS = 1`, so tests that monkeypatch scoring keep
+    their patches. Spawned workers don't see patches.
+  - Timing on a made-up 36-destination study (whole `report --site
+    --fresh`):
+
+    | `--jobs` | Time |
+    | --- | --- |
+    | 1 | 102 s |
+    | 4 | 52 s |
+    | 8 | 45 s |
+
+  - `make check` at `2f19b32`: 1328 passed.
+- **Settled decisions.**
+  - The "spawn" context, not fork, because of geopandas and threads.
+  - The default is 8 jobs. When several studies run at once, the README
+    suggests `--jobs 4`.
+  - The combined step stays serial, as the issue asked.
+- **Known limitations.**
+  - Monkeypatches don't reach spawned workers. Tests default to one job for
+    that reason.
+  - Starting a pool costs about 1.5 s, so tiny studies get slightly slower.
+  - The parent now holds every destination's page data at once.
+  - Worker memory for a city as big as Oakland is estimated at a few hundred
+    MB up to about 1 GB per worker; it hasn't been measured.
+  - `run` still writes its reports with one job.
+  - The cache-key branch (#124, in review separately) also changes
+    `cache.py`. Whichever merges second will resolve a one-line conflict,
+    and that merge gets a follow-up check.
