@@ -2,9 +2,9 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer, loop `map-layout-2` round 2 (a CI fix after acceptance)
-- Review target: `7391643` -> `ecda2c9a1320b4d2d735d4d8cfbeb9fe709cfb6e` (round 2 change: `af7907c` -> `ecda2c9a1320b4d2d735d4d8cfbeb9fe709cfb6e`)
+- Status: complete: accepted at `ecda2c9a1320b4d2d735d4d8cfbeb9fe709cfb6e` (loop `map-layout-2`, round 2)
+- Next action: merge PR #127 when CI is green (the user asked)
+- Review target: `7391643` -> `ecda2c9a1320b4d2d735d4d8cfbeb9fe709cfb6e`
 - Open findings: none; ML-10 deferred to #126
 - Decisions needed from the user: none
 
@@ -404,3 +404,20 @@ and Enter closed the help.
   message and passes its badge check on `ecda2c9a1320b4d2d735d4d8cfbeb9fe709cfb6e` (the only failure left is its
   font-stack check, which sees the stand-in). `make check` at `ecda2c9a1320b4d2d735d4d8cfbeb9fe709cfb6e`: 1328
   passed.
+
+## Reviewer verdict, loop map-layout-2, round 2
+
+Target `739164359d7f495faf1ed5e85aa35c025b550231` to
+`ecda2c9a1320b4d2d735d4d8cfbeb9fe709cfb6e` (Small). Accepted.
+Reviewed the title-bar change from `af7907ce3990ed7a7309c6c8bc8f0ef99967031d`.
+
+- Local Chrome with DejaVu Sans first in the font stack reproduced “the
+  notice is not beside the title” at 1,280 × 800 on `af7907c`. The target
+  passed the laptop layout assertions at 1,280 × 800 and 1,440 × 900 using
+  the same font. The source font stack was checked separately by the
+  unmodified suite.
+- At 761 px, a longer title and the demo notice wrapped beside one another
+  within the viewport. Badge geometry matched across commits at 760, 390
+  and 320 px.
+- `make check` passed all 1,328 tests.
+- `git diff --check` passed for the full target and the round 2 change.
