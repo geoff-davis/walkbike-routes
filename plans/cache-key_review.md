@@ -392,3 +392,5 @@ structural.
   - A display module loaded and then removed from `sys.modules` would go
     unseen; that needs deliberate tampering.
   - Library and Python versions are in neither key.
+
+_Round 2 goes to `walkbike-reviewer-2` (Codex, pane `wG:p5`), a second reviewer the user added because `walkbike-reviewer` is busy._
