@@ -29,8 +29,14 @@ select{font:inherit;padding:2px 4px;max-width:22em;min-width:0}
 button{font:inherit;padding:3px 10px;border:1px solid var(--line);border-radius:5px;background:var(--panel);cursor:pointer}button:hover{background:var(--bg)}
 main{flex:1;display:flex;min-height:0}
 #banner{padding:6px 16px 7px 12px;border-bottom:1px solid var(--line);background:var(--panel);border-left:6px solid #444}#btitle{font-size:20px;font-weight:700;line-height:1.25}#bsub{font-size:13px;color:#5d646c}
-#map{flex:1;min-height:300px;background:#e6e3dc}
-.sl span{position:absolute;white-space:nowrap;font-size:11px;color:#4a4f55;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff;pointer-events:none}
+#map{flex:1;min-height:300px;background:#fbfbf9}
+/* Street names: grey on a halo of the ground colour, drawn under every marker. No web font is loaded. */
+.sl span{position:absolute;white-space:nowrap;font:600 11.5px/1 "Public Sans","Helvetica Neue",Arial,sans-serif;color:#3c4852;
+  text-shadow:-1.5px -1.5px 0 #fbfbf9,1.5px -1.5px 0 #fbfbf9,-1.5px 1.5px 0 #fbfbf9,1.5px 1.5px 0 #fbfbf9,0 -2px 0 #fbfbf9,0 2px 0 #fbfbf9,-2px 0 0 #fbfbf9,2px 0 0 #fbfbf9,0 0 3px #fbfbf9;pointer-events:none}
+.sl.far span{opacity:.35}.noareanames .ol{display:none}
+/* Area names, small and muted, inside each outline. */
+.ol span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:600 11px/1.2 "Public Sans","Helvetica Neue",Arial,sans-serif;color:#7f8a91;letter-spacing:.02em;
+  text-shadow:-1px -1px 0 #fbfbf9,1px -1px 0 #fbfbf9,-1px 1px 0 #fbfbf9,1px 1px 0 #fbfbf9,0 0 3px #fbfbf9;pointer-events:none}
 .rk{background:none;border:none;font-size:11px;font-weight:700;color:#fff;text-align:center;line-height:16px}
 .rk span{display:inline-block;min-width:16px;height:16px;border-radius:8px;background:#222;padding:0 4px;white-space:nowrap}
 #panel{width:340px;overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:10px 14px;font-size:12.5px}
@@ -246,8 +252,14 @@ const bar=$("site-bar");
 if(bar&&window.ResizeObserver)new ResizeObserver(()=>{document.documentElement.style.setProperty("--site-bar",bar.offsetHeight+"px");map.invalidateSize({animate:false});}).observe(bar);
 // The study's own streets as a background.
 const STREETS=D.streets,LABELS=D.labels;
-const SW={P:[.8,"#b9cfa6"],S:[1,"#ffffff"],L:[2.6,"#ffffff"],T:[3.6,"#fff7da"],M:[5,"#fde9a8"]},cv=L_.canvas({padding:.4,tolerance:4});
-const lines=Object.keys(SW).map(k=>[k,L_.polyline(STREETS[k],{renderer:cv,color:SW[k][1],interactive:false,lineCap:"round",dashArray:k==="P"?"3 4":null})]);
+// Grey streets on white: no yellow, which is kept for data.  Arterials (M) widest and darkest.
+const SW={P:[.8,"#c9ced1"],S:[1,"#dde1e3"],L:[2.6,"#dde1e3"],T:[3.6,"#c3cacf"],M:[5,"#a7b0b6"]},cv=L_.canvas({padding:.4,tolerance:4});
+// Streets beyond any modelled trip (their class's key in lower case) are faded, not hidden.
+const FADED=.35,fadedAny=Object.keys(SW).some(k=>(STREETS[k.toLowerCase()]||[]).length);
+const lines=Object.keys(SW).flatMap(k=>[[k,STREETS[k],1],[k,STREETS[k.toLowerCase()]||[],FADED]]).filter(x=>x[1].length)
+  .map(([k,g,o])=>[k,L_.polyline(g,{renderer:cv,color:SW[k][1],opacity:o,interactive:false,lineCap:"round",dashArray:k==="P"?"3 4":null})]);
+// Street names lie under every marker: their own pane, above the streets' canvas, below the destination.
+map.createPane("labels").style.zIndex=420;map.getPane("labels").style.pointerEvents="none";
 const labs=L_.layerGroup(),builtin=L_.layerGroup([...lines.map(x=>x[1]),labs]).addTo(map);
 // One line on the map; the full list is the panel's Sources (and, printed, the line under the map).
 map.attributionControl.addAttribution(`${CREDIT_LINE?`<span class="srcs" title="${esc(CREDIT_LINE)}">${esc(CREDIT_LINE)}</span><span aria-hidden="true">·</span>`:""}<a href="#sources" class="allsrc">All sources</a>`);
@@ -256,11 +268,29 @@ map.attributionControl.getContainer().addEventListener("click",e=>{if(!e.target.
 const osm=TILES?L_.tileLayer(TILES,{maxZoom:19,attribution:""}):null;
 if(osm)L_.control.layers({"Built-in streets":builtin,"OpenStreetMap tiles (need the internet)":osm},null,{position:"topright",collapsed:NARROW}).addTo(map);
 L_.control.scale({position:"bottomleft"}).addTo(map);
+// Street names, shorter: Road to Rd, Avenue to Ave, Expressway to Expwy.
+const ABBR={Road:"Rd",Avenue:"Ave",Expressway:"Expwy"};
+const shortName=nm=>String(nm).replace(/\b(Road|Avenue|Expressway)\b/g,w=>ABBR[w]);
+// The zoom each class's names start at: arterials at city zoom, collectors nearer, then every street.
+const LABEL_ZOOM={M:13,T:14,L:16,S:17};
+// A name is written once in this many pixels; no two names closer than the second, which
+// zoomed out to a city is wide, so only a few arterials are named.
+const SAME_NAME_PX=320,ANY_NAME_PX=30,CITY_ZOOM=14,CITY_NAME_PX=260,CITY_SAME_NAME_PX=900;
+// Area names show from this zoom: at city zoom the outlines go unnamed.
+const AREA_NAME_ZOOM=15;
 function base(){const z=map.getZoom(),f=Math.max(.35,Math.min(6,Math.pow(2,z-16)));
   for(const [k,l] of lines)l.setStyle({weight:Math.max(.6,SW[k][0]*f)});
-  labs.clearLayers();if(z<16||!map.hasLayer(builtin))return;const b=map.getBounds().pad(.05);
-  for(const [nm,la,lo,ang,k] of LABELS){if(!b.contains([la,lo])||(z<17&&(k==="S"||k==="L")))continue;if(z<18&&k==="S")continue;
-    L_.marker([la,lo],{interactive:false,icon:L_.divIcon({className:"sl",iconSize:[0,0],html:`<span style="transform:translate(-50%,-50%) rotate(${ang}deg)">${esc(nm)}</span>`})}).addTo(labs);}}
+  map.getContainer().classList.toggle("noareanames",z<AREA_NAME_ZOOM);
+  labs.clearLayers();if(!map.hasLayer(builtin))return;const b=map.getBounds().pad(.05);
+  // The labels come most important first, so a busier street's name wins a crowded spot.
+  const city=z<=CITY_ZOOM,apart=city?CITY_NAME_PX:ANY_NAME_PX,same=city?CITY_SAME_NAME_PX:SAME_NAME_PX;
+  const grid=new Map(),byName=new Map(),cell=apart,near=(p,q,d)=>(p.x-q.x)**2+(p.y-q.y)**2<d*d;
+  for(const [nm,la,lo,ang,k,far] of LABELS){if(z<(LABEL_ZOOM[k]??99)||!b.contains([la,lo]))continue;
+    const p=map.latLngToContainerPoint([la,lo]),gx=Math.floor(p.x/cell),gy=Math.floor(p.y/cell);let clash=false;
+    for(let dx=-1;dx<=1&&!clash;dx++)for(let dy=-1;dy<=1&&!clash;dy++)clash=(grid.get((gx+dx)+","+(gy+dy))||[]).some(q=>near(p,q,apart));
+    if(clash||(byName.get(nm)||[]).some(q=>near(p,q,same)))continue;
+    const key=gx+","+gy;grid.set(key,[...(grid.get(key)||[]),p]);byName.set(nm,[...(byName.get(nm)||[]),p]);
+    L_.marker([la,lo],{pane:"labels",interactive:false,keyboard:false,icon:L_.divIcon({className:far?"sl far":"sl",iconSize:[0,0],html:`<span style="transform:translate(-50%,-50%) rotate(${ang}deg)">${esc(shortName(nm))}</span>`})}).addTo(labs);}}
 map.on("zoomend moveend",base);base();
 // Back on the built-in streets, which return on top: redraw the layers above them.
 map.on("baselayerchange",()=>{base();draw();});
@@ -278,8 +308,10 @@ const cellLayer=L_.layerGroup().addTo(map),agreeLayer=L_.layerGroup().addTo(map)
 // Outlines such as an attendance area: drawn under the destination, toggled as one.
 // More outlines than this are counted in the key, not listed one a line.
 const OUTLINES_BY_NAME=3;
-const OUTLINE_COL="#6b5300",outlineLayer=L_.layerGroup().addTo(map);
-for(const o of D.outlines)for(const ring of o.rings)L_.polygon(ring,{pane:"dest",color:OUTLINE_COL,weight:3,opacity:.85,fill:false,dashArray:o.served?null:"10 6",interactive:false}).addTo(outlineLayer);
+const OUTLINE_COL="#7f8a91",outlineLayer=L_.layerGroup().addTo(map);
+for(const o of D.outlines)for(const ring of o.rings)L_.polygon(ring,{pane:"dest",color:OUTLINE_COL,weight:2.5,opacity:1,fill:false,dashArray:o.served?null:"10 6",interactive:false}).addTo(outlineLayer);
+// Each area's name, small and muted, at a point well inside it, under the markers.
+for(const o of D.outlines)if(o.at)L_.marker(o.at,{pane:"labels",interactive:false,keyboard:false,icon:L_.divIcon({className:"ol",iconSize:[0,0],html:`<span>${esc(o.name)}</span>`})}).addTo(outlineLayer);
 // One outline goes by its name; several by their count, the names under the key.
 const outlineLabel=()=>D.outlines.length===1?D.outlines[0].name:D.outlines.length?`Boundaries (${D.outlines.length})`:"outlines";
 $("outlinelab").textContent=outlineLabel();
@@ -361,6 +393,10 @@ for(const e of D.entrances)L_.circleMarker(e,{pane:"dest",radius:4,color:"#111",
 const FLOW=D.runs.map(r=>new Map(r.flow));
 function edgePopup(i){const rows=D.runs.map((r,k)=>limitKey(r)!==limitKey(run())?"":`<tr${r.id===run().id?' style="font-weight:700"':""}><td>${esc(MODE[r.mode]||r.mode)}, ${esc(r.label||r.preset)}</td><td class="n">${few(FLOW[k].get(i)||0,dec)}</td></tr>`).join("");
   return `<div class="pop"><h3>${esc(D.edges.n[i]||"Unnamed street or path")}</h3><div>Potential flow, ${esc(run().unit)}</div><table>${rows}</table></div>`;}
+// Trips are demand, not danger: a green ramp from few (pale) to many (deep), on the same
+// square-root scale as the line's width.
+const TRIP_FEW=[143,199,161],TRIP_MANY=[18,82,48];
+const tripColour=t=>{t=Math.min(1,Math.max(0,t||0));return `rgb(${TRIP_FEW.map((v,j)=>Math.round(v+(TRIP_MANY[j]-v)*t)).join(",")})`;};
 // Colours for the bands up to the trip limit; over it, its own colour.
 const shownBands=(bands,cap)=>bands.filter(b=>cap===null||b<=cap);
 function band(min,bands,cap){if(min===null)return NEVER;if(cap!==null&&min>cap)return LATE;
@@ -384,12 +420,12 @@ function draw(){
     L_.rectangle([[s[0],s[1]],[s[2],s[3]]],{renderer:cellR,key:"h:"+c,stroke:false,fillColor:band(min,bands,cap),fillOpacity:.6})
       .bindPopup(`<div class="pop"><b>${min===null?"Most homes here cannot get there":"Median "+dec(min)+" min"}</b><div>${num(w)} ${esc(r.unit)}</div></div>`).addTo(cellLayer).bringToBack();}
   let top=0;for(const [,f] of r.flow)top=Math.max(top,f);
-  const flowWidth=new Map(r.flow.map(([i,f])=>[i,1+11*Math.sqrt(f/(top||1))]));
+  const flowShare=new Map(r.flow.map(([i,f])=>[i,Math.sqrt(f/(top||1))])),flowWidth=new Map([...flowShare].map(([i,t])=>[i,1+11*t]));
   // Overlap is a band in the car colour around the trips line, wider than
   // it, so even the busiest walk or bike street cannot hide it.  Drawn first:
   // trips and overlap share a canvas, which paints in the order drawn.
   if($("showoverlap").checked)for(const [i,t] of overlapOf(r))L_.polyline(D.edges.g[i],{renderer:overR,key:"e:"+i,color:OVERLAP[t]||"#999",weight:($("showflow").checked?flowWidth.get(i)||1:1)+8,opacity:.9,lineCap:"butt"}).bindPopup(()=>edgePopup(i)).addTo(overlapLayer);
-  if($("showflow").checked)for(const [i] of r.flow)L_.polyline(D.edges.g[i],{renderer:flowR,key:"e:"+i,color:col,weight:flowWidth.get(i),opacity:.85,lineCap:"round"}).bindPopup(()=>edgePopup(i)).addTo(flowLayer);
+  if($("showflow").checked)for(const [i] of r.flow)L_.polyline(D.edges.g[i],{renderer:flowR,key:"e:"+i,color:tripColour(flowShare.get(i)),weight:flowWidth.get(i),opacity:.85,lineCap:"round"}).bindPopup(()=>edgePopup(i)).addTo(flowLayer);
   const ag=D.agreement[r.agree||r.mode];
   if(ag&&$("showagree").checked){
     for(const i of ag.some)L_.polyline(D.edges.g[i],{renderer:overR,key:"e:"+i,color:"#e08a1e",weight:7,opacity:.75,dashArray:"2 6",lineCap:"butt"}).bindPopup(()=>edgePopup(i)).addTo(agreeLayer);
@@ -525,8 +561,8 @@ $("panel").addEventListener("click",ev=>{const row=ev.target.closest("tr[data-go
   map.fitBounds(p.box.pad(.6),{maxZoom:17,animate:!NARROW});p.layer.openPopup(p.at||p.box.getCenter());
   if(NARROW)$("map").scrollIntoView({block:"nearest"});});
 const lg=L_.control({position:"bottomright"});
-function legend(r,bands){const d=lg.getContainer().querySelector(".kb"),col=modeColour(r.mode);let h="";
-  if($("showflow").checked)h+=`<b>Trips: modelled potential trips, not counts</b><div><span class="sw" style="background:${col};height:2px"></span>few</div><div><span class="sw" style="background:${col};height:9px"></span>many</div>`;
+function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h="";
+  if($("showflow").checked)h+=`<b>Trips: modelled potential trips, not counts</b><div><span class="sw" style="background:${tripColour(0)};height:2px"></span>Few</div><div><span class="sw" style="background:${tripColour(.5)};height:5px"></span></div><div><span class="sw" style="background:${tripColour(1)};height:9px"></span>Many</div>`;
   if(!ALL&&$("showcells").checked){h+="<b>Median travel time from homes</b>";let lo=0;bands.forEach((b,i)=>{h+=`<div><span class="sq" style="background:${SEQ[Math.min(i,SEQ.length-1)]}"></span>${lo?dec(lo)+"–":"up to "}${dec(b)} min</div>`;lo=b;});
     const cap=capOf(r);if(cap!==null&&cap>(bands[bands.length-1]||0))h+=`<div><span class="sq" style="background:${SEQ[Math.min(bands.length,SEQ.length-1)]}"></span>${dec(lo)}–${dec(cap)} min</div>`;
     if(cap!==null)h+=`<div class="note" style="color:#5d646c">Not shaded: areas over ${dec(cap)} min, and where no homes are counted.</div>`;
@@ -542,7 +578,7 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb"),col=mode
     const line=served=>`<span class="sw" style="background:${served?OUTLINE_COL:`repeating-linear-gradient(90deg,${OUTLINE_COL} 0 8px,transparent 8px 12px)`};height:3px"></span>`;
     if(D.outlines.length<=OUTLINES_BY_NAME)for(const o of D.outlines)h+=`<div>${line(o.served)}${esc(o.name)}</div>`;
     else{for(const served of [true,false]){const n=D.outlines.filter(o=>!o.served!==served).length;
-        if(n)h+=`<div>${line(served)}${n} ${served?"where only homes inside count":"drawn for reference"}</div>`;}
+        if(n)h+=`<div>${line(served)}Boundary: ${served?"only homes inside count":"drawn for reference"} (${n})</div>`;}
       h+=`<details class="names"><summary>Their names</summary>${esc(D.outlines.map(o=>o.name).join(", "))}</details>`;}
     if(D.outlines.length<=OUTLINES_BY_NAME&&D.outlines.some(o=>o.served))h+=`<div class="note" style="color:#5d646c">Solid: only homes inside count.</div>`;
     if(D.outlines.length<=OUTLINES_BY_NAME&&D.outlines.some(o=>!o.served))h+=`<div class="note" style="color:#5d646c">Dashed: shown only; homes outside still count.</div>`;}
@@ -556,6 +592,7 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb"),col=mode
   h+=`<b>${drawnAs.length>1?"Destinations":"Destination"}</b>`;
   drawnAs.forEach((o,i)=>{h+=`<div class="dest" data-dest="${i}"><span class="${o.point?"sq":"sw"}" style="${o.point?"background:#fff;border:2px solid #111;border-radius:50%":"background:repeating-linear-gradient(90deg,#111 0 6px,transparent 6px 10px)"}"></span>${esc(o.name??D.name)}</div>`;});
   if(D.entrances.length)h+=`<div><span class="sq" style="background:#ffe066;border-radius:50%"></span>entrance</div>`;
+  if(fadedAny&&map.hasLayer(builtin))h+=`<div class="faded"><span class="sw" style="background:${SW.M[1]};opacity:${FADED};height:4px"></span>Faded: beyond any modelled trip</div>`;
   d.innerHTML=h;}
 lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");
   // Open on a tall, wide screen; on a small one the key would cover the map, so it starts closed.

@@ -49,7 +49,7 @@ destination has a single map and no Destination menu.
 
 ![The demo school's map with trips and travel time on](images/guide/reading.png)
 
-- **Trips** (purple lines): the wider the line, the more people's routes
+- **Trips** (green lines): the wider and darker the line, the more people's routes
   use that street. These are modelled potential trips, not counts: where
   people's routes would go if they made the trip this way.
 - **Travel time** (green shading): the middle (median) trip time from the homes in

@@ -1576,7 +1576,7 @@ if (!key().textContent.includes("Area number 3 attendance area") || key().queryS
 show([...Array(61).keys()].map(i => area(i, i % 2 === 0)));
 if ($("outlinelab").textContent !== "Boundaries (61)") fail("label: " + $("outlinelab").textContent);
 const k = key().textContent;
-if (!k.includes("31 where only homes inside count") || !k.includes("30 drawn for reference")) fail("key: " + k);
+if (!k.includes("Boundary: only homes inside count (31)") || !k.includes("Boundary: drawn for reference (30)")) fail("key: " + k);
 const names = key().querySelector("details.names");
 if (!names || names.open || !names.textContent.includes("Area number 60 attendance area")) fail("the names are not folded under the key");
 """
@@ -1585,3 +1585,93 @@ if (!names || names.open || !names.textContent.includes("Area number 60 attendan
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
 def test_many_outlines_are_counted_not_listed(pages: list[Path]) -> None:
     assert _result(pages[0], MANY_OUTLINES) == ['data-ok="ok"']
+
+
+# The restyled background: grey streets on white with no yellow, trips on a green ramp
+# from few to many, grey area outlines with their names inside, streets beyond every
+# trip faded, and street names shortened, thinned by zoom and drawn under the markers.
+RESTYLE = """
+const fail = why => { throw new Error(why); };
+if (getComputedStyle($("map")).backgroundColor !== "rgb(251, 251, 249)") fail("ground");
+if (SW.L[1] !== "#dde1e3" || SW.M[1] !== "#a7b0b6" || !(SW.M[0] > SW.L[0])) fail("streets: " + JSON.stringify(SW));
+const yellowish = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return r > 200 && g > 180 && b < 170; };
+if (Object.values(SW).some(([, c]) => yellowish(c))) fail("yellow in the background");
+if (tripColour(0) !== "rgb(143,199,161)" || tripColour(1) !== "rgb(18,82,48)") fail("ramp: " + tripColour(0) + " " + tripColour(1));
+$("mode").value = "bike"; $("mode").dispatchEvent(new Event("change"));
+$("showflow").checked = true; draw();
+const r = run(), top = Math.max(...r.flow.map(x => x[1])), drawn = flowLayer.getLayers();
+const busiest = drawn.find(l => l.options.key === "e:" + r.flow.find(x => x[1] === top)[0]);
+if (busiest.options.color !== "rgb(18,82,48)") fail("busiest trip colour: " + busiest.options.color);
+if (drawn.some(l => !l.options.color.startsWith("rgb("))) fail("a trip in the mode colour");
+const key = () => document.querySelector(".legend .kb");
+const tripsKey = key().innerHTML;
+if (!tripsKey.includes("rgb(143,199,161)") || !tripsKey.includes("rgb(18,82,48)") || tripsKey.indexOf(">Few<") > tripsKey.indexOf(">Many<")) fail("trips key");
+if (key().textContent.includes("Faded")) fail("faded key with nothing faded");
+// Names: Road, Avenue and Expressway shortened as whole words only.
+if (shortName("Foothill Expressway") !== "Foothill Expwy" || shortName("Avenue Road") !== "Ave Rd" || shortName("Roadrunner Avenues") !== "Roadrunner Avenues") fail("abbreviations");
+// The names lie under every marker.
+const z = p => +getComputedStyle(map.getPane(p)).zIndex;
+if (!(z("labels") > z("overlayPane") && ["dest", "exposure", "screen", "crashes", "markerPane"].every(p => z(p) > z("labels")))) fail("label pane order");
+// Zoomed out, arterials only and each name once; zoomed in, every class.
+const shown = () => labs.getLayers().map(m => m.options.icon.options.html);
+map.setView(map.getCenter(), 13, {animate: false}); base();
+const far = shown(), names = far.map(h => h.replace(/<[^>]+>/g, ""));
+if (!far.length || new Set(names).size !== names.length) fail("zoomed out: " + names);
+// At city zoom the names stand well apart: only a few arterials.
+const pts = labs.getLayers().map(m => map.latLngToContainerPoint(m.getLatLng()));
+if (pts.some((p, i) => pts.some((q, j) => j > i && p.distanceTo(q) < CITY_NAME_PX))) fail("names crowd at city zoom");
+const arterial = new Set(LABELS.filter(l => l[4] === "M").map(l => shortName(l[0])));
+if (names.some(n => !arterial.has(n))) fail("a minor street named at city zoom: " + names);
+map.setView(map.getCenter(), 17, {animate: false}); base();
+const near = shown().map(h => h.replace(/<[^>]+>/g, ""));
+if (!(near.length > far.length) || !near.some(n => !arterial.has(n))) fail("zoomed in: " + near);
+if (!document.querySelector(".leaflet-labels-pane .sl") || document.querySelector(".leaflet-marker-pane .sl")) fail("labels outside their pane");
+if (getComputedStyle(document.querySelector(".sl span")).color !== "rgb(60, 72, 82)") fail("label colour");
+"""
+
+# The same page with the outer streets beyond every trip and an outline with its name.
+FADED = """
+const fail = why => { throw new Error(why); };
+if (!fadedAny) fail("nothing faded");
+const faded = lines.filter(([, l]) => l.options.opacity === FADED);
+if (FADED !== .35 || faded.length !== 2 || lines.length !== faded.length + Object.keys(SW).filter(k => D.streets[k].length).length) fail("faded lines");
+if (!document.querySelector(".legend .kb").textContent.includes("Faded: beyond any modelled trip")) fail("no faded key");
+map.setView(map.getCenter(), 17, {animate: false}); base();
+if (!document.querySelector(".sl.far")) fail("faded names not faded");
+if (OUTLINE_COL !== "#7f8a91") fail("outline colour");
+const ring = outlineLayer.getLayers().find(l => l.setStyle);
+if (ring.options.weight !== 2.5) fail("outline weight");
+const name = document.querySelector(".leaflet-labels-pane .ol span");
+if (!name || name.textContent !== "Made-up area" || getComputedStyle(name.parentElement).display === "none") fail("no area name");
+map.setView(map.getCenter(), 13, {animate: false}); base();
+if (getComputedStyle(name.parentElement).display !== "none") fail("area name at city zoom");
+if (document.querySelectorAll(".legend .kb .sw[style*='127, 138, 145'], .legend .kb .sw[style*='#7f8a91']").length !== 1) fail("one outline key entry");
+$("showoutline").checked = false; draw();
+if (document.querySelector(".ol")) fail("the name stays with the outline off");
+"""
+FADED_DATA = """<script>
+D.streets.l = D.streets.L.splice(0, 40); D.streets.m = D.streets.M.splice(0, 4);
+D.labels.forEach((l, i) => { if (i % 2) l[5] = 1; });
+const c = D.bounds, mid = [(c[0][0] + c[1][0]) / 2, (c[0][1] + c[1][1]) / 2], d = .004;
+D.outlines = [{name: "Made-up area", served: true, at: mid, rings: [[
+  [mid[0] - d, mid[1] - d], [mid[0] - d, mid[1] + d], [mid[0] + d, mid[1] + d], [mid[0] + d, mid[1] - d]]]}];
+</script>
+<script id="map-code">"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_background_is_grey_and_trips_are_green(pages: list[Path]) -> None:
+    for page in pages:
+        assert _result(page, RESTYLE) == ['data-ok="ok"'], page.parent.name
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_streets_beyond_every_trip_fade_and_areas_carry_their_names(pages: list[Path]) -> None:
+    text = pages[0].read_text()
+    assert text.count('<script id="map-code">') == 1
+    copy = pages[0].with_name("_faded.html")
+    copy.write_text(text.replace('<script id="map-code">', FADED_DATA, 1))
+    try:
+        assert _result(copy, FADED) == ['data-ok="ok"']
+    finally:
+        copy.unlink()

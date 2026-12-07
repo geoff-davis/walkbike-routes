@@ -405,6 +405,10 @@ def test_outlines_are_drawn_only_on_their_destinations_map(out: Path, tmp_path: 
         ("Homes counted", True),
     ]
     assert [len(o["rings"]) for o in drawn] == [2, 1]  # the enclave's edge is drawn too
+    # Each name is written at a point inside its outline, clear of the enclave left out.
+    to_metres = Transformer.from_crs(report.WGS84, demo.CRS, always_xy=True)
+    for o, shape in zip(drawn, [enclave, destination.buffer(300)], strict=True):
+        assert shape.contains(Point(to_metres.transform(o["at"][1], o["at"][0]))), o["name"]
     # Not listed in the manifest: an outline from an earlier run is not drawn.
     del manifest["files"]["outlines.parquet"]
     (copy / "manifest.json").write_text(json.dumps(manifest))
@@ -427,6 +431,28 @@ def test_basemap_classes_and_labels() -> None:
     lines, labels = report.basemap(links, to_degrees)
     assert len(lines["M"]) == 2 and len(lines["P"]) == 1
     assert [label[0] for label in labels] == ["Main Street"]  # one per 300 m square
+    assert labels[0][5] == 0 and not any(lines[k] for k in "mtlsp")  # nothing faded
+
+
+def test_basemap_fades_streets_beyond_any_trip_and_orders_labels_by_class() -> None:
+    links = gpd.GeoDataFrame(
+        {"name": ["Oak Road", "Main Street", "Far Avenue", None],
+         "highway": ["residential", "secondary", "primary", "footway"]},
+        geometry=[LineString([(0, 0), (0, 100)]), LineString([(100, 0), (100, 100)]),
+                  LineString([(1_000, 0), (1_000, 200)]), LineString([(1_200, 0), (1_200, 50)])],
+        crs=demo.CRS,
+    )  # fmt: skip
+    to_degrees = Transformer.from_crs(links.crs, report.WGS84, always_xy=True)
+    trips = gpd.GeoSeries([LineString([(0, 0), (0, 100)])], crs=demo.CRS)
+    lines, labels = report.basemap(links, to_degrees, trips)
+    # Within REACH_M of a street with trips: drawn as usual; beyond it, under the lower-case key.
+    assert len(lines["L"]) == 1 and len(lines["M"]) == 1
+    assert len(lines["m"]) == 1 and len(lines["p"]) == 1 and not lines["P"]
+    # Arterials first, the longer first, so a busier street's name wins a crowded spot; the
+    # last field marks a faded one.
+    assert [(label[0], label[4], label[5]) for label in labels] == [
+        ("Far Avenue", "M", 1), ("Main Street", "M", 0), ("Oak Road", "L", 0),
+    ]  # fmt: skip
 
 
 def test_the_page_opens_on_the_homes_within_reach_and_the_main_streets() -> None:
