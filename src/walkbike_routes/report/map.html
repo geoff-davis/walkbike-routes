@@ -764,10 +764,12 @@ function outlineNote(){const served=D.outlines.filter(o=>o.served).length,w=$("o
   w.title=!D.outlines.length?"":served===D.outlines.length?"The edge of the homes counted: only homes inside it count":served?"Solid line: only homes inside it count. Dashed line: drawn for reference; homes outside it still count":"Drawn for reference: homes outside it still count";}
 // The pickers and layers a reader can see, and every setting under More options that this map has.
 const helped=()=>[...document.querySelectorAll("#pick label,#layers label,#more label")].filter(w=>noteOf(w)&&(w.closest("#more")?w.style.display!=="none":w.offsetParent!==null));
-function helpBox(){const box=$("help");if(box.hidden)return;
+// Rebuilt whenever the controls change or move; focus inside it comes back to the same place.
+function helpBox(){const box=$("help");if(box.hidden)return;const had=box.contains(document.activeElement)?(document.activeElement.matches("a")?"a":"#helpclose"):null;
   const rows=helped().map(w=>`<dt>${esc(nameOf(w))}${w.closest("#more")?' <span class="where">(under More options)</span>':""}</dt><dd>${esc(noteOf(w))}</dd>`).join("");
   box.innerHTML=`<p>${DOCS.guide?away(DOCS.guide,"How to use this map"):""}<button type="button" id="helpclose">Close</button></p><dl>${rows}</dl>`;
-  $("helpclose").addEventListener("click",()=>{showHelp(false);$("helpbtn").focus();});}
+  $("helpclose").addEventListener("click",()=>{showHelp(false);$("helpbtn").focus();});
+  if(had)(box.querySelector(had)||$("helpclose")).focus();}
 function showHelp(on){$("help").hidden=!on;$("helpbtn").setAttribute("aria-expanded",on?"true":"false");helpBox();}
 $("helpbtn").addEventListener("click",()=>showHelp($("help").hidden));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("help").hidden){showHelp(false);$("helpbtn").focus();}});
