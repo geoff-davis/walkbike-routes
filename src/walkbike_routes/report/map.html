@@ -18,9 +18,10 @@ a{color:var(--accent);text-underline-offset:3px}a:hover{color:var(--accent-hover
 [hidden]{display:none!important}
 header{flex:none;border-bottom:1px solid var(--line);background:var(--panel)}
 /* The title, with the draft notice as a badge beside it. */
-#titlebar{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:5px 16px 0}
-h1{font-size:16px;line-height:1.4;margin:0}
-.warn{background:var(--warn-bg);color:var(--warn-fg);border-radius:4px;padding:2px 8px;font-weight:600;font-size:13px}.warn:empty{display:none}
+/* One line: a long notice wraps inside its badge rather than dropping under the title. */
+#titlebar{display:flex;gap:4px 12px;align-items:center;padding:5px 16px 0}
+h1{font-size:16px;line-height:1.4;margin:0;flex:0 1 auto;min-width:8em}
+.warn{background:var(--warn-bg);color:var(--warn-fg);border-radius:4px;padding:2px 8px;font-weight:600;font-size:13px;flex:0 1 auto;min-width:0;line-height:1.35}.warn:empty{display:none}
 /* One row of controls: where, how and how far, the settings fewer readers need, the guide, then the tools at the right. */
 #bar{position:relative;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:6px 16px}
 .grp{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;min-width:0;max-width:100%}
