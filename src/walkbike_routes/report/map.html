@@ -303,7 +303,9 @@ function showMore(on){$("more").hidden=!on;$("morebtn").setAttribute("aria-expan
 $("morebtn").addEventListener("click",()=>showMore($("more").hidden));showMore(false);
 // Leaflet's own controls stop a click from bubbling, so the press is caught on its way down too.
 const outside=e=>{if(!NARROW&&!$("more").hidden&&!e.target.closest("#more,#morebtn"))showMore(false);};
+// A keyboard reaches the map's buttons without a press: moving focus onto the map closes it too.
 document.addEventListener("click",outside);document.addEventListener("pointerdown",outside,true);
+document.addEventListener("focusin",e=>{if(e.target.closest("#map"))outside(e);});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!NARROW&&!$("more").hidden){showMore(false);$("morebtn").focus();}});
 // The controls take more or less room as they open, close and wrap: size the map again.
 if(window.ResizeObserver)new ResizeObserver(()=>{map.invalidateSize({animate:false});fit();}).observe($("map"));
@@ -724,7 +726,8 @@ lg.addTo(map);
 // Some browsers fire no change event when a frame is resized, so a resize checks the width too.
 function onWidth(){if(NARROWQ.matches===NARROW)return;NARROW=NARROWQ.matches;showMore(false);lc.remove();arrange();if(!NARROW)lc.addTo(map);
   lg.setPosition(NARROW?"bottomright":"bottomleft");lg.getContainer().querySelector("details").open=!NARROW;popupWidth();
-  map.invalidateSize({animate:false});draw();}
+  // Nothing drawn depends on the width, so nothing is redrawn: an open pop-up stays open, and in the link.
+  map.invalidateSize({animate:false});fit();}
 NARROWQ.addEventListener("change",onWidth);addEventListener("resize",onWidth);
 ["run","showflow","showcells","showagree","showexposure","showscreen","showoverlap","showoutline","showcrash","showcrashes","showunusual"].forEach(i=>$(i).addEventListener("change",draw));
 function filters(){const r=run(),t=[`${MODE[r.mode]||r.mode}, route model ${r.label||r.preset}: ${r.title}`];

@@ -1052,6 +1052,8 @@ $("morebtn").click(); zoom.dispatchEvent(new PointerEvent("pointerdown", {bubble
 if (!$("more").hidden) throw new Error("the zoom button left the settings open");
 $("morebtn").click(); $("showflow").dispatchEvent(new PointerEvent("pointerdown", {bubbles: true}));
 if (!$("more").hidden) throw new Error("a press in the Layers panel left the settings open");
+$("morebtn").click(); document.querySelector(".leaflet-control-zoom-out").focus();
+if (!$("more").hidden) throw new Error("focus on the zoom buttons left the settings open");
 """
 
 
@@ -1921,9 +1923,14 @@ RESIZE = r"""<script>window.addEventListener("load", () => setTimeout(async () =
     if (!$("more").contains($("limitwrap")) || !$("more").contains($("print"))) throw new Error(where + ": Longest trip or Print outside More options");
     if ($("layers").firstElementChild.nextElementSibling !== $("exposurewrap")) throw new Error(where + ": the layers' order"); };
   try {
-    (%s)("opened");
-    await width(%d); (%s)("resized");
-    await width(%d); (%s)("resized back");
+    // A place's pop-up is open, and named in the link: crossing the width keeps both.
+    $("showexposure").checked = true; draw();
+    const row = document.querySelector('#panel tr[data-go^="S"]'), tag = row.dataset.go; row.click();
+    const kept = where => { if (!document.querySelector(".leaflet-popup") || decodeURIComponent(location.hash.split(",")[4] || "") !== tag)
+      throw new Error(where + ": the open place was lost: " + location.hash); };
+    kept("opened"); (%s)("opened");
+    await width(%d); (%s)("resized"); kept("resized");
+    await width(%d); (%s)("resized back"); kept("resized back");
     draw(); parent.postMessage(["ok", "ok"], "*");
   } catch (e) { parent.postMessage(["err", String(e && e.stack || e).replace(/file:[^)]*\//g, "").slice(0, 300)], "*"); }
 }, 500));</script></body>"""
