@@ -2356,6 +2356,22 @@ if (!DEST[0].isPopupOpen()) fail("the pop-up closed");
 if (link().getAttribute("href") !== pageLink(page) || !link().getAttribute("href").includes("risk")) fail("stale: " + link().getAttribute("href"));
 """
 
+# The site bar is the host's: links there are left alone, whatever their attributes,
+# and the map draws without error (MAP-LINKS-03).
+HOST_BAR = """
+const fail = why => { throw new Error(why); };
+const bar = [...document.querySelectorAll("#site-bar a")];
+if (bar.length !== 2) fail("bar links: " + bar.length);
+const keep = () => bar.map(a => a.getAttribute("href")).join();
+const was = keep();
+$("showexposure").checked = true; draw();
+document.querySelector(".legend [data-dest]").click();
+bar[0].addEventListener("click", e => e.preventDefault());
+bar[0].click();
+if (keep() !== was) fail("the site bar changed: " + keep());
+if (!document.querySelector(".leaflet-popup-content a[data-dest-page]")) fail("no pop-up link");
+"""
+
 # A destination's own map has no pop-up on its mark: it is already that map.
 OWN_MARK = """
 if (DEST.some(m => m.getPopup())) throw new Error("a pop-up on a destination's own map");
@@ -2367,6 +2383,18 @@ def test_a_destination_on_the_joint_map_links_to_its_own_map(pages: list[Path]) 
     by_folder = {p.parent.name: p for p in pages}
     assert _result(by_folder["all-destinations"], DEST_LINKS) == ['data-ok="ok"']
     assert _result(by_folder["all-destinations"], DEST_LINK_FOLLOWS) == ['data-ok="ok"']
+    joint = by_folder["all-destinations"]
+    page = joint.read_text()
+    assert page.count('<div id="site-bar"></div>') == 1
+    hosted = joint.with_name("hosted.html")
+    links = '<a href="/about/" data-page="1">About</a><a href="/how/" data-page="how">How</a>'
+    hosted.write_text(
+        page.replace('<div id="site-bar"></div>', f'<div id="site-bar">{links}</div>')
+    )
+    try:
+        assert _result(hosted, HOST_BAR) == ['data-ok="ok"']
+    finally:
+        hosted.unlink()
     assert _result(by_folder["school"], OWN_MARK) == ['data-ok="ok"']
 
 
