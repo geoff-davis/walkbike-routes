@@ -133,11 +133,14 @@ def test_the_guide_is_exported_with_its_pictures_and_absolute_links(published: P
     assert sorted(p.name for p in (published / "images" / "guide").iterdir()) == sorted(
         Path(name).name for name in guide["images"]
     )
+    # Each picture is a link to its own file, which opens it full size.
+    for name in guide["images"]:
+        assert f"]({name})]({name})" in page, name
     # Every other link is an absolute address under docs/, for a site to point at its own pages.
-    links = re.findall("(?<!!)" + LINK, page)
+    links = [x for x in re.findall("(?<!!)" + LINK, page) if x not in guide["images"]]
     assert links and all(link.startswith(f"{words.DOCS}/") for link in links)
     assert f"{words.METHODS_PAGES}/barriers.md" in links
-    assert words.ROUTE_COST_DOC in links
+    assert f"{words.METHODS_PAGES}/routes.md#route-models" in links
     # Nothing but the links differs from the page in docs/.
     source = (docs / "using-the-maps.md").read_text(encoding="utf-8")
     assert re.sub(LINK, "", page) == re.sub(LINK, "", source)
@@ -173,6 +176,39 @@ def test_a_built_package_carries_the_guide_where_the_export_reads_it(
         " [Elsewhere](https://example.org/a.png)\n"  # ordinary links there are left alone
     )
     assert pictures == {"images/guide/a.png": b"png"}
+
+
+def test_a_guide_picture_linked_to_another_file_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "images" / "guide").mkdir(parents=True)
+    for name in ("a.png", "b.png"):
+        (tmp_path / "images" / "guide" / name).write_bytes(b"png")
+    page = "# Guide\n\n[![A picture](images/guide/a.png)](images/guide/b.png)\n"
+    (tmp_path / "using-the-maps.md").write_text(page)
+    monkeypatch.setattr(site_export, "_shipped_guide", lambda: tmp_path)
+    with pytest.raises(ExportError, match="links to images/guide/b.png, not to itself"):
+        site_export.guide_page()
+
+
+@pytest.mark.parametrize(
+    "picture",
+    [
+        "images/guide/missing.png",
+        "images/other.png",
+    ],
+)
+def test_a_linked_guide_picture_that_is_not_in_its_folder_is_refused(
+    picture: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "images" / "guide").mkdir(parents=True)
+    (tmp_path / "images" / "other.png").write_bytes(b"png")
+    (tmp_path / "using-the-maps.md").write_text(
+        f"# Guide\n\n[![A picture]({picture})]({picture})\n"
+    )
+    monkeypatch.setattr(site_export, "_shipped_guide", lambda: tmp_path)
+    with pytest.raises(ExportError, match="not one of its pictures"):
+        site_export.guide_page()
 
 
 @pytest.mark.parametrize(

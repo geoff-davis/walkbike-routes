@@ -49,7 +49,9 @@ GUIDE_PICTURES = "images/guide"
 _SHIPPED_GUIDE = "guide"
 _CHECKOUT_DOCS = Path(__file__).resolve().parents[3] / "docs"
 # A Markdown link or picture: its "!" if a picture, its text, its address.
-_LINK = re.compile(r"(!?)\[([^\]]*)\]\(([^)\s]+)\)")
+# A picture that opens itself full size, [![description](file)](file); else a
+# picture, ![description](file), or a link, [label](target).
+_LINK = re.compile(r"\[!\[[^\]]*\]\(([^)\s]+)\)\]\(([^)\s]+)\)|(!?)\[([^\]]*)\]\(([^)\s]+)\)")
 
 
 class ExportError(ValueError):
@@ -180,7 +182,8 @@ def guide_page() -> tuple[str, dict[str, bytes]]:
 
     The Markdown is ``docs/using-the-maps.md`` with every link made an absolute
     address, as the methods pages' are, so a site can point them at its own
-    copies; the pictures keep their relative addresses, which hold in ``site/``.
+    copies; the pictures, and the links that open them full size, keep their
+    relative addresses, which hold in ``site/``.
     """
     folder = guide_folder()
     if not folder.joinpath(GUIDE).is_file():
@@ -190,14 +193,23 @@ def guide_page() -> tuple[str, dict[str, bytes]]:
         )
     pictures: dict[str, bytes] = {}
 
+    def keep(target: str) -> None:
+        # Every picture is a file the export lists, wherever its address points.
+        source = folder.joinpath(target)
+        if Path(target).parent.as_posix() != GUIDE_PICTURES or not source.is_file():
+            raise ExportError(f"the guide shows {target}, which is not one of its pictures")
+        pictures[target] = source.read_bytes()
+
     def placed(found: re.Match[str]) -> str:
-        picture, label, target = found.groups()
+        shown, opened, picture, label, target = found.groups()
+        if shown is not None:
+            # A picture linked to its own file keeps both addresses, which hold in site/.
+            if opened != shown:
+                raise ExportError(f"the guide's picture {shown} links to {opened}, not to itself")
+            keep(shown)
+            return found.group(0)
         if picture:
-            # Every picture is a file the export lists, wherever its address points.
-            source = folder.joinpath(target)
-            if Path(target).parent.as_posix() != GUIDE_PICTURES or not source.is_file():
-                raise ExportError(f"the guide shows {target}, which is not one of its pictures")
-            pictures[target] = source.read_bytes()
+            keep(target)
             return found.group(0)
         if target.startswith(("https://", "http://", "#")):
             return found.group(0)
