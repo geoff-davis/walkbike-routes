@@ -4,13 +4,13 @@
 
 - Status: ready for reviewer (agent-frictions-3, round 1: AFR-9)
 - Next action: walkbike-reviewer reviews loop 3, round 1
-- Review target: `c0b3900` (origin/main, merged in `d97ddb8`) -> `3a384d6`; this round checks `d97ddb8` -> `3a384d6`
+- Review target: `914404b` (origin/main, merged in `1edfd37`) -> `5eaa109`; this round checks `76d835e` -> `5eaa109`
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `agent-frictions-3`, round 1 of at most 3. The user authorized further loops ("continue the loop if needed"); `agent-frictions-2` ended after its third round., Critical. The user started this loop ("continue the loop if needed") when `agent-frictions-1` was near expiry after two rounds.
+- Loop ID and round: `agent-frictions-3`, round 1 of at most 3, Small. The user authorized further loops ("continue the loop if needed"); `agent-frictions-2` ended after its third round.
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
