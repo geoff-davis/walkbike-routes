@@ -169,7 +169,10 @@ checking the pull request reads MERGED:
   slice, the pushed head is the accepted head or follows it only by allowed
   commits: ones that change nothing but the slice's own
   `plans/<task>_review.md` (the review record), and merges of `origin/main`
-  that git completed without conflicts.
+  that carry nothing of their own. A merge `M` qualifies only if
+  `git merge-tree --write-tree M^1 M^2` exits 0 and prints the same tree
+  as `git rev-parse M^{tree}`: git merged the two parents without
+  conflicts, and the commit neither added to nor dropped from that result.
 - Every CI check on the pushed head is green.
 
 Stop and ask the user instead when anything deviates: any other commit after
