@@ -976,7 +976,8 @@ TELL = """<script>window.addEventListener("load", () => setTimeout(() => {
   try { %s; parent.postMessage(["ok", "ok"], "*"); }
   catch (e) { parent.postMessage(["err", String(e && e.message || e)], "*"); }
 }, 500));</script></body>"""
-# A phone (spec section 14): one row of controls, the map filling the rest of the screen
+# A phone (spec section 14): two rows of controls at most, each whole on the screen and none
+# in a row that scrolls out of sight (bike-safety-ca#194), the map filling the rest of the screen
 # with Layers and zoom at the top right and a Key button at the bottom left, and the side
 # panel a sheet over the map's foot, peeking with its headline, the notice and a row that
 # opens the lists.  Filters, Layers and the key start closed, and open within the screen.
@@ -990,12 +991,16 @@ if ($("morebtn").textContent !== "Filters") fail("the button for the rest reads 
 if (document.querySelector(".legend details").open) fail("the key starts open");
 if (shown($("layers")) || $("laybtn").getAttribute("aria-expanded") !== "false") fail("the layers start open");
 if (getComputedStyle($("banner")).display !== "none") fail("the banner repeats the panel's title");
-// One row of controls; the map runs from under it to the foot of the screen.
+// Two rows at most, the destination beside Filters, every control whole on the screen; the map
+// runs from under them to the foot of the screen.
 const row = [$("destwrap"), $("modewrap"), $("limitwrap"), $("morebtn")].filter(shown);
-if (row.some(e => Math.abs(box(e).top - box(row[0]).top) > 2)) fail("the controls take more than one row");
+if (new Set(row.map(e => Math.round(box(e).top / 8))).size > 2) fail("the controls take more than two rows");
+if (Math.abs(box($("destwrap")).top - box($("morebtn")).top) > 2) fail("Filters is not beside the destination");
+for (const e of [...row, ...$("modesw").children]) if (box(e).left < 0 || box(e).right > innerWidth + 0.5) fail((e.id || e.textContent) + " is past the screen's edge");
+if (getComputedStyle($("bar")).overflowX !== "visible") fail("the row of controls scrolls");
 if (!$("pick").contains($("limitwrap")) || !$("more").contains($("print")) || !$("more").contains($("copy"))) fail("what the row and Filters hold");
 const map = box($("map")), sh = box($("sheet"));
-if (map.top > 0.18 * innerHeight) fail("the map starts " + Math.round(map.top) + " px down");
+if (map.top > 0.22 * innerHeight) fail("the map starts " + Math.round(map.top) + " px down");
 if (map.bottom < innerHeight - 1) fail("the map stops " + Math.round(innerHeight - map.bottom) + " px short of the foot");
 for (const e of [$("dest"), $("morebtn"), $("laybtn"), document.querySelector(".leaflet-control-zoom-in"), document.querySelector(".legend summary"), $("grip").nextElementSibling.querySelector("#tolists")].filter(Boolean))
   if (box(e).height < 44 - 0.5 && e.id !== "grip") fail((e.id || e.className) + " is " + box(e).height + " px tall");
@@ -2085,6 +2090,47 @@ def test_travel_time_is_sand_names_stay_upright_and_the_panel_leads_with_priorit
     assert names in SAND[start:]
     panel = "const fail = why => { throw new Error(why); };\n" + SAND[start:]
     assert _result(joint, panel, size=(1280, 800)) == ['data-ok="ok"']
+
+
+# A long figure keeps a gap before its words, and on a phone the base map's folded
+# button says it is the base map, apart from the map's own Layers (bike-safety-ca#196).
+FIGURES_AND_BASE_MAP = """
+const fail = why => { throw new Error(why); };
+const fig = document.querySelector("#panel .fig");
+if (!fig) fail("no figure in the panel");
+fig.querySelector("b").textContent = "1,217,440";  // wider than the column in any font
+fig.querySelector("span").textContent = "residents can cycle there within 10 min";
+// The digits as drawn, which can spill past a box squeezed narrower than they are.
+const digits = document.createRange();
+digits.selectNodeContents(fig.querySelector("b"));
+const b = digits.getBoundingClientRect(), w = fig.querySelector("span").getBoundingClientRect();
+if (w.left - b.right < 9) fail("the figure runs into its words: " + (w.left - b.right) + " px");
+if (fig.querySelector("b").scrollWidth > fig.querySelector("b").clientWidth) fail("the figure is wider than its column");
+const toggle = document.querySelector(".leaflet-control-layers-toggle");
+if (innerWidth <= 760) {
+  if (!toggle || toggle.textContent !== "Base map" || toggle.getAttribute("aria-label") !== "Base map") fail("the base map's button: " + (toggle && toggle.textContent));
+  if (toggle.getBoundingClientRect().height < 44 - 0.5) fail("the base map's button is too small to press");
+  if ($("laybtn").textContent.trim() !== "Layers") fail("the map's own button: " + $("laybtn").textContent);
+}
+"""
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_a_long_figure_has_room_and_the_base_map_button_says_so(
+    pages: list[Path], width: int
+) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    text = school.read_text()
+    assert text.count(map_module.NO_TILES) == 1
+    # Tiles from nowhere, so the base map's switch is there but the test never reaches the internet.
+    text = text.replace(map_module.NO_TILES, 'const TILES="file:///nowhere/{z}/{x}/{y}.png";')
+    inner, outer = school.with_name("_figs.html"), school.with_name("_figs_frame.html")
+    inner.write_text(text.replace("</body>", TELL % FIGURES_AND_BASE_MAP, 1))
+    outer.write_text(FRAME % (inner.name, width, 800))
+    try:
+        assert _dump(outer) == ['data-ok="ok"']
+    finally:
+        inner.unlink()
 
 
 # A window that crosses the phone's width takes that width's arrangement, either way.
