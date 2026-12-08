@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: walkbike-reviewer verifies UNR-1
+- Status: complete
+- Next action: none; accepted at bdbf17b
 - Review target: `633e3a1` -> `bdbf17b`
-- Open findings: UNR-1 (fixed in bdbf17b, to verify)
+- Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
@@ -82,3 +82,21 @@ checkbox at the target.
   **Stand-out corners**. A whitespace-tolerant scan (newlines folded) of
   `docs/`, `README.md`, `map.html` and `text.py` finds no "unusually many
   crashes". Markdown lint passes.
+
+## Reviewer verdict, round 2
+
+Loop `unusual-rename-1`, round 2, Small verification. Reviewed
+`633e3a17f7ce7afac8c063d377cd08741e1159ea` →
+`bdbf17b3f5aa8288beafcace8bf0f7fa4fc06c4c`.
+**Accepted at `bdbf17b3f5aa8288beafcace8bf0f7fa4fc06c4c`.**
+
+- UNR-1 verified. The same whitespace-tolerant scan of fresh demo
+  exports found three old labels at `633e3a1`, one at `6446bca`,
+  and zero at `bdbf17b`. The exported guide's Layers checklist and
+  the map checkbox both use **Stand-out corners**.
+- The rename scan covered the README, guide, export documentation,
+  map template, and credit strings. Markdown lint, five focused
+  crash-layer tests, and `git diff --check` passed.
+- `uv sync --locked` and `make check` passed. The full suite passed
+  1,427 tests with 95.63% coverage and six multiprocessing
+  deprecation warnings.
