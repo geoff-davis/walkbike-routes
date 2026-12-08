@@ -3,7 +3,7 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer reviews round 1
+- Next action: walkbike-reviewer-2 reviews round 1
 - Review target: `5e8166b` -> `7a6972b`
 - Open findings: none
 - Decisions needed from the user: none
@@ -12,7 +12,7 @@
 
 - Loop ID and round: `map-phone-fixes-1`, round 1 of at most 2
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
-- Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
+- Reviewer: `walkbike-reviewer-2` (Codex)
 - Authorized scope: review requests and replies only
 - Expires (UTC): `2026-12-08 23:12`
 
