@@ -32,3 +32,23 @@
 - **Note.** httpx 0.29 is a minor bump with possible API changes. Please
   check the package's httpx use (`grep -rn httpx src validation`)
   against its changelog.
+
+## Reviewer verdict, round 1
+
+- Loop `deps-2026-12-1`, round 1 of 1 (Small).
+- Target `2f0d78f..c25192d` on `deps-2026-12`.
+  - Base `2f0d78f08de6cb2fb62fb37f72cf5a761e0aac30`.
+  - Head `c25192db1109709d8e1ba54cb168d713796dcb65`.
+- **Accepted** at `c25192db1109709d8e1ba54cb168d713796dcb65` with no blocking findings.
+- `uv sync --locked --offline` succeeded on Python 3.14.3. `make check`
+  passed all 1,394 tests, and `make validation-check` passed all 58 tests.
+  `git diff --check` passed, and prek 0.6.0 validated `.pre-commit-config.yaml`.
+- With the new locked stubs, `make validation-typecheck` reported one
+  `unused-ignore` at `validation/wbvalidate/dvrpc.py:138` on the base
+  source and passed on the head. The five version bumps and removal of that
+  suppression match the handoff.
+- HTTPX 0.29.0 raises its Python minimum to 3.10 and exposes `FunctionAuth`.
+  The project requires Python 3.12 or later, and its client, streaming, and
+  error handling tests passed. [HTTPX 0.29.0 changelog](https://raw.githubusercontent.com/encode/httpx/0.29.0/CHANGELOG.md)
+- The branch is two CI-only commits behind `origin/main` at `c53655b`.
+  The pre-push hook checks that ancestry.
