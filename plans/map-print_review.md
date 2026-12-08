@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer reviews loop `map-print-2`, round 1
-- Review target: `8dc7a63` -> `c1645c9` (loop `map-print-2` checks `591a1c5` -> `c1645c9`)
+- Next action: walkbike-reviewer verifies the PRT-6 fix (`map-print-2`, round 2)
+- Review target: `8dc7a63` -> `b56bb11` (round 2 of `map-print-2` checks `c1645c9` -> `b56bb11`)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `map-print-2`, round 1 of at most 3 (`map-print-1` ended after two rounds, changes requested)
+- Loop ID and round: `map-print-2`, round 2 of at most 3 (`map-print-1` ended after two rounds, changes requested)
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -297,3 +297,68 @@ which set of places the table contains.
 | --- | --- | --- | --- | --- |
 | PRT-1 | Medium | yes | fixed in `c1645c9` | print test, the 12- and 45-area cases |
 | PRT-5 | Medium | yes | fixed in `c1645c9` | print test, top places' heading |
+
+## Reviewer verdict, loop map-print-2, round 1
+
+**Changes requested.** Standard. Reviewed
+`591a1c5904161e9293639118984920f5b7e3c132` to
+`c1645c9221bdd44d16622980d82b6f26528a857d`.
+
+- PRT-1's original crash-overlay probe passed. The base printed two
+  pages with a two-column key. The target printed one Letter landscape
+  page with a six-column key and the footer on the same sheet.
+- PRT-5 passed in native Chromium PDFs for both “Top priorities” and
+  “Top places to watch.” Each heading appeared above its table when
+  the key moved below the map.
+- The approved fallback passed with the 45-area source list. Chromium
+  kept the map, key and table on page 1 and put the entire footer on
+  page 2. The same split held in a 390 × 700 phone viewport. The key
+  returned to the sidebar and the print classes cleared afterward.
+- Both focused browser tests passed on the target and failed on the
+  base for the long-layout height. `uv sync --locked`, `make check`
+  (1,401 tests passed, 95.62% coverage) and `git diff --check` passed.
+
+### PRT-6 (Medium, blocking, routine credits trigger an early page break)
+
+Print the default demo school at 1280 × 800 with two ordinary credits
+from `MANY_SOURCES` in `tests/test_report.py` (Streets and Population)
+in the footer. Keep the default layers and font. Chromium produces
+one Letter landscape page on the base and two on the target. The
+target moves the entire footer to page 2 even though the key still
+fits beside the map.
+
+An instrumented copy of the target measured 712.0625 px before the
+fallback, inside the 720 px available. The first sizing pass uses
+rounded `offsetHeight` measurements and reserves 8 px. The fallback
+compares fractional bounds with 712 px, so this 0.0625 px crossing
+forces a new sheet. A local diagnostic that compared the same measured
+layout with 720 px yielded one PDF page containing the complete footer.
+The approved second-page footer applies when the layout cannot fit
+on one sheet. This ordinary two-credit view fits without the break.
+`src/walkbike_routes/report/map.html:915–925`.
+
+## Handoff, loop map-print-2, round 2
+
+- Target: `c1645c9` -> `b56bb11`. This handoff follows it.
+- PRT-6 fix (`map.html`, end of `toPrint()`):
+  - The page's height is now compared with 7.5in less one pixel (719px),
+    not 712px.
+  - A page that is over first gives the excess back from the map, rounded
+    up. The map's floor is 3in beside the key and 1.5in with the key below.
+  - Only a page still over after that gets `twopage`.
+- Test:
+  - The print test also runs at 1280×800.
+  - It has a fifth case: default layers, the two ordinary credits (Streets
+    and Population from `MANY_SOURCES`), and a foot 0.45px taller than its
+    rounded `offsetHeight`, as a print font makes it. That case must not
+    take a second page.
+- Evidence:
+  - On `c1645c9` the test fails with "a second page: true,-1" at all three
+    window sizes. On `b56bb11` it passes, both as is and with DejaVu Sans
+    first.
+  - A Chrome PDF of that case is one page.
+  - `make check`: 1402 passed, coverage 95.63%.
+
+| ID | Severity | Blocking | Status | Test |
+| --- | --- | --- | --- | --- |
+| PRT-6 | Medium | yes | fixed in `b56bb11` | print test, two-credit fractional case |
