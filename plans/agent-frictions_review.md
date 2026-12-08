@@ -2,19 +2,19 @@
 
 ## Current state
 
-- Status: ready for reviewer (round 3: the flaky order test, #148)
-- Next action: walkbike-reviewer reviews loop 2, round 3
+- Status: ready for reviewer (agent-frictions-3, round 1: AFR-9)
+- Next action: walkbike-reviewer reviews loop 3, round 1
 - Review target: `c0b3900` (origin/main, merged in `d97ddb8`) -> `3a384d6`; this round checks `d97ddb8` -> `3a384d6`
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `agent-frictions-2`, round 3 of at most 3, Critical. The user started this loop ("continue the loop if needed") when `agent-frictions-1` was near expiry after two rounds.
+- Loop ID and round: `agent-frictions-3`, round 1 of at most 3. The user authorized further loops ("continue the loop if needed"); `agent-frictions-2` ended after its third round., Critical. The user started this loop ("continue the loop if needed") when `agent-frictions-1` was near expiry after two rounds.
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-08 20:35` (`agent-frictions-1` expired 19:50)
+- Expires (UTC): `2026-12-08 21:29` (`agent-frictions-2` expired 20:35)
 
 ## Handoff, round 1
 
@@ -471,3 +471,27 @@ without requiring a fixed delay between parent observations.
   The full suite ran with a decoy Git environment and passed 1,427
   tests with 95.63% coverage and six multiprocessing deprecation
   warnings.
+
+## Handoff, loop agent-frictions-3, round 1
+
+- Target: `76d835e` -> `5eaa109`, test only. Small. `5eaa109` also records the
+  round 3 verdict in this file.
+- AFR-9 fix: the order now follows the parent's own log lines.
+  - `_MarkLogged`, a `logging.Handler` attached to `parallel.log` for
+    the jobs=3 call and removed in `finally`, touches
+    `<tmp>/logged-<name>` when it sees a "squaring <name> (n of N done"
+    line.
+  - `_after` returns only once `logged-<after>` exists, giving up after
+    60 s: c after b, a after c.
+  - So a cannot finish, and cannot be taken in, before c has been
+    logged, however the parent is scheduled. The 0.5 s sleep is gone.
+- Evidence:
+  - Your probe, approximated: `parallel.wait` was wrapped so that after
+    each `FIRST_COMPLETED` return it waits up to 2 s for every running
+    future. The `76d835e` test failed and the new test passed (5.3 s,
+    since each pause times out while a is still waiting for c's log
+    line). This used a temporary test file, since removed.
+  - 24 runs, 12 at once: no failures.
+  - Ordinary run: 1.2 s, so the handler fires; otherwise a would wait
+    out the 60 s deadline.
+  - `make check`: 1427 passed, exit 0.
