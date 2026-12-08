@@ -153,6 +153,18 @@ def _slow_square(context: int, item: float) -> str:
     return f"{context}: {item}"
 
 
+def _after(context: int, item: tuple[Path, str, str]) -> str:
+    """Touch ``folder/name`` once ``folder/after`` exists (if given), so the finishing order is set."""
+    folder, name, after = item
+    if after:
+        deadline = time.monotonic() + 60
+        while not (folder / after).exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        time.sleep(0.5)  # let the parent take in the earlier result first
+    (folder / name).touch()
+    return f"{context}: {name}"
+
+
 def _fails_on_two(context: int, item: int) -> int:
     if item == 2:
         raise ValueError(f"no {item}")
@@ -278,15 +290,18 @@ def test_a_worker_that_dies_starting_up_blames_no_destination(tmp_path: Path, at
     assert "It may have died on one of them or while starting up" in notes
 
 
-def test_workers_give_results_in_the_order_asked(caplog: pytest.LogCaptureFixture) -> None:
+def test_workers_give_results_in_the_order_asked(
+    caplog: pytest.LogCaptureFixture, tmp_path: Path
+) -> None:
     caplog.set_level("INFO")
-    # The first finishes last.
-    items = [("a", 0.4), ("b", 0.0), ("c", 0.1)]
-    found = parallel.each(_slow_square, items, jobs=3, setup=_ten, doing="squaring")
-    assert found == ["10: 0.4", "10: 0.0", "10: 0.1"]
+    # The first finishes last: a waits for c, c for b, however slowly the workers start.
+    ordered = [("a", (tmp_path, "a", "c")), ("b", (tmp_path, "b", "")), ("c", (tmp_path, "c", "b"))]
+    found = parallel.each(_after, ordered, jobs=3, setup=_ten, doing="squaring")
+    assert found == ["10: a", "10: b", "10: c"]
     assert "squaring c (3 of 3 done)" not in caplog.text  # logged as each finishes
     assert "squaring a (3 of 3 done)" in caplog.text
     # One process: the context given, each logged before it starts.
+    items = [("a", 0.4), ("b", 0.0), ("c", 0.1)]
     found = parallel.each(_slow_square, items, jobs=1, setup=_ten, doing="squaring", local=2)
     assert found == ["2: 0.4", "2: 0.0", "2: 0.1"]
     assert re.search(r"squaring b \(2 of 3, ETA \d\d:\d\d\)", caplog.text)
