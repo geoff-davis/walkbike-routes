@@ -363,8 +363,8 @@ map.on("popupopen",e=>{if(!NARROW)return;sizePeek();popupWidth();refit(e.popup,f
 // On a phone it is no taller than the map left above the peek; its contents scroll.
 const popupWidth=()=>L_.Popup.mergeOptions({maxWidth:NARROW?Math.max(180,Math.min(300,innerWidth-70)):300,autoPanPaddingBottomRight:[5,5+peekPad()[1]],
   maxHeight:NARROW?Math.max(60,$("map").clientHeight-peekH()-90):null});popupWidth();
-// A phone keeps its own arrangement: one row of the destination, the way of getting there and
-// the longest trip, then Filters, which holds the rest: the route model, the comparisons, the
+// A phone keeps its own arrangement: two rows of the destination, the longest trip, Filters and
+// the way of getting there, with Filters holding the rest: the route model, the comparisons, the
 // guide, Copy link and Print.  The layers are on the map at every width.
 // The page as written is the wide screen's arrangement; arrange() goes back to it before
 // making a phone's, so a window that crosses the width can go either way, as often as it likes.
@@ -899,7 +899,9 @@ lg.addTo(map);
 // Its own auto-pan is held off meanwhile: it glides, and a glide cut short by this pan leaves the pop-up part hidden.
 // A pan Leaflet has under way is stopped first, then the pop-up is moved both across and up or down.
 function refit(pp,again=true){if(!map.hasLayer(pp))return;map.stop();const auto=pp.options.autoPan;pp.options.autoPan=false;pp.update();pp.options.autoPan=auto;if(again)setTimeout(()=>refit(pp,false),150);const m=$("map").getBoundingClientRect(),b=pp.getElement().getBoundingClientRect(),low=m.bottom-(NARROW?peekH():0)-5;
-  let dy=b.bottom>low?b.bottom-low:0;if(b.top-dy<m.top+5)dy=b.top-m.top-5;
+  // On a phone it also keeps under the buttons at the map's top right, where it would meet them.
+  const tr=NARROW&&document.querySelector(".leaflet-top.leaflet-right").getBoundingClientRect(),top=tr&&b.right>tr.left&&tr.height?Math.max(m.top,tr.bottom)+5:m.top+5;
+  let dy=b.bottom>low?b.bottom-low:0;if(b.top-dy<top)dy=b.top-top;
   let dx=b.right>m.right-5?b.right-m.right+5:0;if(b.left-dx<m.left+5)dx=b.left-m.left-5;
   if(dx||dy)map.panBy([dx,dy],{animate:false});}
 function onWidth(){const pp=map._popup,open=pp&&map.hasLayer(pp);
