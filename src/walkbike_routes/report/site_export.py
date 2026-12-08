@@ -51,6 +51,9 @@ _CHECKOUT_DOCS = Path(__file__).resolve().parents[3] / "docs"
 # A Markdown link or picture: its "!" if a picture, its text, its address.
 # A picture that opens itself full size, [![description](file)](file); else a
 # picture, ![description](file), or a link, [label](target).
+# Any picture file the guide names, in whatever Markdown; a web address is an
+# ordinary link, left alone.
+_PICTURE_FILE = re.compile(r"[^\s()\[\]\"'<>]+\.png\b")
 _LINK = re.compile(r"\[!\[[^\]]*\]\(([^)\s]+)\)\]\(([^)\s]+)\)|(!?)\[([^\]]*)\]\(([^)\s]+)\)")
 
 
@@ -215,7 +218,17 @@ def guide_page() -> tuple[str, dict[str, bytes]]:
             return found.group(0)
         return f"[{label}]({text.DOCS}/{target})"
 
-    page = _LINK.sub(placed, folder.joinpath(GUIDE).read_text(encoding="utf-8"))
+    source = folder.joinpath(GUIDE).read_text(encoding="utf-8")
+    page = _LINK.sub(placed, source)
+    # Fail closed: a picture written in a form the pattern does not read (an
+    # escaped bracket in its description, a title on its link) is refused, not
+    # left out of the files or pointed elsewhere.
+    for named in dict.fromkeys(_PICTURE_FILE.findall(source)):
+        if "://" not in named and named not in pictures:
+            raise ExportError(
+                f"the guide refers to {named} in a form the export does not read: "
+                "write it as ![description](file) or [![description](file)](file)"
+            )
     return page, pictures
 
 

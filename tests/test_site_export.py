@@ -178,6 +178,27 @@ def test_a_built_package_carries_the_guide_where_the_export_reads_it(
     assert pictures == {"images/guide/a.png": b"png"}
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "[![Map \\[wide\\]](images/guide/a.png)](images/guide/a.png)",
+        '[![Map](images/guide/a.png)](images/guide/b.png "Full size")',
+        '![Map](images/guide/a.png "A title")',
+        "See images/guide/a.png for the map.",
+    ],
+)
+def test_a_guide_picture_in_a_form_the_export_does_not_read_is_refused(
+    line: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "images" / "guide").mkdir(parents=True)
+    for name in ("a.png", "b.png"):
+        (tmp_path / "images" / "guide" / name).write_bytes(b"png")
+    (tmp_path / "using-the-maps.md").write_text(f"# Guide\n\n{line}\n")
+    monkeypatch.setattr(site_export, "_shipped_guide", lambda: tmp_path)
+    with pytest.raises(ExportError, match="in a form the export does not read"):
+        site_export.guide_page()
+
+
 def test_a_guide_picture_linked_to_another_file_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
