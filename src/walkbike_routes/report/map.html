@@ -898,9 +898,13 @@ lg.addTo(map);
 // Leaflet sizes itself again a moment after a resize, so this runs once more after it.
 // Its own auto-pan is held off meanwhile: it glides, and a glide cut short by this pan leaves the pop-up part hidden.
 // A pan Leaflet has under way is stopped first, then the pop-up is moved both across and up or down.
-function refit(pp,again=true){if(!map.hasLayer(pp))return;map.stop();const auto=pp.options.autoPan;pp.options.autoPan=false;pp.update();pp.options.autoPan=auto;if(again)setTimeout(()=>refit(pp,false),150);const m=$("map").getBoundingClientRect(),b=pp.getElement().getBoundingClientRect(),low=m.bottom-(NARROW?peekH():0)-5;
-  // On a phone it also keeps under the buttons at the map's top right, where it would meet them.
+function refit(pp,again=true){if(!map.hasLayer(pp))return;map.stop();const auto=pp.options.autoPan;pp.options.autoPan=false;delete pp.options.maxHeight;pp.update();if(again)setTimeout(()=>refit(pp,false),150);const m=$("map").getBoundingClientRect(),low=m.bottom-(NARROW?peekH():0)-5;let b=pp.getElement().getBoundingClientRect();
+  // On a phone it also keeps under the buttons at the map's top right, where it would meet them,
+  // and if it is then too tall for the room above the peek, its contents scroll in a shorter box.
   const tr=NARROW&&document.querySelector(".leaflet-top.leaflet-right").getBoundingClientRect(),top=tr&&b.right>tr.left&&tr.height?Math.max(m.top,tr.bottom)+5:m.top+5;
+  if(NARROW&&b.height>low-top){const c=pp.getElement().querySelector(".leaflet-popup-content");
+    pp.options.maxHeight=Math.max(60,c.offsetHeight-(b.height-(low-top)));pp.update();b=pp.getElement().getBoundingClientRect();}
+  pp.options.autoPan=auto;
   let dy=b.bottom>low?b.bottom-low:0;if(b.top-dy<top)dy=b.top-top;
   let dx=b.right>m.right-5?b.right-m.right+5:0;if(b.left-dx<m.left+5)dx=b.left-m.left-5;
   if(dx||dy)map.panBy([dx,dy],{animate:false});}

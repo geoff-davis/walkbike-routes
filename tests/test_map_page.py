@@ -2271,7 +2271,7 @@ ROTATE = r"""<script>window.addEventListener("load", () => setTimeout(async () =
     $("showexposure").checked = true; draw();
     const p = PLACE[run().exposure[0].tag], at = p.at || p.box.getCenter(), h = $("map").clientHeight;
     map.setView(at, 16, {animate: false}); map.panBy(NARROW ? [0, h / 2 - (h - peekH() - 15)] : [-150, 0], {animate: false});
-    p.layer.openPopup(at);
+    __TALL__p.layer.openPopup(at);
     await new Promise(done => { addEventListener("message", e => { if (e.data === "resized") { dispatchEvent(new Event("resize")); setTimeout(done, 300); } });
       parent.postMessage(["size", __TO__], "*"); });
     const pop = document.querySelector(".leaflet-popup").getBoundingClientRect(), sheet = $("sheet").getBoundingClientRect(), mb = $("map").getBoundingClientRect();
@@ -2299,9 +2299,45 @@ def test_a_phone_turned_on_its_side_keeps_the_open_popup_clear_of_the_sheet(
 ) -> None:
     page = next(p for p in pages if p.parent.name == "school")
     inner, outer = page.with_name("_rotate.html"), page.with_name("_frame.html")
-    script = ROTATE.replace("__TO__", f"{sizes[1][0]}, {sizes[1][1]}")
+    script = ROTATE.replace("__TO__", f"{sizes[1][0]}, {sizes[1][1]}").replace("__TALL__", "")
     inner.write_text(page.read_text().replace("</body>", script, 1))
     outer.write_text(ROTATE_FRAME % (inner.name, *sizes[0]))
+    try:
+        assert _dump(outer, (1300, 820)) == ['data-ok="ok"']
+    finally:
+        inner.unlink()
+
+
+# A pop-up too tall for the room between the map's top-right buttons (here with Base map
+# under Layers) and the peek scrolls in a shorter box: its close button and its contents stay
+# clear of both.
+TALL_POPUP = (
+    "p.layer.getPopup().setContent('<div class=\"pop\"><b>A tall pop-up</b>' + "
+    'Array.from({length: 30}, (_, i) => "<div>School " + (i + 1) + ": 4 trips</div>").join("") + "</div>");'
+)
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_tall_popup_narrowed_to_a_phone_keeps_clear_of_the_buttons_and_the_sheet(
+    pages: list[Path],
+) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    text = page.read_text()
+    assert text.count(map_module.NO_TILES) == 1
+    text = text.replace(map_module.NO_TILES, 'const TILES="file:///nowhere/{z}/{x}/{y}.png";')
+    inner, outer = page.with_name("_tall.html"), page.with_name("_tallframe.html")
+    script = ROTATE.replace("__TO__", "320, 568").replace("__TALL__", TALL_POPUP)
+    close = 'const x = document.querySelector(".leaflet-popup-close-button")'
+    assert script.count(close) == 1
+    script = script.replace(
+        close,
+        'if (!document.querySelector(".leaflet-control-layers-toggle")) throw new Error("no Base map button");'
+        ' const c = document.querySelector(".leaflet-popup-content").getBoundingClientRect();'
+        ' if (c.bottom > sheet.top + 1) throw new Error("the sheet covers " + Math.round(c.bottom - sheet.top) + " px of the pop-up\'s contents");'
+        " " + close,
+    )
+    inner.write_text(text.replace("</body>", script, 1))
+    outer.write_text(ROTATE_FRAME % (inner.name, 1280, 800))
     try:
         assert _dump(outer, (1300, 820)) == ['data-ok="ok"']
     finally:

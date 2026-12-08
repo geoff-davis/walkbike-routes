@@ -200,3 +200,39 @@ menu so long names are cut only when the available space calls for it.
   - Without it: `make check` passed (1430 tests).
 - Known limitation: there is no new test. The existing `[sizes2]` case
   fails without the fix only with CI's font.
+
+## Reviewer verdict, loop map-phone-fixes-2, round 1
+
+- Loop `map-phone-fixes-2`, round 1 (Standard).
+- Target `759c806..5b9fd0d` on `map-phone-fixes`, with the code review focused
+  on `5b9fd0d` against its immediate parent `bbe2a84`.
+  - Base `759c806876a4ebcac22a819621486c292432d2d9`.
+  - Head `5b9fd0d34a8fe7c33c42774030df3e69d8b20d2c`.
+- **Changes required** at `5b9fd0d34a8fe7c33c42774030df3e69d8b20d2c`.
+  The CI case is fixed locally. MPF-2 blocks acceptance.
+- With DejaVu Sans, the existing 1,280×800 to 390×700 rotation case
+  reproduced the covered close button on `bbe2a84`. All three existing
+  rotation cases passed on `5b9fd0d`. Hosted CI evidence is for `bbe2a84`.
+  [PR #151](https://github.com/geoff-davis/walkbike-routes/pull/151)
+  [Failing test job](https://github.com/geoff-davis/walkbike-routes/actions/runs/48178389780/job/147874442089)
+- `uv sync --locked --offline` and `git diff --check` passed. On Python
+  3.15.2, `make check` passed all 1,430 tests and `make validation-check`
+  passed all 58 tests.
+
+### MPF-2 — Moving a taller popup below the controls can put its content under the sheet
+
+Medium, blocking, open. `src/walkbike_routes/report/map.html:903`.
+
+Use the existing rotation exercise on the synthetic joint map with
+DejaVu Sans and the Base map control enabled by a local dummy tile URL.
+Add a “From each destination” breakdown for 12 named synthetic schools
+using `text.from_each`. Open the danger popup right of center at
+1,280×800 and narrow the frame to 320×568.
+
+On `bbe2a84` the close button is reachable and the popup ends at y=535,
+above the sheet at y=540. On `5b9fd0d` the close button remains reachable,
+but the popup starts just below the toolbar at y=257 and ends at y=593.
+Its content box ends at y=579, leaving 39 px of the content box behind
+the sheet at y=540. The new top bound takes precedence over the bottom
+bound when the current popup height cannot satisfy both. The resize must
+keep the close button reachable and the popup content above the sheet.
