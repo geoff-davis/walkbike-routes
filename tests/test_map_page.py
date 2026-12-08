@@ -522,7 +522,8 @@ if (!at("crasheswrap").width || !at("unusualwrap").width) flunk("a crash layer's
 if (at("unusualwrap").top < at("crasheswrap").bottom - 1) flunk("the crash layers share a row");
 if ($("unusualwrap").textContent.trim() !== "Corners with unusually many crashes") flunk("the layer's name: " + $("unusualwrap").textContent);
 const lay = at("layers"), map = at("map"), sheet = at("sheet");
-if (lay.right > map.right || lay.left < map.left || lay.bottom > sheet.top) flunk("the layers are past the map or under the sheet");
+if (lay.right > map.right || lay.left < map.left || lay.bottom > map.bottom) flunk("the layers are past the map");
+if (!$("layers").contains(document.elementFromPoint(lay.left + 20, lay.bottom - 8))) flunk("the open layers are under the sheet");
 if ($("layers").scrollWidth > $("layers").clientWidth) flunk("a layer's name is cut off");
 if (document.documentElement.scrollWidth > innerWidth) flunk("the page is " + document.documentElement.scrollWidth + " px wide");
 const notice = document.querySelector("#panel .pwarn").textContent.trim();
@@ -993,7 +994,7 @@ for (const e of [$("dest"), $("morebtn"), $("laybtn"), document.querySelector(".
   if (box(e).height < 44 - 0.5 && e.id !== "grip") fail((e.id || e.className) + " is " + box(e).height + " px tall");
 // Layers, then zoom, at the top right; the key and the credits clear of the sheet.
 const lb = box($("laybtn")), zoom = box(document.querySelector(".leaflet-control-zoom"));
-if (map.right - lb.right > 20 || lb.top - map.top > 20 || zoom.top < lb.bottom || map.right - zoom.right > 20) fail("Layers and zoom are not at the top right");
+if (map.right - zoom.right > 20 || zoom.top - map.top > 20 || Math.abs(lb.top - zoom.top) > 2 || lb.right > zoom.left) fail("Layers then zoom are not one row at the top right");
 const key = box(document.querySelector(".legend"));
 if (key.left - map.left > 20 || key.bottom > sh.top || sh.top - key.bottom > 60) fail("the Key button is not at the bottom left, over the sheet (" + Math.round(sh.top - key.bottom) + " px)");
 if (box(document.querySelector(".leaflet-control-attribution")).bottom > sh.top + 0.5) fail("the credits are under the sheet");
@@ -1018,7 +1019,8 @@ if (!$("more").hidden) fail("a press on the map left Filters open");
 $("laybtn").click();
 if (!shown($("layers")) || !shown($("flowwrap")) || !shown($("exposurewrap"))) fail("the layers did not open");
 const lay = box($("layers"));
-if (lay.left < map.left || lay.right > map.right || lay.bottom > sh.top) fail("the layers are past the map or under the sheet");
+if (lay.left < map.left || lay.right > map.right || lay.bottom > map.bottom) fail("the layers are past the map");
+if (!$("layers").contains(document.elementFromPoint(lay.left + 20, lay.bottom - 8))) fail("the open layers are under the sheet");
 $("map").dispatchEvent(new PointerEvent("pointerdown", {bubbles: true}));
 if (shown($("layers"))) fail("a press on the map left the layers open");
 for (const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) b.checked = true;
@@ -1052,10 +1054,21 @@ if (place) { place.click();
 $("grip").click(); if (!$("sheet").classList.contains("up")) fail("a tap on the handle did not raise the sheet");
 $("grip").click(); if ($("sheet").classList.contains("up")) fail("a tap on the handle did not lower the sheet");
 const g = box($("grip")), at = (t, y) => $("grip").dispatchEvent(new PointerEvent(t, {bubbles: true, pointerId: 1, clientX: g.left + 20, clientY: y}));
-at("pointerdown", g.top + 10); at("pointermove", g.top - 150); at("pointerup", g.top - 150); $("grip").click();
+const trailing = () => $("grip").dispatchEvent(new MouseEvent("click", {bubbles: true, detail: 1}));
+at("pointerdown", g.top + 10); at("pointermove", g.top - 150); at("pointerup", g.top - 150); trailing();
 if (!$("sheet").classList.contains("up")) fail("a drag up did not raise the sheet");
-at("pointerdown", box($("grip")).top + 10); at("pointermove", box($("grip")).top + 300); at("pointerup", box($("grip")).top + 300); $("grip").click();
+at("pointerdown", box($("grip")).top + 10); at("pointermove", box($("grip")).top + 300); at("pointerup", box($("grip")).top + 300); trailing();
 if ($("sheet").classList.contains("up")) fail("a drag down did not lower the sheet");
+// A touch drag may end with no click: the next press of the handle by keyboard still counts.
+at("pointerdown", box($("grip")).top + 10); at("pointermove", box($("grip")).top - 150); at("pointerup", box($("grip")).top - 150);
+$("grip").click();
+if ($("sheet").classList.contains("up")) fail("the first key press after a drag did nothing");
+// Lowered, the keyboard reaches only what the peek shows; raised, the rest.
+const reach = () => [...$("panel").querySelectorAll("a[href],button,summary,[tabindex]")].filter(e => !e.closest("[inert]"));
+if (reach().some(e => !e.closest(".ph"))) fail("the lowered sheet lets the keyboard reach " + reach().filter(e => !e.closest(".ph")).map(e => e.id || e.textContent.trim().slice(0, 20)));
+sheet(true);
+if (!reach().some(e => e.closest("#modeldetails"))) fail("the raised sheet keeps Model details from the keyboard");
+sheet(false);
 // The layers' help opens under the controls: it covers none of them and fits the screen.
 $("laybtn").click(); $("helpbtn").click();
 if ($("help").hidden) fail("the help did not open");
@@ -1992,10 +2005,15 @@ RESIZE = r"""<script>window.addEventListener("load", () => setTimeout(async () =
       if (!dt || /\(under (More options|Filters)\)$/.test(dt.textContent) !== $("more").contains($("limitwrap"))) throw new Error(where + ": the help says " + (dt && dt.textContent)); };
     const fits = where => { const b = document.querySelector(".leaflet-popup").getBoundingClientRect();
       if (b.width > innerWidth - 20) throw new Error(where + ": the pop-up is " + Math.round(b.width) + " px wide in " + innerWidth); };
-    const all = where => { kept(where); keyed(where); helps(where); fits(where); held(where); };
+    const topics = () => [...$("help").querySelectorAll("dt")].map(d => d.textContent.replace(/ \(under [^)]*\)$/, "")).sort().join("|");
+    let first = null;
+    const same = where => { if (first === null) first = topics(); else if (topics() !== first) throw new Error(where + ": the help's topics changed: " + topics()); };
+    const all = where => { kept(where); keyed(where); helps(where); fits(where); held(where); same(where); };
     all("opened"); (%s)("opened");
     await width(%d); (%s)("resized"); all("resized");
     await width(%d); (%s)("resized back"); all("resized back");
+    $("helpclose").click();
+    if (!document.activeElement || document.activeElement === document.body || !document.activeElement.getClientRects().length) throw new Error("closing the help left focus nowhere in view");
     draw(); parent.postMessage(["ok", "ok"], "*");
   } catch (e) { parent.postMessage(["err", String(e && e.stack || e).replace(/file:[^)]*\//g, "").slice(0, 300)], "*"); }
 }, 500));</script></body>"""
@@ -2012,6 +2030,79 @@ def test_a_window_that_crosses_the_phone_width_rearranges_the_controls(
     inner, outer = page.with_name("_resize.html"), page.with_name("_frame.html")
     inner.write_text(page.read_text().replace("</body>", RESIZE % (a, second, b, first, a), 1))
     outer.write_text(RESIZE_FRAME % (inner.name, first))
+    try:
+        assert _dump(outer, (1300, 720)) == ['data-ok="ok"']
+    finally:
+        inner.unlink()
+
+
+# A short phone screen, either way up, keeps the row for the lists and the map's buttons in
+# reach, with the layers closed and open; the layers' help scrolls in its own box and leaves
+# the map some room.
+SHORT = """
+const fail = why => { throw new Error(why); }, box = e => e.getBoundingClientRect();
+$("sheet").style.transition = "none";
+const sh = box($("sheet")), tl = $("tolists");
+if (tl && (box(tl).top < sh.top || box(tl).bottom > innerHeight + 0.5)) fail("the row for the lists is cut: " + [box(tl).top, box(tl).bottom, sh.top, innerHeight]);
+const hit = sel => { const e = document.querySelector(sel), b = box(e); return e.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)); };
+for (const state of ["closed", "open"]) {
+  for (const sel of [".leaflet-control-zoom-in", ".leaflet-control-zoom-out", "#laybtn"]) if (!hit(sel)) fail(sel + " is covered with the layers " + state);
+  if (state === "closed") $("laybtn").click(); }
+const lb2 = box($("layers"));
+if (lb2.bottom > innerHeight || !$("layers").contains(document.elementFromPoint(lb2.left + 20, lb2.bottom - 8))) fail("the open layers run under the sheet or off the screen");
+$("helpbtn").click();
+const help = box($("help"));
+if (help.bottom > innerHeight || $("map").clientHeight < 40) fail("the help ends at " + help.bottom + " and leaves " + $("map").clientHeight + " px of map");
+if ($("help").scrollHeight > $("help").clientHeight + 1 && getComputedStyle($("help")).overflowY !== "auto") fail("the help cannot scroll");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("size", [(568, 320), (320, 568)])
+def test_a_short_phone_screen_keeps_the_lists_and_buttons_in_reach(
+    pages: list[Path], size: tuple[int, int]
+) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    inner, outer = page.with_name("_short.html"), page.with_name("_frame.html")
+    inner.write_text(page.read_text().replace("</body>", TELL % SHORT, 1))
+    outer.write_text(FRAME % (inner.name, *size))
+    try:
+        assert _dump(outer) == ['data-ok="ok"']
+    finally:
+        inner.unlink()
+
+
+# A phone turned on its side keeps an open pop-up clear of the sheet's new peek.
+ROTATE_FRAME = """<!doctype html><meta charset="utf-8"><body style="margin:0">
+<iframe src="%s" width="390" height="700" style="border:0"></iframe>
+<script>addEventListener("message", e => {
+  if (e.data[0] === "size") { const f = document.querySelector("iframe"); f.width = e.data[1]; f.height = e.data[2];
+    setTimeout(() => f.contentWindow.postMessage("resized", "*"), 300); }
+  else document.body.setAttribute("data-" + e.data[0], e.data[1]); });</script>
+</body>"""
+ROTATE = r"""<script>window.addEventListener("load", () => setTimeout(async () => {
+  try {
+    $("showexposure").checked = true; draw();
+    const p = PLACE[run().exposure[0].tag], at = p.at || p.box.getCenter(), h = $("map").clientHeight;
+    map.setView(at, 16, {animate: false}); map.panBy([0, h / 2 - (h - peekH() - 15)], {animate: false});
+    p.layer.openPopup(at);
+    await new Promise(done => { addEventListener("message", e => { if (e.data === "resized") { dispatchEvent(new Event("resize")); setTimeout(done, 300); } });
+      parent.postMessage(["size", 700, 390], "*"); });
+    const pop = document.querySelector(".leaflet-popup").getBoundingClientRect(), sheet = $("sheet").getBoundingClientRect();
+    if (pop.bottom > sheet.top + 1) throw new Error("the sheet covers " + Math.round(pop.bottom - sheet.top) + " px of the pop-up: " + [innerWidth, innerHeight, pop.top, pop.bottom, sheet.top, $("map").clientHeight, peekH(), NARROW].map(v => typeof v === "number" ? Math.round(v) : v));
+    parent.postMessage(["ok", "ok"], "*");
+  } catch (e) { parent.postMessage(["err", String(e && e.message || e)], "*"); }
+}, 500));</script></body>"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_phone_turned_on_its_side_keeps_the_open_popup_clear_of_the_sheet(
+    pages: list[Path],
+) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    inner, outer = page.with_name("_rotate.html"), page.with_name("_frame.html")
+    inner.write_text(page.read_text().replace("</body>", ROTATE, 1))
+    outer.write_text(ROTATE_FRAME % inner.name)
     try:
         assert _dump(outer, (1300, 720)) == ['data-ok="ok"']
     finally:
