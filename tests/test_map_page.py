@@ -511,29 +511,30 @@ def test_the_popup_turns_at_the_usual_figure_as_given(marked: Path) -> None:
     assert _result(marked, CUTOFF) == ['data-ok="ok"']
 
 
-# On a phone the two crash layers share a row, under a shorter name, and with both
-# the map still opens in the upper part of the screen: the limit the phone test
-# holds every map to.  How many rows the controls take depends on the fonts, so the
-# map is held to that limit, not to a count of rows.
+# On a phone with both crash layers, the Layers panel names every layer in full, one to a
+# row, and stays within the map above the sheet; the notice a real study's map carries
+# goes in the sheet's peek on one line.
 BESIDE = """
 const flunk = why => { throw new Error(why); };
 const at = id => $(id).getBoundingClientRect();
+$("laybtn").click();
 if (!at("crasheswrap").width || !at("unusualwrap").width) flunk("a crash layer's box is not shown");
-if (Math.abs(at("crasheswrap").top - at("unusualwrap").top) > 2) flunk("the crash layers are on two rows");
-const shown = c => getComputedStyle($("unusualwrap").querySelector(c)).display !== "none";
-if (shown(".full") || !shown(".short") || $("unusualwrap").querySelector(".short").textContent !== "Unusual corners")
-  flunk("the phone's name for the layer");
+if (at("unusualwrap").top < at("crasheswrap").bottom - 1) flunk("the crash layers share a row");
+if ($("unusualwrap").textContent.trim() !== "Corners with unusually many crashes") flunk("the layer's name: " + $("unusualwrap").textContent);
+const lay = at("layers"), map = at("map"), sheet = at("sheet");
+if (lay.right > map.right || lay.left < map.left || lay.bottom > map.bottom) flunk("the layers are past the map");
+if (!$("layers").contains(document.elementFromPoint(lay.left + 20, lay.bottom - 8))) flunk("the open layers are under the sheet");
+if ($("layers").scrollWidth > $("layers").clientWidth) flunk("a layer's name is cut off");
 if (document.documentElement.scrollWidth > innerWidth) flunk("the page is " + document.documentElement.scrollWidth + " px wide");
-const notice = document.querySelector(".warn").textContent.trim();
+const notice = document.querySelector("#panel .pwarn").textContent.trim();
 if (!notice || /Made-up town/.test(notice)) flunk("the notice a real study's map has: " + notice);
-const down = at("map").top;
-if (down > 0.4 * innerHeight) flunk("with both crash layers the map starts " + Math.round(down) + " px down");
+if (document.querySelector("#panel .pwarn").getBoundingClientRect().height > 24) flunk("the notice takes more than one line");
 """
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
 @pytest.mark.parametrize("width", [320, 390])
-def test_a_phone_keeps_both_crash_layers_on_one_row(marked: Path, width: int) -> None:
+def test_a_phone_names_every_layer_in_full(marked: Path, width: int) -> None:
     text = marked.read_text()
     crashes = '[[0.0002,0.0002,[[2023,"killed","child (under 13)"]]]]'
     assert '"crashes":[]' in text and '"unusual":[[' in text
@@ -551,18 +552,6 @@ def test_a_phone_keeps_both_crash_layers_on_one_row(marked: Path, width: int) ->
         assert _dump(outer) == ['data-ok="ok"']
     finally:
         inner.unlink()
-
-
-@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
-def test_a_wide_screen_gives_the_layer_its_full_name(marked: Path) -> None:
-    wide = (
-        EXERCISE
-        + """
-const shown = c => getComputedStyle($("unusualwrap").querySelector(c)).display !== "none";
-if (!shown(".full") || shown(".short")) throw new Error("the wide name for the layer");
-"""
-    )
-    assert _result(marked, wide) == ['data-ok="ok"']
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
@@ -980,36 +969,123 @@ TELL = """<script>window.addEventListener("load", () => setTimeout(() => {
   try { %s; parent.postMessage(["ok", "ok"], "*"); }
   catch (e) { parent.postMessage(["err", String(e && e.message || e)], "*"); }
 }, 500));</script></body>"""
-# It opens with the settings fewer readers need and the key closed and the map in the
-# upper part of the screen; with everything open and every layer on, nothing is wider
-# than the screen.
+# A phone (spec section 14): one row of controls, the map filling the rest of the screen
+# with Layers and zoom at the top right and a Key button at the bottom left, and the side
+# panel a sheet over the map's foot, peeking with its headline, the notice and a row that
+# opens the lists.  Filters, Layers and the key start closed, and open within the screen.
 PHONE = """
 const fail = why => { throw new Error(why); };
+const box = e => e.getBoundingClientRect(), shown = e => !!e && e.getClientRects().length > 0;
 if (innerWidth !== %d) fail("the frame is " + innerWidth + " px wide");
-if (!$("more").hidden || $("morebtn").getAttribute("aria-expanded") !== "false") fail("the settings start open");
+$("sheet").style.transition = "none";
+if (!$("more").hidden || $("morebtn").getAttribute("aria-expanded") !== "false") fail("Filters starts open");
+if ($("morebtn").textContent !== "Filters") fail("the button for the rest reads " + $("morebtn").textContent);
 if (document.querySelector(".legend details").open) fail("the key starts open");
+if (shown($("layers")) || $("laybtn").getAttribute("aria-expanded") !== "false") fail("the layers start open");
 if (getComputedStyle($("banner")).display !== "none") fail("the banner repeats the panel's title");
-const top = $("map").getBoundingClientRect().top;
-if (top > 0.4 * innerHeight) fail("the map starts " + Math.round(top) + " px down");
-for (const id of ["exposurewrap", "screenwrap", "flowwrap"])
-  if (!$(id).offsetParent) fail(id + " is not in view at first");
+// One row of controls; the map runs from under it to the foot of the screen.
+const row = [$("destwrap"), $("modewrap"), $("limitwrap"), $("morebtn")].filter(shown);
+if (row.some(e => Math.abs(box(e).top - box(row[0]).top) > 2)) fail("the controls take more than one row");
+if (!$("pick").contains($("limitwrap")) || !$("more").contains($("print")) || !$("more").contains($("copy"))) fail("what the row and Filters hold");
+const map = box($("map")), sh = box($("sheet"));
+if (map.top > 0.18 * innerHeight) fail("the map starts " + Math.round(map.top) + " px down");
+if (map.bottom < innerHeight - 1) fail("the map stops " + Math.round(innerHeight - map.bottom) + " px short of the foot");
+for (const e of [$("dest"), $("morebtn"), $("laybtn"), document.querySelector(".leaflet-control-zoom-in"), document.querySelector(".legend summary"), $("grip").nextElementSibling.querySelector("#tolists")].filter(Boolean))
+  if (box(e).height < 44 - 0.5 && e.id !== "grip") fail((e.id || e.className) + " is " + box(e).height + " px tall");
+// Layers, then zoom, at the top right; the key and the credits clear of the sheet.
+const lb = box($("laybtn")), zoom = box(document.querySelector(".leaflet-control-zoom"));
+if (map.right - zoom.right > 20 || zoom.top - map.top > 20 || Math.abs(lb.top - zoom.top) > 2 || lb.right > zoom.left) fail("Layers then zoom are not one row at the top right");
+const key = box(document.querySelector(".legend"));
+if (key.left - map.left > 20 || key.bottom > sh.top || sh.top - key.bottom > 60) fail("the Key button is not at the bottom left, over the sheet (" + Math.round(sh.top - key.bottom) + " px)");
+if (box(document.querySelector(".leaflet-control-attribution")).bottom > sh.top + 0.5) fail("the credits are under the sheet");
+// The sheet's peek: the headline, the notice in one line, and the row that opens the lists.
+if (Math.abs(sh.height - peekH()) > 1 || sh.bottom < innerHeight - 1) fail("the sheet's peek is " + sh.height + " px at " + sh.bottom);
+const warn = document.querySelector("#panel .pwarn");
+if (!warn || warn.textContent !== document.querySelector("#titlebar .warn").textContent.trim()) fail("the notice is not in the sheet");
+if (shown(document.querySelector("#titlebar .warn"))) fail("the notice is in the header as well");
+if (box(warn).height > 24) fail("the notice takes " + box(warn).height + " px");
+const tl = $("tolists");
+const listed = !!$("lists").children.length;
+if (listed !== !!tl || tl && (box(tl).bottom > innerHeight || box(tl).top < sh.top)) fail("the row for the lists is not in the peek: " + listed + " " + (tl && [box(tl).top, box(tl).bottom, sh.top, innerHeight]));
+if (!/priority place/.test(document.querySelector("#panel .tiles").textContent)) fail("the headline count");
+// Filters: the rest, across the screen.
 $("morebtn").click();
-if ($("more").hidden || !$("runwrap").offsetParent && !$("limitwrap").offsetParent) fail("the settings did not open");
+if ($("more").hidden || !shown($("copy"))) fail("Filters did not open");
 if (!/^Route model: the rules for choosing each route/.test($("runnote").textContent)) fail("note: " + $("runnote").textContent);
+if (box($("more")).right > innerWidth || box($("more")).left < 0) fail("Filters is past the edge");
+$("map").dispatchEvent(new PointerEvent("pointerdown", {bubbles: true}));
+if (!$("more").hidden) fail("a press on the map left Filters open");
+// Layers: opens under its button, within the map and above the sheet, and closes on a press elsewhere.
+$("laybtn").click();
+if (!shown($("layers")) || !shown($("flowwrap")) || !shown($("exposurewrap"))) fail("the layers did not open");
+const lay = box($("layers"));
+if (lay.left < map.left || lay.right > map.right || lay.bottom > map.bottom) fail("the layers are past the map");
+if (!$("layers").contains(document.elementFromPoint(lay.left + 20, lay.bottom - 8))) fail("the open layers are under the sheet");
+$("map").dispatchEvent(new PointerEvent("pointerdown", {bubbles: true}));
+if (shown($("layers"))) fail("a press on the map left the layers open");
 for (const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) b.checked = true;
 draw();
+// The key opens as a sheet across the foot, over the panel's peek.
 document.querySelector(".legend summary").click();
+const kopen = box(document.querySelector(".legend"));
 if (!/Trips: modelled potential trips, not counts/.test(document.querySelector(".legend").textContent)) fail("the key on trips");
+if (kopen.bottom < innerHeight - 1 || kopen.left > 1 || kopen.right < innerWidth - 1) fail("the key does not open across the foot");
+if (!document.querySelector(".legend").contains(document.elementFromPoint(innerWidth / 2, innerHeight - 10))) fail("the key is under the sheet");
+document.querySelector(".legend summary").click();
+if (document.querySelector(".legend details").open || box(document.querySelector(".legend")).width > 200) fail("the key did not close");
 if (!/Trips on this map are modelled potential trips/.test($("panel").textContent)) fail("the panel on trips");
 if (document.documentElement.scrollWidth > innerWidth) fail("the page is " + document.documentElement.scrollWidth + " px wide");
-const past = [...document.querySelectorAll("header *, .legend, #panel, .warn")].filter(e => e.getBoundingClientRect().right > innerWidth + 0.5);
-if (past.length) fail("past the edge: " + past.map(e => e.id || e.tagName).join());
+// The row scrolls sideways; nothing else is past the edge.
+const past = [...document.querySelectorAll("header *, .legend, #sheet, #panel *")].filter(e => !$("bar").contains(e) || $("more").contains(e)).filter(e => box(e).right > innerWidth + 0.5);
+if (past.length || box($("bar")).right > innerWidth + 0.5) fail("past the edge: " + past.map(e => e.id || e.tagName).join());
+// The row for the lists raises the sheet at them; a place in a list lowers it and shows the place.
+if (listed) {
+$("tolists").click();
+if (!$("sheet").classList.contains("up") || $("grip").getAttribute("aria-expanded") !== "true") fail("the row did not raise the sheet");
+const up = box($("sheet")), lists = box($("lists"));
+if (up.top > box($("map")).top + 60) fail("the raised sheet leaves " + Math.round(up.top - map.top) + " px of map");
+if (lists.top < up.top || lists.top > up.top + 60) fail("the lists are not at the top of the raised sheet");
+const place = document.querySelector("#panel tr[data-go]");
+if (place) { place.click();
+  if ($("sheet").classList.contains("up")) fail("a place in the list left the sheet raised");
+  if (!document.querySelector(".leaflet-popup")) fail("no pop-up for the place"); }
+}
+// The handle: a tap raises and lowers it, and so does a drag.
+$("grip").click(); if (!$("sheet").classList.contains("up")) fail("a tap on the handle did not raise the sheet");
+$("grip").click(); if ($("sheet").classList.contains("up")) fail("a tap on the handle did not lower the sheet");
+const g = box($("grip")), at = (t, y) => $("grip").dispatchEvent(new PointerEvent(t, {bubbles: true, pointerId: 1, clientX: g.left + 20, clientY: y}));
+const trailing = () => $("grip").dispatchEvent(new MouseEvent("click", {bubbles: true, detail: 1}));
+at("pointerdown", g.top + 10); at("pointermove", g.top - 150); at("pointerup", g.top - 150); trailing();
+if (!$("sheet").classList.contains("up")) fail("a drag up did not raise the sheet");
+at("pointerdown", box($("grip")).top + 10); at("pointermove", box($("grip")).top + 300); at("pointerup", box($("grip")).top + 300); trailing();
+if ($("sheet").classList.contains("up")) fail("a drag down did not lower the sheet");
+// A touch drag may end with no click: the next press of the handle by keyboard still counts.
+at("pointerdown", box($("grip")).top + 10); at("pointermove", box($("grip")).top - 150); at("pointerup", box($("grip")).top - 150);
+$("grip").click();
+if ($("sheet").classList.contains("up")) fail("the first key press after a drag did nothing");
+// A fresh tap moments after a touch drag counts too: only the drag's own click is passed over.
+const g0 = box($("grip")).top;
+at("pointerdown", g0 + 10); at("pointermove", g0 - 150); at("pointerup", g0 - 150);
+if (!$("sheet").classList.contains("up")) fail("a drag up did not raise the sheet");
+const g1 = box($("grip")).top;
+at("pointerdown", g1 + 10); at("pointerup", g1 + 10); trailing();
+if ($("sheet").classList.contains("up")) fail("a fresh tap just after a drag did nothing");
+// All sources, under the lowered sheet's credits, raises it and puts focus on Sources.
+document.querySelector("a.allsrc").click();
+if (document.activeElement !== document.querySelector("#sources summary") || document.activeElement.closest("[inert]")) fail("All sources left focus on " + document.activeElement.outerHTML.slice(0, 60));
+sheet(false);
+// Lowered, the keyboard reaches only what the peek shows; raised, the rest.
+const reach = () => [...$("panel").querySelectorAll("a[href],button,summary,[tabindex]")].filter(e => !e.closest("[inert]"));
+if (reach().some(e => !e.closest(".ph"))) fail("the lowered sheet lets the keyboard reach " + reach().filter(e => !e.closest(".ph")).map(e => e.id || e.textContent.trim().slice(0, 20)));
+sheet(true);
+if (!reach().some(e => e.closest("#modeldetails"))) fail("the raised sheet keeps Model details from the keyboard");
+sheet(false);
 // The layers' help opens under the controls: it covers none of them and fits the screen.
-$("helpbtn").click();
+$("laybtn").click(); $("helpbtn").click();
 if ($("help").hidden) fail("the help did not open");
 if (document.documentElement.scrollWidth > innerWidth) fail("with help open the page is " + document.documentElement.scrollWidth + " px wide");
-const helpAt = $("help").getBoundingClientRect();
-for (const c of document.querySelectorAll("header label, header select, header button")) { const at = c.getBoundingClientRect();
+const helpAt = box($("help"));
+for (const c of document.querySelectorAll("header label, header select, header button")) { const at = box(c);
   if (at.width && !$("help").contains(c) && at.bottom > helpAt.top + 1 && at.top < helpAt.bottom - 1) fail("the help covers " + (c.id || c.textContent)); }
 if (![...$("help").querySelectorAll("a")].some(a => a.textContent === "How to use this map")) fail("no guide link in the help");
 $("helpclose").click();
@@ -1927,19 +2003,23 @@ RESIZE = r"""<script>window.addEventListener("load", () => setTimeout(async () =
       // Headless Chrome fires no resize event in a frame under virtual time: send the one a browser would.
       dispatchEvent(new Event("resize")); setTimeout(done, 200); } }); parent.postMessage(["resize", w], "*"); });
   const box = e => e.getBoundingClientRect();
+  const zoomAt = () => { const z = box(document.querySelector(".leaflet-control-zoom")), m = box($("map")); return z.left - m.left < 20 ? "left" : "right"; };
   const wide = where => {
-    if (!$("map").contains($("layers")) || !$("layers").classList.contains("onmap")) throw new Error(where + ": the layers are not on the map");
+    if (!$("map").contains($("layers")) || !$("layers").classList.contains("onmap") || !$("layers").getClientRects().length) throw new Error(where + ": the layers are not shown on the map");
+    if ($("laybtn").getClientRects().length) throw new Error(where + ": a Layers button on a wide screen");
     if (box(document.querySelector(".legend")).left - box($("map")).left > 20) throw new Error(where + ": the key is not at the left");
     if (!document.querySelector(".legend details").open) throw new Error(where + ": the key is closed");
-    if ($("more").contains($("limitwrap")) || $("more").contains($("print"))) throw new Error(where + ": Longest trip or Print under More options");
+    if ($("more").contains($("print")) || $("more").contains($("copy")) || $("morebtn").textContent !== "More options") throw new Error(where + ": Copy link or Print under More options");
     if (!$("helpbtn").classList.contains("link")) throw new Error(where + ": Layer help is a button");
+    if (zoomAt() !== "left" || getComputedStyle($("sheet")).display !== "contents") throw new Error(where + ": the zoom or the panel");
     if ($("pick").contains($("limitwrap")) !== true || $("tools").lastElementChild !== $("print")) throw new Error(where + ": the row's order"); };
   const narrow = where => {
-    if ($("map").contains($("layers")) || $("layers").classList.contains("onmap")) throw new Error(where + ": the layers are on the map");
-    if (box($("map")).right - box(document.querySelector(".legend")).right > 20) throw new Error(where + ": the key is not at the right");
+    if (!$("map").contains($("laybtn")) || !$("laybtn").getClientRects().length || $("layers").getClientRects().length) throw new Error(where + ": no Layers button, or the layers open");
+    if (box(document.querySelector(".legend")).left - box($("map")).left > 20) throw new Error(where + ": the key is not at the left");
     if (document.querySelector(".legend details").open) throw new Error(where + ": the key is open");
-    if (!$("more").contains($("limitwrap")) || !$("more").contains($("print"))) throw new Error(where + ": Longest trip or Print outside More options");
-    if ($("layers").firstElementChild.nextElementSibling !== $("exposurewrap")) throw new Error(where + ": the layers' order"); };
+    if (!$("pick").contains($("limitwrap")) || !$("more").contains($("print")) || $("morebtn").textContent !== "Filters") throw new Error(where + ": Longest trip under Filters, or Print outside it");
+    if (zoomAt() !== "right" || getComputedStyle($("sheet")).position !== "absolute" || $("sheet").classList.contains("up")) throw new Error(where + ": the zoom or the sheet");
+    if ($("layers").firstElementChild.nextElementSibling !== $("flowwrap")) throw new Error(where + ": the layers' order"); };
   try {
     // A place's pop-up is open, and named in the link: crossing the width keeps both.
     $("showexposure").checked = true; draw();
@@ -1951,13 +2031,18 @@ RESIZE = r"""<script>window.addEventListener("load", () => setTimeout(async () =
     const held = where => { if (document.activeElement !== $("helpclose")) throw new Error(where + ": focus left Close for " + (document.activeElement && (document.activeElement.id || document.activeElement.tagName))); };
     const keyed = where => { if (!document.querySelector(".legend .kb b")) throw new Error(where + ": the key is empty"); };
     const helps = where => { const dt = [...$("help").querySelectorAll("dt")].find(d => d.textContent.startsWith("Longest trip"));
-      if (!dt || dt.textContent.endsWith("(under More options)") !== $("more").contains($("limitwrap"))) throw new Error(where + ": the help says " + (dt && dt.textContent)); };
+      if (!dt || /\(under (More options|Filters)\)$/.test(dt.textContent) !== $("more").contains($("limitwrap"))) throw new Error(where + ": the help says " + (dt && dt.textContent)); };
     const fits = where => { const b = document.querySelector(".leaflet-popup").getBoundingClientRect();
       if (b.width > innerWidth - 20) throw new Error(where + ": the pop-up is " + Math.round(b.width) + " px wide in " + innerWidth); };
-    const all = where => { kept(where); keyed(where); helps(where); fits(where); held(where); };
+    const topics = () => [...$("help").querySelectorAll("dt")].map(d => d.textContent.replace(/ \(under [^)]*\)$/, "")).sort().join("|");
+    let first = null;
+    const same = where => { if (first === null) first = topics(); else if (topics() !== first) throw new Error(where + ": the help's topics changed: " + topics()); };
+    const all = where => { kept(where); keyed(where); helps(where); fits(where); held(where); same(where); };
     all("opened"); (%s)("opened");
     await width(%d); (%s)("resized"); all("resized");
     await width(%d); (%s)("resized back"); all("resized back");
+    $("helpclose").click();
+    if (!document.activeElement || document.activeElement === document.body || !document.activeElement.getClientRects().length) throw new Error("closing the help left focus nowhere in view");
     draw(); parent.postMessage(["ok", "ok"], "*");
   } catch (e) { parent.postMessage(["err", String(e && e.stack || e).replace(/file:[^)]*\//g, "").slice(0, 300)], "*"); }
 }, 500));</script></body>"""
@@ -1976,6 +2061,104 @@ def test_a_window_that_crosses_the_phone_width_rearranges_the_controls(
     outer.write_text(RESIZE_FRAME % (inner.name, first))
     try:
         assert _dump(outer, (1300, 720)) == ['data-ok="ok"']
+    finally:
+        inner.unlink()
+
+
+# A short phone screen, either way up, keeps the row for the lists and the map's buttons in
+# reach, with the layers closed and open; the layers' help scrolls in its own box and leaves
+# the map some room.
+SHORT = """
+const fail = why => { throw new Error(why); }, box = e => e.getBoundingClientRect();
+$("sheet").style.transition = "none";
+const sh = box($("sheet")), tl = $("tolists");
+// The first view fits the study area into the map left above the measured peek.
+const bb = L_.latLngBounds(D.bounds), lo = map.latLngToContainerPoint(bb.getSouthWest()), hi = map.latLngToContainerPoint(bb.getNorthEast());
+if (lo.y > sh.top - box($("map")).top + 1 || hi.y < -1) fail("the first view runs under the sheet: " + [hi.y, lo.y, sh.top - box($("map")).top]);
+if (tl && (box(tl).top < sh.top || box(tl).bottom > innerHeight + 0.5)) fail("the row for the lists is cut: " + [box(tl).top, box(tl).bottom, sh.top, innerHeight]);
+const hit = sel => { const e = document.querySelector(sel), b = box(e); return e.contains(document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)); };
+for (const state of ["closed", "open"]) {
+  for (const sel of [".leaflet-control-zoom-in", ".leaflet-control-zoom-out", "#laybtn"]) if (!hit(sel)) fail(sel + " is covered with the layers " + state);
+  if (state === "closed") $("laybtn").click(); }
+const lb2 = box($("layers"));
+if (lb2.bottom > innerHeight || !$("layers").contains(document.elementFromPoint(lb2.left + 20, lb2.bottom - 8))) fail("the open layers run under the sheet or off the screen");
+$("helpbtn").click();
+const help = box($("help"));
+if (help.bottom > innerHeight || $("map").clientHeight < 40) fail("the help ends at " + help.bottom + " and leaves " + $("map").clientHeight + " px of map");
+if ($("help").scrollHeight > $("help").clientHeight + 1 && getComputedStyle($("help")).overflowY !== "auto") fail("the help cannot scroll");
+// With the help open and the layers closed, some map is still free to touch above the sheet.
+$("laybtn").click();
+const mp = box($("map")), top2 = box($("sheet")).top;
+if (top2 - mp.top < 60) fail("the help leaves " + Math.round(top2 - mp.top) + " px of map above the sheet");
+let free = 0;
+for (let x = mp.left + 4; x < mp.right; x += 16) for (let y = mp.top + 4; y < top2; y += 8) {
+  const e = document.elementFromPoint(x, y); if (e && e.closest(".leaflet-container") && !e.closest(".leaflet-control")) free++; }
+if (free < 20) fail("only " + free + " points of map are free to touch beside the help");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("size", [(568, 320), (320, 568)])
+def test_a_short_phone_screen_keeps_the_lists_and_buttons_in_reach(
+    pages: list[Path], size: tuple[int, int]
+) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    inner, outer = page.with_name("_short.html"), page.with_name("_frame.html")
+    inner.write_text(page.read_text().replace("</body>", TELL % SHORT, 1))
+    outer.write_text(FRAME % (inner.name, *size))
+    try:
+        assert _dump(outer) == ['data-ok="ok"']
+    finally:
+        inner.unlink()
+
+
+# A phone turned on its side keeps an open pop-up clear of the sheet's new peek.
+ROTATE_FRAME = """<!doctype html><meta charset="utf-8"><body style="margin:0">
+<iframe src="%s" width="%d" height="%d" style="border:0"></iframe>
+<script>addEventListener("message", e => {
+  if (e.data[0] === "size") { const f = document.querySelector("iframe"); f.width = e.data[1]; f.height = e.data[2];
+    setTimeout(() => f.contentWindow.postMessage("resized", "*"), 300); }
+  else document.body.setAttribute("data-" + e.data[0], e.data[1]); });</script>
+</body>"""
+ROTATE = r"""<script>window.addEventListener("load", () => setTimeout(async () => {
+  try {
+    $("sheet").style.transition = "none";
+    $("showexposure").checked = true; draw();
+    const p = PLACE[run().exposure[0].tag], at = p.at || p.box.getCenter(), h = $("map").clientHeight;
+    map.setView(at, 16, {animate: false}); map.panBy(NARROW ? [0, h / 2 - (h - peekH() - 15)] : [-150, 0], {animate: false});
+    p.layer.openPopup(at);
+    await new Promise(done => { addEventListener("message", e => { if (e.data === "resized") { dispatchEvent(new Event("resize")); setTimeout(done, 300); } });
+      parent.postMessage(["size", __TO__], "*"); });
+    const pop = document.querySelector(".leaflet-popup").getBoundingClientRect(), sheet = $("sheet").getBoundingClientRect(), mb = $("map").getBoundingClientRect();
+    if (pop.left < mb.left - 1 || pop.right > mb.right + 1 || pop.top < mb.top - 1) throw new Error("the pop-up runs past the map: " + [pop.left, pop.right, pop.top, mb.left, mb.right, mb.top].map(Math.round));
+    const x = document.querySelector(".leaflet-popup-close-button"), xb = x.getBoundingClientRect();
+    if (!x.contains(document.elementFromPoint((xb.left + xb.right) / 2, (xb.top + xb.bottom) / 2))) throw new Error("the pop-up's close button is covered");
+    // Closing the pop-up brings the peek back, with its row for the lists.
+    const peek0 = peekH(); x.click(); await new Promise(done => setTimeout(done, 400));
+    if (NARROW && $("tolists")) { const tl = $("tolists").getBoundingClientRect();
+      if (!$("tolists").contains(document.elementFromPoint(tl.left + 20, (tl.top + tl.bottom) / 2))) throw new Error("the peek stays at " + peekH() + " px (was " + peek0 + ") after the pop-up closed"); }
+    if (pop.bottom > sheet.top + 1) throw new Error("the sheet covers " + Math.round(pop.bottom - sheet.top) + " px of the pop-up: " + [innerWidth, innerHeight, pop.top, pop.bottom, sheet.top, $("map").clientHeight, peekH(), NARROW].map(v => typeof v === "number" ? Math.round(v) : v));
+    parent.postMessage(["ok", "ok"], "*");
+  } catch (e) { parent.postMessage(["err", String(e && e.message || e)], "*"); }
+}, 500));</script></body>"""
+
+
+# Also a wide window narrowed to a phone with a pop-up open right of the centre (sizes: from, to).
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize(
+    "sizes",
+    [((390, 700), (700, 390)), ((390, 700), (568, 320)), ((1280, 800), (390, 700))],
+)
+def test_a_phone_turned_on_its_side_keeps_the_open_popup_clear_of_the_sheet(
+    pages: list[Path], sizes: tuple[tuple[int, int], tuple[int, int]]
+) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    inner, outer = page.with_name("_rotate.html"), page.with_name("_frame.html")
+    script = ROTATE.replace("__TO__", f"{sizes[1][0]}, {sizes[1][1]}")
+    inner.write_text(page.read_text().replace("</body>", script, 1))
+    outer.write_text(ROTATE_FRAME % (inner.name, *sizes[0]))
+    try:
+        assert _dump(outer, (1300, 820)) == ['data-ok="ok"']
     finally:
         inner.unlink()
 

@@ -294,9 +294,8 @@ empty slot for a site's own navigation, such as a breadcrumb:
   notice as a badge beside it, and one row of controls) and the map, which
   takes whatever height is left. A bar of any height, one line or
   several, pushes the header and the map down and shrinks the map; nothing
-  is covered and the page does not scroll. On a phone's screen the map keeps
-  most of the screen's height instead, with the lists under it, and the page
-  scrolls.
+  is covered and the page does not scroll. A phone's screen is the same, with
+  the lists in a sheet over the foot of the map.
 - If the bar's height changes after the page loads (a script fills it, or it
   wraps when the window narrows), the map sizes itself again.
 - A printed page leaves the bar out.
