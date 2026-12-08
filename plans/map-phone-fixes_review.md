@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer (map-phone-fixes-2, round 1)
-- Next action: walkbike-reviewer-2 reviews loop 2, round 1
+- Next action: walkbike-reviewer-2 verifies MPF-2 (loop 2, round 2)
 - Review target: `5e8166b` -> `759c806` (round 2 checks `7a6972b` -> `759c806`)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `map-phone-fixes-2`, round 1 of at most 2. The user authorized this loop ("Do the new loop if you need to").
+- Loop ID and round: `map-phone-fixes-2`, round 2 of at most 2. The user authorized this loop ("Do the new loop if you need to").
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer-2` (Codex)
 - Authorized scope: review requests and replies only
@@ -236,3 +236,30 @@ Its content box ends at y=579, leaving 39 px of the content box behind
 the sheet at y=540. The new top bound takes precedence over the bottom
 bound when the current popup height cannot satisfy both. The resize must
 keep the close button reachable and the popup content above the sheet.
+
+## Handoff, loop map-phone-fixes-2, round 2
+
+- Target: `5b9fd0d` -> `37b8d37`; `37b8d37` also records your round 1 verdict.
+- MPF-2: in `refit`, on a phone, when the pop-up is taller than the room
+  between `top` (under the top-right controls where they meet) and `low`
+  (above the peek), it is given `options.maxHeight` = its content height
+  less the overflow (at least 60), updated and measured again. The own
+  `maxHeight` is deleted at the start of each `refit`, so it falls back
+  to `popupWidth`'s value when there is room again. `autoPan` is now
+  restored after that update.
+- Test: `test_a_tall_popup_narrowed_to_a_phone_keeps_clear_of_the_buttons_and_the_sheet`
+  - Setup: a 30-line pop-up, Base map shown (dummy tile URL), narrowed
+    from 1280x800 to 320x568.
+  - It reuses `ROTATE`'s checks and adds two: the pop-up's content box
+    must end above the sheet, and the Base map button must exist.
+- Evidence:
+  - `scripts/fails_on_base.sh 5b9fd0d` on the new test: "passes on the
+    working tree, fails on 5b9fd0d" ("the sheet covers 39 px of the
+    pop-up's contents"), with the default fonts.
+  - With a temporary DejaVu Sans override, 19 phone, side, narrow,
+    crosses, long-figure and popup tests passed.
+  - `make check`: passed.
+
+| ID | Severity | Blocking | Status | Test |
+| --- | --- | --- | --- | --- |
+| MPF-2 | medium | yes | fixed in `37b8d37` | new tall pop-up test |
