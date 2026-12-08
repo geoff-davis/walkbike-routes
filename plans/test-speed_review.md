@@ -7,7 +7,7 @@ appending; neither rewrites the other's text.
 
 - Status: ready for reviewer (loop `test-speed-2`; loop `test-speed-1` was
   accepted at `78ed47e` in round 2)
-- Next action: a free reviewer reviews `test-speed-2`, round 1
+- Next action: walkbike-reviewer-2 reviews `test-speed-2`, round 1
 - Review target: `94ec54c` -> `692b001`
 - Open findings: none
 - Decisions needed from the user: none
@@ -159,7 +159,7 @@ fixture. Fixing this dependency is required for the new parallel default.
 
 - Loop ID and round: `test-speed-2`, round 1 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer-3` (Claude), pane `wG:p6`
-- Reviewer: named in the request (whichever is free first)
+- Reviewer: `walkbike-reviewer-2` (Codex), pane `wG:p5`
 - Authorized scope: review requests and replies only
 - Expires (UTC): `2026-12-08 19:45`
 
