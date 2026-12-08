@@ -207,8 +207,8 @@ BARRIERS_DOC = f"{METHODS_PAGES}/barriers.md"
 EXPECTED_TRIPS_DOC = f"{METHODS_PAGES}/routes.md#step-3-adding-it-up"
 # How bike-safety-ca's crash model finds the risky intersections a map can draw.
 FORECAST_DOC = "https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md"
-# And how it picks the corners with unusually many crashes.
-UNUSUAL_DOC = f"{FORECAST_DOC}#56-corners-with-unusually-many-crashes"
+# And how it picks the stand-out corners (more crashes than similar corners).
+UNUSUAL_DOC = f"{FORECAST_DOC}#56-more-crashes-than-similar-corners"
 # The demo town's credit.  A run made before the line lost its module's name stored
 # the old one in its manifest; a map, report or export rebuilt from that run shows
 # the line as it is written now (:func:`credits`).
@@ -230,7 +230,7 @@ CRASH_CREDITS = {
     "forecast": "Risky intersections: the crash model on bikesafetyca.org, its expected bike "
     "crashes at each corner, from police-recorded crashes",
     "recorded": "Recorded bike crashes: crashes in police reports",
-    "unusual": "Corners with unusually many crashes: the crash model on bikesafetyca.org, the "
+    "unusual": "More crashes than similar corners: the crash model on bikesafetyca.org, the "
     "corners with more police-recorded bike crashes than a corner like them would usually have",
 }
 # Whose records the crash layers are made from, credited after the layers on any map
