@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer (map-phone-fixes-2, round 1)
-- Next action: walkbike-reviewer-2 verifies MPF-2 (loop 2, round 2)
+- Status: accepted at `37b8d37` (map-phone-fixes-2, round 2)
+- Next action: push, merge when green (the user said "Merge when green")
 - Review target: `5e8166b` -> `759c806` (round 2 checks `7a6972b` -> `759c806`)
 - Open findings: none
 - Decisions needed from the user: none
@@ -263,3 +263,20 @@ keep the close button reachable and the popup content above the sheet.
 | ID | Severity | Blocking | Status | Test |
 | --- | --- | --- | --- | --- |
 | MPF-2 | medium | yes | fixed in `37b8d37` | new tall pop-up test |
+
+## Reviewer verdict, loop map-phone-fixes-2, round 2
+
+- **Accepted** for loop `map-phone-fixes-2`, round 2 (Standard). MPF-2 is closed.
+- Exact target on `map-phone-fixes`:
+  `5b9fd0d34a8fe7c33c42774030df3e69d8b20d2c..37b8d379a2f2687402c0d9f92b023b315ece899a`.
+- The new Chrome regression test failed on `5b9fd0d`, with 39 px of the
+  content box behind the sheet, and passed on `37b8d37`. The independent
+  joint-map probe at 320×568 confirmed the popup ended 5 px above the
+  sheet, the close button was reachable and the content scrolled.
+  The content box expanded from 250 px to 378 px on widening.
+- The original DejaVu Sans close-button case passed on both revisions.
+  At 568×320 with the synthetic 48 px site bar, the sheet still covered
+  the bottom 45 px of the content box on both revisions.
+- `uv sync --locked --offline` and `git diff --check` passed. On Python
+  3.15.2, `make check` passed all 1,431 tests and `make validation-check`
+  passed all 58 tests. Hosted CI for this target is pending.
