@@ -914,7 +914,10 @@ function toPrint(){if(saved)return;document.body.classList.remove("dense","dense
   // The address of this view: written now for its length, and again once the map has settled.
   remember();$("pview").textContent=`Printed ${new Date().toLocaleDateString()} · This view: ${location.href}`;
   // Sources longer than three lines go on a page of their own, leaving the first to the map.
-  if($("pdata").getClientRects().length>3){$("psrclist").textContent=$("pdata").textContent.replace(/^Data: /,"");document.body.classList.add("srcpage");}
+  // Lines, not boxes: text in several scripts gives a box to each run, side by side on one line.
+  const lh=parseFloat(getComputedStyle($("pfoot")).lineHeight)||16;let lines=0,last=-1e9;
+  for(const t of [...$("pdata").getClientRects()].map(r=>r.top).sort((a,b)=>a-b))if(t>last+lh/2){lines++;last=t;}
+  if(lines>3){$("psrclist").textContent=$("pdata").textContent.replace(/^Data: /,"");document.body.classList.add("srcpage");}
   // The map takes the page's height left by the title, the line and the foot (7.5in inside the margins).
   // Measured from the parts themselves and main's fixed gaps (.14in above, .16in between rows), never
   // from the window, whose height has nothing to do with the paper's.

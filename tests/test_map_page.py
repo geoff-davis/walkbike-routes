@@ -1173,7 +1173,7 @@ const sourcesNote = $("pdata"), sourcesWere = sourcesNote.textContent;
 // number of attendance areas in the sources]; 12 is MANY_SOURCES in test_report.py. Sources over
 // three lines print on a page of their own.
 // -1 is the two ordinary credits, Streets and Population, that must not push the foot over.
-for (const [every, long, areas] of [[false, 0, 0], [false, 0, -1], [true, 0, 0], [true, 3, 12], [true, 3, 45], [true, 16, 0]]) {
+for (const [every, long, areas] of [[false, 0, 0], [false, 0, -1], [false, 0, -2], [true, 0, 0], [true, 3, 12], [true, 3, 45], [true, 16, 0]]) {
   for (const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) b.checked = every && b.parentElement.style.display !== "none";
   draw();
   // Each extra section of the key is as long as a crash layer's on a real study's map.
@@ -1183,7 +1183,9 @@ for (const [every, long, areas] of [[false, 0, 0], [false, 0, -1], [true, 0, 0],
   // A foot of a fractional height, as a print font gives it: the rounding must not break the page.
   // And a foot made 100px taller (a long notice) beside a key of 16 sections: too much for one page.
   $("pfoot").style.paddingBottom = areas < 0 ? "0.45px" : long === 16 ? "100px" : "";
-  if (areas < 0) sourcesNote.append(" Streets: © OpenStreetMap contributors (ODbL); Population: US Census Bureau, 2020 Census, Demographic and Housing Characteristics.");
+  // -2 is a short credit in three scripts, which the browser lays out as several runs on one line.
+  if (areas === -2) sourcesNote.append(" Example City (بلدية المثال); Example district (עיריית העיר).");
+  if (areas === -1) sourcesNote.append(" Streets: © OpenStreetMap contributors (ODbL); Population: US Census Bureau, 2020 Census, Demographic and Housing Characteristics.");
   if (areas > 0) sourcesNote.append(" Streets: © OpenStreetMap contributors (ODbL); Population: US Census Bureau, 2020 Census, Demographic and Housing Characteristics; Home locations: Overture buildings, © OpenStreetMap contributors, Overture Maps Foundation (ODbL); Local sidewalks: Sidewalks (City of Example); " + Array.from({length: areas}, (_, i) => `Attendance area, School ${i + 1}: Example School District`).join("; ") + ".");
   toPrint();
   const below = document.body.classList.contains("keybelow");
@@ -1210,7 +1212,7 @@ for (const [every, long, areas] of [[false, 0, 0], [false, 0, -1], [true, 0, 0],
   if (!$("pview").textContent.includes(location.href) || !/Printed /.test($("pview").textContent) || !$("pwarn").textContent) fail("the foot's address, date or notice");
   // Sources longer than three lines print on their own page, and the foot says so.
   const own = document.body.classList.contains("srcpage");
-  if (areas > 0 && !own || !areas && own) fail("the sources' page: " + [own, areas]);
+  if (areas > 0 && !own || (!areas || areas === -2) && own) fail("the sources' page: " + [own, areas]);
   if (own && (!shown($("psrc")) || shown($("pdata")) || !shown($("psee")) || !$("psrclist").textContent.includes(areas > 0 ? "Example School District" : "") || !two && getComputedStyle($("psrc")).breakBefore !== "page")) fail("the sources are not on a page of their own");
   if (!own && (shown($("psrc")) || !shown($("pdata")) || shown($("psee")))) fail("the sources are not in the foot");
   const rows = $("ptop").querySelectorAll("tr");
