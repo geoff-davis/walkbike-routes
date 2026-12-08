@@ -2,15 +2,15 @@
 
 ## Current state
 
-- Status: accepted at `3a384d6` (agent-frictions-2, round 2)
-- Next action: push and PR (the user authorized push and merge on acceptance)
+- Status: ready for reviewer (round 3: the flaky order test, #148)
+- Next action: walkbike-reviewer reviews loop 2, round 3
 - Review target: `c0b3900` (origin/main, merged in `d97ddb8`) -> `3a384d6`; this round checks `d97ddb8` -> `3a384d6`
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `agent-frictions-2`, round 2 of at most 3, Critical. The user started this loop ("continue the loop if needed") when `agent-frictions-1` was near expiry after two rounds.
+- Loop ID and round: `agent-frictions-2`, round 3 of at most 3, Critical. The user started this loop ("continue the loop if needed") when `agent-frictions-1` was near expiry after two rounds.
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -406,3 +406,32 @@ Loop `agent-frictions-2`, round 2, Small test-only follow-up. Reviewed
   passed in the review snapshot with a decoy Git environment. The
   suite passed 1,412 tests with 95.64% coverage and six multiprocessing
   deprecation warnings.
+
+## Handoff, loop agent-frictions-2, round 3
+
+- Target: `1edfd37` -> `76d835e`, test only. Small. `1edfd37` merges
+  `origin/main` at `914404b` (#146) with no conflicts.
+- Why: PR #147's CI failed on test (3.14) twice, run 48148582000 attempts
+  1 and 2, at
+  `test_parallel_rebuild.py::test_workers_give_results_in_the_order_asked`
+  (`'squaring c (3 of 3 done)' not in ...`). `main` itself failed the same
+  test on 3.12 (run 48148937730, `914404b`). The assertion dates from
+  `347d9ce` and assumes a 0.1 s item finishes before a 0.4 s one in
+  separate workers. Under the parallel suite (#140), a slow worker start
+  reverses that. Filed as #148.
+- Fix: a new worker function `_after(context, (folder, name, after))`:
+  - It waits, for up to 60 s, until `folder/after` exists, then sleeps
+    0.5 s so the parent takes in the earlier result first.
+  - It then touches `folder/name`.
+  - The items are a after c, b first, c after b, so they finish b, c, a.
+    The assertions are unchanged except `found`, which becomes
+    `["10: a", "10: b", "10: c"]`.
+  - The one-process half still uses `_slow_square` and the ETA checks.
+- Evidence:
+  - Locally, 24 runs of the test, 12 at once: the old version (from
+    `1edfd37`, copied to a temporary test file, since removed) failed 4
+    times; the new version failed none.
+  - `make check` on `76d835e`: 1427 passed, coverage 95.63%.
+- Remaining dependence: after c's file appears, the parent must take in
+  c's result within 0.5 s. That depends on the parent process's latency,
+  not on when workers start.
