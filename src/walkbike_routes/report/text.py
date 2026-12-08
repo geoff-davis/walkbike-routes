@@ -10,7 +10,7 @@ import functools
 import json
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 # NO_DECAY, decayed, flow_noun and unit_words word the scored lists' tier reasons,
@@ -427,8 +427,29 @@ def biggest_section(part: str, saved: float) -> str:
 
 
 SAVED_FOR_EACH = "Saved for each destination"
-# The all-destinations map, in each map's Destination menu.
+# The all-destinations map, in each map's Destination menu, when its destinations
+# are of more than one kind, or of none given.
 ALL_DESTINATIONS = "All destinations"
+
+
+def plural(noun: str) -> str:
+    """An English noun's plural by the usual rules: "school" to "schools",
+    "library" to "libraries", "bus" to "buses"."""
+    if noun.endswith(("s", "x", "z", "ch", "sh")):
+        return noun + "es"
+    if noun.endswith("y") and noun[-2:-1] not in ("a", "e", "i", "o", "u", ""):
+        return noun[:-1] + "ies"
+    return noun + "s"
+
+
+def joint_name(kinds: Iterable[object]) -> str:
+    """The combined map's one name, for its heading, the Destination menu and a
+    site's links: "All schools" when every destination is of one kind, else
+    "All destinations"."""
+    found = {str(k).strip().lower() if k is not None else "" for k in kinds}
+    if len(found) != 1 or "" in found:
+        return ALL_DESTINATIONS
+    return f"All {plural(found.pop())}"
 
 
 def tips(

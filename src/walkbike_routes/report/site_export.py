@@ -143,6 +143,8 @@ def export_site(
         # The crash layers the maps draw: any of "forecast", "recorded" and "unusual".
         "crash_layers": list(crash_credits),
         "credits": [*text.credits(manifest), *crash_credit_lines(crash_credits), AS_PROVIDED],
+        # The name the map at files.map calls itself, for a site's links to it.
+        "map_name": map_name(joint),
         "files": {
             "map": JOINT_MAP,
             "destinations": names,
@@ -153,6 +155,15 @@ def export_site(
     path = folder / "site.json"
     path.write_text(json.dumps(found, indent=2, ensure_ascii=False) + "\n")
     return path
+
+
+def map_name(page: str) -> str:
+    """The name a map page calls itself: its data's ``name``, as its heading has it."""
+    at = page.find("const D=")
+    if at < 0:
+        raise ExportError("the joint map has no data block to name it from")
+    data, _ = json.JSONDecoder().raw_decode(page, at + len("const D="))
+    return str(data["name"])
 
 
 def methods_page(key: str) -> str:

@@ -352,6 +352,8 @@ def site_maps(
         out, got.summary, got.links, got.destinations, got.listed, got.outlines, got.scored
     ))  # fmt: skip
     menu = _menu(got, joint if data is not None else None, shown)
+    if data is not None:
+        data = {**data, "name": _joint_name(got)}
     each = _each_destination_data(out, got, list(shown), cache, jobs)
     own = {
         d: page(
@@ -423,13 +425,19 @@ def _menu(got: _Inputs, joint: str | None, own: Mapping[str, str]) -> list[tuple
             strict=True,
         )
     )
-    menu = [] if joint is None else [(ALL_DESTINATIONS, text.ALL_DESTINATIONS, joint)]
+    menu = [] if joint is None else [(ALL_DESTINATIONS, _joint_name(got), joint)]
     for destination_id in dict.fromkeys(got.summary.destination_id.astype(str)):
         if destination_id in own:
             menu.append(
                 (destination_id, names.get(destination_id, destination_id), own[destination_id])
             )
     return menu
+
+
+def _joint_name(got: _Inputs) -> str:
+    """The combined map's name, from the kinds of destination the study gives."""
+    listed = got.manifest.get("settings", {}).get("destinations") or []
+    return text.joint_name(d.get("category") for d in listed)
 
 
 def _pages(menu: list[tuple[str, str, str]], current: str) -> list[dict[str, str | None]]:
@@ -486,6 +494,7 @@ def build_maps(
         )
         written.append(path)
     if together is not None:
+        together = {**together, "name": _joint_name(got)}
         path = out / ALL_DESTINATIONS / "map.html"
         path.parent.mkdir(exist_ok=True)  # the run writes nothing there
         path.write_text(

@@ -726,3 +726,30 @@ def test_the_map_links_the_methods_pages_and_the_forecast(out: Path) -> None:
         ("forecast", "How the crash model works"),
     ):
         assert f'away(DOCS.{name},"{label}")' in _code(page), name
+
+
+@pytest.mark.parametrize(
+    ("kinds", "name"),
+    [
+        (["school", "school"], "All schools"),
+        (["School ", "school"], "All schools"),
+        (["station"], "All stations"),
+        (["library", "library"], "All libraries"),
+        (["bus stop"], "All bus stops"),
+        (["church"], "All churches"),
+        (["school", "downtown"], "All destinations"),
+        (["school", None], "All destinations"),
+        (["school", ""], "All destinations"),
+        ([], "All destinations"),
+    ],
+)
+def test_the_joint_map_is_named_for_its_destinations_kind(
+    kinds: list[str | None], name: str
+) -> None:
+    assert words.joint_name(kinds) == name
+
+
+def test_plurals_follow_the_usual_rules() -> None:
+    assert [words.plural(n) for n in ("school", "day", "library", "box", "bus")] == [
+        "schools", "days", "libraries", "boxes", "buses"
+    ]  # fmt: skip
