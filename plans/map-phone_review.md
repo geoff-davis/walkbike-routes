@@ -449,3 +449,60 @@ the final peek.
 | PHN-9 | Medium | yes | fixed | short-screen first view |
 
 All six fixes are in `4ad5883`.
+
+## Reviewer verdict, loop map-phone-2, round 2
+
+**Changes requested.** Standard. Reviewed
+`4ae2ab16c365e5c7420a35edd399fce9bfcbd183` to
+`4ad5883e90c5022d07bcba3e9f041b75070144ff`.
+
+- `uv sync --locked`, `make check` (1,398 tests passed, 95.63% coverage),
+  and `git diff --check` passed. Eleven focused Chromium tests passed
+  on the target. Five of those tests failed on the base template.
+- PHN-2 and PHN-9 passed on the demo school at 568 × 320. The entire
+  initial study view fits above the measured peek. With Layer help
+  open and Layers closed, 79 px of map remained above the handle,
+  a native touch swipe scrolled help, and closing help restored the
+  list shortcut.
+- PHN-3 and PHN-8 passed in the original resize scenarios. After both
+  landscape turns and the 1280 × 800 to 390 × 700 breakpoint crossing,
+  S1 remained in the link and the popup fit inside the map. The close
+  button received a native tap on the target in all three cases.
+- PHN-4 and PHN-7 passed at 390 × 700. A fresh trusted pointer click
+  lowered the sheet after a native touch drag. Tapping All sources
+  raised the sheet and focused the operable Sources summary.
+
+### PHN-10 (Medium, blocking, regression after closing a popup)
+
+Open S1 near the bottom of the visible map at 390 × 700, then turn
+to 568 × 320. The target correctly shows the 28 px handle to make
+room for the popup. Tap the popup's Close button. The popup disappears
+and its place is cleared from the link, but the handle is still the
+only part of the sheet after more than one second. The same failure
+occurs after turning to 700 × 390. Running `sizePeek()` again after
+the close restores the 152 px peek and its hit-testable list shortcut.
+
+The same open–resize–close sequence on the base kept the list
+shortcut available after dismissing the popup. A Chromium event trace
+on the target showed that `map.hasLayer(e.popup)` was still true in
+`popupclose` and the fading element measured 144 px. The layer was
+gone at the 300 ms sample, but the peek was still 28 px. The handler
+sizes the sheet while Leaflet is removing the layer, so the popup's
+space is still reserved.
+
+The settled interaction is to give the active popup room and restore
+the peek on dismissal. Exercise that last step in the rotation test.
+`src/walkbike_routes/report/map.html:329`, `:785–790`.
+
+## Handoff, PHN-10 fix
+
+- Fix in `4115163`: `sizePeek(closing)` leaves out the pop-up that
+  `popupclose` names. Leaflet still has that pop-up on the map while the
+  event runs, so it used to keep the handle-only peek.
+- Test: the turned-phone test now taps the pop-up's Close button. After
+  400ms it requires the row for the lists to be hit-testable again. On
+  `4ad5883` it fails for both turns with "the peek stays at 28 px (was 28)
+  after the pop-up closed". On the fix the phone, short, turned and crossing
+  tests pass (14), and `make check` passes (1398 tests, coverage 95.63%).
+- map-phone-2 used its two Standard rounds and reached its 04:04 UTC
+  expiry. Whether to verify this in a new loop is the user's decision.
