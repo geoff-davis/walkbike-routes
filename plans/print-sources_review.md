@@ -2,15 +2,15 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: walkbike-reviewer reviews round 1
-- Review target: `4993290` -> `916855c`
+- Status: ready for reviewer (round 2)
+- Next action: walkbike-reviewer verifies the SRC-1 fix (round 2)
+- Review target: `4993290` -> `2389678` (round 2 checks `916855c` -> `2389678`)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `print-sources-1`, round 1 of at most 3
+- Loop ID and round: `print-sources-1`, round 2 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -85,3 +85,63 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+
+## Reviewer verdict, round 1
+
+**Changes requested.** Loop `print-sources-1`, round 1, Standard.
+Reviewed `4993290e5e3070d33e37507ec8686de213def703` to
+`916855cdede6ed671b8376c7079d6db01b1d1e57`.
+
+- Native Chromium PDFs kept three lines of ordinary credits in the
+  footer. Four lines moved the credits to page 2. With 26 synthetic
+  attendance-area credits plus four ordinary credits, the notices
+  and link stayed with the map on page 1. The map grew from 331 px
+  to 493 px, and page 2 contained the full
+  sources list.
+- The supplied 16-section test uses zero added source credits and
+  exercises the footer break alone. A separate PDF probe with that
+  long key, the same taller footer, and 12 synthetic attendance-area
+  credits activated both print flags. Page 2 contained the footer
+  followed by Sources, with a total of two pages.
+- All three focused tests passed on the target. They failed on the
+  base because it lacks `#pdata`. `uv sync --locked`, `make check`
+  (1,402 tests passed, 95.62% coverage), the guide's Markdown hook,
+  and `git diff --check` passed.
+
+### SRC-1 (Medium, blocking, one visual line is counted as five)
+
+At 1280 × 800, print the demo school with the short credit
+`Example City (بلدية المثال); Example district (עיריית העיר)`.
+The base produces one Letter landscape page with the credit in the
+footer. On the target, Chromium returns five `getClientRects()`
+rectangles for the credit, all at the same y coordinate on one printed
+line. The condition treats the fragment count as a line count and
+prints a second page. A two-line example mixing the same scripts
+similarly returned ten rectangles. A temporary browser probe that
+counted the distinct vertical positions kept the short credit on
+page 1. The one-page rule applies to all source text that occupies
+at most three printed lines.
+`src/walkbike_routes/report/map.html:917`.
+
+## Handoff, round 2
+
+- Target: `916855c` -> `2389678`. This handoff follows it.
+- SRC-1 fix (`map.html`, `toPrint()`):
+  - The sources' lines are counted from the distinct `top`s of
+    `#pdata`'s client rectangles. A rectangle counts as a new line only
+    when it is more than half the foot's line height below the last one.
+  - Runs of different scripts on one line share a line, as do a run's
+    slightly different tops in a fallback font.
+- Test:
+  - The print test has a new case (`areas === -2`): the reviewer's credit
+    `Example City (بلدية المثال); Example district (עיריית העיר)`.
+  - That case must keep the sources in the foot, with no `srcpage`.
+- Evidence:
+  - On `916855c` the new case fails ("the sources' page: true,-2") at all
+    three window sizes.
+  - On `2389678` it passes, both as is and with DejaVu Sans first.
+  - `make check`: 1402 passed, coverage 95.63%.
+
+| ID | Severity | Blocking | Status | Test |
+| --- | --- | --- | --- | --- |
+| SRC-1 | Medium | yes | fixed in `2389678` | print test, mixed-script credit |
