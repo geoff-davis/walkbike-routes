@@ -435,3 +435,39 @@ Loop `agent-frictions-2`, round 2, Small test-only follow-up. Reviewed
 - Remaining dependence: after c's file appears, the parent must take in
   c's result within 0.5 s. That depends on the parent process's latency,
   not on when workers start.
+
+## Reviewer verdict, loop agent-frictions-2, round 3
+
+Loop `agent-frictions-2`, round 3, Small test-only follow-up. Reviewed
+`1edfd370b0196cbcf3d4ba986c274189cac12387` →
+`76d835ecd4221cc1077c592f3177a70fdeaa3ef1`.
+**Changes requested.** One blocking finding.
+
+### AFR-9 — Medium, blocking
+
+At `tests/test_parallel_rebuild.py:164` and `:301`, the test orders
+worker markers and still assumes the parent collects each result
+before the next one completes. `settle()` at
+`src/walkbike_routes/report/parallel.py:109` handles already-ready
+futures in submission order. If `b` is logged first and the parent
+is delayed until both `c` and `a` are ready, the parent logs `a`
+second and `c` third. The return values are still in the requested
+order, and the test fails on `squaring c (3 of 3 done)`.
+
+I ran the same controlled scheduling probe on both revisions. A
+main-thread trace paused the parent immediately after its real
+`wait(..., FIRST_COMPLETED)` returned with two outstanding futures,
+until both were ready. This left the code, worker behavior, and
+assertions intact. The parent pause was about 0.24 s on `1edfd37`
+and 0.51 s on `76d835e`. Both runs failed on the same assertion and
+logged `b, a, c`. The test must verify result ordering and progress
+without requiring a fixed delay between parent observations.
+
+### Verification
+
+- Four unmodified runs of the selected test passed at `76d835e`.
+  The controlled parent-delay probe failed at both revisions.
+- `uv sync --locked`, `git diff --check`, and `make check` passed.
+  The full suite ran with a decoy Git environment and passed 1,427
+  tests with 95.63% coverage and six multiprocessing deprecation
+  warnings.

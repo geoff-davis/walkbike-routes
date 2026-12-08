@@ -3,6 +3,7 @@ worker process, with the same files as one process writes."""
 
 from __future__ import annotations
 
+import logging
 import multiprocessing
 import os
 import re
@@ -154,15 +155,25 @@ def _slow_square(context: int, item: float) -> str:
 
 
 def _after(context: int, item: tuple[Path, str, str]) -> str:
-    """Touch ``folder/name`` once ``folder/after`` exists (if given), so the finishing order is set."""
+    """Finish only once the parent has logged ``after`` as done (if given), so the order is set."""
     folder, name, after = item
-    if after:
-        deadline = time.monotonic() + 60
-        while not (folder / after).exists() and time.monotonic() < deadline:
-            time.sleep(0.01)
-        time.sleep(0.5)  # let the parent take in the earlier result first
-    (folder / name).touch()
+    deadline = time.monotonic() + 60
+    while after and not (folder / f"logged-{after}").exists() and time.monotonic() < deadline:
+        time.sleep(0.01)
     return f"{context}: {name}"
+
+
+class _MarkLogged(logging.Handler):
+    """In the parent: touch ``logged-<name>`` once "<doing> <name> (n of N done" is logged."""
+
+    def __init__(self, folder: Path, doing: str) -> None:
+        super().__init__()
+        self.folder, self.doing = folder, doing
+
+    def emit(self, record: logging.LogRecord) -> None:
+        done = re.match(rf"{self.doing} (\S+) \(\d+ of \d+ done", record.getMessage())
+        if done:
+            (self.folder / f"logged-{done[1]}").touch()
 
 
 def _fails_on_two(context: int, item: int) -> int:
@@ -294,9 +305,15 @@ def test_workers_give_results_in_the_order_asked(
     caplog: pytest.LogCaptureFixture, tmp_path: Path
 ) -> None:
     caplog.set_level("INFO")
-    # The first finishes last: a waits for c, c for b, however slowly the workers start.
+    # The first finishes last: a returns only once c is logged as done, c once b is,
+    # however slowly the workers start or the parent takes results in.
     ordered = [("a", (tmp_path, "a", "c")), ("b", (tmp_path, "b", "")), ("c", (tmp_path, "c", "b"))]
-    found = parallel.each(_after, ordered, jobs=3, setup=_ten, doing="squaring")
+    marker = _MarkLogged(tmp_path, "squaring")
+    parallel.log.addHandler(marker)
+    try:
+        found = parallel.each(_after, ordered, jobs=3, setup=_ten, doing="squaring")
+    finally:
+        parallel.log.removeHandler(marker)
     assert found == ["10: a", "10: b", "10: c"]
     assert "squaring c (3 of 3 done)" not in caplog.text  # logged as each finishes
     assert "squaring a (3 of 3 done)" in caplog.text
