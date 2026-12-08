@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import multiprocessing
 import os
+import re
 import shutil
 import threading
 import time
@@ -281,7 +282,9 @@ def test_workers_give_results_in_the_order_asked(caplog: pytest.LogCaptureFixtur
     # One process: the context given, each logged before it starts.
     found = parallel.each(_slow_square, items, jobs=1, setup=_ten, doing="squaring", local=2)
     assert found == ["2: 0.4", "2: 0.0", "2: 0.1"]
-    assert "squaring b (2 of 3)" in caplog.text
+    assert re.search(r"squaring b \(2 of 3, ETA \d\d:\d\d\)", caplog.text)
+    # A finishing time once one item is done, from the pace so far (none on "3 of 3 done").
+    assert "squaring a (1 of 3)" in caplog.text and "squaring c (3 of 3, ETA" in caplog.text
 
 
 def test_a_worker_error_is_raised_here_naming_the_destination() -> None:
