@@ -48,7 +48,8 @@ instead of hand-written equivalents.
 
 The user authorizes direct review requests and replies through Herdr; no
 manual relay is needed. This covers message delivery only. A review verdict
-does not authorize a commit, push, merge, tag or publish.
+does not authorize a commit, push, merge, tag or publish; merges go by the
+user's standing approval under [Merging](#merging).
 
 Live agent names, in the walkbike-routes Herdr workspace: one or more Codex
 panes, `walkbike-reviewer`, `walkbike-reviewer-2` and so on, and any number of
@@ -157,6 +158,26 @@ acceptance is followed by another (`<task>-2`, and so on) only when the user
 says so. No acknowledgment messages. A blocked approval dialog goes to the
 user. Stop and tell the user on acceptance, the third round, expiry, a stall,
 or ambiguous identity.
+
+## Merging
+
+The user gives a standing approval to merge (issue #142): once a pull
+request's review is accepted at its exact pushed head, or the slice is exempt
+by path, and every CI check is green, merge it, then delete its branch as a
+separate command after checking the pull request reads MERGED.
+
+Stop and ask the user instead when anything deviates: a commit after the
+accepted head other than the review record or a clean merge of `origin/main`,
+a failed, skipped or pending check, a conflict, or a pull request the user
+said to hold. Tags, releases and publishing on the site stay the user's call.
+
+## Sessions
+
+Start a fresh agent session for each task or PR-sized slice (issue #143); a
+long session carries a large context into every call and is summarized
+again and again. The state lives in files, not in the session: a fresh
+session reads the issue, the branch's handoff file under `plans/` and
+`git log --oneline origin/main..HEAD` on the branch, then carries on.
 
 ## Data
 
