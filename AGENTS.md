@@ -161,15 +161,21 @@ or ambiguous identity.
 
 ## Merging
 
-The user gives a standing approval to merge (issue #142): once a pull
-request's review is accepted at its exact pushed head, or the slice is exempt
-by path, and every CI check is green, merge it, then delete its branch as a
-separate command after checking the pull request reads MERGED.
+The user gives a standing approval to merge (issue #142). Merge a pull
+request when both hold, then delete its branch as a separate command after
+checking the pull request reads MERGED:
 
-Stop and ask the user instead when anything deviates: a commit after the
-accepted head other than the review record or a clean merge of `origin/main`,
-a failed, skipped or pending check, a conflict, or a pull request the user
-said to hold. Tags, releases and publishing on the site stay the user's call.
+- Its review was accepted, or the slice is exempt by path. For a reviewed
+  slice, the pushed head is the accepted head or follows it only by allowed
+  commits: ones that change nothing but the slice's own
+  `plans/<task>_review.md` (the review record), and merges of `origin/main`
+  that git completed without conflicts.
+- Every CI check on the pushed head is green.
+
+Stop and ask the user instead when anything deviates: any other commit after
+the accepted head, a failed, skipped or pending check, a conflict, or a pull
+request the user said to hold. Tags, releases and publishing on the site stay
+the user's call.
 
 ## Sessions
 
