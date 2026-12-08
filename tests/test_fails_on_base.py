@@ -51,9 +51,13 @@ def test_it_unregisters_a_worktree_whose_checkout_hook_failed(tmp_path: Path) ->
     (repo / "scripts" / "fails_on_base.sh").write_bytes(SCRIPT.read_bytes())
     (repo / "scripts" / "fails_on_base.sh").chmod(0o755)
 
+    # A git hook (pre-push runs this suite) exports GIT_DIR and the like, which
+    # would point these commands at the outer repository.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
     def git(*args: str) -> str:
         return subprocess.run(
-            ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True
+            ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True, env=env
         ).stdout
 
     git("init", "-q")
@@ -66,7 +70,7 @@ def test_it_unregisters_a_worktree_whose_checkout_hook_failed(tmp_path: Path) ->
         text=True,
         cwd=repo,
         check=False,
-        env={**os.environ, "TMPDIR": str(tmp_path)},
+        env={**env, "TMPDIR": str(tmp_path)},
     )
     assert ran.returncode == 2 and "could not check out" in ran.stderr
     assert git("worktree", "list", "--porcelain").count("worktree ") == 1
