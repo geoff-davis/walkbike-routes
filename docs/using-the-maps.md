@@ -319,8 +319,11 @@ without them is not saying that the area has no crashes.
 - **Older links** still open. A link made before the layers were part of
   it opens its view with the layers a map starts with; one made before the
   background was part of it opens on the built-in streets.
-- **Printing:** **Print** prints the map
-  as you see it, with its key and a line saying which view it is.
+- **Printing:** **Print** makes one landscape page on US Letter paper.
+  The title and a line listing what the map shows run along the top. Below
+  them is the map as you see it, with the key and the top priority places
+  beside it. At the foot are the notices, the sources, this view's link
+  and the date. Menus, the panel and the map's buttons are left out.
 
 ## 8. What the maps are not
 
