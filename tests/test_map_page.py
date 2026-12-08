@@ -1171,14 +1171,18 @@ const fail = why => { throw new Error(why); }, box = e => e.getBoundingClientRec
 const sourcesNote = $("pfoot").querySelector(".note"), sourcesWere = sourcesNote.textContent;
 // [every layer on, a key as long as the crash layers make it, the number of attendance areas
 // in the sources]; 12 is MANY_SOURCES in test_report.py, 45 more than a page can hold.
-for (const [every, long, areas] of [[false, false, 0], [true, false, 0], [true, true, 12], [true, true, 45]]) {
+// -1 is the two ordinary credits, Streets and Population, that must not push the foot over.
+for (const [every, long, areas] of [[false, false, 0], [false, false, -1], [true, false, 0], [true, true, 12], [true, true, 45]]) {
   for (const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) b.checked = every && b.parentElement.style.display !== "none";
   draw();
   // A key as long as the crash layers make it on a real study's map.
   const note = '<div class="note">' + "A note on what this layer counts and where it comes from, as long as the real ones. ".repeat(3) + "</div>";
   if (long) lg.getContainer().querySelector(".kb").insertAdjacentHTML("beforeend", ["Recorded crashes", "Risky intersections", "Unusual corners"].map(n => `<b>${n}</b>` + '<div><span class="sw"></span>one kind of mark</div>'.repeat(5) + note).join(""));
   sourcesNote.textContent = sourcesWere;
-  if (areas) sourcesNote.append(" Streets: © OpenStreetMap contributors (ODbL); Population: US Census Bureau, 2020 Census, Demographic and Housing Characteristics; Home locations: Overture buildings, © OpenStreetMap contributors, Overture Maps Foundation (ODbL); Local sidewalks: Sidewalks (City of Example); " + Array.from({length: areas}, (_, i) => `Attendance area, School ${i + 1}: Example School District`).join("; ") + ".");
+  // A foot of a fractional height, as a print font gives it: the rounding must not break the page.
+  $("pfoot").style.paddingBottom = areas < 0 ? "0.45px" : "";
+  if (areas < 0) sourcesNote.append(" Streets: © OpenStreetMap contributors (ODbL); Population: US Census Bureau, 2020 Census, Demographic and Housing Characteristics.");
+  if (areas > 0) sourcesNote.append(" Streets: © OpenStreetMap contributors (ODbL); Population: US Census Bureau, 2020 Census, Demographic and Housing Characteristics; Home locations: Overture buildings, © OpenStreetMap contributors, Overture Maps Foundation (ODbL); Local sidewalks: Sidewalks (City of Example); " + Array.from({length: areas}, (_, i) => `Attendance area, School ${i + 1}: Example School District`).join("; ") + ".");
   toPrint();
   const below = document.body.classList.contains("keybelow");
   if (long && !document.body.classList.contains("dense")) fail("a long key was not fitted");
@@ -1191,7 +1195,7 @@ for (const [every, long, areas] of [[false, false, 0], [true, false, 0], [true, 
   // Only the long case may put the whole foot on a second sheet; the first then holds the rest.
   const two = document.body.classList.contains("twopage");
   // Twelve fit on one sheet in some fonts and not in others.
-  if (two && !areas || areas > 12 && !two || two && getComputedStyle($("pfoot")).breakBefore !== "page") fail("a second page: " + [two, areas]);
+  if (two && areas <= 0 || areas > 12 && !two || two && getComputedStyle($("pfoot")).breakBefore !== "page") fail("a second page: " + [two, areas]);
   const tall = Math.max(two ? 0 : f.bottom, m.bottom, s.bottom, box($("pkey")).bottom) - b.top;
   if (f.top < Math.max(m.bottom, s.bottom) || tall > 7.5 * 96) fail("not one page: " + Math.round(tall) + " px tall " + [b.top, m.top, m.bottom, s.top, s.bottom, f.top, f.bottom, long, every].map(v => typeof v === "number" ? Math.round(v) : v));
   if (tall < 7.5 * 96 - 48 && m.height < 5.6 * 96 - 1) fail("the map leaves the page part empty: " + Math.round(tall) + " px of 720, map " + Math.round(m.height));
@@ -1213,7 +1217,7 @@ for (const [every, long, areas] of [[false, false, 0], [true, false, 0], [true, 
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
-@pytest.mark.parametrize("size", [(1280, 600), (1280, 1080)])
+@pytest.mark.parametrize("size", [(1280, 600), (1280, 800), (1280, 1080)])
 def test_the_print_view_is_one_landscape_page(pages: list[Path], size: tuple[int, int]) -> None:
     # The window's height changes nothing on paper.
     for name in ("school", "all-destinations"):

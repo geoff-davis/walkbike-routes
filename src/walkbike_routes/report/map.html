@@ -921,8 +921,11 @@ function toPrint(){if(saved)return;document.body.classList.remove("dense","dense
   if(side.offsetHeight>room){cls.add("keybelow");$("pfoot").before($("pkey"));mp.style.height=Math.max(1.5*96,room-$("pkey").offsetHeight-.16*96)+"px";}
   // Last of all, a page that is still too tall (every layer and a long list of sources) keeps its
   // type at 9pt and puts the whole foot on a second sheet; the map takes the room the foot left.
-  const tall=Math.max(...["pfoot","pside","pkey"].map(e=>$(e).getBoundingClientRect().bottom))-$("banner").getBoundingClientRect().top;
-  if(tall>7.5*96-8){cls.add("twopage");mp.style.height=Math.max(1.5*96,Math.floor(7.5*96-$("banner").offsetHeight-.3*96-8-$("pkey").offsetHeight))+"px";}
+  // A page a little too tall first gives the excess back from the map; only one that still does not
+  // fit within the sheet's 7.5in (less a pixel for rounding) breaks.
+  const over=()=>Math.max(...["pfoot","pside","pkey"].map(e=>$(e).getBoundingClientRect().bottom))-$("banner").getBoundingClientRect().top-(7.5*96-1);
+  if(over()>0)mp.style.height=Math.max(cls.contains("keybelow")?1.5*96:3*96,parseFloat(mp.style.height)-Math.ceil(over()))+"px";
+  if(over()>0){cls.add("twopage");mp.style.height=Math.max(1.5*96,Math.floor(7.5*96-$("banner").offsetHeight-.3*96-8-$("pkey").offsetHeight))+"px";}
   map.invalidateSize({animate:false});map.setView(saved[0],saved[1],{animate:false});draw();paintNow();
   remember();$("pview").textContent=`Printed ${new Date().toLocaleDateString()} · This view: ${location.href}`;}
 // Canvases repaint on the next animation frame, which a print may not wait for:
