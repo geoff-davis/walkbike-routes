@@ -410,10 +410,10 @@ if ($("crashwrap").style.display !== "none") fail("forecast toggle shown with no
 box.checked = true; box.dispatchEvent(new Event("change"));
 if (!map.hasLayer(unusualLayer) || unusualLayer.getLayers().length !== 2) fail("unusual layer");
 const key = lg.getContainer().textContent;
-if (!key.includes("Corners with unusually many crashes") || key.includes("bike-safety-ca") || !key.includes("in 2014–2026")
+if (!key.includes("More crashes than similar corners") || key.includes("bike-safety-ca") || !key.includes("in 2014–2026")
     || !key.includes("Listed by the crash model, from police reports."))
   fail("unusual key: " + key);
-if (!lg.getContainer().querySelector('a[href$="#56-corners-with-unusually-many-crashes"]'))
+if (!lg.getContainer().querySelector('a[href$="#56-more-crashes-than-similar-corners"]'))
   fail("the key does not link how the corners are picked");
 const [far, near] = unusualLayer.getLayers();
 if (far.options.radius <= near.options.radius) fail("further above the usual not drawn larger");
@@ -429,12 +429,12 @@ if (!shown(near).includes("2 bike crashes recorded in 2014–2026, where a corne
   fail("small usual: " + shown(near));
 if (!location.hash.split(",").pop().split("-").includes("unusual")) fail("address: " + location.hash);
 $("helpbtn").click();
-if (![...document.querySelectorAll("#help dt")].some(d => d.textContent.trim() === "Corners with unusually many crashes"))
+if (![...document.querySelectorAll("#help dt")].some(d => d.textContent.trim() === "Stand-out corners"))
   fail("the help lacks the layer");
 $("helpclose").click();
 box.checked = false; box.dispatchEvent(new Event("change"));
 if (map.hasLayer(unusualLayer)) fail("unusual layer not removed");
-if (lg.getContainer().textContent.includes("unusually many")) fail("key entry left behind");
+if (lg.getContainer().textContent.includes("More crashes than similar corners")) fail("key entry left behind");
 """
 )
 
@@ -520,7 +520,7 @@ const at = id => $(id).getBoundingClientRect();
 $("laybtn").click();
 if (!at("crasheswrap").width || !at("unusualwrap").width) flunk("a crash layer's box is not shown");
 if (at("unusualwrap").top < at("crasheswrap").bottom - 1) flunk("the crash layers share a row");
-if ($("unusualwrap").textContent.trim() !== "Corners with unusually many crashes") flunk("the layer's name: " + $("unusualwrap").textContent);
+if ($("unusualwrap").textContent.trim() !== "Stand-out corners") flunk("the layer's name: " + $("unusualwrap").textContent);
 const lay = at("layers"), map = at("map"), sheet = at("sheet");
 if (lay.right > map.right || lay.left < map.left || lay.bottom > map.bottom) flunk("the layers are past the map");
 if (!$("layers").contains(document.elementFromPoint(lay.left + 20, lay.bottom - 8))) flunk("the open layers are under the sheet");

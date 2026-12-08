@@ -378,7 +378,7 @@ layers. The
   per 10 years at a corner like this (when the private file gives the years
   its counts cover, from crashes recorded in those years) and its recorded
   crashes.
-- **Corners with unusually many crashes** (off at first, only when the
+- **Stand-out corners** (off at first, only when the
   crash model marks such corners): the corners the crash model lists as
   having more bike crashes on record than a corner like them would usually
   have. Each is a dark ring, larger the further the crashes on record are
@@ -516,7 +516,8 @@ attendance area you may use but not share, and name the crash model's
 file of risky intersections to draw on the maps (`crash_forecast: ranking/intersection_ranking.geojson`):
 points with `rank` and `expected_bike_crashes`, and `streets` and
 `observed_bike_crashes` when present, as bike-safety-ca writes them. The
-file may also mark the corners with unusually many crashes (`unusual`,
+file may also mark the stand-out corners, with more crashes than similar
+corners (`unusual`,
 true or false, with `background_bike_crashes`, what a corner like each
 would usually have; only a true, or the text "true", is a mark, never a
 number); the maps draw the marked ones as their own layer and
