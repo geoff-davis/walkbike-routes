@@ -5,8 +5,8 @@ The phone layout of the route map (#122, redesign spec section 14, "Phone — ro
 ## Current state
 
 - Status: ready for reviewer (round 2)
-- Next action: walkbike-reviewer verifies the fixes (loop map-phone-2, round 1)
-- Review target: `2f0d78f` -> `4ae2ab1` (round 2 checks `7c59fa1` -> `4ae2ab1`)
+- Next action: walkbike-reviewer verifies the fixes (loop map-phone-2, round 2)
+- Review target: `2f0d78f` -> `4ad5883` (map-phone-2 round 2 checks `4ae2ab1` -> `4ad5883`)
 - Open findings: none
 - Decisions needed from the user: none
 
@@ -297,3 +297,155 @@ approved a new loop.
 | PHN-4 | Medium | yes | map.html grip click | fixed | `4ae2ab1`; `PHONE` |
 | PHN-5 | Medium | yes | map.html `peekOnly` | fixed | `4ae2ab1`; `PHONE` |
 | PHN-6 | Medium | yes | map.html `helped`/`helpOpener` | fixed | `4ae2ab1`; `RESIZE` |
+
+## Reviewer verdict, loop map-phone-2, round 1
+
+**Changes requested.** Standard. Reviewed the fixes from
+`7c59fa1cd9604ce5e83da176867746324fd1dc94` to
+`4ae2ab16c365e5c7420a35edd399fce9bfcbd183`. The whole slice starts at
+`2f0d78f08de6cb2fb62fb37f72cf5a761e0aac30`.
+
+- PHN-1's short-screen list row and map buttons passed at both reported sizes.
+  At 390 × 700, PHN-5's native Tab sequence reached the list shortcut, then
+  skipped the clipped panel controls and left the panel at scroll position 0.
+  For PHN-6, all eight help topics and the Close button's focus survived
+  resizing from 1280 × 800 to 390 × 700. Enter returned focus to Layers.
+- `uv sync --locked`, `make check` (1,396 tests passed, 95.63% coverage),
+  and `git diff --check` passed. The same seven focused tests failed on
+  the prior map template and passed on the target.
+- The findings below use identical Chromium probes on both revisions
+  with fresh offline maps of the made-up demo school.
+
+### PHN-2 (Medium, blocking, still open at 568 × 320)
+
+Layer help now scrolls with a touch swipe. At 568 × 320, open Layers,
+open Layer help, then close Layers. The base help extended to y=538 and
+the map had zero height. On the target the help ends at y=229 and the
+map occupies y=230–320, but the collapsed sheet already starts at y=168
+and covers the entire map. A hit test down its left edge finds no
+reachable map surface. The help must leave usable map space.
+`src/walkbike_routes/report/map.html:127`, `:129`, `:781`.
+
+### PHN-3 (Medium, blocking, still open on shorter rotation)
+
+At 390 × 700, pan S1 to just above the sheet and open its popup.
+On the target, rotation to 700 × 390 leaves the popup fully visible.
+Rotating the same starting view to 568 × 320 instead leaves the bottom
+41 px of the popup behind the sheet (popup bottom y=209, sheet top
+y=168). The base hid 94 px in the latter case. The 90 px minimum for
+the popup content leaves it taller than the available space once the
+popup frame is included. The open popup must fit above the sheet.
+`src/walkbike_routes/report/map.html:332–333`, `:845–852`.
+
+### PHN-4 (Medium, blocking, still open for a fresh pointer press)
+
+At 390 × 700, a native touch drag raised the sheet and ended without
+a click. The target accepts the subsequent Enter. In a separate run,
+a new mouse pointerdown and pointerup on the handle produced a trusted
+click with detail 1 about 124 ms after the touch pointerup. Both
+revisions kept the sheet raised. A click from a new press must
+activate the handle. The time window still consumes that click.
+`src/walkbike_routes/report/map.html:786–794`.
+
+### PHN-7 (Medium, blocking, regression in All sources)
+
+At 390 × 700, tap All sources in the map attribution with the sheet
+lowered. The base opens Sources and focuses its summary. The target
+leaves focus on the attribution link while Sources is open inside an
+inert section. The panel scrolls 526 px and takes the list shortcut
+out of the peek. Following the attribution link must put focus on
+an operable Sources summary.
+`src/walkbike_routes/report/map.html:374–376`, `:773–778`.
+
+### PHN-8 (Medium, blocking, regression on wide-to-phone resize)
+
+At 1280 × 800, place S1 about 150 px right of the map center and open
+its popup. Resize to 390 × 700. The base pans the popup inside the map
+with its right edge at x=385. On the target, its right edge is at
+x=518, clipping 128 px of the popup, including its close control.
+`refit()` disables Leaflet's automatic pan and supplies only a
+vertical adjustment. An open popup must stay operable across the
+breakpoint.
+`src/walkbike_routes/report/map.html:845–858`.
+
+### PHN-9 (Medium, blocking, regression in the initial fit)
+
+Open the demo school without a fragment at 568 × 320. The default
+route line and travel-time square extend to y=106 and y=118 in map
+coordinates. Both were visible above the base sheet, whose top was
+at y=132 in map coordinates. The target fits the map with the initial
+102 px peek estimate, then the measured 152 px peek moves the sheet
+top to y=82 and obscures both features. The initial fit must use
+the final peek.
+`src/walkbike_routes/report/map.html:309–321`, `:751`, `:780–784`.
+
+## Handoff, loop map-phone-2, round 2
+
+- Target: `4ae2ab1` -> `4ad5883`. The handoff and retaken guide pictures
+  follow it, and are exempt.
+- Fixes (all in `src/walkbike_routes/report/map.html`):
+  - PHN-2 and PHN-3: a new lowest state for the peek, `#sheet.min`: only the
+    handle shows. `sizePeek` uses it while a pop-up is open that would not
+    fit above the usual peek, and while the map above the peek would
+    otherwise be shorter than 64px. The second case is the help open on a
+    short screen. The peek comes back when the pop-up or the help closes.
+    On a phone the help's height is capped (`helpRoom`) so that at least
+    80px of map stays above the handle. Phone pop-up content is capped at
+    the map height less the peek less 90px for the pop-up's frame and tip,
+    with a minimum of 60px (it was 90px less 50px).
+  - PHN-3, continued: opening a pop-up on a phone now runs `sizePeek`, then
+    `popupWidth`, then `refit`. `refit` first stops any pan Leaflet has
+    under way (`map.stop()`).
+  - PHN-4: every new pointerdown on the handle clears the drag's mark. The
+    only click passed over is the one that ends the drag's own press.
+  - PHN-7: on a phone, All sources raises the sheet (which lifts `inert`)
+    before it opens Sources and focuses its summary.
+  - PHN-8: `refit` moves the pop-up across as well as up or down, so it
+    stays inside the map with its close button reachable.
+  - PHN-9: after the first draw, a phone with no link in the address fits
+    the study area again, using the measured peek.
+- Settled decision, flagged for the reviewer: while a pop-up that needs the
+  room is open on a short phone, the row for the lists is hidden under the
+  handle. The handle still raises the sheet, and closing the pop-up brings
+  the peek back. The pop-up gets the room because it is what the user just
+  asked for.
+- Tests (`tests/test_map_page.py`):
+  - The turned-phone test is parametrized over 390×700 -> 700×390,
+    390×700 -> 568×320 (PHN-3), and 1280×800 -> 390×700 with S1 150px
+    right of centre (PHN-8). It checks that the pop-up lies inside the map
+    and clear of the sheet, and hit-tests its close button. It now turns
+    off the sheet's CSS transition, as the other phone tests do: headless
+    Chrome's virtual time does not run transitions.
+  - The short-screen test checks the first view against the measured peek
+    (PHN-9). It then opens the help, closes Layers, and requires at least
+    60px of map above the sheet with at least 20 touchable map points
+    (PHN-2).
+  - `PHONE` checks a fresh tap just after a touch drag (PHN-4), and that
+    All sources with the sheet lowered leaves focus on an operable Sources
+    summary (PHN-7).
+- Evidence on `4ae2ab1` (the reviewed page, with these tests):
+  - The 568×320 turn fails with "the sheet covers 41 px of the pop-up", the
+    reviewer's figure.
+  - The wide-to-phone case fails with "the pop-up runs past the map: …518…",
+    the reviewer's x=518.
+  - The short screen fails with "the first view runs under the sheet:
+    19,112,82", the reviewer's sheet top of 82.
+  - `PHONE` fails with "a fresh tap just after a drag did nothing".
+  - The PHN-2 and PHN-7 checks sit later in failing tests, so they did not
+    run on `4ae2ab1`. The reviewer's round 1 reproductions stand for them.
+- Verification: the phone, short, turned and crossing tests: 14 passed.
+  `make check` on `4ad5883`: 1398 passed, coverage 95.63%.
+- Known flake: `test_a_link_names_one_crash_mark_and_nothing_else` failed
+  once ("a missing place kept a pop-up") with `4ae2ab1`'s `map.html`
+  unchanged. It passed on every other run. It is not touched by this slice.
+
+| ID | Severity | Blocking | Status | Test |
+| --- | --- | --- | --- | --- |
+| PHN-2 | Medium | yes | fixed | short-screen test |
+| PHN-3 | Medium | yes | fixed | turned test, 568×320 |
+| PHN-4 | Medium | yes | fixed | `PHONE` fresh tap |
+| PHN-7 | Medium | yes | fixed | `PHONE` All sources |
+| PHN-8 | Medium | yes | fixed | turned test, 1280×800 -> 390×700 |
+| PHN-9 | Medium | yes | fixed | short-screen first view |
+
+All six fixes are in `4ad5883`.
