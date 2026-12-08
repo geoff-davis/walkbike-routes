@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer verifies the round 2 fix
-- Review target: `e8bf029` -> `d9b0e34`
-- Open findings: GDE-1 (fixed in d9b0e34, to verify)
+- Next action: walkbike-reviewer verifies round 3
+- Review target: `e8bf029` -> `7908aee`
+- Open findings: GDE-1, GDE-2 (addressed in 7908aee, to verify)
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `guide-sync-1`, round 2 of at most 3 (the user allows
+- Loop ID and round: `guide-sync-1`, round 3 of at most 3 (the user allows
   more rounds if needed)
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
@@ -121,3 +121,60 @@ remaining cases defeat the new acceptance criteria for linked pictures.
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
 | GDE-1 | Medium | yes | site_export.guide_page | fixed | d9b0e34, test_a_guide_picture_in_a_form_the_export_does_not_read_is_refused |
+
+## Reviewer verdict, round 2
+
+Loop `guide-sync-1`, round 2, Standard. Reviewed
+`e8bf029bb1697f261afae78c01d74cb506c56a76` →
+`d9b0e34c4d5b671e0de7d4ff9213a84e2292a238`.
+**Changes requested.** GDE-1 remains open and GDE-2 is a regression.
+
+### GDE-1 — Medium, blocking, still open
+
+At `src/walkbike_routes/report/site_export.py:226`, the check uses
+filenames collected across the whole guide. A valid picture elsewhere
+can therefore mask a malformed occurrence. Append this line to the
+shipped guide, which already shows both images.
+
+```markdown
+[![Risk map](images/guide/risk.png)](images/guide/reading.png "Full size")
+```
+
+A fresh demo export succeeds on both `4dcb4c5` and `d9b0e34`. The
+thumbnail source is rewritten to a GitHub blob URL and clicking it
+targets the different image. Changing the outer target to `risk.png`
+also succeeds with the thumbnail source rewritten to GitHub. The
+contract requires refusing links to a different file and preserving
+both relative addresses for exported self-links. The two original
+reproducers are refused when each is the guide's only picture.
+
+### GDE-2 — Medium, blocking
+
+The filename check at `src/walkbike_routes/report/site_export.py:226`
+also rejects ordinary links. Replace the guide's risk thumbnail with
+`[Open the risk map](images/guide/risk.png)`. A fresh demo export
+on `4dcb4c5` rewrites it to an absolute docs address. The same export
+on `d9b0e34` raises `ExportError` and tells the author to use a picture.
+The same simple relative PNG link also exported as an ordinary link
+on `e8bf029`. Acceptance requires preserving ordinary link behavior.
+
+### Verification
+
+- `uv sync --locked`, `git diff --check`, Markdown lint and `make check`
+  passed. The full suite passed 1,415 tests with 95.62% coverage and
+  six multiprocessing deprecation warnings.
+- All 34 site export tests passed at the target. Each of the four new
+  refusal cases fails against `4dcb4c5` as intended.
+- Independent demo exports reproduced both findings using the shipped
+  guide and its existing pictures in a temporary fixture.
+
+## Handoff, round 3
+
+- Target: `e8bf029` -> `7908aee`.
+- GDE-1 and GDE-2, addressed by removing the feature: the guide's pictures
+  are plain `![description](file)` again, and `site_export.py`,
+  `docs/site-export.md` and the export tests are as on `e8bf029` (one
+  test line changed: the route-cost link it expects is now
+  `methods/routes.md#route-models`). GitHub opens a picture full size on
+  click; a site's renderer can do the same (to be passed to bike-safety-ca).
+- `git diff e8bf029 7908aee -- src` is empty. `make check` at `7908aee`: 1408 passed.
