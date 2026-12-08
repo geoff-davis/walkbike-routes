@@ -71,8 +71,8 @@ destination has a single map and no Destination menu.
   **Print** are at its right.
 - **Layers**, the panel at the top right of the map, turns each layer on
   and off. **Where routes meet traffic danger**, **Barriers** and, where a
-  study has them, **Recorded bike crashes** and **Corners with unusually
-  many crashes** are the ones to tick when you are looking into a street or
+  study has them, **Recorded bike crashes** and **Stand-out corners** are
+  the ones to tick when you are looking into a street or
   a crossing. Where the study has boundaries, such as school attendance
   areas, a checkbox named for them draws their outlines.
 - **The background**, where the map can load map tiles, is chosen above
@@ -291,14 +291,15 @@ Some studies add up to three more checkboxes, all for bicycle crashes:
   and up to 500 m outside them, not the whole map. Each dot is coloured by
   the worst crash at that spot, from deep teal for someone killed to pale
   for damage only, and is bigger with more crashes there.
-- **Corners with unusually many crashes:** the corners with more crashes on
-  record than a corner like them would usually have, each drawn as a ring.
+- **Stand-out corners:** more crashes than similar corners, that is, the
+  corners with more crashes on record than a corner like them would usually
+  have, each drawn as a ring.
   It is beside **Recorded bike crashes**.
 - **Risky intersections:** a separate crash model's expected bike crashes
   per 10 years at a corner like each one, from the police-recorded crashes
   of the years it names. It is under **More options**.
 
-As on the crash map, a risky-intersection circle or unusual-corner ring is bigger and
+As on the crash map, a risky-intersection circle or stand-out-corner ring is bigger and
 a deeper teal the more crashes it stands for, measured against the most on
 that map. Most corners are small and pale, so the few with the most stand
 out. Every crash mark shrinks when you zoom out.
@@ -308,7 +309,7 @@ compare against: a priority place with recorded crashes nearby is worth a
 closer look, and a place with none may still have much traffic danger.
 
 Risky intersections are led by busy corners, because busy corners have the
-most crashes. **Corners with unusually many crashes** asks a different question: where are
+most crashes. **Stand-out corners** asks a different question: where are
 there more than the streets would explain? A quiet corner with three
 crashes can be on it when a busy one with five is not. Click a ring for
 the crashes recorded there beside what a corner like it would usually

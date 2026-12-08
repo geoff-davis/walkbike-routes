@@ -77,7 +77,7 @@ local_layers:
 ## What is left out
 
 - **Crash layers, unless the study allows them.** The risky
-  intersections, the corners with unusually many crashes and the recorded
+  intersections, the stand-out corners (more crashes than similar corners) and the recorded
   bike crashes that the
   run's own maps can draw come from crash records, so the exported maps
   leave them out. See
@@ -157,7 +157,7 @@ local_layers:
   - `at`: latitude and longitude of a point on it, or null.
 - `crash_layers`: the crash layers the maps draw: any of `"forecast"`
   (the risky intersections, from the crash model), `"recorded"` (recorded
-  bike crashes) and `"unusual"` (the corners with unusually many crashes),
+  bike crashes) and `"unusual"` (the stand-out corners, with more crashes than similar corners),
   or none. Added within version 1; a missing key means none, and a reader
   should pass over a name it does not know.
 - `credits`: every data source, from the run's manifest, then a line saying
@@ -201,13 +201,13 @@ from `methods/<key>.md`).
 A run whose private config names the crash model's file (`crash_forecast`)
 or crash records draws them on its own maps as layers: "Risky
 intersections", "Recorded bike crashes" and, when the crash model marks
-them, "Corners with unusually many crashes". An export leaves
+them, "Stand-out corners". An export leaves
 them out unless the study's config sets
 `site.crash_layers: true`. Set it only when those records may be shown to
 the public at the detail the map gives: each recorded crash's place, year,
 severity and the rider's age group, and each risky intersection's expected
 bike crashes per 10 years and recorded crashes, with what a corner like it would usually have for the
-corners with unusually many.
+stand-out corners.
 
 With it, every exported map keeps the layers the run has, `crash_layers`
 in `site.json` names them, and each one's credit joins `credits` and the
