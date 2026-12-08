@@ -1,7 +1,7 @@
 # How to use the route maps
 
 This is a walk-through of the route maps, for parents, advocates and city
-staff who want to find places worth fixing. It answers three questions:
+staff who want to find places worth a closer look. It answers three questions:
 
 - Where do many people's routes meet traffic danger?
 - Which single change, such as a crosswalk or a signal, would open better
@@ -28,6 +28,10 @@ Pick a destination to open its own map, or **All destinations** to go
 back. The map you open keeps your way of getting there, your longest trip
 counted and the layers you have ticked. A layer the next map does not have is left out
 there, and comes back on a map that has it.
+
+On the all-destinations map, click a destination's mark, or its name in
+the key, for a pop-up with **Open this destination's map**. It opens that
+map the same way.
 
 | Layer or menu | One destination's map | All destinations |
 | --- | --- | --- |
@@ -60,14 +64,20 @@ destination has a single map and no Destination menu.
   trip time among them. Under them are the first few priority places and a
   link that lists them all.
 - **The row above the map** has the **Destination** menu, a switch between
-  **Walking** and **Cycling**, the **Longest trip** menu, **More options**
+  **Walking** and **Cycling** (and **Driving**, where a study also models
+  car trips to the destination, such as school drop-off), the **Longest
+  trip** menu, **More options**
   and **How to use this map**, which opens this guide. **Copy link** and
   **Print** are at its right.
 - **Layers**, the panel at the top right of the map, turns each layer on
   and off. **Where routes meet traffic danger**, **Barriers** and, where a
   study has them, **Recorded bike crashes** and **Corners with unusually
   many crashes** are the ones to tick when you are looking into a street or
-  a crossing.
+  a crossing. Where the study has boundaries, such as school attendance
+  areas, a checkbox named for them draws their outlines.
+- **The background**, where the map can load map tiles, is chosen above
+  the Layers panel: **Built-in streets** or **OpenStreetMap**, which shows
+  more street names.
 - **The key** is at the bottom left of the map. Click **Key** to close it
   or open it again.
 
@@ -151,7 +161,9 @@ along or across traffic.
   set a little away from its place, so labels in a crowd do not cover each
   other.
 - **Click a row in the list** to go to that place on the map. Its popup
-  says why it is ranked.
+  says why it is ranked. With a keyboard, Tab to a row and press Enter.
+  When the lists are long, a **Jump to** line at their top goes straight
+  to each one.
 
 In the picture, S1 is Main Street from 11th Avenue to 13th Avenue. Its
 popup says it is priority because it has 5 traffic danger points and
@@ -202,7 +214,7 @@ crossing beacon, or a protected bike lane.
 - **Route-cost minutes saved** adds up how much better those routes get.
   Route cost counts stress and crossings as well as time by the clock, so
   these are not minutes off anyone's trip.
-  [What route-cost minutes are](routing-methods.md#route-cost-minutes).
+  [What route-cost minutes are](methods/routes.md#route-models).
 - **Click a row** to go to the place.
 
 In the picture, the top marked crosswalk is at 4th Avenue and J Street: it
