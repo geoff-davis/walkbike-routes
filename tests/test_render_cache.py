@@ -673,7 +673,7 @@ def test_a_cold_rebuild_shows_scoring_progress(tmp_path: Path) -> None:
         check=True,
     )
     log = done.stderr.decode(errors="replace")
-    assert "INFO scoring school (1 of 2)" in log and "INFO scoring downtown (2 of 2)" in log
+    assert "INFO scoring school (1 of 2)" in log and "INFO scoring downtown (2 of 2, ETA " in log
     assert _which_key(out) == "narrow"
 
 

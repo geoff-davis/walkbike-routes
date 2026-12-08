@@ -235,14 +235,14 @@ def traffic_band(highway: Any, lanes: Any, aadt: Any = None) -> int:
         return -1
     try:
         count = math.nan if aadt is None or _missing(aadt) else float(aadt)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         count = math.nan
     if math.isfinite(count) and count >= 0:
         return sum(count >= limit for limit in AADT_BAND_LIMITS)
     band = BAND_BY_HIGHWAY.get(road, 0)
     try:
         many_lanes = not _missing(lanes) and float(lanes) >= 4
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         many_lanes = False
     return max(band, 3) if many_lanes and band >= 1 else band
 

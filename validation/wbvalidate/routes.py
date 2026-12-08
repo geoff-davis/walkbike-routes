@@ -126,7 +126,7 @@ def route(
     target = end if network.search is network.graph else sink(end)
     try:
         _, path = nx.bidirectional_dijkstra(network.search, start, target, weight=objective)
-    except (nx.NetworkXNoPath, nx.NodeNotFound):
+    except nx.NetworkXNoPath, nx.NodeNotFound:
         return None
     return measure_path(network.search, path).physical_edge_ids
 
