@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer-2 reviews round 1
-- Review target: `c97250a` -> `f1dcaae`
-- Open findings: none
+- Next action: walkbike-reviewer-2 verifies the round 2 fixes
+- Review target: `c97250a` -> `f2ce3d8`
+- Open findings: MAP-LINKS-01, MAP-LINKS-02 (fixed in f2ce3d8, to verify)
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `map-links-1`, round 1 of at most 3
+- Loop ID and round: `map-links-1`, round 2 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer-2` (Codex), pane `wG:p5`
 - Authorized scope: review requests and replies only
@@ -78,3 +78,63 @@
   #79), point 7 (one name for the joint map; needs a `site.json` field and
   bike-safety-ca), and the rest of point 8 (host-site link colour, done in
   bike-safety-ca).
+
+## Reviewer verdict, round 1
+
+- Loop `map-links-1`, round 1 (Standard).
+- Target `c97250a..f1dcaae` on `map-links`.
+  - Base `c97250aa79dcc87365a31f1e12f644f324b44e26`.
+  - Head `f1dcaaef10423e286571135f3db5840109477b8e`.
+- **Changes required** at `f1dcaaef10423e286571135f3db5840109477b8e`.
+- `uv sync --locked --offline` and `git diff --check` passed. On Python 3.14.3,
+  `make check` passed all 1,407 tests and `make validation-check` passed all
+  58 tests. The findings below were reproduced with the same headless Chrome
+  probes on demo maps generated separately from base and head.
+
+### MAP-LINKS-01 — Open popup links keep stale layer choices
+
+Medium, blocking, open. `src/walkbike_routes/report/map.html:535`.
+
+On the joint demo map, open the Demo Elementary popup from the key with
+“Where routes meet traffic danger” off. Turn that layer on while the popup is
+open. Its anchor still ends in `trips-time-outline`. The Destination menu’s
+`pageLink` now ends in `trips-time-risk-outline`. The popup stays open and
+would carry the stale selection to the destination’s map. Criterion 1 requires
+both controls to use the same address with the reader’s current choices.
+On the base, the same key row opened the name tooltip.
+
+### MAP-LINKS-02 — Label text can trigger Jump to at exactly 20 rows
+
+Low, blocking, open. `src/walkbike_routes/report/map.html:769`.
+
+Render 20 actionable exposure rows across two headings. On the head, plain
+labels yield zero jump lines. Changing one label to `Demo data-go= Lane` yields
+one jump line with the same 20 rows and two headings. The markup search treats
+text in the label as another row. The same 20-row probe yields zero jump lines
+on the base with either label. Adding a real 21st row on the head also produces
+the jump line, as criterion 3 specifies.
+
+## Handoff, round 2
+
+- Target: `c97250a` -> `f2ce3d8` (fixes in `f2ce3d8` on top of `f1dcaae`).
+- MAP-LINKS-01, fixed: the pop-up's anchor carries `data-page`; `relink()`
+  rewrites every such anchor from `pageLink` at the end of `remember()`
+  (called by `draw()` after every layer, model, mode or background change,
+  and on map moves and pop-up open and close), and a capture-phase click
+  handler rewrites it once more as it is followed. Test:
+  `DEST_LINK_FOLLOWS` in `test_a_destination_on_the_joint_map_links_to_its_own_map`
+  opens the pop-up from the key with the danger layer off, turns it on, and
+  checks the open anchor equals `pageLink` and includes `risk`. On
+  `f1dcaae` it fails: "stale: ../school/map.html#,,,bike-broach-2011%405,,trips-time-outline".
+- MAP-LINKS-02, fixed: the row count matches `<tr data-go=`; labels are
+  escaped, so their text cannot contain `<`. Test:
+  `test_the_jump_line_counts_rows_not_label_text` sets the bar to the
+  exact row count, renames a label "Demo data-go= Lane", expects no jump
+  line, then lowers the bar by one and expects it. On `f1dcaae` it fails:
+  "the label counted as a row".
+- `make check` at `f2ce3d8`: 1408 passed.
+
+| ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
+| --- | --- | --- | --- | --- | --- |
+| MAP-LINKS-01 | Medium | yes | map.html pop-up link | fixed | f2ce3d8, DEST_LINK_FOLLOWS |
+| MAP-LINKS-02 | Low | yes | map.html jump bar | fixed | f2ce3d8, test_the_jump_line_counts_rows_not_label_text |
