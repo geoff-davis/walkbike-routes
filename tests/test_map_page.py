@@ -2115,6 +2115,10 @@ ROTATE = r"""<script>window.addEventListener("load", () => setTimeout(async () =
     if (pop.left < mb.left - 1 || pop.right > mb.right + 1 || pop.top < mb.top - 1) throw new Error("the pop-up runs past the map: " + [pop.left, pop.right, pop.top, mb.left, mb.right, mb.top].map(Math.round));
     const x = document.querySelector(".leaflet-popup-close-button"), xb = x.getBoundingClientRect();
     if (!x.contains(document.elementFromPoint((xb.left + xb.right) / 2, (xb.top + xb.bottom) / 2))) throw new Error("the pop-up's close button is covered");
+    // Closing the pop-up brings the peek back, with its row for the lists.
+    const peek0 = peekH(); x.click(); await new Promise(done => setTimeout(done, 400));
+    if (NARROW && $("tolists")) { const tl = $("tolists").getBoundingClientRect();
+      if (!$("tolists").contains(document.elementFromPoint(tl.left + 20, (tl.top + tl.bottom) / 2))) throw new Error("the peek stays at " + peekH() + " px (was " + peek0 + ") after the pop-up closed"); }
     if (pop.bottom > sheet.top + 1) throw new Error("the sheet covers " + Math.round(pop.bottom - sheet.top) + " px of the pop-up: " + [innerWidth, innerHeight, pop.top, pop.bottom, sheet.top, $("map").clientHeight, peekH(), NARROW].map(v => typeof v === "number" ? Math.round(v) : v));
     parent.postMessage(["ok", "ok"], "*");
   } catch (e) { parent.postMessage(["err", String(e && e.message || e)], "*"); }

@@ -326,7 +326,7 @@ const bgPart=()=>osm&&map.hasLayer(osm)?",osm":"";
 function remember(){const c=map.getCenter();history.replaceState(null,"","#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom()+","+encodeURIComponent(run().id)+","+encodeURIComponent(OPEN)+","+layersOn()+bgPart());}
 map.on("moveend",remember);
 map.on("popupopen",e=>{const s=e.popup._source;OPEN=(s&&s.options.key)||"";remember();});
-map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===OPEN){OPEN="";remember();}if(NARROW)sizePeek();});
+map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===OPEN){OPEN="";remember();}if(NARROW)sizePeek(e.popup);});
 // On a phone an opened pop-up makes room for itself: the peek may give way, and it is moved into view.
 map.on("popupopen",e=>{if(!NARROW)return;sizePeek();popupWidth();refit(e.popup,false);});
 // A pop-up keeps clear of a phone's panel too.
@@ -782,10 +782,11 @@ function peekOnly(){const low=NARROW&&!SHEET.classList.contains("up");for(const 
 // Layers and zoom above it; where that is too little the notice gives way.
 // Where the map left above it would be too short for an open pop-up, or shorter than 64px
 // (the help open on a short screen), the peek gives way to its handle until that closes.
-function sizePeek(){if(!NARROW)return;const p=$("panel"),mh=SHEET.parentElement.clientHeight,most=Math.max(80,mh-64);SHEET.classList.remove("tight","min");
+// A pop-up that is closing is still on the map while popupclose runs, so it is passed in to be left out.
+function sizePeek(closing){if(!NARROW)return;const p=$("panel"),mh=SHEET.parentElement.clientHeight,most=Math.max(80,mh-64);SHEET.classList.remove("tight","min");
   const need=()=>{const t=$("tolists")||p.querySelector(".tiles");return t?GRIP.offsetHeight+t.offsetTop+t.offsetHeight+10:120;};
   let n=need();if(n>most){SHEET.classList.add("tight");n=need();}n=Math.min(n,most);
-  const pp=map._popup,pe=pp&&map.hasLayer(pp)&&pp.getElement();
+  const pp=map._popup,pe=pp&&pp!==closing&&map.hasLayer(pp)&&pp.getElement();
   if(mh-n<64||(pe&&mh-n<pe.offsetHeight+30)){SHEET.classList.add("min");n=GRIP.offsetHeight+4;}
   PEEK=Math.round(n);document.documentElement.style.setProperty("--peek",PEEK+"px");}
 // A drag ends with a click on the handle from the same press, which is not a tap: only that one is passed over.
