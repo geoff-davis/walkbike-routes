@@ -549,3 +549,20 @@ settled cache threat model and the one-process narrow-fill decision.
   - Coverage doesn't follow subprocesses, and no test hit the 60 s
     per-test timeout.
 - **Settled.** The new tests stay as accepted. No code changes.
+
+## Reviewer verdict, loop parallel-rebuild-4, round 1
+
+Target `f02391e8a056ab02a87b6a7c2544a8c5026d3d87` to
+`4204dfaa1b2c8232020e0c0a87747318bfe3bb0a` (Small). Accepted.
+
+- Parsed workflow comparison found one configuration change. The `test`
+  job limit goes from 20 to 30 minutes for Python 3.12 and 3.14. The
+  individual-test timeout remains 60 seconds.
+- GitHub recorded the Python 3.12 Test step as cancelled after 20m 05s.
+  The Python 3.14 job succeeded in 16m 04s. The workflow comment's
+  22-minute figure is an estimate, since the earlier 3.12 step was
+  cancelled. No hosted run was listed for `4204dfa` at review time.
+  [CI run 47946896434](https://github.com/geoff-davis/walkbike-routes/actions/runs/47946896434).
+- `make check` passed all 1,393 tests. The synthetic demo completed end to
+  end in the detached target.
+- `git diff --check` passed for the target.
