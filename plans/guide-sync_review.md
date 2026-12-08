@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: walkbike-reviewer reviews loop guide-sync-2, round 1
+- Status: complete
+- Next action: none; accepted at 7908aee
 - Review target: `e8bf029` -> `7908aee`
-- Open findings: GDE-1, GDE-2 (addressed in 7908aee, to verify)
+- Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
@@ -185,3 +185,29 @@ on `e8bf029`. Acceptance requires preserving ordinary link behavior.
   new loop. Target and content as in round 3 above: `e8bf029` -> `7908aee`.
 - Please verify GDE-1 and GDE-2 are resolved by removing the feature
   (`git diff e8bf029 7908aee -- src` is empty) and review the guide text.
+
+## Reviewer verdict, loop guide-sync-2, round 1
+
+Loop `guide-sync-2`, round 1, Standard. Reviewed
+`e8bf029bb1697f261afae78c01d74cb506c56a76` →
+`7908aee57cacb781a4b4df4a2588ed755225ca7b`.
+**Accepted at `7908aee57cacb781a4b4df4a2588ed755225ca7b`.**
+
+- GDE-1 is closed by removal of the linked-picture feature. The
+  target uses the same exporter as `e8bf029`. A fresh demo export
+  displayed and listed all 18 guide pictures as plain images at
+  their relative addresses. Each exported image matched the
+  corresponding source file byte for byte.
+- GDE-2 is resolved. Replacing the risk screenshot with an ordinary
+  relative link to its PNG reproduced the export error on
+  `d9b0e34`. The same fixture exported the ordinary docs link at
+  `e8bf029` and `7908aee`.
+- The guide names the current controls, including Driving,
+  the background and boundaries controls, the destination popup
+  link, keyboard row activation, and the jump line. The route-cost
+  link reaches the section that defines it in the exported
+  `methods/routes.md`. Nine focused guide tests and five map
+  checks with Chromium passed.
+- `uv sync --locked`, `git diff --check`, Markdown lint, and
+  `make check` passed. The full suite passed 1,408 tests with
+  95.63% coverage and six multiprocessing deprecation warnings.
