@@ -17,11 +17,12 @@ Updated in place each round.
 
 ## Loop
 
-- Loop ID and round: `<task>-1`, round 1 of at most 3
+- Loop ID and round: `<task>-1`, round 1 of at most 3 (the cap is per loop;
+  a further loop, `<task>-2`, starts only when the user says so)
 - Implementer (the reviewer replies here): `walkbike-implementer[-N]` (Claude), pane `<id>`
 - Reviewer: `walkbike-reviewer[-N]` (Codex), pane `<id>`
 - Authorized scope: review requests and replies only
-- Expires (UTC): `<start + 60 min>`
+- Expires (UTC): `<start + 60 min>`, from `date -u -d '+60 min' '+%Y-%m-%d %H:%M'`
 
 ## Handoff, round 1
 
