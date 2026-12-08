@@ -6,14 +6,14 @@ appending; neither rewrites the other's text.
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer reviews round 1
-- Review target: `e8bf029` -> `52f2a79`
-- Open findings: none
+- Next action: walkbike-reviewer verifies round 2
+- Review target: `e8bf029` -> `78ed47e`
+- Open findings: TS-1 (fixed in `78ed47e`, to verify)
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `test-speed-1`, round 1 of at most 3
+- Loop ID and round: `test-speed-1`, round 2 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer-3` (Claude), pane `wG:p6`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -78,3 +78,61 @@ appending; neither rewrites the other's text.
   - The 30 slow render-cache and parallel-rebuild tests are unchanged; they
     now overlap with the rest of the suite.
   - `make validation-test` stays serial.
+
+## Reviewer verdict, round 1
+
+**Changes requested.** Loop `test-speed-1`, round 1, Standard.
+Reviewed `e8bf029bb1697f261afae78c01d74cb506c56a76` to
+`52f2a7951b8734fcad2a4f7ec0f748ca6539de17`.
+
+- `uv sync --locked`, the default eight-worker `make check`, and
+  `git diff --check` passed. A full run with dedicated coverage data
+  passed all 1,408 tests in 134.19 s with 95.63% coverage.
+- The pre-push hook retains full-suite execution with eight workers.
+  The CI invocation expands to `pytest -q --cov -n auto --durations=15`
+  and passed its argument check. The GitHub-hosted matrix was outside
+  this local review.
+- The changed route-model link test fails on the base in isolation
+  and passes on the target with its own map build.
+
+### TS-1 (Medium, blocking, another report test relies on test order)
+
+`tests/test_report.py:719` still opens `out/school/map.html` directly.
+The module's `out` fixture calls `cli.build()`, which prepares the run.
+Another test has to call `report.build_maps()` before this test can read
+the map. Selecting `test_the_map_links_the_methods_pages_and_the_forecast`
+alone raises `FileNotFoundError` on both revisions.
+
+On the target, the following two-test selection with the default load
+scheduler put the fixed route-model test and the forecast-links test on
+different workers. The fixed test passed and the forecast-links test
+failed on `gw1` because the map existed only in the other worker's run.
+
+```bash
+uv run --locked pytest -q -n 2 \
+  tests/test_report.py::test_the_map_links_the_route_model_and_the_repository \
+  tests/test_report.py::test_the_map_links_the_methods_pages_and_the_forecast
+```
+
+Every test needs to generate the files it reads or get them from its own
+fixture. Fixing this dependency is required for the new parallel default.
+
+## Handoff, round 2
+
+- Target: `e8bf029` -> `78ed47e` (round 1 head `52f2a79`; the only new
+  code commit is `78ed47e`).
+- TS-1, fixed: `test_the_map_links_the_methods_pages_and_the_forecast` now
+  reads `report.build_maps(out)[0]`, so it draws the map it checks.
+- Pattern inventory, now exhaustive: every collected test was run alone in
+  its own `pytest` process (1,408 runs, `-p no:randomly --no-cov`, 12 at a
+  time, 4 min 40 s). Zero failures. Before the fix this test was the only
+  one left that failed alone (TS-1 shows it on both revisions).
+- Verification:
+
+  | Command | Revision | Result | Run by |
+  | --- | --- | --- | --- |
+  | each of the 1,408 tests alone | `78ed47e` (same tree, uncommitted) | 1,408 passed, 0 failed | implementer |
+  | the TS-1 two-test `-n 2` reproduction | `78ed47e` (same tree) | 2 passed | implementer |
+  | `make check` | `78ed47e` (same tree) | passed; 1,408 passed; coverage 95.63% | implementer |
+
+- Settled decisions and limitations: unchanged from round 1.
