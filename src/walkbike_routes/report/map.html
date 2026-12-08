@@ -693,7 +693,7 @@ function figures(r){const s=r.summary,cap=capOf(r),f=[];
   if(!ALL&&s.within_cap_weight!==null&&s.within_cap_weight!==undefined){
     // A destination with no area of its own (homes_counted empty) has no total to take a share of.
     const area=!("homes_counted" in s)||!!s.homes_counted,share=area&&s.total_weight?` (${Math.round(100*s.within_cap_weight/s.total_weight)}%)`:"";
-    f.push([few(s.within_cap_weight),`${area?`of ${num(s.total_weight)} `:""}${esc(r.unit)} can ${CAN[r.mode]||"get"} there${cap!==null?` within ${dec(cap)} min`:""}${share}`]);
+    f.push([few(s.within_cap_weight),`${area?`of ${few(s.total_weight)} `:""}${esc(r.unit)} can ${CAN[r.mode]||"get"} there${cap!==null?` within ${dec(cap)} min`:""}${share}`]);
     if(s.median_minutes_within_cap!==null&&s.median_minutes_within_cap!==undefined)f.push([dec(s.median_minutes_within_cap),cap!==null?"minutes, the median trip within the limit":"minutes, the median trip"]);}
   return f.length?`<div class="figs">${f.map(([a,b])=>`<div class="fig"><b>${a}</b><span>${b}</span></div>`).join("")}</div>`:"";}
 // Whose homes the figures count, and how the trip lines weight them, said beside the figures.
