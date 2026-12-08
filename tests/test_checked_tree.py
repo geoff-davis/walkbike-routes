@@ -20,9 +20,13 @@ PREPUSH = SCRIPTS / "prepush_tests.sh"
 
 def clean_env(**extra: str) -> dict[str, str]:
     """Git settings of our own, so a pre-push hook's GIT_DIR or a user's global
-    config (signing, hooks) does not reach the throwaway repository."""
+    config (signing, hooks) does not reach the throwaway repository. An outer
+    make's MAKEFLAGS is dropped too: CI's `make test PYTEST_ARGS=...` would
+    otherwise reach the inner `make check` and rightly stop it recording."""
     env = {
-        k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "PYTEST_", "PRE_COMMIT_"))
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(("GIT_", "PYTEST_", "PRE_COMMIT_", "MAKE", "MFLAGS"))
     }
     env.update(
         GIT_CONFIG_GLOBAL=os.devnull,
