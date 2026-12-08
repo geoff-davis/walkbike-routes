@@ -433,13 +433,14 @@ def _menu(got: _Inputs, joint: str | None, own: Mapping[str, str]) -> list[tuple
 
 
 def _pages(menu: list[tuple[str, str, str]], current: str) -> list[dict[str, str | None]]:
-    """The Destination menu of the page ``current``: each page's name and
+    """The Destination menu of the page ``current``: each page's id, name and
     address, with no address for the page itself.  Empty when there is nowhere
     else to go, or when the page is not one of them."""
     if len(menu) < 2 or not any(page_id == current for page_id, _, _ in menu):
         return []
     return [
-        {"name": name, "href": None if page_id == current else href} for page_id, name, href in menu
+        {"id": page_id, "name": name, "href": None if page_id == current else href}
+        for page_id, name, href in menu
     ]
 
 
@@ -714,7 +715,7 @@ def combined_page_data(
         "outline": _outline(shown.geometry.iloc[0], to_degrees),
         # Each shape with its own name, whatever order the two tables list them in.
         "places": [
-            {**_outline(shape, to_degrees), "name": labels.get(d, d)}
+            {**_outline(shape, to_degrees), "id": d, "name": labels.get(d, d)}
             for d, shape in zip(shown.destination_id.astype(str), shown.geometry, strict=True)
         ],
         "outlines": [
