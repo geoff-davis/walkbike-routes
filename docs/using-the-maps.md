@@ -71,8 +71,8 @@ destination has a single map and no Destination menu.
   **Print** are at its right.
 - **Layers**, the panel at the top right of the map, turns each layer on
   and off. **Where routes meet traffic danger**, **Barriers** and, where a
-  study has them, **Recorded bike crashes** and **Corners with unusually
-  many crashes** are the ones to tick when you are looking into a street or
+  study has them, **Recorded bike crashes** and **Stand-out corners** are
+  the ones to tick when you are looking into a street or
   a crossing. Where the study has boundaries, such as school attendance
   areas, a checkbox named for them draws their outlines.
 - **The background**, where the map can load map tiles, is chosen above
