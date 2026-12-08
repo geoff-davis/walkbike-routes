@@ -453,6 +453,12 @@ pages again from the saved lists without scoring again. A package holding a
 link turns the cache off. Add `--fresh` to work everything
 out again.
 
+Both work out each destination's lists and map in up to eight processes at
+once (`--jobs N`; `--jobs 1` for one process). Each process holds its own copy
+of the run's streets and homes, so when several studies are rebuilt at once,
+give each a smaller `--jobs`. Lists the cache works out to keep across edits
+to the wording are still worked out in one process.
+
 For a public site, `walkbike-routes site-export --out out/` writes a small
 export of the run (its maps and a `site.json` that names them), without
 homes, routes or crash layers, once the config

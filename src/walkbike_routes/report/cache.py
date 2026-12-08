@@ -218,11 +218,14 @@ def fill(out: Path, key: str, package: str, seen: list[tuple[str, Any]] | None =
     process should end.  Nothing is saved (:data:`FILL_DISPLAY`) if this process
     imports another copy of the package than ``package``, the one the key hashed,
     or if a display-only module was loaded, or its file read or run, while scoring:
-    ``seen`` holds what the process's audit hook saw (:data:`FILL_WATCH`)."""
+    ``seen`` holds what the process's audit hook saw (:data:`FILL_WATCH`).
+
+    Always on one core, in this one process: worker processes would run code this
+    process's hook does not see (``--jobs`` applies only to scoring elsewhere)."""
     if Path(package).resolve() != _package().resolve():
         logging.info("scoring apart imports %s, not %s", _package(), package)
         return FILL_DISPLAY
-    scored = score(out)
+    scored = score(out, jobs=1)
     loaded = sorted(set(display_modules()) & set(sys.modules))
     touched = _display_touched(seen or [])
     if loaded or touched:
@@ -310,21 +313,22 @@ class RenderCache:
         # file when asked again, even with ``fresh``, rather than held in memory.
         self._written: set[str] = set()
 
-    def scored(self) -> Scored:
+    def scored(self, *, jobs: int = 1) -> Scored:
         """The run's lists: saved ones if there are any for this code and run, else
         worked out from the run's own manifest, which the keys hash.
 
-        On a miss they are worked out in a process of their own and saved under the
-        key that leaves the display-only modules out, if that process loaded none of
-        them.  If it did, or failed, or with ``fresh``, they are worked out here and
-        saved under the key on all the code."""
+        On a miss they are worked out in a process of their own, on one core, and
+        saved under the key that leaves the display-only modules out, if that process
+        loaded none of them.  If it did, or failed, or with ``fresh``, they are worked
+        out here, ``jobs`` destinations at once, and saved under the key on all the
+        code."""
         if self._scored is None:
             if self.usable and not self.fresh:
                 self._scored = self._load_scored(self._lists) or self._load_scored(self._every)
                 if self._scored is None and self._score_apart():
                     self._scored = self._load_scored(self._lists)
             if self._scored is None:
-                self._scored = score(self.out)
+                self._scored = score(self.out, jobs=jobs)
                 self._saving(lambda: self._save_scored(self._every, self._scored or {}))
         return self._scored
 

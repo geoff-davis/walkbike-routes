@@ -19,6 +19,8 @@ import json
 import logging
 from collections import defaultdict
 from collections.abc import Mapping
+from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +33,7 @@ from walkbike_routes.analysis.overlap import overlap
 from walkbike_routes.config import parse_exposure
 from walkbike_routes.costs import presets
 from walkbike_routes.network import build_signal_wait_inventory, prepare
+from walkbike_routes.report import parallel
 from walkbike_routes.study_context import limit_folder
 
 log = logging.getLogger(__name__)
@@ -75,7 +78,9 @@ def lts_column(mode: str, preset: str) -> str:
     return str(getattr(presets.load(mode, preset).profile(), "lts_field", "lts_best"))
 
 
-def score(out: Path, manifest: Mapping[str, Any] | None = None) -> dict[Path, gpd.GeoDataFrame]:
+def score(
+    out: Path, manifest: Mapping[str, Any] | None = None, *, jobs: int = 1
+) -> dict[Path, gpd.GeoDataFrame]:
     """Every exposure and overlap table of a run, keyed by its path in ``out``.
 
     For each destination: the streets and crossings of each walking and
@@ -83,69 +88,36 @@ def score(out: Path, manifest: Mapping[str, Any] | None = None) -> dict[Path, gp
     one; the overlap of car flow with those flows, when the study drives too;
     and, with two or more destinations, the lists with their routes added up
     under ``all-destinations/``.  ``manifest`` is the run's, read if not given.
+    ``jobs`` destinations are worked out at once, in separate processes
+    (:func:`~walkbike_routes.report.parallel.each`); the result is the same.
     """
     if manifest is None:
         manifest = json.loads((out / "manifest.json").read_text())
     check_format(manifest)
-    study = manifest["settings"]
-    rules = run_rules(manifest)
-    modes = [str(m) for m in study["modes"]]
-    main = {m: str(study["presets"][m][0]) for m in modes}
-    shorter = [float(m) for m in study.get("shorter_limits_min") or ()]
-    caps = {str(m): float(c) for m, c in (study.get("time_caps_min") or {}).items()}
-    rows = _main_rows(out, main)
-    # In the run's order, as its summary lists them.
-    destinations = list(dict.fromkeys(d for d, _ in rows))
+    ground = _ground(out, manifest)
+    if not ground.destinations:
+        return {}
+    # Each worker reads the streets itself rather than being sent this one's.
+    each = parallel.each(
+        _destination_lists,
+        [(d, d) for d in ground.destinations],
+        jobs=jobs,
+        setup=partial(_ground, out, manifest),
+        doing="scoring",
+        local=ground,
+    )
     found: dict[Path, gpd.GeoDataFrame] = {}
-    if not destinations:
-        return found
-    links = gpd.read_parquet(out / "links.parquet")
-    points = gpd.read_parquet(out / "nodes.parquet")
-    edges = prepare.physical_edges(links, points)
-    nodes = prepare.nodes(points)
-    inventory = build_signal_wait_inventory(nodes, edges)
-    legs, signals = frozenset(inventory.crossing_leg_edges), frozenset(inventory.cluster_by_node)
     # Keyed by mode and time limit (None for the run's own).
     together: dict[tuple[str, float | None], dict[str, exposure.RunFlows]] = defaultdict(dict)
-    for number, destination in enumerate(destinations, 1):
-        # Progress, for a study with many destinations: scoring is most of a rebuild.
-        log.info("scoring %s (%d of %d)", destination, number, len(destinations))
-        flows = {m: _flow(out / destination / f"{m}-{main[m]}") for m in modes}
-        if "car" in flows and ({"walk", "bike"} & set(flows)):
-            active = {m: f for m, f in flows.items() if m != "car"}
-            found[out / destination / OVERLAP] = overlap(edges, flows["car"], active)
-            # Again at each shorter limit, from the walking and cycling trips cut there.
-            for minutes in shorter:
-                cut = {
-                    m: _flow(limit_folder(out / destination / f"{m}-{main[m]}", minutes))
-                    for m in active
-                }
-                found[limit_folder(out / destination, minutes) / OVERLAP] = overlap(
-                    edges, flows["car"], cut
-                )
-        for mode in ("walk", "bike"):
-            if mode not in flows:
-                continue
-            folder = out / destination / f"{mode}-{main[mode]}"
-            unit, curve = rows[destination, mode]
-            noun = flow_noun(unit_words(unit), decayed(curve))
-            limits: list[float | None] = [None, *(m for m in shorter if m < caps[mode])]
-            for limit in limits:
-                where = folder if limit is None else limit_folder(folder, limit)
-                shares = pd.read_parquet(where / "route_shares.parquet")
-                flow = flows[mode] if limit is None else _flow(where)
-                streets, crossings = exposure.exposure(
-                    edges, nodes, flow, shares, mode, flows.get("car"), legs, signals, rules,
-                    lts_column(mode, main[mode]), noun,
-                )  # fmt: skip
-                found[where / STREETS], found[where / CROSSINGS] = streets, crossings
-                together[mode, limit][destination] = exposure.RunFlows(
-                    flow, shares, flows.get("car"), noun
-                )
-    if exposure.ALL_DESTINATIONS in destinations:
+    for destination, (lists, own) in zip(ground.destinations, each, strict=True):
+        found.update(lists)
+        for key, run in own:
+            together[key][destination] = run
+    if exposure.ALL_DESTINATIONS in ground.destinations:
         log.warning("a destination is called %r: lists for all destinations not made",
                     exposure.ALL_DESTINATIONS)  # fmt: skip
         return found
+    main = ground.main
     for (mode, limit), runs in together.items():
         if len(runs) < 2:
             continue
@@ -154,9 +126,103 @@ def score(out: Path, manifest: Mapping[str, Any] | None = None) -> dict[Path, gp
         folder = out / exposure.ALL_DESTINATIONS / f"{mode}-{main[mode]}"
         where = folder if limit is None else limit_folder(folder, limit)
         found[where / STREETS], found[where / CROSSINGS] = exposure.combined_exposure(
-            edges, nodes, runs, mode, legs, signals, rules, lts_column(mode, main[mode])
-        )
+            ground.edges, ground.nodes, runs, mode, ground.legs, ground.signals, ground.rules,
+            lts_column(mode, main[mode]),
+        )  # fmt: skip
     return found
+
+
+@dataclass(frozen=True)
+class _Ground:
+    """What every destination's lists are worked out from."""
+
+    out: Path
+    modes: list[str]
+    main: dict[str, str]  # each mode's main preset
+    shorter: list[float]
+    caps: dict[str, float]
+    rows: dict[tuple[str, str], tuple[str, str]]  # see :func:`_main_rows`
+    destinations: list[str]
+    rules: ExposureRules
+    edges: gpd.GeoDataFrame
+    nodes: gpd.GeoDataFrame
+    legs: frozenset[Any]
+    signals: frozenset[Any]
+
+
+def _ground(out: Path, manifest: Mapping[str, Any]) -> _Ground:
+    study = manifest["settings"]
+    rules = run_rules(manifest)
+    modes = [str(m) for m in study["modes"]]
+    main = {m: str(study["presets"][m][0]) for m in modes}
+    rows = _main_rows(out, main)
+    # In the run's order, as its summary lists them.
+    destinations = list(dict.fromkeys(d for d, _ in rows))
+    edges = nodes = gpd.GeoDataFrame()
+    legs: frozenset[Any] = frozenset()
+    signals: frozenset[Any] = frozenset()
+    if destinations:
+        links = gpd.read_parquet(out / "links.parquet")
+        points = gpd.read_parquet(out / "nodes.parquet")
+        edges = prepare.physical_edges(links, points)
+        nodes = prepare.nodes(points)
+        inventory = build_signal_wait_inventory(nodes, edges)
+        legs, signals = (
+            frozenset(inventory.crossing_leg_edges),
+            frozenset(inventory.cluster_by_node),
+        )
+    return _Ground(
+        out, modes, main,
+        [float(m) for m in study.get("shorter_limits_min") or ()],
+        {str(m): float(c) for m, c in (study.get("time_caps_min") or {}).items()},
+        rows, destinations, rules, edges, nodes, legs, signals,
+    )  # fmt: skip
+
+
+type _Runs = list[tuple[tuple[str, float | None], exposure.RunFlows]]
+
+
+def _destination_lists(
+    ground: _Ground, destination: str
+) -> tuple[dict[Path, gpd.GeoDataFrame], _Runs]:
+    """One destination's lists, by path; and each walking and cycling run, by mode and
+    time limit, for the lists of all destinations."""
+    out, main, shorter, edges, nodes = (
+        ground.out, ground.main, ground.shorter, ground.edges, ground.nodes,
+    )  # fmt: skip
+    found: dict[Path, gpd.GeoDataFrame] = {}
+    runs: _Runs = []
+    flows = {m: _flow(out / destination / f"{m}-{main[m]}") for m in ground.modes}
+    if "car" in flows and ({"walk", "bike"} & set(flows)):
+        active = {m: f for m, f in flows.items() if m != "car"}
+        found[out / destination / OVERLAP] = overlap(edges, flows["car"], active)
+        # Again at each shorter limit, from the walking and cycling trips cut there.
+        for minutes in shorter:
+            cut = {
+                m: _flow(limit_folder(out / destination / f"{m}-{main[m]}", minutes))
+                for m in active
+            }
+            found[limit_folder(out / destination, minutes) / OVERLAP] = overlap(
+                edges, flows["car"], cut
+            )
+    for mode in ("walk", "bike"):
+        if mode not in flows:
+            continue
+        folder = out / destination / f"{mode}-{main[mode]}"
+        unit, curve = ground.rows[destination, mode]
+        noun = flow_noun(unit_words(unit), decayed(curve))
+        limits: list[float | None] = [None, *(m for m in shorter if m < ground.caps[mode])]
+        for limit in limits:
+            where = folder if limit is None else limit_folder(folder, limit)
+            shares = pd.read_parquet(where / "route_shares.parquet")
+            flow = flows[mode] if limit is None else _flow(where)
+            streets, crossings = exposure.exposure(
+                edges, nodes, flow, shares, mode, flows.get("car"), ground.legs, ground.signals,
+                ground.rules, lts_column(mode, main[mode]), noun,
+            )  # fmt: skip
+            found[where / STREETS], found[where / CROSSINGS] = streets, crossings
+            runs.append(((mode, limit), exposure.RunFlows(flow, shares, flows.get("car"), noun)))
+    return found, runs
 
 
 def _main_rows(out: Path, main: Mapping[str, str]) -> dict[tuple[str, str], tuple[str, str]]:

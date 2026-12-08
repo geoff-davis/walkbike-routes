@@ -39,7 +39,7 @@ from walkbike_routes.download.area import AreaError
 from walkbike_routes.download.http import DownloadError
 from walkbike_routes.download.lodes import CREDIT as LODES_CREDIT
 from walkbike_routes.outputs.manifests import git_provenance
-from walkbike_routes.report import scoring
+from walkbike_routes.report import parallel, scoring
 from walkbike_routes.report.cache import RenderCache
 from walkbike_routes.report.map import build_maps
 from walkbike_routes.report.site_export import ExportError, export_site
@@ -135,6 +135,14 @@ def main(argv: Sequence[str] | None = None) -> None:
         )
     for command in (report, export):
         command.add_argument(
+            "--jobs",
+            type=_jobs,
+            default=parallel.DEFAULT_JOBS,
+            help="destinations worked out at once, in separate processes (each holds its own "
+            f"copy of the run's streets and homes); {parallel.DEFAULT_JOBS} by default, 1 for "
+            "one process",
+        )
+        command.add_argument(
             "--fresh",
             action="store_true",
             help="work every figure out again, not from those saved in the run's "
@@ -154,13 +162,17 @@ def main(argv: Sequence[str] | None = None) -> None:
                     parser.exit(2, "--crash-layers: only with --site, for the site's maps\n")
                 site = {"crash_layers": args.crash_layers} if args.site else None
                 cache = RenderCache(args.out, fresh=args.fresh)
-                _write_reports(args.out, maps=True, offline=args.offline, site=site, cache=cache)
+                _write_reports(
+                    args.out, maps=True, offline=args.offline, site=site, cache=cache,
+                    jobs=args.jobs,
+                )  # fmt: skip
             else:
                 written = export_site(
                     args.out,
                     offline=args.offline,
                     crash_layers=args.crash_layers,
                     cache=RenderCache(args.out, fresh=args.fresh),
+                    jobs=args.jobs,
                 )
                 logging.info("wrote %s", written)
         except (ExportError, scoring.OldRunError, settings.ConfigError) as err:
@@ -198,6 +210,17 @@ def main(argv: Sequence[str] | None = None) -> None:
     _write_reports(args.out, maps=not args.no_map, offline=args.offline)
 
 
+def _jobs(value: str) -> int:
+    """``--jobs``: a whole number, 1 or more."""
+    try:
+        jobs = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected a whole number, not {value!r}") from None
+    if jobs < 1:
+        raise argparse.ArgumentTypeError(f"expected 1 or more, not {jobs}")
+    return jobs
+
+
 def _write_reports(
     out: Path,
     *,
@@ -205,9 +228,11 @@ def _write_reports(
     offline: bool,
     site: dict[str, bool] | None = None,
     cache: RenderCache | None = None,
+    jobs: int = 1,
 ) -> None:
     """The maps and report; with ``site``, the site export too, from the same scoring.
-    With ``cache``, from the run's saved figures where they are still current."""
+    With ``cache``, from the run's saved figures where they are still current; ``jobs``
+    destinations are worked out at once."""
     if not _has_destinations(out):
         if site is not None:  # as site-export says it
             raise ExportError("the run has no destinations to export")
@@ -215,12 +240,14 @@ def _write_reports(
         return
     # The risk lists and overlap, worked out once for the maps and the report.
     manifest = json.loads((out / "manifest.json").read_text())
-    scored = cache.scored() if cache is not None else scoring.score(out, manifest)
-    paths = build_maps(out, offline=offline, scored=scored, cache=cache) if maps else []
+    scored = (
+        cache.scored(jobs=jobs) if cache is not None else scoring.score(out, manifest, jobs=jobs)
+    )
+    paths = build_maps(out, offline=offline, scored=scored, cache=cache, jobs=jobs) if maps else []
     for path in [*paths, *build_report(out, scored=scored)]:
         logging.info("wrote %s", path)
     if site is not None:
-        written = export_site(out, offline=offline, scored=scored, cache=cache, **site)
+        written = export_site(out, offline=offline, scored=scored, cache=cache, jobs=jobs, **site)
         logging.info("wrote %s", written)
 
 

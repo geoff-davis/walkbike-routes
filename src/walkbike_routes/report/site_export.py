@@ -63,6 +63,7 @@ def export_site(
     crash_layers: bool = False,
     scored: Scored | None = None,
     cache: RenderCache | None = None,
+    jobs: int = 1,
 ) -> Path:
     """Write ``site/site.json``, ``site/map.html`` and each destination's map for a
     finished run; return the JSON path.
@@ -73,6 +74,7 @@ def export_site(
 
     ``scored`` is the run's :func:`~walkbike_routes.report.scoring.score`, when the
     caller worked it out from the same run a moment ago (``report --site``).
+    ``jobs`` destinations are worked out at once, in separate processes.
     """
     manifest = json.loads((out / "manifest.json").read_text())
     settings = manifest.get("settings") or {}
@@ -94,7 +96,7 @@ def export_site(
         raise ExportError("the run has no destinations to export")
     # Worked out from this run's own files, not read from any left in the folder.
     if scored is None:
-        scored = cache.scored() if cache is not None else score(out, manifest)
+        scored = cache.scored(jobs=jobs) if cache is not None else score(out, manifest, jobs=jobs)
     destinations = [
         {"id": str(d["id"]), "name": str(d["name"]), "kind": d.get("category")}
         for d in settings.get("destinations", [])
@@ -109,6 +111,7 @@ def export_site(
         scored=scored,
         crash_layers=crash_layers or allowed,
         cache=cache,
+        jobs=jobs,
     )
     folder = out / FOLDER
     folder.mkdir(exist_ok=True)

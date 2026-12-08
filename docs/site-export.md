@@ -14,6 +14,8 @@ output/<study>` does both from one scoring of the routes.
 Either command reuses the figures saved in `.render-cache/` by an earlier
 one while the code and the run are unchanged (the scored lists while all but the
 report's display-only modules are unchanged); `--fresh` works them out again.
+`--jobs N` sets how many destinations are worked out at once (up to eight by
+default; 1 for one process): the files are the same either way.
 
 The command writes `site/` inside the run's folder:
 
