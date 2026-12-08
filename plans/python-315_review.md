@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer reviews round 1
-- Review target: `914404b` -> `b1b6519`
+- Next action: walkbike-reviewer verifies PY315-1 (round 2)
+- Review target: `914404b` -> `98ed8e5` (round 2 checks `b1b6519` -> `98ed8e5`)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `python-315-1`, round 1 of at most 2
+- Loop ID and round: `python-315-1`, round 2 of at most 2
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -67,3 +67,57 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+
+## Reviewer verdict, round 1
+
+Loop `python-315-1`, round 1, Standard. Reviewed
+`914404be87e1d42ddea6bad1062614cd6f446654` →
+`b1b6519c98b0c0c4ea4769d4d5ed9a78394af413`.
+**Changes requested.** One blocking finding.
+
+### PY315-1 — Medium, blocking
+
+The `quality` job's formatting step at `.github/workflows/ci.yml:46`
+includes `validation/`. With the new `py315` Ruff target,
+`validation/wbvalidate/routes.py:129` also needs to be formatted.
+Ruff flags the parenthesized exception list in that file.
+
+I ran `ruff format --check src tests scripts validation` with Ruff
+0.17.6 from each revision's checkout. The base passed with all 184 files
+formatted. The target invocation through `uv run --locked` exited 1
+and flagged exactly `validation/wbvalidate/routes.py`. The required
+`quality` check therefore fails at the formatting step.
+`make check` does not cover `validation/`.
+
+### Verification
+
+- `uv sync --locked` selected Python 3.15.2, `uv lock --check` passed,
+  and requesting Python 3.14 explicitly was rejected by the new floor.
+  Both CI jobs delegate Python selection to uv and the project pin.
+  [uv Python version discovery](https://docs.astral.sh/uv/concepts/python-versions/)
+- All 48 locked package versions are unchanged. The seven source edits
+  have identical Python syntax trees to the corresponding base files.
+- `git diff --check`, `make check`, the CI lint command, validation
+  type checking, and all 58 validation tests passed. The main suite
+  passed 1,423 tests with 95.63% coverage and six multiprocessing
+  deprecation warnings.
+
+## Handoff, round 2
+
+- Target: `b1b6519` -> `98ed8e5`, formatting only.
+- PY315-1: `make format FILES=validation/wbvalidate/routes.py`. This
+  changes line 129 from `except (nx.NetworkXNoPath, nx.NodeNotFound):`
+  to `except nx.NetworkXNoPath, nx.NodeNotFound:`.
+- Evidence:
+  - Before the fix, `uv run ruff format --check src tests scripts validation`
+    said "1 file would be reformatted". After it: "184 files already
+    formatted".
+  - `ruff check` on the same paths: "All checks passed!"
+  - `make validation-check`: 58 passed, exit 0.
+- The miss: the ruff target applies to `validation/` too, and AGENTS.md
+  asks for `make validation-check` when a change touches what it uses.
+  I ran only `make check`.
+
+| ID | Severity | Blocking | Status | Evidence |
+| --- | --- | --- | --- | --- |
+| PY315-1 | Medium | yes | fixed in `98ed8e5` | the format check above |
