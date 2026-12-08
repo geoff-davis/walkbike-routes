@@ -268,14 +268,18 @@ def test_each_destinations_page_is_its_own_map_made_like_the_joint_one(published
 def test_the_exported_maps_link_to_each_other_by_their_file_names(published: Path) -> None:
     files = json.loads((published / "site.json").read_text())["files"]
     assert files["destinations"] == {"school": "school.html", "downtown": "downtown.html"}
-    menu = [("All destinations", files["map"]), ("Demo Elementary", "school.html")]
-    menu.append(("Downtown", "downtown.html"))
+    menu = [
+        ("all-destinations", "All destinations", files["map"]),
+        ("school", "Demo Elementary", "school.html"),
+    ]
+    menu.append(("downtown", "Downtown", "downtown.html"))
     for name in (files["map"], *files["destinations"].values()):
         # Every page lists the same pages in the same order, with no address for itself.
         assert _data((published / name).read_text())["pages"] == [
-            {"name": label, "href": None if file == name else file} for label, file in menu
+            {"id": page_id, "name": label, "href": None if file == name else file}
+            for page_id, label, file in menu
         ]
-        assert all((published / file).is_file() for _, file in menu)
+        assert all((published / file).is_file() for _, _, file in menu)
 
 
 def test_a_study_of_one_destination_has_no_destination_menu(tmp_path: Path) -> None:

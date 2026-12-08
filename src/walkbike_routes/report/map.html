@@ -66,7 +66,7 @@ body.printing #banner{display:block}
 #panel th{font-weight:600;color:var(--muted);font-size:13px}#panel .n{text-align:right;font-variant-numeric:tabular-nums}
 .gl{border-bottom:1px dotted currentColor;cursor:help}#panel .note{color:var(--muted);font-size:13px}#panel tr.on td{background:var(--hi)}
 #tip{position:fixed;z-index:10000;max-width:20rem;background:var(--fg);color:#fff;padding:5px 8px;border-radius:4px;font-size:13px;line-height:1.35;pointer-events:none}
-#panel tr[data-go]{cursor:pointer}#panel tr[data-go]:hover td{background:var(--bg)}
+#panel tr[data-go]{cursor:pointer}#panel tr[data-go]:hover td{background:var(--bg)}#panel tr[data-go]:focus-visible{outline:2px solid #111;outline-offset:-2px}.jump{margin:4px 0 8px}
 #panel details{margin-top:4px}#panel summary{cursor:pointer;color:var(--muted);padding:4px 0}#panel details[open]>summary{color:var(--fg);font-weight:600}
 #panel .lead{margin:10px 0;font-size:14px}#panel .top td{padding:8px 8px 8px 0;font-weight:600}
 /* Three figures a reader wants first: the priority places, and how many are streets and crossings. */
@@ -91,7 +91,7 @@ body.printing #banner{display:block}
 #layers.onmap #helpbtn{align-self:stretch;margin-top:8px;padding:10px 0 0;border-top:1px solid var(--hair);border-radius:0}
 .legend{background:var(--panel);padding:10px 14px;border:1px solid var(--line);border-radius:8px;box-shadow:var(--card);font-size:13px;line-height:1.5;max-width:250px}
 .legend b{display:block;margin-top:4px}.legend b:first-child{margin-top:0}
-.legend .dest{cursor:pointer}.legend .dest:hover{background:var(--bg)}
+.legend .dest{cursor:pointer}.legend .dest:hover{background:var(--bg)}.legend .dest:focus-visible{outline:2px solid #111;outline-offset:-1px}
 .legend summary{cursor:pointer;font-weight:700;list-style-position:inside}.legend details[open] summary{margin-bottom:4px}
 /* The key stays clear of the controls above it: its body scrolls within the room the map leaves (fit). */
 .legend .kb{max-height:var(--key-max,50vh);overflow-y:auto}
@@ -327,7 +327,8 @@ document.documentElement.style.setProperty("--peek",PEEK+"px");
 const PAGES=D.pages||[],destSel=$("dest"),here=PAGES.findIndex(p=>!p.href);
 PAGES.forEach((p,i)=>{const o=document.createElement("option");o.value=i;o.textContent=p.name;destSel.append(o);});
 destSel.selectedIndex=here;$("destwrap").style.display=PAGES.length>1?"":"none";
-destSel.addEventListener("change",()=>{const p=PAGES[destSel.value];if(p&&p.href)location.href=p.href+"#,,,"+encodeURIComponent(run().id)+",,"+layersOn()+bgPart();});
+const pageLink=p=>p.href+"#,,,"+encodeURIComponent(run().id)+",,"+layersOn()+bgPart();
+destSel.addEventListener("change",()=>{const p=PAGES[destSel.value];if(p&&p.href)location.href=pageLink(p);});
 document.body.classList.toggle("multi",PAGES.length>1);
 // Coming back with the browser's Back button, the menu names this page again.
 addEventListener("pageshow",()=>{destSel.selectedIndex=here;});
@@ -390,7 +391,7 @@ map.attributionControl.addAttribution(`${CREDIT_LINE?`<span class="srcs" title="
 map.attributionControl.getContainer().addEventListener("click",e=>{if(!e.target.closest("a.allsrc"))return;e.preventDefault();
   SOURCES_OPEN=true;const d=$("sources");if(!d)return;if(NARROW)sheet(true);d.open=true;d.scrollIntoView({block:"start"});d.querySelector("summary").focus({preventScroll:true});});
 const osm=TILES?L_.tileLayer(TILES,{maxZoom:19,attribution:""}):null;
-if(osm)L_.control.layers({"Built-in streets":builtin,"OpenStreetMap tiles (need the internet)":osm},null,{position:"topright",collapsed:NARROW}).addTo(map);
+if(osm)L_.control.layers({"Built-in streets":builtin,"OpenStreetMap":osm},null,{position:"topright",collapsed:NARROW}).addTo(map);
 // The layers' panel, on the map under the choice of background.
 // Held by reference: once Leaflet takes the panel off the page, looking it up by id finds nothing.
 // A phone shows it from a Layers button above the zoom buttons.
@@ -447,7 +448,7 @@ const cellR=cv,flowR=cv,overR=cv;
 const cellLayer=L_.layerGroup().addTo(map),agreeLayer=L_.layerGroup().addTo(map),overlapLayer=L_.layerGroup().addTo(map),flowLayer=L_.layerGroup().addTo(map),screenLayer=L_.layerGroup().addTo(map),exposureLayer=L_.layerGroup().addTo(map);
 // Outlines such as an attendance area: drawn under the destination, toggled as one.
 // More outlines than this are counted in the key, not listed one a line.
-const OUTLINES_BY_NAME=3;
+const OUTLINES_BY_NAME=3,JUMP_ROWS=20;
 const OUTLINE_COL="#7f8a91",outlineLayer=L_.layerGroup().addTo(map);
 for(const o of D.outlines)for(const ring of o.rings)L_.polygon(ring,{pane:"dest",color:OUTLINE_COL,weight:2.5,opacity:1,fill:false,dashArray:o.served?null:"10 6",interactive:false}).addTo(outlineLayer);
 // Each area's name, small and muted, at a point well inside it, under the markers.
@@ -529,6 +530,9 @@ map.on("zoomend",()=>{const k=zoomFit();for(const g of [crashLayer,unusualLayer,
 const destStyle={pane:"dest",color:"#111",weight:2.5,fill:false,dashArray:"6 4"};
 const DEST=(D.places||[D.outline]).map(o=>(o.point?L_.circleMarker(o.point,{...destStyle,radius:9,dashArray:null,fill:true,fillColor:"#fff",fillOpacity:.9}):L_.polygon(o.rings,destStyle))
   .bindTooltip(esc(o.name??D.name),{direction:"top"}).addTo(map));
+// On the map of several destinations, a destination's pop-up opens its own map, as the Destination menu does.
+(D.places||[]).forEach((o,i)=>{const p=PAGES.find(q=>q.id===o.id&&q.href);
+  if(p)DEST[i].bindPopup(()=>`<div class="pop"><b>${esc(o.name)}</b><div><a href="${esc(pageLink(p))}">Open this destination’s map</a></div></div>`);});
 for(const e of D.entrances)L_.circleMarker(e,{pane:"dest",radius:4,color:"#111",weight:1.5,fillColor:"#ffe066",fillOpacity:1,interactive:false}).addTo(map);
 const FLOW=D.runs.map(r=>new Map(r.flow));
 function edgePopup(i){const rows=D.runs.map((r,k)=>limitKey(r)!==limitKey(run())?"":`<tr${r.id===run().id?' style="font-weight:700"':""}><td>${esc(MODE[r.mode]||r.mode)}, ${esc(r.label||r.preset)}</td><td class="n">${few(FLOW[k].get(i)||0,dec)}</td></tr>`).join("");
@@ -735,20 +739,20 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   if(r.exposure.length&&$("showexposure").checked){
     for(const [k,title] of [["street","Along streets"],["crossing","Crossings"]]){const rows=r.exposure.filter(x=>x.kind===k).sort((a,b)=>(b.tier==="priority")-(a.tier==="priority")||a.rank-b.rank);if(!rows.length)continue;
       const nf=(r.fix_first||{})[k]||0,more=rows.length-rows.filter(x=>x.tier==="priority").length;
-      lists+=`<h2>${title}: ${num(nf)} priority${more?`, and the top ${more} to watch`:""}</h2>${[riskHelp,riskHelp=""][0]}<table><tr><th>#</th><th>Place</th><th class="n">${esc(r.flow_heading)}</th><th class="n">${tip("Points",GL["traffic danger points"]||"")}</th></tr>`+
-      rows.map(x=>`<tr data-go="${esc(x.tag)}" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}<div class="note">${x.tier==="priority"&&D.plain_rule?"":`<b>${gl(x.reason||x.tier)}</b> `}${gl(x.factors)}${x.from?`<br>From each destination: ${esc(x.from)}`:""}</div></td><td class="n">${esc(x.people)}</td><td class="n">${esc(x.points)}</td></tr>`).join("")+"</table>";}
+      lists+=`<h2 data-short="${title}">${title}: ${num(nf)} priority${more?`, and the top ${more} to watch`:""}</h2>${[riskHelp,riskHelp=""][0]}<table><tr><th>#</th><th>Place</th><th class="n">${esc(r.flow_heading)}</th><th class="n">${tip("Points",GL["traffic danger points"]||"")}</th></tr>`+
+      rows.map(x=>`<tr data-go="${esc(x.tag)}" tabindex="0" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}<div class="note">${x.tier==="priority"&&D.plain_rule?"":`<b>${gl(x.reason||x.tier)}</b> `}${gl(x.factors)}${x.from?`<br>From each destination: ${esc(x.from)}`:""}</div></td><td class="n">${esc(x.people)}</td><td class="n">${esc(x.points)}</td></tr>`).join("")+"</table>";}
     how+=`<p>${esc(D.exposure_note||"")} ${away(DOCS.risk,"How traffic danger points and priority work")}</p>`;}
   // With that layer off, the first few priority places, and a way to the whole list.
   // Streets and crossings each have their own ranks: the first of each, then the second of each, and so on.
   else if(r.exposure.length){const pri=r.exposure.filter(x=>x.tier==="priority"),first=firstOf(r);
     const rows=pri.sort((a,b)=>a.rank-b.rank||(a.kind==="street"?0:1)-(b.kind==="street"?0:1)).slice(0,TOP_PLACES),n=(v,one)=>v?[`${num(v)} ${v===1?one:one+"s"}`]:[];
-    if(rows.length)lists+=`<h2>${rows.every(x=>x.kind==="street")?"Top priorities along streets":rows.every(x=>x.kind!=="street")?"Top priority crossings":"Top priorities"}</h2><table class="top">${rows.map(x=>`<tr data-go="${esc(x.tag)}" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}</td></tr>`).join("")}</table>`;
+    if(rows.length)lists+=`<h2 data-short="Top priorities">${rows.every(x=>x.kind==="street")?"Top priorities along streets":rows.every(x=>x.kind!=="street")?"Top priority crossings":"Top priorities"}</h2><table class="top">${rows.map(x=>`<tr data-go="${esc(x.tag)}" tabindex="0" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}</td></tr>`).join("")}</table>`;
     lists+=`<p><button type="button" class="link" id="alllist" title="Turns on Where routes meet traffic danger, which lists every place here and marks it on the map">${rows.length?`All ${[...n(first.street,"street"),...n(first.crossing,"crossing")].join(" and ")}`:"All the places to watch"}</button></p>`;}
   const S=screenOf(r);
   if(S.length&&$("showscreen").checked){for(const t of treatments(S)){const rows=S.filter(x=>x.treatment===t);
     const b=rows[0];
-    lists+=`<h2>Barriers: where a ${esc(t)} would open new routes, top ${rows.length}</h2>${[barHelp,barHelp=""][0]}${b.helped!==null&&b.counted!==null?`<div class="note">The best helps ${esc(b.helped_text)} of the ${esc(b.counted_text)} ${esc(r.flow_words)} counted${b.share!==null?` (${b.share}%)`:""}.</div>`:""}<table><tr><th class="n">#</th><th>Place</th><th class="n">${esc(r.flow_heading)} helped</th><th class="n" title="The drop in route cost, added up over everyone helped, in minutes. Route cost is travel time plus extra minutes for traffic stress, crossings and turns (often called generalized cost).">Route-cost min saved</th></tr>`+
-    rows.map(x=>`<tr data-go="${esc(screenTag(x))}" title="Show on the map"><td class="n">${x.rank}</td><td>${esc(x.label)}${x.part?`<div class="note">${esc(x.part)}</div>`:""}${x.from?`<div class="note">From each destination: ${esc(x.from)}</div>`:""}</td><td class="n">${esc(x.helped_text)}</td><td class="n">${dec(x.minutes)}</td></tr>`).join("")+"</table>";}
+    lists+=`<h2 data-short="Barriers: ${esc(t)}">Barriers: where a ${esc(t)} would open new routes, top ${rows.length}</h2>${[barHelp,barHelp=""][0]}${b.helped!==null&&b.counted!==null?`<div class="note">The best helps ${esc(b.helped_text)} of the ${esc(b.counted_text)} ${esc(r.flow_words)} counted${b.share!==null?` (${b.share}%)`:""}.</div>`:""}<table><tr><th class="n">#</th><th>Place</th><th class="n">${esc(r.flow_heading)} helped</th><th class="n" title="The drop in route cost, added up over everyone helped, in minutes. Route cost is travel time plus extra minutes for traffic stress, crossings and turns (often called generalized cost).">Route-cost min saved</th></tr>`+
+    rows.map(x=>`<tr data-go="${esc(screenTag(x))}" tabindex="0" title="Show on the map"><td class="n">${x.rank}</td><td>${esc(x.label)}${x.part?`<div class="note">${esc(x.part)}</div>`:""}${x.from?`<div class="note">From each destination: ${esc(x.from)}</div>`:""}</td><td class="n">${esc(x.helped_text)}</td><td class="n">${dec(x.minutes)}</td></tr>`).join("")+"</table>";}
     how+=`<p>Barriers: route-cost minutes saved by each change on its own, added up over everyone helped: the route model's cost (often called generalized cost), in minutes, which counts stress and crossings as well as clock time (<a href="https://github.com/geoff-davis/walkbike-routes/blob/main/docs/routing-methods.md#route-cost-minutes" target="_blank" rel="noopener">more</a>). Helped: those whose route gets cheaper, many of whom would only switch to the place once it is treated. Each change is ranked on its own; a street is listed once, with the best of its three busiest sections; places that save nothing are left out. A screen of where to look, not a design.${ALL?" Here each change's minutes and people are added up over the destinations that list it; a destination that ranked it too low to list adds nothing, so the sums are at least what is shown.":""} ${away(DOCS.barriers,"How barriers are found")}</p>`;}
   if(r.source)how+=`<p>Route model: ${esc(r.title)}. ${esc(r.source)}${DOCS.assumptions?` ${away(DOCS.assumptions,"List of assumptions")}`:""}</p>`;
   const decayed=s.decay_curve&&s.decay_curve!=="none";
@@ -758,8 +762,12 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   h+=`<details id="how"${HOW_OPEN||saved?" open":""}><summary>How this map is made</summary><div class="note">${how}${DOCS.maps?`<p>${away(DOCS.maps,"How the route maps are made")}</p>`:""}</div></details>`;
   h+=`<details id="sources"${SOURCES_OPEN?" open":""}><summary>Sources</summary><ul class="note">${CREDITS.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></details>`;
   // A phone's peek: the headline above, the notice in one line, and a row that opens the lists.
-  const first=/<h2>(.*?)<\/h2>/.exec(lists),peek=(WARN?`<div class="pwarn ph">${esc(WARN)}</div>`:"")+(lists?`<button type="button" class="ph" id="tolists"><span>${first?first[1].replace(/<[^>]*>/g,""):"The lists"}</span></button>`:"");
+  const first=/<h2[^>]*>(.*?)<\/h2>/.exec(lists),peek=(WARN?`<div class="pwarn ph">${esc(WARN)}</div>`:"")+(lists?`<button type="button" class="ph" id="tolists"><span>${first?first[1].replace(/<[^>]*>/g,""):"The lists"}</span></button>`:"");
   h=h.replace("<!--peek-->",peek);
+  // Long lists open with a line that jumps to each one.
+  const heads=[...lists.matchAll(/<h2 data-short="([^"]*)">/g)].map(m=>m[1]);
+  if(heads.length>1&&(lists.match(/data-go=/g)||[]).length>JUMP_ROWS){let k=0;lists=lists.replace(/<h2 data-short=/g,()=>`<h2 id="list${k++}" tabindex="-1" data-short=`);
+    lists=`<p class="note jump">Jump to: ${heads.map((t,j)=>`<button type="button" class="link" data-jump="list${j}">${t}</button>`).join(" · ")}</p>`+lists;}
   h+=`<div id="lists">${lists}</div><p class="note">${DOCS.guide?away(DOCS.guide,"How to use this map")+" · ":""}${D.repo?away(D.repo,"Route model code"):""}</p>`;
   $("panel").innerHTML=h;
   if($("tolists"))$("tolists").addEventListener("click",()=>{sheet(true);$("lists").scrollIntoView({block:"start"});});
@@ -775,6 +783,10 @@ const ROUTES_ARE="How many routes the model gives a starting point, on average. 
 // What Model agreement compares, for the panel; the checkbox's note and the key say the same.
 const AGREE_IS="Grey: streets among the busiest 10% of streets with trips under every route model tested for this way of getting there and longest trip counted. Orange dashes: among them under only some. It says where the models agree, not which is right.";
 const TRIPS_ARE="Trips on this map are modelled potential trips: where people’s routes would go if they made the trip this way. They are not counts of who does.";
+// A list row, a key row: Enter or Space acts as a click, as on a button.
+function byKey(sel){return ev=>{const row=ev.target.closest(sel);if(!row||ev.target!==row||(ev.key!=="Enter"&&ev.key!==" "))return;ev.preventDefault();row.click();};}
+$("panel").addEventListener("keydown",byKey("tr[data-go]"));
+$("panel").addEventListener("click",ev=>{const j=ev.target.closest("[data-jump]");if(!j)return;const to=$(j.dataset.jump);to.scrollIntoView({block:"start"});to.focus({preventScroll:true});});
 // A row of the lists shows its place on the map.
 $("panel").addEventListener("click",ev=>{const row=ev.target.closest("tr[data-go]");
   // The whole list, or one of the first few places, turns its layer on: the place is then on the map to show.
@@ -847,7 +859,7 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
   // Many destinations are one entry: each names itself on the map, and the side panel lists them.
   if(drawnAs.length>OUTLINES_BY_NAME)h+=`<div class="dests"><span class="sq" style="background:#fff;border:2px solid #111;border-radius:50%"></span>Destination (${drawnAs.length} on this map)</div>`;
   else h+=`<b>${drawnAs.length>1?"Destinations":"Destination"}</b>`;
-  if(drawnAs.length<=OUTLINES_BY_NAME)drawnAs.forEach((o,i)=>{h+=`<div class="dest" data-dest="${i}"><span class="${o.point?"sq":"sw"}" style="${o.point?"background:#fff;border:2px solid #111;border-radius:50%":"background:repeating-linear-gradient(90deg,#111 0 6px,transparent 6px 10px)"}"></span>${esc(o.name??D.name)}</div>`;});
+  if(drawnAs.length<=OUTLINES_BY_NAME)drawnAs.forEach((o,i)=>{h+=`<div class="dest" data-dest="${i}" tabindex="0" role="button"><span class="${o.point?"sq":"sw"}" style="${o.point?"background:#fff;border:2px solid #111;border-radius:50%":"background:repeating-linear-gradient(90deg,#111 0 6px,transparent 6px 10px)"}"></span>${esc(o.name??D.name)}</div>`;});
   if(D.entrances.length)h+=`<div><span class="sq" style="background:#ffe066;border-radius:50%"></span>entrance</div>`;
   if(fadedAny&&map.hasLayer(builtin))h+=`<div class="faded"><span class="sw" style="background:${SW.M[1]};opacity:${FADED};height:4px"></span>Faded: beyond any modelled trip</div>`;
   d.innerHTML=h;}
@@ -857,7 +869,9 @@ lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");
   L_.DomEvent.disableClickPropagation(d);L_.DomEvent.disableScrollPropagation(d);
   d.querySelector("details").addEventListener("toggle",fit);
   d.addEventListener("click",ev=>{const row=ev.target.closest("[data-dest]"),m=row&&DEST[+row.dataset.dest];if(!m)return;
-    const at=m.getLatLng?m.getLatLng():m.getBounds().getCenter();if(!map.getBounds().contains(at))map.panTo(at);m.openTooltip(at);});
+    const at=m.getLatLng?m.getLatLng():m.getBounds().getCenter();if(!map.getBounds().contains(at))map.panTo(at);
+    if(m.getPopup())m.openPopup(at);else m.openTooltip(at);});
+  d.addEventListener("keydown",byKey("[data-dest]"));
   return d;};
 lg.addTo(map);
 // A window that crosses the phone's width takes that width's arrangement: the controls, the

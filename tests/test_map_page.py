@@ -681,13 +681,19 @@ def test_a_map_opens_on_the_studys_view_and_explains_expected_trips(pages: list[
     assert _result(school, OPENS) == ['data-ok="ok"']
 
 
-# A click on a destination's name in the key opens that destination's name on the map.
+# A click on a destination's name in the key opens that destination's name on the map:
+# its pop-up, with the link to its own map, where it has one, or else its name tip.
 DEST_KEY = """
 const rows = [...lg.getContainer().querySelectorAll("[data-dest]")];
 if (rows.length !== DEST.length || !rows.length) throw new Error(rows.length + " key rows for " + DEST.length + " marks");
 rows.forEach((row, i) => {
   const name = row.textContent;
   row.click();
+  if (DEST[i].getPopup()) {
+    const said = [...document.querySelectorAll(".leaflet-popup-content")].pop().textContent;
+    if (!DEST[i].isPopupOpen() || !said.startsWith(name)) throw new Error("clicked " + name + ", pop-up: " + said);
+    return;
+  }
   const open = [...document.querySelectorAll(".leaflet-tooltip")].map(t => t.textContent);
   if (!DEST[i].isTooltipOpen() || !open.includes(name)) throw new Error("clicked " + name + ", open: " + open);
 });
@@ -873,8 +879,9 @@ def _starting(page: Path, exercise: str, name: str) -> Path:
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
 def test_the_destination_menu_opens_another_page_on_the_same_mode(pages: list[Path]) -> None:
     by_folder = {p.parent.name: p for p in pages}
-    assert '"pages":[{"name":"All destinations","href":"../all-destinations/map.html"}' in (
-        by_folder["school"].read_text()
+    assert (
+        '"pages":[{"id":"all-destinations","name":"All destinations","href":"../all-destinations/map.html"}'
+        in (by_folder["school"].read_text())
     )
     trips = [
         ("all-destinations", "All destinations", 1, "school", "Demo Elementary"),
@@ -2307,3 +2314,101 @@ def test_the_danger_layer_is_ink_and_amber_with_labels_set_clear(pages: list[Pat
     for page in pages:
         if page.parent.name != "downtown":
             assert _result(page, DANGER, size=(1280, 800)) == ['data-ok="ok"'], page.parent.name
+
+
+# On the all-destinations map, each destination's pop-up links to its own map, keeping
+# the mode, route model and layers as the Destination menu does; its row in the key opens
+# that pop-up, by click or by keyboard (#94).
+DEST_LINKS = """
+const fail = why => { throw new Error(why); };
+$("showexposure").checked = true; draw();
+const want = Object.fromEntries(PAGES.filter(p => p.href).map(p => [p.id, p.href]));
+if (D.places.length !== 2) fail("places: " + D.places.length);
+D.places.forEach((o, i) => {
+  if (!want[o.id]) fail("no page for " + o.id);
+  DEST[i].openPopup();
+  const a = [...document.querySelectorAll(".leaflet-popup-content a")].pop();
+  if (!a || a.textContent !== "Open this destination’s map") fail("link: " + (a && a.textContent));
+  if (a.getAttribute("href") !== pageLink(PAGES.find(p => p.id === o.id))) fail("href: " + a.getAttribute("href"));
+  if (!a.getAttribute("href").startsWith(want[o.id] + "#,,," + encodeURIComponent(run().id) + ",,")) fail("not kept: " + a.getAttribute("href"));
+  map.closePopup();
+});
+const rows = [...document.querySelectorAll(".legend [data-dest]")];
+if (rows.length !== 2 || rows.some(r => r.tabIndex !== 0)) fail("key rows: " + rows.map(r => r.tabIndex));
+rows[1].focus();
+rows[1].dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
+const open = [...document.querySelectorAll(".leaflet-popup-content")].pop();
+if (!open || !open.textContent.startsWith(D.places[1].name)) fail("Enter on the key row: " + (open && open.textContent));
+"""
+
+# A destination's own map has no pop-up on its mark: it is already that map.
+OWN_MARK = """
+if (DEST.some(m => m.getPopup())) throw new Error("a pop-up on a destination's own map");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_destination_on_the_joint_map_links_to_its_own_map(pages: list[Path]) -> None:
+    by_folder = {p.parent.name: p for p in pages}
+    assert _result(by_folder["all-destinations"], DEST_LINKS) == ['data-ok="ok"']
+    assert _result(by_folder["school"], OWN_MARK) == ['data-ok="ok"']
+
+
+# The panel's list rows take focus, and Enter or Space shows the place as a click does;
+# a key on something inside a row is left alone (#94).
+ROW_KEYS = """
+const fail = why => { throw new Error(why); };
+$("showexposure").checked = true; $("showscreen").checked = true; draw();
+const rows = [...document.querySelectorAll("#panel tr[data-go]")];
+if (!rows.length || rows.some(r => r.tabIndex !== 0)) fail("rows: " + rows.length);
+let clicks = 0;
+$("panel").addEventListener("click", ev => { if (ev.target.closest("tr[data-go]")) clicks++; });
+const press = (el, key) => { const ev = new KeyboardEvent("keydown", {key, bubbles: true, cancelable: true}); el.dispatchEvent(ev); return ev.defaultPrevented; };
+if (!press(rows[0], "Enter") || clicks !== 1) fail("Enter: " + clicks);
+if (!press(rows.at(-1), " ") || clicks !== 2) fail("Space: " + clicks);
+if (press(rows[0], "a") || clicks !== 2) fail("another key acted");
+const inner = rows[0].querySelector("td");
+if (press(inner, "Enter") || clicks !== 2) fail("a key inside the row acted");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_list_rows_work_from_the_keyboard(pages: list[Path]) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    assert _result(school, ROW_KEYS) == ['data-ok="ok"']
+
+
+# Long lists open with a line that jumps to each list; short ones do without (#94).
+JUMP = """
+const fail = why => { throw new Error(why); };
+$("showexposure").checked = true; $("showscreen").checked = true; draw();
+const heads = [...document.querySelectorAll("#lists h2")];
+const jumps = [...document.querySelectorAll("#lists .jump [data-jump]")];
+if (%s) {
+  if (heads.length < 2 || jumps.length !== heads.length) fail("jumps " + jumps.length + " for " + heads.length);
+  jumps.forEach((b, i) => { if (b.dataset.jump !== heads[i].id || !b.textContent.split(": ").every(w => heads[i].textContent.includes(w))) fail(b.textContent + " / " + heads[i].textContent); });
+  jumps.at(-1).click();
+  if (document.activeElement !== heads.at(-1)) fail("focus: " + document.activeElement.outerHTML.slice(0, 80));
+  if (!$("tolists") || $("tolists").textContent !== heads[0].textContent) fail("peek: " + ($("tolists") || {}).textContent);
+} else if (jumps.length) fail("a jump line on short lists");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_long_lists_open_with_a_jump_line(pages: list[Path]) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    page = school.read_text()
+    assert page.count("JUMP_ROWS=20") == 1
+    # The demo's lists are a few dozen rows; the bar is moved either side of them.
+    for bar, jumps in (("0", "true"), ("9999", "false")):
+        copy = school.with_name(f"rows{bar}.html")
+        copy.write_text(page.replace("JUMP_ROWS=20", f"JUMP_ROWS={bar}"))
+        try:
+            assert _result(copy, JUMP % jumps) == ['data-ok="ok"'], bar
+        finally:
+            copy.unlink()
+
+
+def test_the_background_choice_is_named_as_on_the_crash_map() -> None:
+    page = (Path(map_module.__file__).parent / "map.html").read_text()
+    assert '"OpenStreetMap":osm' in page and "need the internet" not in page
