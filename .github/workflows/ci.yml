@@ -85,7 +85,8 @@ jobs:
           uv sync --locked
 
       - name: Test
-        run: make test
+        # The slowest tests are listed so a slowdown shows in the PR that causes it.
+        run: make test TEST_WORKERS=auto PYTEST_ARGS=--durations=15
 
       - name: Demo town end to end
         run: make demo
