@@ -109,7 +109,7 @@ the destination, **Walking** and **Cycling**, **Longest trip**, then
 holds what **More options** holds on a wide screen, with the link to this
 guide, **Copy link** and **Print**.
 
-**Layers**, at the top right of the map above the zoom buttons, opens the
+**Layers**, at the top right of the map beside the zoom buttons, opens the
 list of layers; tap it again, or tap the map, to close it. **Key**, at the
 bottom left, opens the key across the foot of the screen; tap **Close** to
 put it away.

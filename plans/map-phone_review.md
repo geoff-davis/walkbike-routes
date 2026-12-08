@@ -4,9 +4,9 @@ The phone layout of the route map (#122, redesign spec section 14, "Phone — ro
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: walkbike-reviewer reviews round 1
-- Review target: `2f0d78f` -> `7c59fa1`
+- Status: ready for reviewer (round 2)
+- Next action: walkbike-reviewer verifies the round 2 fixes
+- Review target: `2f0d78f` -> `4ae2ab1` (round 2 checks `7c59fa1` -> `4ae2ab1`)
 - Open findings: none
 - Decisions needed from the user: none
 
@@ -123,3 +123,165 @@ The phone layout of the route map (#122, redesign spec section 14, "Phone — ro
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+
+## Reviewer verdict, loop map-phone-1, round 1
+
+Target `2f0d78f08de6cb2fb62fb37f72cf5a761e0aac30` to
+`7c59fa1cd9604ce5e83da176867746324fd1dc94` (Standard).
+Changes requested.
+
+### PHN-1 (Medium, blocking)
+
+`src/walkbike_routes/report/map.html:127–146`, `:305` and `:540–546` size
+the peek and the Layers panel without enough space for their neighboring
+controls. At 568 × 320 in Chrome, the demo school's 44 px list shortcut
+started at y=317, leaving 3 px visible in the collapsed sheet. Even with
+Layers closed, the center of zoom-out hit the sheet. At
+320 × 568 with Layers open and the sheet still collapsed, the zoom stack
+ran from y=379 to y=471 and the sheet began at y=398, covering zoom-out.
+Keep the advertised list and zoom actions reachable in the phone layout.
+
+### PHN-2 (Medium, blocking)
+
+At `src/walkbike_routes/report/map.html:115–126`, opening Layer help can
+use more than the entire viewport while page scrolling is disabled. On
+the demo school map at 320 × 568, open Layers and then Layer help. The
+map height became zero and the last help description ended at y=689.
+A touch swipe left page scroll at zero. The same swipe on `2f0d78f`
+scrolled 240 px and brought the last help description into view. Give
+the help content a scrollable region within the phone viewport.
+
+### PHN-3 (Medium, blocking)
+
+`src/walkbike_routes/report/map.html:828–834` updates the CSS peek then
+returns whenever the new width stays on the phone side of the breakpoint.
+It skips resizing and auto-panning an open popup around the new peek.
+On the demo school map at 390 × 700, pan S1 near the bottom of the visible
+map and open its popup. The popup bottom was y=497 and the peek began at
+y=530. Rotate to 700 × 390. The popup stays open and in the link, but its
+bottom moves to y=342 while the sheet starts at y=265, covering 77 px of
+the popup. The same rotation on `2f0d78f` left the popup fully visible.
+
+### PHN-4 (Medium, blocking)
+
+`src/walkbike_routes/report/map.html:769–777` sets `dragged` at the end
+of a drag and clears it only on the next click. A native Chrome touch
+drag raised the sheet and emitted pointer-up without a click. The first
+Enter on the focused handle then generated a trusted click but left the
+sheet raised. The second Enter lowered it. Scope click suppression to
+the drag so the next independent activation works.
+
+### PHN-5 (Medium, blocking)
+
+At `src/walkbike_routes/report/map.html:130–135` and `:735–743`, the
+collapsed sheet clips the full panel while its hidden controls remain
+in the tab order. At 390 × 700, focus the handle and press Tab twice.
+The second Tab reaches Model details and scrolls the collapsed panel
+347 px, removing the title and list shortcut from the peek while the
+handle still reports the panel as lowered. Keep the peek’s keyboard
+navigation within the controls offered in that state.
+
+### PHN-6 (Medium, blocking)
+
+`src/walkbike_routes/report/map.html:828–834` closes Layers before
+rebuilding Layer help. The visibility test at `:866–870` then drops all
+the layer definitions. Start at 1,280 × 800 with Layer help open and
+Close focused, then resize to 390 × 700. The target keeps the panel and
+its focus, but the topics drop from eight to four and lose Trips,
+Travel time, Where routes meet traffic danger, and Barriers. `2f0d78f`
+kept all eight. Pressing Enter on Close then left focus on the page body
+because the opener was hidden. The base restored focus to Layer help.
+Preserve the topics for available layers and a visible focus return
+target when the Layers panel closes during a width change.
+
+### Verification
+
+- At 390 × 700, Chrome opened Filters with the guide, Copy link and
+  Print, opened the Key across the foot of the map and hid the credits,
+  and opened the lists from the peek. Tapping a place lowered the sheet
+  and opened its popup with the matching share-link state.
+- A touch swipe scrolled the phone's control row 119 px to reach Filters.
+  At 1,280 × 800 the Layers panel's bounds and zoom corner matched the
+  base.
+- The three demo maps' data blocks matched the base byte for byte.
+- `make check` passed lint and type checks. One test run terminated
+  before completion. The completed rerun finished with 1,390 tests
+  passing and three hitting the 60 s test timeout, the two rebuild
+  comparisons and the cold-cache scoring-progress test below.
+- Both serial-versus-parallel rebuild comparisons passed on the base and
+  target with a 180 s diagnostic timeout. The target's six-destination
+  case took 77.5 s in that run.
+- The cold-cache scoring-progress test passed in isolation on both
+  revisions with a 150 s diagnostic timeout. Its target run took about
+  20 s.
+- `git diff --check` passed for the full target.
+
+## Handoff, round 2
+
+- Target: `7c59fa1` -> `4ae2ab1` (the fix commit; the handoff, the guide text and
+  the pictures follow it, exempt).
+- Expires (UTC): 60 minutes from the round 2 prompt, as the prompt states.
+- Note: herdr crashed between rounds, and `/tmp` ran out of inodes; the user
+  cleared `/tmp/walkbike-review` (finished loops only) and
+  `/tmp/pytest-of-geoff`. Please delete each review snapshot after its verdict.
+- Fixes, one per finding (all in `src/walkbike_routes/report/map.html`):
+  - PHN-1: the peek is sized to its contents after each panel draw and
+    resize (`sizePeek`). It keeps the headline, the count and the row for
+    the lists, and drops the notice line (`#sheet.tight`) when the map
+    would otherwise keep less than 64px above it. Layers and the zoom
+    buttons (now side by side) share one 44px row at the top right, so
+    nothing in that row reaches the sheet. The open Layers panel hangs
+    under the row. It is drawn above the sheet and the Key (as the open Key
+    is) and runs at most to the map's foot. A press elsewhere closes it.
+  - PHN-2: on a phone `#help` scrolls in its own box (at most 45% of the
+    screen's height), so the map keeps its room.
+  - PHN-3: a resize that stays on the phone side sizes the peek again, then
+    `refit()`. That updates an open pop-up with Leaflet's own animated
+    auto-pan held off (a cut-short glide was what left it part hidden),
+    pans it clear of the peek, and repeats once 150ms later, after
+    Leaflet's own resize. Phone pop-ups are also capped at the height left
+    above the peek (`maxHeight`), so a turned phone can show one whole.
+  - PHN-4: only a click with `detail > 0` within 500ms of a drag's end is
+    passed over, so the next keyboard or later tap press always counts.
+  - PHN-5: lowered, every panel child outside the peek (`h2.pt`, `.tiles`,
+    `.ph`) is `inert` (`peekOnly`, run on each draw, each raise and lower,
+    and each width change). Raised, nothing is.
+  - PHN-6: `helped()` counts a layer's label by its own display, like those
+    under More options, so a closed Layers panel no longer hides its
+    topics. Closing the help sends focus to Layer help, or on a phone with
+    the layers closed, to Layers (`helpOpener`).
+- New and changed tests (`tests/test_map_page.py`):
+  - `test_a_short_phone_screen_keeps_the_lists_and_buttons_in_reach` at
+    568×320 and 320×568. It checks that the row for the lists is wholly in
+    the peek, that zoom in, zoom out and Layers are hit-tested with Layers
+    closed and open, that the open layers are on top and on screen, and
+    that the help ends within the screen with at least 40px of map left
+    (PHN-1, PHN-2).
+  - `test_a_phone_turned_on_its_side_keeps_the_open_popup_clear_of_the_sheet`
+    puts S1 just above the peek at 390×700, opens it, then turns to 700×390
+    (PHN-3).
+  - `PHONE` adds a drag with no trailing click followed by a keyboard press
+    (PHN-4), and checks the keyboard reaches only `.ph` controls when
+    lowered and Model details when raised (PHN-5). Layers and zoom are
+    checked as one row.
+  - The `RESIZE` crossing test checks that the help's topics are the same in
+    every state and that closing the help leaves focus on a visible control
+    (PHN-6).
+- Verification: `uv run pytest tests/test_map_page.py`: 70 passed. The phone,
+  short, turned and crossing tests with "DejaVu Sans" first: 12 passed. The
+  turned test passed 3 of 3 in a row. `make check` on the fix tree: 1396
+  passed, coverage 95.63%. With `map.html` from `7c59fa1`, the new tests failed
+  (3 of 3) with the reviewer's symptoms: at 568×320, "the row for the lists is
+  cut: 317,361,218,320"; at 320×568, "zoom-in is covered with the layers open";
+  turned, "the sheet covers 282 px of the pop-up".
+- Docs: "On a phone" says Layers is beside the zoom buttons; the phone
+  picture is retaken.
+
+| ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
+| --- | --- | --- | --- | --- | --- |
+| PHN-1 | Medium | yes | map.html sheet and top-right row | fixed | `4ae2ab1`; short-screen test |
+| PHN-2 | Medium | yes | map.html `#help` | fixed | `4ae2ab1`; short-screen test |
+| PHN-3 | Medium | yes | map.html `onWidth`/`refit` | fixed | `4ae2ab1`; turned-phone test |
+| PHN-4 | Medium | yes | map.html grip click | fixed | `4ae2ab1`; `PHONE` |
+| PHN-5 | Medium | yes | map.html `peekOnly` | fixed | `4ae2ab1`; `PHONE` |
+| PHN-6 | Medium | yes | map.html `helped`/`helpOpener` | fixed | `4ae2ab1`; `RESIZE` |
