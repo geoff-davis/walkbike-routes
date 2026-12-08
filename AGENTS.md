@@ -47,16 +47,21 @@ The user authorizes direct review requests and replies through Herdr; no
 manual relay is needed. This covers message delivery only. A review verdict
 does not authorize a commit, push, merge, tag or publish.
 
-Live agent names, in the walkbike-routes Herdr workspace: one Codex,
-`walkbike-reviewer`, and any number of Claude panes, `walkbike-implementer`,
-`walkbike-implementer-2`, `walkbike-implementer-3` and so on, each in its own
-worktree. Names must be unique among live agents and are cleared when an
-agent exits.
+Live agent names, in the walkbike-routes Herdr workspace: one or more Codex
+panes, `walkbike-reviewer`, `walkbike-reviewer-2` and so on, and any number of
+Claude panes, `walkbike-implementer`, `walkbike-implementer-2`,
+`walkbike-implementer-3` and so on, each in its own worktree. Names must be
+unique among live agents and are cleared when an agent exits or Herdr
+restarts.
 
 - A Claude pane finds itself in `herdr agent list` (the entry whose
   `agent_session.value` is its own session ID, or ask the user for the pane)
   and, if unnamed, takes the lowest free `walkbike-implementer[-N]` with
   `herdr agent rename <pane> <name>`.
+- An unnamed Codex pane in this workspace with a walkbike-routes working
+  directory is named by an implementer, with the lowest free
+  `walkbike-reviewer[-N]`. Keep the names they had before a restart, where
+  known.
 - Before every send, verify `HERDR_ENV=1` and check `herdr agent list` that
   the peer is in this workspace with a walkbike-routes working directory.
   Never send to another workspace's agents. If identity is ambiguous, stop
@@ -89,16 +94,19 @@ provider, so this applies to the main checkout too, not just the snapshot.
   tier, acceptance criteria, evidence (each fix with its regression test shown
   failing on the base), settled decisions, known limitations.
 - Record your own name and pane in the handoff's Loop section.
-- `herdr agent prompt walkbike-reviewer "<absolute handoff path, target, loop
-  and round>"`, without `--wait`, and only when the reviewer is idle or done.
-  The one reviewer serves every implementer, one review at a time: if it is
-  working, wait for it to finish rather than queueing a second prompt.
+- `herdr agent prompt <reviewer> "<absolute handoff path, target, loop and
+  round>"`, without `--wait`, to a reviewer that is idle or done. Name it in
+  the handoff's Loop section. Each reviewer takes one review at a time: if
+  every reviewer is working, wait for one to finish rather than queueing a
+  second prompt. Later rounds of a loop go to the same reviewer where it is
+  free.
 - Poll the handoff file in the background about once a minute until it holds
   a verdict naming this loop, this round and the exact target, or until the
   loop's UTC expiry. An older verdict does not count. Agent states are hints:
   `idle` or `done` may predate the request. If the reviewer is blocked or
   settles with no matching verdict, inspect it with `herdr agent read`; do
-  not resend. At expiry, stop and tell the user.
+  not resend, unless the pane restarted and lost the request (say so in the
+  prompt). At expiry, stop and tell the user.
 - Test each finding before acting on it. Fix blocking findings; record the
   rest as non-blocking with a home (an issue number for deferred ones).
 
