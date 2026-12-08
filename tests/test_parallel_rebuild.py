@@ -100,10 +100,17 @@ def _same_with_one_and_several_jobs(out: Path, jobs: str) -> None:
     assert _written(one) == _written(several)
 
 
+# Each of the next two tests makes four whole builds, two of them with worker pools of
+# their own. Under parallel tests on a 4-core CI runner they took over the usual 60 s.
+FOUR_BUILDS = pytest.mark.timeout(240)
+
+
+@FOUR_BUILDS
 def test_one_job_and_two_write_the_same_files_for_the_demo_town(tmp_path: Path) -> None:
     _same_with_one_and_several_jobs(_demo_run(tmp_path), "2")
 
 
+@FOUR_BUILDS
 def test_one_job_and_four_write_the_same_files_for_six_destinations(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
