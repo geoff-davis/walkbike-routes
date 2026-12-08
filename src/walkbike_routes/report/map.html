@@ -173,9 +173,10 @@ body.printing #ptop :is(td,th){padding:2px 4px 2px 0;border-bottom:1px solid #77
 body.printing #ptop th{font-weight:600}body.printing #ptop .n{text-align:right}
 /* A long key: the map gives up a little width, and the key takes two columns. */
 body.printing.dense #map{width:6in}body.printing.densest #map{width:5.4in}
-body.printing.keybelow #pside h3:first-child{display:none}body.printing.keybelow #ptop{margin-top:0}
-body.printing.keybelow #pkey{flex-basis:100%;columns:6;column-gap:12px;font-size:9pt;line-height:1.22}
-body.printing.keybelow #pkey::before{content:"Key";display:block;column-span:all;font-weight:700;font-size:10.5pt;margin-bottom:3px}
+body.printing.keybelow #pside>h3{display:none}body.printing.keybelow #ptop{margin-top:0}
+html body.printing.keybelow #pkey{flex-basis:100%;columns:6;column-gap:12px;font-size:9pt;line-height:1.22}
+body.printing.twopage #pfoot{break-before:page}
+html body.printing.keybelow #pkey::before{content:"Key";display:block;column-span:all;font-weight:700;font-size:10.5pt;margin-bottom:3px}
 body.printing.terse #pkey .note{display:none}body.printing.terse #pkey::after{content:"The key’s notes are left out to fit the page; the link below opens this view with them.";display:block;margin-top:4px;font-style:italic}body.printing.keybelow #ptop{margin-top:0}body.printing.dense #pkey{columns:2;column-gap:12px}body.printing.dense #pside{font-size:9pt}
 body.printing #pkey b{display:block;margin-top:3px;break-after:avoid}body.printing #pkey .sw{width:14px;margin-right:4px}
 body.printing #pfoot{display:block;flex-basis:100%;font-size:9pt;line-height:1.35;color:#111}
@@ -904,7 +905,7 @@ async function copyLink(){remember();const link=location.href;
 $("copy").addEventListener("click",async()=>{const ok=await copyLink();$("copy").textContent=ok?"Link copied":"Copy the address from the address bar";
   clearTimeout(copied);copied=setTimeout(()=>{$("copy").textContent=COPY;},3000);});
 let saved=null;
-function toPrint(){if(saved)return;document.body.classList.remove("dense","densest","terse","keybelow");saved=[map.getCenter(),map.getZoom()];remember();$("pfilters").textContent=filters();$("pcount").textContent=printCount();$("ptop").innerHTML=printTop(run());
+function toPrint(){if(saved)return;document.body.classList.remove("dense","densest","terse","keybelow","twopage");saved=[map.getCenter(),map.getZoom()];remember();$("pfilters").textContent=filters();$("pcount").textContent=printCount();$("ptop").innerHTML=printTop(run());
   $("pwarn").textContent=WARN;$("pkey").innerHTML=lg.getContainer().querySelector(".kb").innerHTML;
   document.body.classList.add("printing");map.invalidateSize({animate:false});map.setView(saved[0],saved[1],{animate:false});draw();paintNow();
   // The address of this view: written now for its length, and again once the map has settled.
@@ -918,12 +919,16 @@ function toPrint(){if(saved)return;document.body.classList.remove("dense","dense
   // out (saying so); one too long even for that goes below a full-width map, beside the top priorities.
   const cls=document.body.classList,side=$("pside");for(const c of ["dense","densest","terse"])if(side.offsetHeight>room)cls.add(c);
   if(side.offsetHeight>room){cls.add("keybelow");$("pfoot").before($("pkey"));mp.style.height=Math.max(1.5*96,room-$("pkey").offsetHeight-.16*96)+"px";}
+  // Last of all, a page that is still too tall (every layer and a long list of sources) keeps its
+  // type at 9pt and puts the whole foot on a second sheet; the map takes the room the foot left.
+  const tall=Math.max(...["pfoot","pside","pkey"].map(e=>$(e).getBoundingClientRect().bottom))-$("banner").getBoundingClientRect().top;
+  if(tall>7.5*96-8){cls.add("twopage");mp.style.height=Math.max(1.5*96,Math.floor(7.5*96-$("banner").offsetHeight-.3*96-8-$("pkey").offsetHeight))+"px";}
   map.invalidateSize({animate:false});map.setView(saved[0],saved[1],{animate:false});draw();paintNow();
   remember();$("pview").textContent=`Printed ${new Date().toLocaleDateString()} · This view: ${location.href}`;}
 // Canvases repaint on the next animation frame, which a print may not wait for:
 // paint them now (Leaflet 1.9 renderer internals; the vendored copy is fixed).
 function paintNow(){if(cv._map&&cv._reset&&cv._redraw){cv._reset();cv._redraw();}}
-function fromPrint(){if(!saved)return;$("ptop").before($("pkey"));document.body.classList.remove("printing","dense","densest","terse","keybelow");$("map").style.height="";map.invalidateSize({animate:false});map.setView(saved[0],saved[1],{animate:false});saved=null;draw();}
+function fromPrint(){if(!saved)return;$("ptop").before($("pkey"));document.body.classList.remove("printing","dense","densest","terse","keybelow","twopage");$("map").style.height="";map.invalidateSize({animate:false});map.setView(saved[0],saved[1],{animate:false});saved=null;draw();}
 $("print").addEventListener("click",()=>{toPrint();setTimeout(()=>window.print(),400);}); // time for the map to redraw at page size
 addEventListener("beforeprint",toPrint);addEventListener("afterprint",fromPrint);
 // Help for the layers and settings, opened by its own button: reading a note never

@@ -1168,12 +1168,17 @@ def test_the_all_destinations_banner_counts_its_places(pages: list[Path]) -> Non
 # under 9pt (12px). Run with no layer on and with every layer on.
 PRINT = """
 const fail = why => { throw new Error(why); }, box = e => e.getBoundingClientRect(), shown = e => !!e && getComputedStyle(e).display !== "none" && e.offsetParent !== null;
-for (const [every, long] of [[false, false], [true, false], [true, true]]) {
+const sourcesNote = $("pfoot").querySelector(".note"), sourcesWere = sourcesNote.textContent;
+// [every layer on, a key as long as the crash layers make it, the number of attendance areas
+// in the sources]; 12 is MANY_SOURCES in test_report.py, 45 more than a page can hold.
+for (const [every, long, areas] of [[false, false, 0], [true, false, 0], [true, true, 12], [true, true, 45]]) {
   for (const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) b.checked = every && b.parentElement.style.display !== "none";
   draw();
   // A key as long as the crash layers make it on a real study's map.
   const note = '<div class="note">' + "A note on what this layer counts and where it comes from, as long as the real ones. ".repeat(3) + "</div>";
   if (long) lg.getContainer().querySelector(".kb").insertAdjacentHTML("beforeend", ["Recorded crashes", "Risky intersections", "Unusual corners"].map(n => `<b>${n}</b>` + '<div><span class="sw"></span>one kind of mark</div>'.repeat(5) + note).join(""));
+  sourcesNote.textContent = sourcesWere;
+  if (areas) sourcesNote.append(" Streets: © OpenStreetMap contributors (ODbL); Population: US Census Bureau, 2020 Census, Demographic and Housing Characteristics; Home locations: Overture buildings, © OpenStreetMap contributors, Overture Maps Foundation (ODbL); Local sidewalks: Sidewalks (City of Example); " + Array.from({length: areas}, (_, i) => `Attendance area, School ${i + 1}: Example School District`).join("; ") + ".");
   toPrint();
   const below = document.body.classList.contains("keybelow");
   if (long && !document.body.classList.contains("dense")) fail("a long key was not fitted");
@@ -1183,7 +1188,11 @@ for (const [every, long] of [[false, false], [true, false], [true, true]]) {
   if ((part > 0.72 || part < (document.body.classList.contains("densest") ? 0.54 : 0.6))) fail("the map is not about two thirds of the width: " + Math.round(m.width) + " and " + Math.round(s.width));
   if (below && box($("pkey")).top < m.bottom) fail("the key below the map overlaps it");
   if (s.left < m.right || s.top > m.top + 1 || s.height > m.height + 1) fail("the key is not beside the map: " + [s.left, m.right, s.height, m.height].map(Math.round));
-  const tall = Math.max(f.bottom, s.bottom, box($("pkey")).bottom) - b.top;
+  // Only the long case may put the whole foot on a second sheet; the first then holds the rest.
+  const two = document.body.classList.contains("twopage");
+  // Twelve fit on one sheet in some fonts and not in others.
+  if (two && !areas || areas > 12 && !two || two && getComputedStyle($("pfoot")).breakBefore !== "page") fail("a second page: " + [two, areas]);
+  const tall = Math.max(two ? 0 : f.bottom, m.bottom, s.bottom, box($("pkey")).bottom) - b.top;
   if (f.top < Math.max(m.bottom, s.bottom) || tall > 7.5 * 96) fail("not one page: " + Math.round(tall) + " px tall " + [b.top, m.top, m.bottom, s.top, s.bottom, f.top, f.bottom, long, every].map(v => typeof v === "number" ? Math.round(v) : v));
   if (tall < 7.5 * 96 - 48 && m.height < 5.6 * 96 - 1) fail("the map leaves the page part empty: " + Math.round(tall) + " px of 720, map " + Math.round(m.height));
   const shownTrips = $("showflow").checked, said = $("pfilters").textContent;
@@ -1193,10 +1202,12 @@ for (const [every, long] of [[false, false], [true, false], [true, true]]) {
   if (!$("pcount").textContent.includes("priority place") || !$("pfilters").textContent) fail("no line of the count and filters");
   if (!$("pview").textContent.includes(location.href) || !/Printed /.test($("pview").textContent) || !$("pwarn").textContent) fail("the foot's address, date or notice");
   const rows = $("ptop").querySelectorAll("tr");
+  if (rows.length && !shown($("ptop").querySelector("h3"))) fail("the top places have no heading");
+  if (below && getComputedStyle($("pkey")).columnCount !== "6") fail("the key below the map is in " + getComputedStyle($("pkey")).columnCount + " columns");
   if ((run().exposure || []).length && rows.length < 2 || rows.length > 6 || [...rows].some(r => r.children.length !== 4)) fail("the top priorities: " + rows.length + " rows");
-  for (const e of document.querySelectorAll("#banner *, #pside *, #pfoot *")) if (e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && shown(e) && parseFloat(getComputedStyle(e).fontSize) < 11.9) fail("text under 9pt: " + e.outerHTML.slice(0, 60));
+  for (const e of document.querySelectorAll("#banner *, #pside *, #pkey *, #pfoot *")) if (e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && shown(e) && parseFloat(getComputedStyle(e).fontSize) < 11.9) fail("text under 9pt: " + e.outerHTML.slice(0, 60));
   fromPrint();
-  if (shown($("pside")) || !shown($("panel"))) fail("the page did not come back from printing");
+  if (shown($("pside")) || !shown($("panel")) || document.body.classList.contains("twopage") || $("pkey").parentElement !== $("pside")) fail("the page did not come back from printing");
 }
 """
 
