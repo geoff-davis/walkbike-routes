@@ -103,16 +103,25 @@ button. Click the button again, or anywhere else, to put them away.
 
 ![The demo school's map on a phone, with Where routes meet traffic danger on](images/guide/phone.png)
 
-On a narrow screen the map comes first. The layers are in rows above the
-map, with a menu in place of the Walking and Cycling switch, and the page
-opens with **More options** and the **Key** closed; tap either to open it.
-**Longest trip**, the outlines, **Risky intersections** and **Print** are
-under **More options** there. The list is under the map: scroll down to
-read it, and tap a row to see its place on the map.
+On a narrow screen the map fills the screen under one row of controls:
+the destination, **Walking** and **Cycling**, **Longest trip**, then
+**Filters**. Swipe the row sideways if it runs past the edge. **Filters**
+holds what **More options** holds on a wide screen, with the link to this
+guide, **Copy link** and **Print**.
+
+**Layers**, at the top right of the map above the zoom buttons, opens the
+list of layers; tap it again, or tap the map, to close it. **Key**, at the
+bottom left, opens the key across the foot of the screen; tap **Close** to
+put it away.
+
+The side panel is a sheet over the foot of the map. It shows the headline:
+how many priority places there are, the draft notice in one line, and a
+row naming the first list. Tap that row, or tap or drag the handle at the
+top of the sheet, to raise the sheet and read the lists. A tap on a place
+in a list lowers the sheet and shows the place on the map.
 
 A tap on a checkbox turns its layer on or off and shows no note. Tap
-**Layer help** to read what each layer shows. On the narrowest screens
-the link to this guide is at the top of that list.
+**Layer help** to read what each layer shows.
 
 ### A shorter longest trip
 
@@ -269,7 +278,7 @@ Some studies add up to three more checkboxes, all for bicycle crashes:
   for damage only, and is bigger with more crashes there.
 - **Corners with unusually many crashes:** the corners with more crashes on
   record than a corner like them would usually have, each drawn as a ring.
-  It is beside **Recorded bike crashes**, and on a phone it is named **Unusual corners**.
+  It is beside **Recorded bike crashes**.
 - **Risky intersections:** a separate crash model's expected bike crashes
   per 10 years at a corner like each one, from the police-recorded crashes
   of the years it names. It is under **More options**.

@@ -98,36 +98,61 @@ body.printing #banner{display:block}
 .sw{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .sq{display:inline-block;width:12px;height:12px;vertical-align:middle;margin-right:6px;border:1px solid rgba(0,0,0,.15)}
 .pop h3{margin:0 0 4px;font-size:14px}.pop table{border-collapse:collapse;margin-top:4px}.pop td{padding:1px 8px 1px 0;font-size:13px}.pop .n{text-align:right;font-variant-numeric:tabular-nums}
-@media (min-width:761px){
-  /* Controls a finger can hit, and menus named by what they show, not by a label beside them. */
-  #bar>button,#bar .grp>button,#bar select{min-height:44px;font-size:14px}#bar>button,#bar .grp>button{padding:0 14px}#bar select{padding:0 8px}
-  #bar .seg button{min-height:42px;padding:0 14px;font-size:14px}
-  #mode{display:none}#modesw{display:inline-flex}
-  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  #guidelink{padding:10px 4px}
-  /* More options opens under its button, over the map, so the controls stay one row. */
-  #more{position:absolute;z-index:1500;top:100%;margin-top:-4px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px 14px;max-width:min(30rem,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--card)}
-  #more label{color:var(--fg)}
-  .legend details[open] .kb{width:220px}
+/* Controls a finger can hit, and menus named by what they show, not by a label beside them. */
+#bar>button,#bar .grp>button,#bar select{min-height:44px;font-size:14px}#bar>button,#bar .grp>button{padding:0 14px}#bar select{padding:0 8px}
+#bar .seg button{min-height:42px;padding:0 14px;font-size:14px}
+#mode{display:none}#modesw{display:inline-flex}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#guidelink{padding:10px 4px}
+/* More options opens under its button, over the map, so the controls stay one row. */
+#more{position:absolute;z-index:1500;top:100%;margin-top:-4px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px 14px;max-width:min(30rem,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--card)}
+#more label{color:var(--fg)}
+/* The side panel and the parts only a phone shows: on a wide screen the panel stands beside the map. */
+#sheet{display:contents}#grip,#laybtn,.ph{display:none}
+@media (min-width:761px){.legend details[open] .kb{width:220px}}
+/* A phone (spec section 14): one row of controls that scrolls sideways, the map filling the rest,
+   the layers and the key behind buttons on the map, and the side panel a sheet over its foot. */
+@media (max-width:760px){
+  body{overflow:hidden}header{position:relative;z-index:1100}
+  #titlebar{padding:6px 12px 0}h1{font-size:15px;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* The notice moves to the sheet's first lines, where it is read with the headline. */
+  #titlebar .warn{display:none}
+  #bar{position:static;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:8px;padding:6px 12px 8px}#bar::-webkit-scrollbar{display:none}
+  .grp{flex:none;flex-wrap:nowrap;gap:8px}
+  /* Each hidden label stays inside the row that scrolls, not past the page's edge. */
+  #bar label{flex:none;position:relative}#limitwrap .lab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #more{left:8px;right:8px;max-width:none}#more>button,#more>a{min-height:44px}#runnote{max-width:none}
+  #help dl{display:block}#help dd{margin:0 0 5px}
+  main{position:relative}#map{min-height:0}
+  #sheet{display:flex;flex-direction:column;position:absolute;left:0;right:0;bottom:0;z-index:1001;height:var(--peek,170px);background:var(--panel);border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -2px 12px rgba(20,32,43,.12);transition:height .2s}
+  #sheet.up{height:calc(100% - 40px)}
+  @media (prefers-reduced-motion:reduce){#sheet{transition:none}}body:has(.legend details[open]) #sheet{z-index:999}
+  #grip{display:flex;flex:none;justify-content:center;align-items:center;height:24px;padding:0;border:0;border-radius:14px 14px 0 0;background:none;touch-action:none}
+  #grip::before{content:"";width:40px;height:4px;border-radius:2px;background:var(--line)}
+  #panel{position:relative;flex:1;min-height:0;width:auto;border:0;padding:0 16px 12px;overflow:hidden;font-size:14px}#sheet.up #panel{overflow-y:auto}
+  #panel h2.pt{font-size:16px}.ph{display:block}
+  /* At the peek the headline and its count keep to a line each, so the row for the lists stays in view. */
+  #sheet:not(.up) :is(h2.pt,.tiles){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* The three figures in one line: "67 priority places: 62 streets, 5 crossings". */
+  .tiles{display:block;margin:2px 0}.tile{display:inline;border:0;padding:0}.tile b{display:inline;margin-right:.25em;font-size:inherit;line-height:inherit}.tile span{font-size:inherit;color:inherit}
+  .tile:first-child b,.tile:first-child span{font-weight:700}.tile:first-child::after{content:": "}.tile:nth-child(2)::after{content:", "}
+  .pwarn{margin:4px 0;padding:2px 6px;border-radius:4px;background:var(--warn-bg);color:var(--warn-fg);font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sheet.up .pwarn{white-space:normal}
+  #tolists{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:6px;padding:0;border:0;border-top:1px solid var(--hair);border-radius:0;background:none;font-weight:600;font-size:15px;text-align:left}
+  #tolists span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#tolists::after{content:"\203A";font-size:22px;line-height:1}
+  /* The map's controls: Layers and zoom at the top right, the key and the credits above the sheet's peek. */
+  .leaflet-bottom{bottom:var(--peek,170px)}.leaflet-control-attribution{display:block;white-space:normal}
+  #map .leaflet-control-zoom a{width:44px;height:44px;line-height:44px;font-size:22px}
+  .lbox{display:flex;flex-direction:column;align-items:flex-end;gap:8px}.lbox:not(.open) #layers{display:none}
+  #laybtn{display:block;min-height:44px;padding:0 14px;font-weight:600;font-size:14px;box-shadow:var(--card)}
+  .legend{padding:0;border-radius:22px}.legend summary{display:flex;align-items:center;min-height:44px;padding:0 16px;font-size:14px;list-style:none}.legend summary::-webkit-details-marker{display:none}
+  /* The key opens as a sheet across the foot of the screen, over the panel's peek. */
+  .legend:has(details[open]){position:fixed;left:0;right:0;bottom:0;margin:0;max-width:none;border-radius:14px 14px 0 0;padding:4px 16px 12px}
+  .legend:has(details[open]) summary{padding:0}.legend:has(details[open]) summary::after{content:"Close";margin-left:auto;color:var(--accent);font-weight:400}
+  .legend:has(details[open]) .kb{max-height:55vh;max-height:55dvh}
+  body:has(.legend details[open]) :is(.leaflet-control-scale,.leaflet-control-attribution){visibility:hidden}
 }
-@media (max-width:760px){/* The credits wrap as ordinary text, a few short lines, not a tall column beside the links. */
-  .leaflet-control-attribution{display:block;white-space:normal}main{flex-direction:column;flex:1 0 auto}#map{min-height:calc(60vh - var(--site-bar,0px));min-height:calc(60dvh - var(--site-bar,0px))}#panel{width:auto;border-left:0;border-top:1px solid var(--line);max-height:40vh;max-height:40dvh;padding:10px 14px}
-  /* A phone: the controls take as little of the first screen as they can, and the map the rest. */
-  header{display:flex;flex-wrap:wrap;align-items:center;padding:6px 10px;gap:6px 12px}#titlebar,#bar{display:contents}
-  .warn{order:-1;flex:0 0 calc(100% + 20px);margin:-6px -10px 0;border-radius:0;padding:4px 10px;font-size:12px;line-height:1.3}
-  .grp{flex-basis:100%;gap:2px 14px}#tools{margin-left:0}#more{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center;flex-basis:100%;border-top:1px solid var(--line);padding-top:6px}
-  #runnote{flex-basis:100%;max-width:none;font-size:12.5px}#help{flex-basis:100%;padding:6px 0 0}
-  h1{font-size:15px;flex-basis:100%;margin:0}body.multi h1{display:none}
-  label{min-height:28px}button{padding:5px 10px}#helpbtn{padding:1px 9px;font-size:13px}
-  #pick{flex-wrap:nowrap}#destwrap,#destwrap select{flex:1 1 auto}#destwrap select{max-width:none}#modewrap{flex:none}#modewrap .lab{display:none}
-  .legend{padding:8px 10px}.legend summary{padding:3px 4px;font-size:13px}.legend .kb{max-height:min(calc(100vh - 260px - var(--site-bar,0px)),34vh)}
-}
-@media (max-width:760px){#help dl{display:block}#help dd{margin:0 0 5px}}
-@media (max-width:350px){#guidelink{display:none}}
-/* A phone has room for shorter names, and starts the two crash layers on a row of their own. */
-#layers .short,#layers .brk{display:none}
-@media (max-width:760px){#layers .full{display:none}#layers .short{display:inline}#layers .brk{display:block;flex-basis:100%;height:0}}
 body.printing main{display:block}
+body.printing #sheet{display:contents}body.printing #grip,body.printing .ph{display:none}
 body.printing #map{width:10.2in;height:5.5in;flex:none;border:1px solid #999}
 body.printing .leaflet-control-attribution,body.printing #sources{display:none}body.printing #layers.onmap{display:none}
 @media print{
@@ -140,6 +165,7 @@ body.printing .leaflet-control-attribution,body.printing #sources{display:none}b
   #map{width:10.2in;height:5.5in;flex:none}
   #panel{width:auto;max-height:none;overflow:visible;border:0;padding:8px 0 0;font-size:11px;columns:2;column-gap:24px}
   #panel tr{break-inside:avoid}#panel h2{break-after:avoid}
+  #sheet{display:contents!important}#grip,.ph{display:none!important}
   #tip,.leaflet-popup-pane,.leaflet-control-container .legend,#sources{display:none!important}
   #pkey{display:block;columns:4;column-gap:14px;font-size:10px;line-height:1.3;margin-top:5px}
   #pkey b{display:block;margin-top:3px;break-after:avoid}
@@ -153,17 +179,17 @@ body.printing .leaflet-control-attribution,body.printing #sources{display:none}b
 <div class="grp" id="pick">
 <label id="destwrap" title="Open another destination's map, or the map of all of them together. It opens on the same way of getting there, with the same layers on"><span class="lab vh">Destination</span> <select id="dest" autocomplete="off"></select></label>
 <label id="modewrap" title="Whose routes the map shows: people walking, cycling or, where the study has it, driving"><span class="lab vh">Getting there by</span> <select id="mode" aria-label="Getting there by"></select><span class="seg" id="modesw" role="group" aria-label="Getting there by"></span></label>
-<label id="limitwrap" title="The longest trip counted. A shorter one drops homes and routes past it and splits the trips again, and the barriers count only the homes left">Longest trip <select id="limit"></select></label>
+<label id="limitwrap" title="The longest trip counted. A shorter one drops homes and routes past it and splits the trips again, and the barriers count only the homes left"><span class="lab">Longest trip</span> <select id="limit"></select></label>
 </div>
 <div class="grp" id="layers">
 <b class="lh">Layers</b>
 <label id="flowwrap" title="Modelled potential trips, not counts. Line width: how many people's routes would use each street"><input type="checkbox" id="showflow" checked> Trips</label>
 <label id="cellswrap" title="Shading: the median trip time from the homes in each area"><input type="checkbox" id="showcells" checked> Travel time</label>
-<label id="exposurewrap" title="Priority places, and places to watch"><input type="checkbox" id="showexposure"> <span class="full">Where routes meet traffic danger</span><span class="short">Traffic danger</span></label>
+<label id="exposurewrap" title="Priority places, and places to watch"><input type="checkbox" id="showexposure"> Where routes meet traffic danger</label>
 <label id="outlinewrap"><input type="checkbox" id="showoutline" checked> <span id="outlinelab">attendance area</span></label>
 <label id="screenwrap" title="Barriers: where a change would open new routes"><input type="checkbox" id="showscreen"> Barriers</label>
-<span class="brk" aria-hidden="true"></span><label id="crasheswrap" title="Bike crashes in police reports (California, from TIMS and CCRS); not used in this map's routes or lists"><input type="checkbox" id="showcrashes"> <span class="full">Recorded bike crashes</span><span class="short">Bike crashes</span></label>
-<label id="unusualwrap" title="Corners with more bike crashes on record than a corner like them would usually have (from the crash model); not used in this map's routes or lists"><input type="checkbox" id="showunusual"> <span class="full">Corners with unusually many crashes</span><span class="short">Unusual corners</span></label>
+<label id="crasheswrap" title="Bike crashes in police reports (California, from TIMS and CCRS); not used in this map's routes or lists"><input type="checkbox" id="showcrashes"> Recorded bike crashes</label>
+<label id="unusualwrap" title="Corners with more bike crashes on record than a corner like them would usually have (from the crash model); not used in this map's routes or lists"><input type="checkbox" id="showunusual"> Corners with unusually many crashes</label>
 <label id="crashwrap" title="Corners where the crash model on bikesafetyca.org expects the most police-recorded bike crashes; not used in this map's routes or lists"><input type="checkbox" id="showcrash"> Risky intersections</label>
 <button id="helpbtn" class="link" type="button" aria-expanded="false" aria-controls="help" title="What each layer and setting shows. Opens a list of them; it does not turn anything on or off">Layer help</button>
 </div>
@@ -183,7 +209,7 @@ body.printing .leaflet-control-attribution,body.printing #sources{display:none}b
 <div id="help" role="region" aria-label="Layer help" hidden></div>
 </header>
 <div id="banner"><div id="btitle"></div><div id="bsub"></div></div>
-<main><div id="map"></div><div id="pkey"></div><div id="pfoot"><div id="pfilters"></div><div class="note">/*NOTCOUNTS*/ Data: /*CREDITS*/.</div></div><aside id="panel"></aside></main>
+<main><div id="map"></div><div id="pkey"></div><div id="pfoot"><div id="pfilters"></div><div class="note">/*NOTCOUNTS*/ Data: /*CREDITS*/.</div></div><div id="sheet"><button id="grip" type="button" aria-controls="panel" aria-expanded="false" aria-label="Raise the panel for its lists"></button><aside id="panel"></aside></div></main>
 <!-- The data block: everything that differs between maps. The code block after it is the
      same in every map built by one version, so a site can share it. -->
 <script id="map-data">
@@ -273,6 +299,11 @@ else if(D.start&&D.start.mode&&[...modeSel.options].some(o=>o.value===D.start.mo
 modeSel.addEventListener("change",()=>{fillLimits();fillRuns();draw();});
 limitSel.addEventListener("change",()=>{fillRuns();draw();});
 const map=L_.map("map");
+// A phone: the key, the choice of background and the settings fewer readers need start closed.
+const NARROWQ=matchMedia("(max-width:760px)");let NARROW=NARROWQ.matches;
+// The height of a phone's panel at its peek, which the map keeps clear when it fits or pans.
+const peekH=()=>Math.round(Math.min(170,innerHeight*.32)),peekPad=()=>[0,NARROW?peekH():0];
+document.documentElement.style.setProperty("--peek",peekH()+"px");
 // The Destination menu: this study's other maps, opened with the same mode, route model and
 // trip limit where they have it, and the same layers on.
 const PAGES=D.pages||[],destSel=$("dest"),here=PAGES.findIndex(p=>!p.href);
@@ -282,7 +313,7 @@ destSel.addEventListener("change",()=>{const p=PAGES[destSel.value];if(p&&p.href
 document.body.classList.toggle("multi",PAGES.length>1);
 // Coming back with the browser's Back button, the menu names this page again.
 addEventListener("pageshow",()=>{destSel.selectedIndex=here;});
-if(FIRST.at)map.setView([FIRST.at[0],FIRST.at[1]],FIRST.at[2]);else map.fitBounds(D.bounds);
+if(FIRST.at)map.setView([FIRST.at[0],FIRST.at[1]],FIRST.at[2]);else map.fitBounds(D.bounds,{paddingBottomRight:peekPad()});
 const run=()=>D.runs.find(r=>r.id===runSel.value)||D.runs[0];
 // The pop-up open now, by its place's key; empty when none is open or it has no key.
 let OPEN="";
@@ -291,27 +322,29 @@ function remember(){const c=map.getCenter();history.replaceState(null,"","#"+c.l
 map.on("moveend",remember);
 map.on("popupopen",e=>{const s=e.popup._source;OPEN=(s&&s.options.key)||"";remember();});
 map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===OPEN){OPEN="";remember();}});
-// A phone: the key, the choice of background and the settings fewer readers need start closed.
-const NARROWQ=matchMedia("(max-width:760px)");let NARROW=NARROWQ.matches;
-const popupWidth=()=>L_.Popup.mergeOptions({maxWidth:NARROW?Math.max(180,Math.min(300,innerWidth-70)):300});popupWidth();
-// A phone keeps its own arrangement: the layers in rows with the controls, and the longest
-// trip, the outlines, the risky intersections and printing under More options.
+// A pop-up keeps clear of a phone's panel too.
+const popupWidth=()=>L_.Popup.mergeOptions({maxWidth:NARROW?Math.max(180,Math.min(300,innerWidth-70)):300,autoPanPaddingBottomRight:[5,5+peekPad()[1]]});popupWidth();
+// A phone keeps its own arrangement: one row of the destination, the way of getting there and
+// the longest trip, then Filters, which holds the rest: the route model, the comparisons, the
+// guide, Copy link and Print.  The layers are on the map at every width.
 // The page as written is the wide screen's arrangement; arrange() goes back to it before
 // making a phone's, so a window that crosses the width can go either way, as often as it likes.
-const AUTHORED=["pick","layers","bar","tools","more"].map(id=>[$(id),[...$(id).children]]);
-function arrange(){for(const [el,kids] of AUTHORED)el.append(...kids);$("helpbtn").classList.toggle("link",!NARROW);if(!NARROW)return;
-  const g=$("layers");g.append($("exposurewrap"),$("screenwrap"),g.querySelector(".brk"),$("crasheswrap"),$("unusualwrap"),$("flowwrap"),$("cellswrap"),$("helpbtn"),$("guidelink"));
-  $("runwrap").after($("limitwrap"));$("runnote").before($("crashwrap"),$("outlinewrap"),$("print"));$("tools").append($("morebtn"));}
+const AUTHORED=["pick","bar","tools","more"].map(id=>[$(id),[...$(id).children].filter(k=>k.id!=="layers")]);
+function arrange(){for(const [el,kids] of AUTHORED)el.append(...kids);$("morebtn").textContent=NARROW?"Filters":"More options";if(!NARROW)return;
+  $("runnote").before($("guidelink"),$("copy"),$("print"));}
 arrange();
-// On a wide screen More options opens under its button; a click elsewhere or Escape closes it.
-function showMore(on){$("more").hidden=!on;$("morebtn").setAttribute("aria-expanded",String(on));if(on&&!NARROW)$("more").style.left=$("morebtn").offsetLeft+"px";}
+// More options opens under its button (a phone's Filters across the screen); a click elsewhere or Escape closes it.
+function showMore(on){$("more").hidden=!on;$("morebtn").setAttribute("aria-expanded",String(on));$("more").style.left=on&&!NARROW?$("morebtn").offsetLeft+"px":"";}
 $("morebtn").addEventListener("click",()=>showMore($("more").hidden));showMore(false);
 // Leaflet's own controls stop a click from bubbling, so the press is caught on its way down too.
-const outside=e=>{if(!NARROW&&!$("more").hidden&&!e.target.closest("#more,#morebtn"))showMore(false);};
+// A phone's Layers panel closes the same way.
+const outside=e=>{if(!$("more").hidden&&!e.target.closest("#more,#morebtn"))showMore(false);
+  if(NARROW&&LBOX.classList.contains("open")&&!e.target.closest(".lbox"))showLayersBox(false);};
 // A keyboard reaches the map's buttons without a press: moving focus onto the map closes it too.
 document.addEventListener("click",outside);document.addEventListener("pointerdown",outside,true);
 document.addEventListener("focusin",e=>{if(e.target.closest("#map"))outside(e);});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!NARROW&&!$("more").hidden){showMore(false);$("morebtn").focus();}});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("more").hidden){showMore(false);$("morebtn").focus();}
+  else if(NARROW&&LBOX.classList.contains("open")){showLayersBox(false);$("laybtn").focus();}});
 // The controls take more or less room as they open, close and wrap: size the map again.
 if(window.ResizeObserver)new ResizeObserver(()=>{map.invalidateSize({animate:false});fit();}).observe($("map"));
 // A bar the site puts above the page takes room from the map: size the map again
@@ -338,9 +371,15 @@ const osm=TILES?L_.tileLayer(TILES,{maxZoom:19,attribution:""}):null;
 if(osm)L_.control.layers({"Built-in streets":builtin,"OpenStreetMap tiles (need the internet)":osm},null,{position:"topright",collapsed:NARROW}).addTo(map);
 // The layers' panel, on the map under the choice of background.
 // Held by reference: once Leaflet takes the panel off the page, looking it up by id finds nothing.
-const LAYERS=$("layers"),lc=L_.control({position:"topright"});lc.onAdd=()=>{LAYERS.classList.add("onmap");return LAYERS;};lc.onRemove=()=>LAYERS.classList.remove("onmap");
-L_.DomEvent.disableClickPropagation($("layers"));L_.DomEvent.disableScrollPropagation($("layers"));
-if(!NARROW)lc.addTo(map);
+// A phone shows it from a Layers button above the zoom buttons.
+const LAYERS=$("layers"),LBOX=L_.DomUtil.create("div","lbox"),lc=L_.control({position:"topright"});
+LBOX.innerHTML='<button type="button" id="laybtn" aria-controls="layers" aria-expanded="false">Layers</button>';LBOX.append(LAYERS);
+lc.onAdd=()=>{LAYERS.classList.add("onmap");return LBOX;};
+function showLayersBox(on){LBOX.classList.toggle("open",on);$("laybtn").setAttribute("aria-expanded",String(on));fit();}
+L_.DomEvent.disableClickPropagation(LBOX);L_.DomEvent.disableScrollPropagation(LBOX);
+lc.addTo(map);$("laybtn").addEventListener("click",()=>showLayersBox(!LBOX.classList.contains("open")));
+// A phone's zoom buttons are at the top right, under Layers; a wide screen's at the top left.
+const zoomAt=()=>{map.zoomControl.setPosition(NARROW?"topright":"topleft");};zoomAt();
 L_.control.scale({position:"bottomleft"}).addTo(map);
 // A name reads left to right, or upward on a street that runs up the map: never upside down.
 // A street within 5 degrees of straight up reads upward whichever way it leans, so its names agree.
@@ -501,7 +540,9 @@ function whiten(shaded){for(const [,l] of whites)l.remove();whites=[];if(!shaded
 function fit(){const m=$("map"),h=m.clientHeight,w=m.clientWidth,tall=s=>{const e=m.querySelector(s);return e?e.offsetHeight:0;};
   const lay=$("layers").classList.contains("onmap")?$("layers"):null,tight=w<590&&!!m.querySelector(".legend details[open]");
   // Side by side, the panel may take the map's height; stacked over the key, it shares it.
-  if(lay)m.style.setProperty("--layers-max",Math.max(tight?64:110,(tight?(h-110)/2:h-70)-lay.offsetTop)+"px");
+  // A phone's opens down to its panel's peek: the key is a button there, under the peek's edge.
+  const top=lay?LBOX.offsetTop+lay.offsetTop:0;
+  if(lay)m.style.setProperty("--layers-max",(NARROW?Math.max(110,h-peekH()-top-16):Math.max(tight?64:110,(tight?(h-110)/2:h-70)-top))+"px");
   m.style.setProperty("--key-max",Math.max(40,h-(tight?Math.max(tall(".leaflet-top.leaflet-left"),tall(".leaflet-top.leaflet-right")):tall(".leaflet-top.leaflet-left"))-110)+"px");}
 function draw(){
   const r=run(),col=modeColour(r.mode),cap=capOf(r),bands=shownBands(bandsOf(r.summary),cap);
@@ -646,7 +687,7 @@ function expectedTip(r){const s=r.summary,c=(D.curves||{})[s.decay_curve],u=r.un
   const how=c?`the share of trips in the 2017 National Household Travel Survey (${c.title.toLowerCase()}) that are at least as long as the home's route. Half of those trips are under ${dec(c.median_miles)} miles, so a home that far away counts half its ${u}, nearer homes more and farther ones less`:"the national share of trips at least as long as the home's route (the named distance-decay curve)";
   return `Not a count of trips. Each home counts only in part, by how often people make a trip that long: ${how}. Added up, it is roughly how many trips there would be if people here travelled as far as people do nationally. The figures above count everyone who can get there in full; people here may go farther where streets are easy, or less far where they are not.`;}
 function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
-  let h=`<h2 class="pt">${esc(MODE[r.mode]||r.mode)} to ${esc(TO)}</h2>`+tiles(r)+figures(r)+`<p class="lead">${TRIPS_ARE}</p>`+counted(r),how="",lists="";
+  let h=`<h2 class="pt">${esc(MODE[r.mode]||r.mode)} to ${esc(TO)}</h2>`+tiles(r)+"<!--peek-->"+figures(r)+`<p class="lead">${TRIPS_ARE}</p>`+counted(r),how="",lists="";
   const guideAt=k=>DOCS.guide?` · ${away(DOCS.guide+"#"+GUIDE_AT[k],"How to read this list")}`:"";
   // Each list's help goes under its first heading, once.
   let riskHelp=`<div class="note">Places where many people’s routes meet traffic, priority places first, each with the reasons for its points. ${away(DOCS.risk,"How are priorities chosen?")}${guideAt("risk")}</div>`;
@@ -694,8 +735,12 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   h+=places+`<details id="modeldetails"${DETAILS_OPEN||saved?" open":""}><summary>Model details</summary>${det}</details>`;
   h+=`<details id="how"${HOW_OPEN||saved?" open":""}><summary>How this map is made</summary><div class="note">${how}${DOCS.maps?`<p>${away(DOCS.maps,"How the route maps are made")}</p>`:""}</div></details>`;
   h+=`<details id="sources"${SOURCES_OPEN?" open":""}><summary>Sources</summary><ul class="note">${CREDITS.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></details>`;
-  h+=lists+`<p class="note">${DOCS.guide?away(DOCS.guide,"How to use this map")+" · ":""}${D.repo?away(D.repo,"Route model code"):""}</p>`;
+  // A phone's peek: the headline above, the notice in one line, and a row that opens the lists.
+  const first=/<h2>(.*?)<\/h2>/.exec(lists),peek=(WARN?`<div class="pwarn ph">${esc(WARN)}</div>`:"")+(lists?`<button type="button" class="ph" id="tolists"><span>${first?first[1].replace(/<[^>]*>/g,""):"The lists"}</span></button>`:"");
+  h=h.replace("<!--peek-->",peek);
+  h+=`<div id="lists">${lists}</div><p class="note">${DOCS.guide?away(DOCS.guide,"How to use this map")+" · ":""}${D.repo?away(D.repo,"Route model code"):""}</p>`;
   $("panel").innerHTML=h;
+  if($("tolists"))$("tolists").addEventListener("click",()=>{sheet(true);$("lists").scrollIntoView({block:"start"});});
   $("modeldetails").addEventListener("toggle",e=>{if(!saved)DETAILS_OPEN=e.target.open;});
   $("how").addEventListener("toggle",e=>{if(!saved)HOW_OPEN=e.target.open;});
   $("sources").addEventListener("toggle",e=>{SOURCES_OPEN=e.target.open;});}
@@ -713,10 +758,25 @@ $("panel").addEventListener("click",ev=>{const row=ev.target.closest("tr[data-go
   if(ev.target.closest("#alllist")||(row&&row.closest(".top")&&!PLACE[row.dataset.go])){$("showexposure").checked=true;draw();}
   const p=row&&PLACE[row.dataset.go];if(!p)return;
   // On a phone the map moves at once: a popup opened while it glides is not brought wholly into view.
-  map.fitBounds(p.box.pad(.6),{maxZoom:17,animate:!NARROW});p.layer.openPopup(p.at||p.box.getCenter());
-  if(NARROW)$("map").scrollIntoView({block:"nearest"});});
-// The key: bottom left, above the scale bar; a phone keeps it at the right, closed.
-const lg=L_.control({position:NARROW?"bottomright":"bottomleft"});
+  // A phone lowers its panel to the peek, and the map keeps the place clear of it.
+  if(NARROW)sheet(false);
+  map.fitBounds(p.box.pad(.6),{maxZoom:17,animate:!NARROW,paddingBottomRight:peekPad()});p.layer.openPopup(p.at||p.box.getCenter());});
+// A phone's panel is a sheet over the foot of the map: a peek of its headline, raised for the
+// lists by its handle (a tap, a drag or the keyboard) or by the row that names them.
+const SHEET=$("sheet"),GRIP=$("grip"),WARN=document.querySelector("#titlebar .warn").textContent.trim();
+function sheet(up){SHEET.classList.toggle("up",up);GRIP.setAttribute("aria-expanded",String(up));
+  GRIP.setAttribute("aria-label",up?"Lower the panel to show the map":"Raise the panel for its lists");if(!up)$("panel").scrollTop=0;}
+let drag=null,dragged=false;
+GRIP.addEventListener("pointerdown",e=>{if(!NARROW)return;drag={y:e.clientY,h:SHEET.offsetHeight,moved:false};try{GRIP.setPointerCapture(e.pointerId);}catch(_){}SHEET.style.transition="none";});
+GRIP.addEventListener("pointermove",e=>{if(!drag)return;const dy=e.clientY-drag.y;if(Math.abs(dy)>6)drag.moved=true;
+  if(drag.moved)SHEET.style.height=Math.max(60,Math.min(SHEET.parentElement.clientHeight-40,drag.h-dy))+"px";});
+const letGo=e=>{if(!drag)return;const dy=e.clientY-drag.y,was=SHEET.classList.contains("up");SHEET.style.height="";SHEET.style.transition="";
+  // Drawn far enough it goes that way; a short drag goes back; a tap toggles.
+  if(drag.moved){sheet(was?dy<60:dy<-40);dragged=true;}drag=null;};
+GRIP.addEventListener("pointerup",letGo);GRIP.addEventListener("pointercancel",letGo);
+GRIP.addEventListener("click",()=>{if(dragged){dragged=false;return;}sheet(!SHEET.classList.contains("up"));});
+// The key: bottom left, above the scale bar; a phone's is a Key button that opens as a sheet.
+const lg=L_.control({position:"bottomleft"});
 function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h="";
   if($("showflow").checked)h+=`<b>Trips: modelled potential trips, not counts</b><div><span class="sw" style="background:${tripColour(0)};height:2px"></span>Few</div><div><span class="sw" style="background:${tripColour(.5)};height:5px"></span></div><div><span class="sw" style="background:${tripColour(1)};height:9px"></span>Many</div>`;
   if(!ALL&&$("showcells").checked){h+="<b>Median travel time from homes</b>";let lo=0;bands.forEach((b,i)=>{h+=`<div><span class="sq" style="background:${SEQ[Math.min(i,SEQ.length-1)]}"></span>${lo?dec(lo)+"–":"up to "}${dec(b)} min</div>`;lo=b;});
@@ -765,11 +825,11 @@ lg.addTo(map);
 // A window that crosses the phone's width takes that width's arrangement: the controls, the
 // Layers panel, where the key is and whether it is open, and how wide a pop-up may be.
 // Some browsers fire no change event when a frame is resized, so a resize checks the width too.
-function onWidth(){if(NARROWQ.matches===NARROW)return;NARROW=NARROWQ.matches;showMore(false);lc.remove();arrange();if(!NARROW)lc.addTo(map);
-  lg.setPosition(NARROW?"bottomright":"bottomleft");lg.getContainer().querySelector("details").open=!NARROW;popupWidth();
+function onWidth(){document.documentElement.style.setProperty("--peek",peekH()+"px");if(NARROWQ.matches===NARROW)return;NARROW=NARROWQ.matches;
+  showMore(false);showLayersBox(false);sheet(false);arrange();zoomAt();lg.getContainer().querySelector("details").open=!NARROW;popupWidth();
   // Nothing drawn depends on the width, so nothing is redrawn: an open pop-up stays open, and in the link.
-  // Moving the key builds it again, so fill it; the help names where each control now is; an
-  // open pop-up is laid out again at its new width.
+  // The key is filled again; the help names where each control now is; an open pop-up is
+  // laid out again at its new width.
   const r=run();legend(r,shownBands(bandsOf(r.summary),capOf(r)));helpBox();
   map.invalidateSize({animate:false});const pp=map._popup;if(pp&&map.hasLayer(pp))pp.update();fit();}
 NARROWQ.addEventListener("change",onWidth);addEventListener("resize",onWidth);
@@ -806,7 +866,7 @@ function outlineNote(){const served=D.outlines.filter(o=>o.served).length,w=$("o
 const helped=()=>[...document.querySelectorAll("#pick label,#layers label,#more label")].filter(w=>noteOf(w)&&(w.closest("#more")?w.style.display!=="none":w.offsetParent!==null));
 // Rebuilt whenever the controls change or move; focus inside it comes back to the same place.
 function helpBox(){const box=$("help");if(box.hidden)return;const had=box.contains(document.activeElement)?(document.activeElement.matches("a")?"a":"#helpclose"):null;
-  const rows=helped().map(w=>`<dt>${esc(nameOf(w))}${w.closest("#more")?' <span class="where">(under More options)</span>':""}</dt><dd>${esc(noteOf(w))}</dd>`).join("");
+  const rows=helped().map(w=>`<dt>${esc(nameOf(w))}${w.closest("#more")?` <span class="where">(under ${esc($("morebtn").textContent)})</span>`:""}</dt><dd>${esc(noteOf(w))}</dd>`).join("");
   box.innerHTML=`<p>${DOCS.guide?away(DOCS.guide,"How to use this map"):""}<button type="button" id="helpclose">Close</button></p><dl>${rows}</dl>`;
   $("helpclose").addEventListener("click",()=>{showHelp(false);$("helpbtn").focus();});
   if(had)(box.querySelector(had)||$("helpclose")).focus();}
