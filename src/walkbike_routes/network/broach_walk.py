@@ -224,7 +224,7 @@ def _text(value: Any) -> str:
 def _number(value: Any, default: float) -> float:
     try:
         number = math.nan if _missing(value) else float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return default
     return number if math.isfinite(number) else default
 

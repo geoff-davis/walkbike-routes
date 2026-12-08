@@ -394,7 +394,7 @@ def _marks_in_geojson(path: Path) -> list[object] | None:
     try:
         # From bytes, so that a byte order mark at the start is passed over.
         features = json.loads(path.read_bytes()).get("features")
-    except (ValueError, AttributeError):
+    except ValueError, AttributeError:
         return None
     if not isinstance(features, list):
         return None

@@ -258,7 +258,7 @@ def _display_touched(seen: list[tuple[str, Any]]) -> list[str]:
             continue  # a file already open, by number
         try:
             path = Path(os.path.realpath(os.fsdecode(value)))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             found.append(repr(value))  # a path that cannot be read: count it
             continue
         compiled = path.parent.name == "__pycache__" and any(
