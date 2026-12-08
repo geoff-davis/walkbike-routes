@@ -238,7 +238,7 @@ const D=/*DATA*/;const CREDITS=/*CREDITLIST*/;const CREDIT_LINE=/*CREDITLINE*/;/
 <script id="map-code">
 const L_=window.L,$=id=>document.getElementById(id);
 // The page for every destination together: summed trips and the joint lists, no catchment.
-const ALL=Array.isArray(D.combined),TO=ALL?"all destinations":D.name;
+const ALL=Array.isArray(D.combined),TO=ALL?D.name.charAt(0).toLowerCase()+D.name.slice(1):D.name;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 // Escaped text with each glossary term's first use defined on hover (text.GLOSSARY).
 const GL=D.glossary||{},GLK=Object.keys(GL).sort((a,b)=>b.length-a.length).map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));

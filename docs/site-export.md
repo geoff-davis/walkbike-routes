@@ -113,6 +113,7 @@ local_layers:
   ],
   "crash_layers": [],
   "credits": ["Streets: © OpenStreetMap contributors (ODbL)", "..."],
+  "map_name": "Example High School",
   "files": {
     "map": "map.html",
     "destinations": {"high": "high.html"},
@@ -162,6 +163,12 @@ local_layers:
 - `credits`: every data source, from the run's manifest, then a line saying
   the data is used as provided, without warranty. Show all of them with
   anything taken from the export.
+- `map_name`: the name the map at `files.map` calls itself in its heading
+  and Destination menu, for a site's links and breadcrumbs to it. For the
+  joint map it is "All" and the destinations' kind, such as "All schools",
+  or "All destinations" when they are of more than one kind or none is
+  given; for a study of one destination, that destination's name. Added
+  within version 1; a reader of an older export can fall back on its own.
 - `files`: the files the site may copy, by role, relative to `site/`. A
   site copies only these; an earlier export's files may still be in the
   folder.
