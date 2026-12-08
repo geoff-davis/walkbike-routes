@@ -197,3 +197,7 @@ or ambiguous identity.
   follow the same rules as any other commit.
 - The hook revs for `pre-commit-hooks` and `markdownlint-cli2` are not
   updated by Dependabot; run `uv run prek autoupdate` now and then.
+- Tests run in parallel (`pytest-xdist`), so a test can run alone on a
+  worker. It must not rely on another test having run first, for example on
+  maps an earlier test drew into a shared module-scoped run. CI lists the
+  slowest tests; check them when a change adds slow ones.
