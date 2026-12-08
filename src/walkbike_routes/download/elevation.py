@@ -89,7 +89,7 @@ def _read_points(path: Path) -> dict[str, float | None]:
     """The saved point table, or an empty one when there is none or it is damaged."""
     try:
         saved = json.loads(path.read_text())
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
     if not isinstance(saved, dict):
         return {}

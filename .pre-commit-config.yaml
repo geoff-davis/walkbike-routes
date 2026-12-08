@@ -57,7 +57,7 @@ repos:
 
       - id: pytest
         name: pytest
-        entry: uv run --locked pytest -q
+        entry: uv run --locked pytest -q -n 8
         language: system
         pass_filenames: false
         always_run: true

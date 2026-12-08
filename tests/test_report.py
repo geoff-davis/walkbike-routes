@@ -686,6 +686,7 @@ def test_the_report_links_the_repository_and_each_route_models_section(out: Path
 
 
 def test_the_map_links_the_route_model_and_the_repository(out: Path) -> None:
+    report.build_maps(out)  # drawn here: the run is shared, and tests may run in any order
     data = _data((out / "school" / "map.html").read_text())
     assert data["repo"] == words.REPO
     assert {r["doc"] for r in data["runs"] if r["mode"] == "bike"} == {
@@ -716,7 +717,7 @@ def test_what_a_reader_sees_names_no_module_or_repository_path(out: Path) -> Non
 
 
 def test_the_map_links_the_methods_pages_and_the_forecast(out: Path) -> None:
-    page = (out / "school" / "map.html").read_text()
+    page = report.build_maps(out)[0].read_text()
     assert _data(page)["docs"] == words.MAP_DOCS
     for name, label in (
         ("guide", "How to use this map"),
@@ -726,3 +727,31 @@ def test_the_map_links_the_methods_pages_and_the_forecast(out: Path) -> None:
         ("forecast", "How the crash model works"),
     ):
         assert f'away(DOCS.{name},"{label}")' in _code(page), name
+
+
+@pytest.mark.parametrize(
+    ("kinds", "name"),
+    [
+        (["school", "school"], "All schools"),
+        (["School ", "school"], "All schools"),
+        (["station"], "All stations"),
+        (["library", "library"], "All libraries"),
+        (["bus stop"], "All bus stops"),
+        (["church"], "All churches"),
+        (["place of worship", "Place of worship"], "All places of worship"),
+        (["school", "downtown"], "All destinations"),
+        (["school", None], "All destinations"),
+        (["school", ""], "All destinations"),
+        ([], "All destinations"),
+    ],
+)
+def test_the_joint_map_is_named_for_its_destinations_kind(
+    kinds: list[str | None], name: str
+) -> None:
+    assert words.joint_name(kinds) == name
+
+
+def test_plurals_follow_the_usual_rules() -> None:
+    assert [words.plural(n) for n in ("school", "day", "library", "box", "bus")] == [
+        "schools", "days", "libraries", "boxes", "buses"
+    ]  # fmt: skip

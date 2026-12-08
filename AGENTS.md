@@ -37,7 +37,10 @@ instead of hand-written equivalents.
 1. `make format FILES="..."` on every touched Python file and restage it, then
    `make check`. If the change touches `validation/` or anything it imports
    from `src/`, also run `make validation-check`. Do not commit while the
-   hooks fail and do not use `--no-verify`.
+   hooks fail and do not use `--no-verify`. Write a check's whole output to a
+   log file and print its tail, keeping the check's status:
+   `(make check > <log> 2>&1; s=$?; tail -5 <log>; exit $s)`. Then
+   a failure can be read from the log without running the suite again.
 2. Commit. Unless the slice is exempt (below), it then goes to the reviewer
    before it is pushed.
 
@@ -92,7 +95,10 @@ provider, so this applies to the main checkout too, not just the snapshot.
 - Write the handoff to `plans/<task>_review.md`
   ([template](plans/review-handoff.md)) before prompting: base and head SHAs,
   tier, acceptance criteria, evidence (each fix with its regression test shown
-  failing on the base), settled decisions, known limitations.
+  failing on the base), settled decisions, known limitations. Show a test
+  failing on the base with `scripts/fails_on_base.sh <base> <test id>...`,
+  which runs the working tree's tests against the base's code in a temporary
+  worktree. Do not swap code in the working tree or stash it for this.
 - Record your own name and pane in the handoff's Loop section.
 - `herdr agent prompt <reviewer> "<absolute handoff path, target, loop and
   round>"`, without `--wait`, to a reviewer that is idle or done. Name it in
@@ -100,6 +106,10 @@ provider, so this applies to the main checkout too, not just the snapshot.
   every reviewer is working, wait for one to finish rather than queueing a
   second prompt. Later rounds of a loop go to the same reviewer where it is
   free.
+- During a long `run`, `report` or `site-export`, post a one-line update to
+  the user at milestones (a stream or a study finished), with the finishing
+  time the log's progress lines give ("ETA 14:05"), rather than waiting to be
+  asked.
 - Poll the handoff file in the background about once a minute until it holds
   a verdict naming this loop, this round and the exact target, or until the
   loop's UTC expiry. An older verdict does not count. Agent states are hints:
@@ -141,7 +151,10 @@ Small: a local fix that adds, removes or loosens no guard, or docs; one round.
 Standard: new or changed logic or contracts; one round plus one to verify
 fixes. Critical: data-loss guards, destructive operations, security; up to
 three. Three submissions per loop and 60 minutes, both recorded in the
-handoff. No acknowledgment messages. A blocked approval dialog goes to the
+handoff; take the expiry from `date -u -d '+60 min' '+%Y-%m-%d %H:%M'`, not by
+hand. The limits are per loop, not per task: a loop that ends without
+acceptance is followed by another (`<task>-2`, and so on) only when the user
+says so. No acknowledgment messages. A blocked approval dialog goes to the
 user. Stop and tell the user on acceptance, the third round, expiry, a stall,
 or ambiguous identity.
 
@@ -184,3 +197,7 @@ or ambiguous identity.
   follow the same rules as any other commit.
 - The hook revs for `pre-commit-hooks` and `markdownlint-cli2` are not
   updated by Dependabot; run `uv run prek autoupdate` now and then.
+- Tests run in parallel (`pytest-xdist`), so a test can run alone on a
+  worker. It must not rely on another test having run first, for example on
+  maps an earlier test drew into a shared module-scoped run. CI lists the
+  slowest tests; check them when a change adds slow ones.
