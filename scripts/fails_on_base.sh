@@ -11,7 +11,7 @@
 #      working tree's tests/ in place of the base's.
 # The base run reuses this checkout's environment and puts the worktree's src/
 # first on the import path; a plugin inside that pytest process makes the run
-# inconclusive if walkbike_routes came from anywhere else. Nothing in the
+# inconclusive if it imported walkbike_routes from anywhere else. Nothing in the
 # working tree is stashed, swapped or changed. Exit status is 0 only when every
 # named test runs and passes on the working tree (none skipped) and, on the
 # base, at least one runs and fails.
@@ -36,30 +36,35 @@ if [ -z "$tmp" ] || [ ! -d "$tmp" ]; then
 fi
 made=""
 cleanup() {
-    # Only the worktree this run added, and only its own temporary directory.
+    # Only a worktree at $tmp/base, inside the folder this run just made, so it
+    # can only be this run's own: git may register it even when the checkout
+    # fails (a failing post-checkout hook).
     [ -n "$made" ] && git -C "$root" worktree remove --force "$tmp/base" >/dev/null 2>&1
     rm -rf "$tmp"
 }
 trap cleanup EXIT
+made=1
 if ! git -C "$root" worktree add --quiet --detach "$tmp/base" "$base_sha"; then
     echo "fails-on-base: could not check out ${base} in a temporary worktree" >&2
     exit 2
 fi
-made=1
 if ! { rm -rf "$tmp/base/tests" && cp -a "$root/tests" "$tmp/base/tests"; }; then
     echo "fails-on-base: could not copy the working tree's tests to the base" >&2
     exit 2
 fi
 
-# Inside the base's pytest process: the run counts only if walkbike_routes was
-# imported, and from the base's src/.
+# Inside the base's pytest process: if walkbike_routes was imported, it must
+# have come from the base's src/. A test that never imports it (a shell or file
+# check) is fine. The path comes in through the environment, not the source.
 mkdir -p "$tmp/guard"
-cat > "$tmp/guard/fob_guard.py" <<GUARD
+cat > "$tmp/guard/fob_guard.py" <<'GUARD'
 import os, sys
-WANT = os.path.realpath("$tmp/base/src") + os.sep
+WANT = os.path.realpath(os.environ["FOB_BASE_SRC"]) + os.sep
 def pytest_sessionfinish(session, exitstatus):
     module = sys.modules.get("walkbike_routes")
-    where = os.path.realpath(module.__file__) if module else "nowhere"
+    if module is None:
+        return
+    where = os.path.realpath(module.__file__)
     if not where.startswith(WANT):
         sys.stderr.write("fails-on-base: the base run imported walkbike_routes from %s\n" % where)
         session.exitstatus = 97
@@ -88,6 +93,7 @@ echo "== base ${base} ($(git -C "$root" rev-parse --short "$base_sha")), with th
 (
     cd "$tmp/base" || exit 2
     export PYTHONPATH="$tmp/base/src:$tmp/guard${PYTHONPATH:+:$PYTHONPATH}"
+    export FOB_BASE_SRC="$tmp/base/src"
     uv run --project "$root" --locked --no-sync pytest -q -p no:cacheprovider -p fob_guard \
         --junitxml="$tmp/base.xml" "$@"
 )
