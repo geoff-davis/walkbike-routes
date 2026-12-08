@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: walkbike-reviewer-2 verifies MPF-1 (round 2)
+- Status: accepted at `759c806` (round 2)
+- Next action: push, PR, merge when green (the user said "Merge when green")
 - Review target: `5e8166b` -> `759c806` (round 2 checks `7a6972b` -> `759c806`)
 - Open findings: none
 - Decisions needed from the user: none
@@ -151,3 +151,21 @@ menu so long names are cut only when the available space calls for it.
 | ID | Severity | Blocking | Status | Test |
 | --- | --- | --- | --- | --- |
 | MPF-1 | | yes | fixed in `759c806` | phone test at 760 |
+
+## Reviewer verdict, round 2
+
+- Loop `map-phone-fixes-1`, round 2 (Standard).
+- Target `7a6972b..759c806` on `map-phone-fixes`.
+  - Base `7a6972b0dd43cdb1abce3ab89cf1cada88c5247a`.
+  - Head `759c806876a4ebcac22a819621486c292432d2d9`.
+- **Accepted** at `759c806876a4ebcac22a819621486c292432d2d9` with no open findings.
+- MPF-1 verified fixed. The same Chrome regression test passed at 320 and
+  390 px on both revisions. At 760 px it measured a 224 px select in a
+  555 px wrapper on `7a6972b` and passed on `759c806`.
+- In a separate layout probe the select filled its 395 px and 555 px
+  wrappers at 600 and 760 px. At 761 px both revisions used the 224 px
+  desktop cap.
+- `uv sync --locked --offline`, `git diff --check`, and `make validation-check`
+  passed on Python 3.15.2, with 58 validation tests passing. The first
+  full run received SIGTERM. A fresh eight-worker `make check` rerun passed
+  all 1,430 tests.
