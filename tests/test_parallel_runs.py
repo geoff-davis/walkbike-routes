@@ -6,6 +6,7 @@ import dataclasses
 import logging
 import os
 import re
+import time
 import types
 from pathlib import Path
 
@@ -91,6 +92,39 @@ def test_each_preset_builds_on_the_smallest_destination_then_routes_the_largest_
     assert [d.id for _, d in first] == ["c"]
     assert [d.id for _, d in rest] == ["b", "d", "e", "a"]  # ties keep the study's order
     assert study_module._order([]) == ([], [])
+
+
+def test_a_worker_error_waits_for_the_other_runs_to_finish_writing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Leaving the pool at the first error would kill a sibling mid-write and leave
+    a broken file behind; the error is raised once the others are done."""
+    study = _study()
+
+    def run(
+        context: object, destination: config.Destination, *args: object, **kw: object
+    ) -> tuple[list[Path], list[dict[str, object]], None]:
+        if destination.id == "boom":
+            raise ValueError("boom")
+        time.sleep(1)
+        (tmp_path / destination.id).write_text("whole")
+        return [], [], None
+
+    monkeypatch.setattr(study_module, "_run", run)
+    pairs = [(None, dataclasses.replace(study.destinations[0], id=k)) for k in ("boom", "slow")]
+    finished: list[str] = []
+    with pytest.raises(ValueError, match="boom"):
+        study_module._each(
+            pairs,  # type: ignore[arg-type]
+            "walk",
+            "x",
+            None,
+            True,
+            2,
+            lambda d: finished.append(d.id),
+        )
+    assert (tmp_path / "slow").read_text() == "whole"
+    assert finished == ["slow"]
 
 
 def test_runs_route_three_destinations_at_once_by_default(

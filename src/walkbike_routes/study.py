@@ -230,13 +230,24 @@ def _each(
         return results
     _SHARED = (pairs, mode, name, network, main)
     found: dict[int, Ran] = {}
+    error: Exception | None = None
     try:
         with multiprocessing.get_context("fork").Pool(min(workers, len(pairs))) as pool:
-            for i, result in pool.imap_unordered(_shared_run, range(len(pairs)), chunksize=1):
+            runs = pool.imap_unordered(_shared_run, range(len(pairs)), chunksize=1)
+            # A run's error is raised only once every other run has finished, as
+            # pool.map did: leaving the pool early would kill a worker mid-write.
+            for _ in pairs:
+                try:
+                    i, result = next(runs)
+                except Exception as e:  # noqa: BLE001 - raised below, after the rest
+                    error = error or e
+                    continue
                 found[i] = result
                 finished(pairs[i][1])
     finally:
         _SHARED = None
+    if error is not None:
+        raise error
     return [found[i] for i in range(len(pairs))]
 
 
