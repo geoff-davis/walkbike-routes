@@ -434,7 +434,11 @@ ALL_DESTINATIONS = "All destinations"
 
 def plural(noun: str) -> str:
     """An English noun's plural by the usual rules: "school" to "schools",
-    "library" to "libraries", "bus" to "buses"."""
+    "library" to "libraries", "bus" to "buses"; in a phrase with "of", its
+    head noun: "place of worship" to "places of worship"."""
+    head, of, rest = noun.partition(" of ")
+    if of:
+        return plural(head) + of + rest
     if noun.endswith(("s", "x", "z", "ch", "sh")):
         return noun + "es"
     if noun.endswith("y") and noun[-2:-1] not in ("a", "e", "i", "o", "u", ""):

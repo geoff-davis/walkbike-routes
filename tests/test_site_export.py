@@ -411,3 +411,10 @@ def test_the_joint_map_of_one_kind_is_named_for_it_everywhere(tmp_path: Path) ->
         assert _data(page)["pages"][0] == {
             "id": "all-destinations", "name": "All schools", "href": _data(page)["pages"][0]["href"]
         }  # fmt: skip
+
+
+def test_a_study_title_holding_the_data_marker_still_names_the_map() -> None:
+    page = (
+        '<title>Demo const D= Town</title><script id="map-data">\nconst D={"name":"All schools"};'
+    )
+    assert site_export.map_name(page) == "All schools"

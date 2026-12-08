@@ -737,6 +737,7 @@ def test_the_map_links_the_methods_pages_and_the_forecast(out: Path) -> None:
         (["library", "library"], "All libraries"),
         (["bus stop"], "All bus stops"),
         (["church"], "All churches"),
+        (["place of worship", "Place of worship"], "All places of worship"),
         (["school", "downtown"], "All destinations"),
         (["school", None], "All destinations"),
         (["school", ""], "All destinations"),

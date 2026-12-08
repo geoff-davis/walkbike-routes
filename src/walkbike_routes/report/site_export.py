@@ -159,10 +159,12 @@ def export_site(
 
 def map_name(page: str) -> str:
     """The name a map page calls itself: its data's ``name``, as its heading has it."""
-    at = page.find("const D=")
+    # The data script's own opening, not the words anywhere (a title may hold them).
+    marker = '<script id="map-data">\nconst D='
+    at = page.find(marker)
     if at < 0:
         raise ExportError("the joint map has no data block to name it from")
-    data, _ = json.JSONDecoder().raw_decode(page, at + len("const D="))
+    data, _ = json.JSONDecoder().raw_decode(page, at + len(marker))
     return str(data["name"])
 
 

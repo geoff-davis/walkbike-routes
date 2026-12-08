@@ -113,7 +113,7 @@ local_layers:
   ],
   "crash_layers": [],
   "credits": ["Streets: © OpenStreetMap contributors (ODbL)", "..."],
-  "map_name": "All schools",
+  "map_name": "Example High School",
   "files": {
     "map": "map.html",
     "destinations": {"high": "high.html"},
