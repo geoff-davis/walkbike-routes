@@ -2341,6 +2341,21 @@ const open = [...document.querySelectorAll(".leaflet-popup-content")].pop();
 if (!open || !open.textContent.startsWith(D.places[1].name)) fail("Enter on the key row: " + (open && open.textContent));
 """
 
+# An open pop-up's link follows the view: a layer turned on while it is open is carried
+# over too (MAP-LINKS-01).
+DEST_LINK_FOLLOWS = """
+const fail = why => { throw new Error(why); };
+$("showexposure").checked = false; draw();
+document.querySelector(".legend [data-dest]").click();
+const link = () => [...document.querySelectorAll(".leaflet-popup-content a")].pop();
+const before = link().getAttribute("href");
+if (before.includes("risk")) fail("risk on already: " + before);
+$("showexposure").checked = true; draw();
+const page = PAGES.find(p => p.href && before.startsWith(p.href + "#"));
+if (!DEST[0].isPopupOpen()) fail("the pop-up closed");
+if (link().getAttribute("href") !== pageLink(page) || !link().getAttribute("href").includes("risk")) fail("stale: " + link().getAttribute("href"));
+"""
+
 # A destination's own map has no pop-up on its mark: it is already that map.
 OWN_MARK = """
 if (DEST.some(m => m.getPopup())) throw new Error("a pop-up on a destination's own map");
@@ -2351,6 +2366,7 @@ if (DEST.some(m => m.getPopup())) throw new Error("a pop-up on a destination's o
 def test_a_destination_on_the_joint_map_links_to_its_own_map(pages: list[Path]) -> None:
     by_folder = {p.parent.name: p for p in pages}
     assert _result(by_folder["all-destinations"], DEST_LINKS) == ['data-ok="ok"']
+    assert _result(by_folder["all-destinations"], DEST_LINK_FOLLOWS) == ['data-ok="ok"']
     assert _result(by_folder["school"], OWN_MARK) == ['data-ok="ok"']
 
 
@@ -2412,3 +2428,33 @@ def test_long_lists_open_with_a_jump_line(pages: list[Path]) -> None:
 def test_the_background_choice_is_named_as_on_the_crash_map() -> None:
     page = (Path(map_module.__file__).parent / "map.html").read_text()
     assert '"OpenStreetMap":osm' in page and "need the internet" not in page
+
+
+# The jump line counts rows, not words in a place's name: a label reading "data-go="
+# leaves a list at the bar without one (MAP-LINKS-02).
+JUMP_LABEL = """
+const fail = why => { throw new Error(why); };
+$("showexposure").checked = true; $("showscreen").checked = true; draw();
+window.JR = document.querySelectorAll("#panel tr[data-go]").length;
+draw();
+if (document.querySelector("#lists .jump")) fail("a jump line at the bar");
+run().exposure[0].label = "Demo data-go= Lane"; draw();
+if (!document.body.textContent.includes("Demo data-go= Lane")) fail("label not shown");
+if (document.querySelector("#lists .jump")) fail("the label counted as a row");
+window.JR -= 1; draw();
+if (!document.querySelector("#lists .jump")) fail("no jump line one row over the bar");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_jump_line_counts_rows_not_label_text(pages: list[Path]) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    page = school.read_text()
+    bar = ".length>JUMP_ROWS"
+    assert page.count(bar) == 1
+    copy = school.with_name("bar.html")
+    copy.write_text(page.replace(bar, ".length>(window.JR??JUMP_ROWS)"))
+    try:
+        assert _result(copy, JUMP_LABEL) == ['data-ok="ok"']
+    finally:
+        copy.unlink()

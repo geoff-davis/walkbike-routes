@@ -337,7 +337,10 @@ const run=()=>D.runs.find(r=>r.id===runSel.value)||D.runs[0];
 // The pop-up open now, by its place's key; empty when none is open or it has no key.
 let OPEN="";
 const bgPart=()=>osm&&map.hasLayer(osm)?",osm":"";
-function remember(){const c=map.getCenter();history.replaceState(null,"","#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom()+","+encodeURIComponent(run().id)+","+encodeURIComponent(OPEN)+","+layersOn()+bgPart());}
+function remember(){const c=map.getCenter();history.replaceState(null,"","#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom()+","+encodeURIComponent(run().id)+","+encodeURIComponent(OPEN)+","+layersOn()+bgPart());relink();}
+// A link to another destination's map follows the view: it is rewritten whenever the view changes, and once more when followed.
+function relink(){for(const a of document.querySelectorAll("a[data-page]"))a.href=pageLink(PAGES[+a.dataset.page]);}
+document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a[data-page]");if(a)a.href=pageLink(PAGES[+a.dataset.page]);},true);
 map.on("moveend",remember);
 map.on("popupopen",e=>{const s=e.popup._source;OPEN=(s&&s.options.key)||"";remember();});
 map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===OPEN){OPEN="";remember();}if(NARROW)sizePeek(e.popup);});
@@ -531,8 +534,8 @@ const destStyle={pane:"dest",color:"#111",weight:2.5,fill:false,dashArray:"6 4"}
 const DEST=(D.places||[D.outline]).map(o=>(o.point?L_.circleMarker(o.point,{...destStyle,radius:9,dashArray:null,fill:true,fillColor:"#fff",fillOpacity:.9}):L_.polygon(o.rings,destStyle))
   .bindTooltip(esc(o.name??D.name),{direction:"top"}).addTo(map));
 // On the map of several destinations, a destination's pop-up opens its own map, as the Destination menu does.
-(D.places||[]).forEach((o,i)=>{const p=PAGES.find(q=>q.id===o.id&&q.href);
-  if(p)DEST[i].bindPopup(()=>`<div class="pop"><b>${esc(o.name)}</b><div><a href="${esc(pageLink(p))}">Open this destination’s map</a></div></div>`);});
+(D.places||[]).forEach((o,i)=>{const k=PAGES.findIndex(q=>q.id===o.id&&q.href);
+  if(k>=0)DEST[i].bindPopup(()=>`<div class="pop"><b>${esc(o.name)}</b><div><a data-page="${k}" href="${esc(pageLink(PAGES[k]))}">Open this destination’s map</a></div></div>`);});
 for(const e of D.entrances)L_.circleMarker(e,{pane:"dest",radius:4,color:"#111",weight:1.5,fillColor:"#ffe066",fillOpacity:1,interactive:false}).addTo(map);
 const FLOW=D.runs.map(r=>new Map(r.flow));
 function edgePopup(i){const rows=D.runs.map((r,k)=>limitKey(r)!==limitKey(run())?"":`<tr${r.id===run().id?' style="font-weight:700"':""}><td>${esc(MODE[r.mode]||r.mode)}, ${esc(r.label||r.preset)}</td><td class="n">${few(FLOW[k].get(i)||0,dec)}</td></tr>`).join("");
@@ -766,7 +769,7 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   h=h.replace("<!--peek-->",peek);
   // Long lists open with a line that jumps to each one.
   const heads=[...lists.matchAll(/<h2 data-short="([^"]*)">/g)].map(m=>m[1]);
-  if(heads.length>1&&(lists.match(/data-go=/g)||[]).length>JUMP_ROWS){let k=0;lists=lists.replace(/<h2 data-short=/g,()=>`<h2 id="list${k++}" tabindex="-1" data-short=`);
+  if(heads.length>1&&(lists.match(/<tr data-go=/g)||[]).length>JUMP_ROWS){let k=0;lists=lists.replace(/<h2 data-short=/g,()=>`<h2 id="list${k++}" tabindex="-1" data-short=`);
     lists=`<p class="note jump">Jump to: ${heads.map((t,j)=>`<button type="button" class="link" data-jump="list${j}">${t}</button>`).join(" · ")}</p>`+lists;}
   h+=`<div id="lists">${lists}</div><p class="note">${DOCS.guide?away(DOCS.guide,"How to use this map")+" · ":""}${D.repo?away(D.repo,"Route model code"):""}</p>`;
   $("panel").innerHTML=h;
