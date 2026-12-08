@@ -6,7 +6,7 @@ appending; neither rewrites the other's text.
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer verifies round 2
+- Next action: walkbike-reviewer-2 verifies round 2
 - Review target: `e8bf029` -> `78ed47e`
 - Open findings: TS-1 (fixed in `78ed47e`, to verify)
 - Decisions needed from the user: none
@@ -15,7 +15,8 @@ appending; neither rewrites the other's text.
 
 - Loop ID and round: `test-speed-1`, round 2 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer-3` (Claude), pane `wG:p6`
-- Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
+- Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`, round 1;
+  `walkbike-reviewer-2` (Codex), pane `wG:p5`, round 2 (the first was busy)
 - Authorized scope: review requests and replies only
 - Expires (UTC): `2026-12-08 19:07`
 
