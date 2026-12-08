@@ -5,7 +5,7 @@ The phone layout of the route map (#122, redesign spec section 14, "Phone — ro
 ## Current state
 
 - Status: ready for reviewer (round 2)
-- Next action: walkbike-reviewer verifies the round 2 fixes
+- Next action: walkbike-reviewer verifies the fixes (loop map-phone-2, round 1)
 - Review target: `2f0d78f` -> `4ae2ab1` (round 2 checks `7c59fa1` -> `4ae2ab1`)
 - Open findings: none
 - Decisions needed from the user: none
@@ -215,6 +215,18 @@ target when the Layers panel closes during a width change.
   revisions with a 150 s diagnostic timeout. Its target run took about
   20 s.
 - `git diff --check` passed for the full target.
+
+## Loop map-phone-2
+
+map-phone-1 reached its 60-minute limit before round 2 was sent. The user
+approved a new loop.
+
+- Loop ID and round: `map-phone-2`, round 1 of at most 3 (it verifies the
+  map-phone-1 findings, using the round 2 handoff below)
+- Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
+- Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
+- Started (UTC): 2026-12-08 03:04; expires (UTC): 2026-12-08 04:04
+- Target: `7c59fa1` -> `4ae2ab1` for the fixes; the whole slice is `2f0d78f` -> `4ae2ab1`
 
 ## Handoff, round 2
 
