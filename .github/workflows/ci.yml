@@ -58,7 +58,9 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The cache and --jobs tests start many Python processes, which is slow
+    # on hosted runners: on PR #131, Python 3.12 needed about 22 minutes.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
