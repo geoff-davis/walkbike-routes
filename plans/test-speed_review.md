@@ -5,10 +5,10 @@ appending; neither rewrites the other's text.
 
 ## Current state
 
-- Status: ready for reviewer (loop `test-speed-2`; loop `test-speed-1` was
-  accepted at `78ed47e` in round 2)
-- Next action: walkbike-reviewer-2 reviews `test-speed-2`, round 1
-- Review target: `94ec54c` -> `692b001`
+- Status: complete; `test-speed-1` accepted at `78ed47e` (round 2),
+  `test-speed-2` accepted at `692b001` (round 1)
+- Next action: push and check CI on PR #145
+- Review target: `e8bf029` -> `692b001`
 - Open findings: none
 - Decisions needed from the user: none
 
@@ -201,3 +201,27 @@ fixture. Fixing this dependency is required for the new parallel default.
   - Making these tests cheaper (sharing builds) belongs to #140's later
     items, not this fix.
 - Known limitations: the fix is shown only by the PR's next CI run.
+
+## Reviewer verdict, loop test-speed-2, round 1
+
+- Loop `test-speed-2`, round 1 (Standard).
+- Target `94ec54c..692b001` on `test-speed`.
+  - Base `94ec54ca1f6eb8e3c1f7b40528cee06be2d47e6b`.
+  - Head `692b001d717685af9cd736ac272f6d7cc5d06692`.
+- **Accepted** at `692b001d717685af9cd736ac272f6d7cc5d06692` with no blocking
+  findings in the pre-push review.
+- The hosted jobs on `94ec54c` each show 1,406 passing tests and only the
+  two named rebuild tests failing at the 60-second timeout.
+  [Python 3.12 job](https://github.com/geoff-davis/walkbike-routes/actions/runs/48130164312/job/147703874777)
+  [Python 3.14 job](https://github.com/geoff-davis/walkbike-routes/actions/runs/48130164312/job/147703874095)
+- A collection probe on both revisions checked `pytest-timeout`’s effective
+  settings for all 1,408 tests. On the head exactly the two rebuild tests
+  get 240 seconds. The other 1,406 get 60 seconds. All keep an active signal
+  timer around the whole test. A separate probe confirmed the same marker
+  mechanism interrupts a simulated hang.
+- `uv sync --locked --offline` and `git diff --check` passed. The default
+  eight-worker `make check` on Python 3.14.3 passed all 1,408 tests in
+  126.00 s of test time with 95.62% coverage. The Python matrix and CI test
+  command are unchanged.
+- Hosted CI verification for `692b001` is pending. At review time PR #145
+  still points to `94ec54c`. [PR #145](https://github.com/geoff-davis/walkbike-routes/pull/145)
