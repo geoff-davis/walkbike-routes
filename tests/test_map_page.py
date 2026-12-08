@@ -1168,19 +1168,21 @@ def test_the_all_destinations_banner_counts_its_places(pages: list[Path]) -> Non
 # under 9pt (12px). Run with no layer on and with every layer on.
 PRINT = """
 const fail = why => { throw new Error(why); }, box = e => e.getBoundingClientRect(), shown = e => !!e && getComputedStyle(e).display !== "none" && e.offsetParent !== null;
-const sourcesNote = $("pfoot").querySelector(".note"), sourcesWere = sourcesNote.textContent;
-// [every layer on, a key as long as the crash layers make it, the number of attendance areas
-// in the sources]; 12 is MANY_SOURCES in test_report.py, 45 more than a page can hold.
+const sourcesNote = $("pdata"), sourcesWere = sourcesNote.textContent;
+// [every layer on, extra sections in the key (3 is as long as the crash layers make it), the
+// number of attendance areas in the sources]; 12 is MANY_SOURCES in test_report.py. Sources over
+// three lines print on a page of their own.
 // -1 is the two ordinary credits, Streets and Population, that must not push the foot over.
-for (const [every, long, areas] of [[false, false, 0], [false, false, -1], [true, false, 0], [true, true, 12], [true, true, 45]]) {
+for (const [every, long, areas] of [[false, 0, 0], [false, 0, -1], [true, 0, 0], [true, 3, 12], [true, 3, 45], [true, 16, 0]]) {
   for (const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) b.checked = every && b.parentElement.style.display !== "none";
   draw();
-  // A key as long as the crash layers make it on a real study's map.
+  // Each extra section of the key is as long as a crash layer's on a real study's map.
   const note = '<div class="note">' + "A note on what this layer counts and where it comes from, as long as the real ones. ".repeat(3) + "</div>";
-  if (long) lg.getContainer().querySelector(".kb").insertAdjacentHTML("beforeend", ["Recorded crashes", "Risky intersections", "Unusual corners"].map(n => `<b>${n}</b>` + '<div><span class="sw"></span>one kind of mark</div>'.repeat(5) + note).join(""));
+  if (long) lg.getContainer().querySelector(".kb").insertAdjacentHTML("beforeend", Array.from({length: long}, (_, i) => ["Recorded crashes", "Risky intersections", "Unusual corners"][i] || `Another layer ${i}`).map(n => `<b>${n}</b>` + '<div><span class="sw"></span>one kind of mark</div>'.repeat(5) + note).join(""));
   sourcesNote.textContent = sourcesWere;
   // A foot of a fractional height, as a print font gives it: the rounding must not break the page.
-  $("pfoot").style.paddingBottom = areas < 0 ? "0.45px" : "";
+  // And a foot made 100px taller (a long notice) beside a key of 16 sections: too much for one page.
+  $("pfoot").style.paddingBottom = areas < 0 ? "0.45px" : long === 16 ? "100px" : "";
   if (areas < 0) sourcesNote.append(" Streets: © OpenStreetMap contributors (ODbL); Population: US Census Bureau, 2020 Census, Demographic and Housing Characteristics.");
   if (areas > 0) sourcesNote.append(" Streets: © OpenStreetMap contributors (ODbL); Population: US Census Bureau, 2020 Census, Demographic and Housing Characteristics; Home locations: Overture buildings, © OpenStreetMap contributors, Overture Maps Foundation (ODbL); Local sidewalks: Sidewalks (City of Example); " + Array.from({length: areas}, (_, i) => `Attendance area, School ${i + 1}: Example School District`).join("; ") + ".");
   toPrint();
@@ -1195,7 +1197,8 @@ for (const [every, long, areas] of [[false, false, 0], [false, false, -1], [true
   // Only the long case may put the whole foot on a second sheet; the first then holds the rest.
   const two = document.body.classList.contains("twopage");
   // Twelve fit on one sheet in some fonts and not in others.
-  if (two && areas <= 0 || areas > 12 && !two || two && getComputedStyle($("pfoot")).breakBefore !== "page") fail("a second page: " + [two, areas]);
+  if (long === 16 && !two) fail("a long key and a tall foot kept the foot on page 1");
+  if (two && areas < 0 || two && !areas && long < 16 || two && getComputedStyle($("pfoot")).breakBefore !== "page") fail("a second page: " + [two, areas]);
   const tall = Math.max(two ? 0 : f.bottom, m.bottom, s.bottom, box($("pkey")).bottom) - b.top;
   if (f.top < Math.max(m.bottom, s.bottom) || tall > 7.5 * 96) fail("not one page: " + Math.round(tall) + " px tall " + [b.top, m.top, m.bottom, s.top, s.bottom, f.top, f.bottom, long, every].map(v => typeof v === "number" ? Math.round(v) : v));
   if (tall < 7.5 * 96 - 48 && m.height < 5.6 * 96 - 1) fail("the map leaves the page part empty: " + Math.round(tall) + " px of 720, map " + Math.round(m.height));
@@ -1205,13 +1208,18 @@ for (const [every, long, areas] of [[false, false, 0], [false, false, -1], [true
   if (getComputedStyle($("banner")).borderBottomWidth !== "2px") fail("no 2px rule under the title");
   if (!$("pcount").textContent.includes("priority place") || !$("pfilters").textContent) fail("no line of the count and filters");
   if (!$("pview").textContent.includes(location.href) || !/Printed /.test($("pview").textContent) || !$("pwarn").textContent) fail("the foot's address, date or notice");
+  // Sources longer than three lines print on their own page, and the foot says so.
+  const own = document.body.classList.contains("srcpage");
+  if (areas > 0 && !own || !areas && own) fail("the sources' page: " + [own, areas]);
+  if (own && (!shown($("psrc")) || shown($("pdata")) || !shown($("psee")) || !$("psrclist").textContent.includes(areas > 0 ? "Example School District" : "") || !two && getComputedStyle($("psrc")).breakBefore !== "page")) fail("the sources are not on a page of their own");
+  if (!own && (shown($("psrc")) || !shown($("pdata")) || shown($("psee")))) fail("the sources are not in the foot");
   const rows = $("ptop").querySelectorAll("tr");
   if (rows.length && !shown($("ptop").querySelector("h3"))) fail("the top places have no heading");
   if (below && getComputedStyle($("pkey")).columnCount !== "6") fail("the key below the map is in " + getComputedStyle($("pkey")).columnCount + " columns");
   if ((run().exposure || []).length && rows.length < 2 || rows.length > 6 || [...rows].some(r => r.children.length !== 4)) fail("the top priorities: " + rows.length + " rows");
-  for (const e of document.querySelectorAll("#banner *, #pside *, #pkey *, #pfoot *")) if (e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && shown(e) && parseFloat(getComputedStyle(e).fontSize) < 11.9) fail("text under 9pt: " + e.outerHTML.slice(0, 60));
+  for (const e of document.querySelectorAll("#banner *, #pside *, #pkey *, #pfoot *, #psrc *")) if (e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && shown(e) && parseFloat(getComputedStyle(e).fontSize) < 11.9) fail("text under 9pt: " + e.outerHTML.slice(0, 60));
   fromPrint();
-  if (shown($("pside")) || !shown($("panel")) || document.body.classList.contains("twopage") || $("pkey").parentElement !== $("pside")) fail("the page did not come back from printing");
+  if (shown($("pside")) || !shown($("panel")) || document.body.classList.contains("twopage") || document.body.classList.contains("srcpage") || $("pkey").parentElement !== $("pside")) fail("the page did not come back from printing");
 }
 """
 
