@@ -686,6 +686,7 @@ def test_the_report_links_the_repository_and_each_route_models_section(out: Path
 
 
 def test_the_map_links_the_route_model_and_the_repository(out: Path) -> None:
+    report.build_maps(out)  # drawn here: the run is shared, and tests may run in any order
     data = _data((out / "school" / "map.html").read_text())
     assert data["repo"] == words.REPO
     assert {r["doc"] for r in data["runs"] if r["mode"] == "bike"} == {

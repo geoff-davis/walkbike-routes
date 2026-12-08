@@ -29,8 +29,13 @@ lint:  ## Lint and check formatting without modifying files
 typecheck:  ## Run mypy on the scope configured in pyproject.toml
 	uv run --locked mypy
 
-test:  ## Run the tests with coverage
-	uv run --locked pytest -q --cov
+# Tests run in parallel. A fixed worker count, not "auto", so several checks on one
+# shared machine do not each take every core; CI, on a runner of its own, uses auto.
+TEST_WORKERS ?= 8
+PYTEST_ARGS ?=
+
+test:  ## Run the tests with coverage, in parallel (TEST_WORKERS=8)
+	uv run --locked pytest -q --cov -n $(TEST_WORKERS) $(PYTEST_ARGS)
 
 # Separate recursive calls keep this order under `make -j`: a failed cheap
 # check stops before the tests start.
