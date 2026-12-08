@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer (agent-frictions-3, round 1: AFR-9)
-- Next action: walkbike-reviewer reviews loop 3, round 1
+- Status: accepted at `5eaa109` (agent-frictions-3, round 1)
+- Next action: push and PR (the user authorized push and merge on acceptance)
 - Review target: `914404b` (origin/main, merged in `1edfd37`) -> `5eaa109`; this round checks `76d835e` -> `5eaa109`
 - Open findings: none
 - Decisions needed from the user: none
@@ -495,3 +495,28 @@ without requiring a fixed delay between parent observations.
   - Ordinary run: 1.2 s, so the handler fires; otherwise a would wait
     out the 60 s deadline.
   - `make check`: 1427 passed, exit 0.
+
+## Reviewer verdict, loop agent-frictions-3, round 1
+
+Loop `agent-frictions-3`, round 1, Small. Reviewed
+`76d835ecd4221cc1077c592f3177a70fdeaa3ef1` →
+`5eaa109c70113aa8f357ec20145d308b24cdd699`.
+**Accepted at `5eaa109c70113aa8f357ec20145d308b24cdd699`.**
+
+- AFR-9 verified. The same main-thread trace delayed collection
+  immediately after the real `FIRST_COMPLETED` wait returned with two
+  futures outstanding. At `76d835e`, both were ready after about
+  0.51 s and the test failed on `squaring c (3 of 3 done)`. At
+  `5eaa109`, after 1.50 s only one future was ready. Worker `a`
+  remained blocked until the parent logged `c`, and the test passed
+  with progress in `b, c, a` order.
+- The before-and-after probe produced these results on local Python
+  3.12, 3.14, and 3.15. The ordinary selected test also passed on 3.12
+  and 3.14, and in four successive runs on 3.15.
+- The test still checks returned values in submission order, the
+  worker progress lines, and serial progress with ETA. The logging
+  handler is removed in `finally`. The production source diff is empty.
+- `uv sync --locked`, `git diff --check`, and `make check` passed.
+  The full suite ran in the review snapshot with a decoy Git
+  environment and passed 1,427 tests with 95.63% coverage and six
+  multiprocessing deprecation warnings.
