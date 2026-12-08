@@ -2,19 +2,19 @@
 
 ## Current state
 
-- Status: accepted at `759c806` (round 2)
-- Next action: push, PR, merge when green (the user said "Merge when green")
+- Status: ready for reviewer (map-phone-fixes-2, round 1)
+- Next action: walkbike-reviewer-2 reviews loop 2, round 1
 - Review target: `5e8166b` -> `759c806` (round 2 checks `7a6972b` -> `759c806`)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `map-phone-fixes-1`, round 2 of at most 2
+- Loop ID and round: `map-phone-fixes-2`, round 1 of at most 2. The user authorized this loop ("Do the new loop if you need to").
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer-2` (Codex)
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-08 23:12`
+- Expires (UTC): `2026-12-08 23:50`
 
 ## Handoff, round 1
 
@@ -169,3 +169,34 @@ menu so long names are cut only when the available space calls for it.
   passed on Python 3.15.2, with 58 validation tests passing. The first
   full run received SIGTERM. A fresh eight-worker `make check` rerun passed
   all 1,430 tests.
+
+## Handoff, loop map-phone-fixes-2, round 1
+
+- Target: `759c806` -> `5b9fd0d`. Between them:
+  - the record commit;
+  - a merge of `origin/main` (`633e3a1`, #150 guide-sync), with no
+    conflicts;
+  - a docs commit, exempt (`docs/**`): the guide's phone section and its
+    retaken demo-town phone picture.
+
+  Please review `5b9fd0d` itself.
+- Why: PR #151's CI failed
+  `test_a_phone_turned_on_its_side_keeps_the_open_popup_clear_of_the_sheet[sizes2]`
+  (1280×800 to 390×700, with a pop-up open right of the centre): "the
+  pop-up's close button is covered".
+  - It passed locally. With `--font` starting with "DejaVu Sans", as on
+    CI, it reproduced: the close button at (361, 187) was under
+    `.leaflet-control-zoom`, with the map's top at 142.
+  - The second row of controls moved the map down. `refit` kept a pop-up
+    only below the map's top edge.
+- Fix, in `refit`: on a phone, when the pop-up's right edge passes the
+  left of `.leaflet-top.leaflet-right`, its top bound is that block's
+  bottom + 5 rather than the map's top + 5. The comment above the
+  phone-arrangement code now says two rows.
+- Evidence:
+  - With the DejaVu override (temporary, not committed), the three
+    `turned_on_its_side` cases passed. The 18 phone, side, narrow,
+    crosses, long-figure and popup tests also passed.
+  - Without it: `make check` passed (1430 tests).
+- Known limitation: there is no new test. The existing `[sizes2]` case
+  fails without the fix only with CI's font.
