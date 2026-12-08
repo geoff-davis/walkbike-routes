@@ -298,7 +298,7 @@ empty slot for a site's own navigation, such as a breadcrumb:
   the tags. The map gives the bar no style beyond a full-width block, so the
   site styles what it puts there.
 - The page is a column: the bar, then the header (the title with the draft
-  notice as a badge beside it, and one row of controls) and the map, which
+  notice as a badge beside it, and a row of controls, two on a phone) and the map, which
   takes whatever height is left. A bar of any height, one line or
   several, pushes the header and the map down and shrinks the map; nothing
   is covered and the page does not scroll. A phone's screen is the same, with

@@ -976,7 +976,8 @@ TELL = """<script>window.addEventListener("load", () => setTimeout(() => {
   try { %s; parent.postMessage(["ok", "ok"], "*"); }
   catch (e) { parent.postMessage(["err", String(e && e.message || e)], "*"); }
 }, 500));</script></body>"""
-# A phone (spec section 14): one row of controls, the map filling the rest of the screen
+# A phone (spec section 14): two rows of controls at most, each whole on the screen and none
+# in a row that scrolls out of sight (bike-safety-ca#194), the map filling the rest of the screen
 # with Layers and zoom at the top right and a Key button at the bottom left, and the side
 # panel a sheet over the map's foot, peeking with its headline, the notice and a row that
 # opens the lists.  Filters, Layers and the key start closed, and open within the screen.
@@ -990,12 +991,17 @@ if ($("morebtn").textContent !== "Filters") fail("the button for the rest reads 
 if (document.querySelector(".legend details").open) fail("the key starts open");
 if (shown($("layers")) || $("laybtn").getAttribute("aria-expanded") !== "false") fail("the layers start open");
 if (getComputedStyle($("banner")).display !== "none") fail("the banner repeats the panel's title");
-// One row of controls; the map runs from under it to the foot of the screen.
+// Two rows at most, the destination beside Filters, every control whole on the screen; the map
+// runs from under them to the foot of the screen.
 const row = [$("destwrap"), $("modewrap"), $("limitwrap"), $("morebtn")].filter(shown);
-if (row.some(e => Math.abs(box(e).top - box(row[0]).top) > 2)) fail("the controls take more than one row");
+if (new Set(row.map(e => Math.round(box(e).top / 8))).size > 2) fail("the controls take more than two rows");
+if (Math.abs(box($("destwrap")).top - box($("morebtn")).top) > 2) fail("Filters is not beside the destination");
+if (box($("destwrap")).width - box($("dest")).width > 2) fail("the destination menu is narrower than its place: " + box($("dest")).width + " of " + box($("destwrap")).width);
+for (const e of [...row, ...$("modesw").children]) if (box(e).left < 0 || box(e).right > innerWidth + 0.5) fail((e.id || e.textContent) + " is past the screen's edge");
+if (getComputedStyle($("bar")).overflowX !== "visible") fail("the row of controls scrolls");
 if (!$("pick").contains($("limitwrap")) || !$("more").contains($("print")) || !$("more").contains($("copy"))) fail("what the row and Filters hold");
 const map = box($("map")), sh = box($("sheet"));
-if (map.top > 0.18 * innerHeight) fail("the map starts " + Math.round(map.top) + " px down");
+if (map.top > 0.22 * innerHeight) fail("the map starts " + Math.round(map.top) + " px down");
 if (map.bottom < innerHeight - 1) fail("the map stops " + Math.round(innerHeight - map.bottom) + " px short of the foot");
 for (const e of [$("dest"), $("morebtn"), $("laybtn"), document.querySelector(".leaflet-control-zoom-in"), document.querySelector(".legend summary"), $("grip").nextElementSibling.querySelector("#tolists")].filter(Boolean))
   if (box(e).height < 44 - 0.5 && e.id !== "grip") fail((e.id || e.className) + " is " + box(e).height + " px tall");
@@ -1102,7 +1108,7 @@ LONG_NAME = "Saint Bartholomew the Great Elementary and Middle School"
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
-@pytest.mark.parametrize("width", [320, 390])
+@pytest.mark.parametrize("width", [320, 390, 760])
 def test_the_map_fits_a_phone_and_opens_on_the_map(pages: list[Path], width: int) -> None:
     for page in pages:
         text = page.read_text().replace("Demo Elementary", LONG_NAME)
@@ -2087,6 +2093,47 @@ def test_travel_time_is_sand_names_stay_upright_and_the_panel_leads_with_priorit
     assert _result(joint, panel, size=(1280, 800)) == ['data-ok="ok"']
 
 
+# A long figure keeps a gap before its words, and on a phone the base map's folded
+# button says it is the base map, apart from the map's own Layers (bike-safety-ca#196).
+FIGURES_AND_BASE_MAP = """
+const fail = why => { throw new Error(why); };
+const fig = document.querySelector("#panel .fig");
+if (!fig) fail("no figure in the panel");
+fig.querySelector("b").textContent = "1,217,440";  // wider than the column in any font
+fig.querySelector("span").textContent = "residents can cycle there within 10 min";
+// The digits as drawn, which can spill past a box squeezed narrower than they are.
+const digits = document.createRange();
+digits.selectNodeContents(fig.querySelector("b"));
+const b = digits.getBoundingClientRect(), w = fig.querySelector("span").getBoundingClientRect();
+if (w.left - b.right < 9) fail("the figure runs into its words: " + (w.left - b.right) + " px");
+if (fig.querySelector("b").scrollWidth > fig.querySelector("b").clientWidth) fail("the figure is wider than its column");
+const toggle = document.querySelector(".leaflet-control-layers-toggle");
+if (innerWidth <= 760) {
+  if (!toggle || toggle.textContent !== "Base map" || toggle.getAttribute("aria-label") !== "Base map") fail("the base map's button: " + (toggle && toggle.textContent));
+  if (toggle.getBoundingClientRect().height < 44 - 0.5) fail("the base map's button is too small to press");
+  if ($("laybtn").textContent.trim() !== "Layers") fail("the map's own button: " + $("laybtn").textContent);
+}
+"""
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_a_long_figure_has_room_and_the_base_map_button_says_so(
+    pages: list[Path], width: int
+) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    text = school.read_text()
+    assert text.count(map_module.NO_TILES) == 1
+    # Tiles from nowhere, so the base map's switch is there but the test never reaches the internet.
+    text = text.replace(map_module.NO_TILES, 'const TILES="file:///nowhere/{z}/{x}/{y}.png";')
+    inner, outer = school.with_name("_figs.html"), school.with_name("_figs_frame.html")
+    inner.write_text(text.replace("</body>", TELL % FIGURES_AND_BASE_MAP, 1))
+    outer.write_text(FRAME % (inner.name, width, 800))
+    try:
+        assert _dump(outer) == ['data-ok="ok"']
+    finally:
+        inner.unlink()
+
+
 # A window that crosses the phone's width takes that width's arrangement, either way.
 RESIZE_FRAME = """<!doctype html><meta charset="utf-8"><body style="margin:0">
 <iframe src="%s" width="%d" height="700" style="border:0"></iframe>
@@ -2224,7 +2271,7 @@ ROTATE = r"""<script>window.addEventListener("load", () => setTimeout(async () =
     $("showexposure").checked = true; draw();
     const p = PLACE[run().exposure[0].tag], at = p.at || p.box.getCenter(), h = $("map").clientHeight;
     map.setView(at, 16, {animate: false}); map.panBy(NARROW ? [0, h / 2 - (h - peekH() - 15)] : [-150, 0], {animate: false});
-    p.layer.openPopup(at);
+    __TALL__p.layer.openPopup(at);
     await new Promise(done => { addEventListener("message", e => { if (e.data === "resized") { dispatchEvent(new Event("resize")); setTimeout(done, 300); } });
       parent.postMessage(["size", __TO__], "*"); });
     const pop = document.querySelector(".leaflet-popup").getBoundingClientRect(), sheet = $("sheet").getBoundingClientRect(), mb = $("map").getBoundingClientRect();
@@ -2252,9 +2299,45 @@ def test_a_phone_turned_on_its_side_keeps_the_open_popup_clear_of_the_sheet(
 ) -> None:
     page = next(p for p in pages if p.parent.name == "school")
     inner, outer = page.with_name("_rotate.html"), page.with_name("_frame.html")
-    script = ROTATE.replace("__TO__", f"{sizes[1][0]}, {sizes[1][1]}")
+    script = ROTATE.replace("__TO__", f"{sizes[1][0]}, {sizes[1][1]}").replace("__TALL__", "")
     inner.write_text(page.read_text().replace("</body>", script, 1))
     outer.write_text(ROTATE_FRAME % (inner.name, *sizes[0]))
+    try:
+        assert _dump(outer, (1300, 820)) == ['data-ok="ok"']
+    finally:
+        inner.unlink()
+
+
+# A pop-up too tall for the room between the map's top-right buttons (here with Base map
+# under Layers) and the peek scrolls in a shorter box: its close button and its contents stay
+# clear of both.
+TALL_POPUP = (
+    "p.layer.getPopup().setContent('<div class=\"pop\"><b>A tall pop-up</b>' + "
+    'Array.from({length: 30}, (_, i) => "<div>School " + (i + 1) + ": 4 trips</div>").join("") + "</div>");'
+)
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_tall_popup_narrowed_to_a_phone_keeps_clear_of_the_buttons_and_the_sheet(
+    pages: list[Path],
+) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    text = page.read_text()
+    assert text.count(map_module.NO_TILES) == 1
+    text = text.replace(map_module.NO_TILES, 'const TILES="file:///nowhere/{z}/{x}/{y}.png";')
+    inner, outer = page.with_name("_tall.html"), page.with_name("_tallframe.html")
+    script = ROTATE.replace("__TO__", "320, 568").replace("__TALL__", TALL_POPUP)
+    close = 'const x = document.querySelector(".leaflet-popup-close-button")'
+    assert script.count(close) == 1
+    script = script.replace(
+        close,
+        'if (!document.querySelector(".leaflet-control-layers-toggle")) throw new Error("no Base map button");'
+        ' const c = document.querySelector(".leaflet-popup-content").getBoundingClientRect();'
+        ' if (c.bottom > sheet.top + 1) throw new Error("the sheet covers " + Math.round(c.bottom - sheet.top) + " px of the pop-up\'s contents");'
+        " " + close,
+    )
+    inner.write_text(text.replace("</body>", script, 1))
+    outer.write_text(ROTATE_FRAME % (inner.name, 1280, 800))
     try:
         assert _dump(outer, (1300, 820)) == ['data-ok="ok"']
     finally:

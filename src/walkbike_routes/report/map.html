@@ -73,11 +73,13 @@ body.printing #banner{display:block}
 .tiles{display:flex;gap:8px;margin:10px 0;font-variant-numeric:tabular-nums}.tile{flex:1 1 0;min-width:0;border:1px solid var(--line);border-radius:6px;padding:8px 10px}
 .tile b{display:block;font-size:26px;line-height:1.1}.tile span{font-size:13px;color:var(--muted)}
 .figs{margin:2px 0 8px;border:1px solid var(--line);border-radius:6px}.fig{display:flex;gap:10px;align-items:baseline;padding:5px 10px;border-bottom:1px solid var(--line)}.fig:last-child{border-bottom:0}
-.fig b{font-size:20px;line-height:1.2;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}.fig span{color:var(--muted);line-height:1.3}
+.fig b{flex:none;white-space:nowrap;font-size:20px;line-height:1.2;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}.fig span{color:var(--muted);line-height:1.3}
 .tm{display:inline-block;border-radius:8px;padding:0 5px;font-size:12px;font-weight:700;white-space:nowrap}
 .tm.pri{background:var(--first);color:#fff}.tm.wat{background:var(--watch);color:var(--first)}
 #pfoot,#pside,#pline,#psrc,#psee{display:none}
 .leaflet-control-layers{font-size:13px}
+/* The base map's button, folded on a phone, is named in words, apart from the map's own Layers. */
+.leaflet-container .leaflet-control-layers-toggle{background-image:none!important;width:auto!important;height:44px!important;padding:0 14px;line-height:44px;font-size:14px;font-weight:600;color:var(--fg);text-decoration:none;white-space:nowrap}
 .leaflet-bottom.leaflet-right{left:0}
 .leaflet-control-attribution{display:flex;align-items:baseline;column-gap:.3em;white-space:nowrap;max-width:calc(100% - 110px)}.leaflet-control-attribution>*{flex-shrink:0}.leaflet-control-attribution>.srcs{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 #sources ul{margin:4px 0 0;padding-left:18px}#sources li{margin:2px 0}
@@ -110,17 +112,23 @@ body.printing #banner{display:block}
 /* The side panel and the parts only a phone shows: on a wide screen the panel stands beside the map. */
 #sheet{display:contents}#grip,#laybtn,.ph{display:none}
 @media (min-width:761px){.legend details[open] .kb{width:220px}}
-/* A phone (spec section 14): one row of controls that scrolls sideways, the map filling the rest,
+/* A phone (spec section 14): the controls in one row, or two where they do not fit (never a row
+   that scrolls out of sight), the map filling the rest,
    the layers and the key behind buttons on the map, and the side panel a sheet over its foot. */
 @media (max-width:760px){
   body{overflow:hidden}header{position:relative;z-index:1100}
   #titlebar{padding:6px 12px 0}h1{font-size:15px;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* The notice moves to the sheet's first lines, where it is read with the headline. */
   #titlebar .warn{display:none}
-  #bar{position:static;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:8px;padding:6px 12px 8px}#bar::-webkit-scrollbar{display:none}
-  .grp{flex:none;flex-wrap:nowrap;gap:8px}
-  /* Each hidden label stays inside the row that scrolls, not past the page's edge. */
-  #bar label{flex:none;position:relative}#limitwrap .lab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #bar{position:static;flex-wrap:wrap;gap:6px 8px;padding:6px 12px 8px}
+  .grp{flex:0 1 auto;flex-wrap:wrap;gap:6px 8px;min-width:0}
+  /* Each hidden label stays inside its control, not past the page's edge; a long name is cut, not the row. */
+  #bar label{flex:none;position:relative;max-width:100%}
+  /* Two rows: the destination (its name cut short if need be), the trip length and Filters, then
+     the ways of getting there across the screen. */
+  #pick{display:contents}#bar>*{order:5}#bar #destwrap{order:1;flex:1 1 0;min-width:0}#dest{width:100%;max-width:none;text-overflow:ellipsis}
+  #bar #limitwrap{order:2}#morebtn{order:3}#bar #modewrap{order:4;flex:1 1 100%}
+  #modesw{display:flex;width:100%}#bar .seg button{flex:1;padding:0 8px}#limitwrap .lab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   #more{left:8px;right:8px;max-width:none}#more>button,#more>a{min-height:44px}#runnote{max-width:none}
   #help dl{display:block}#help dd{margin:0 0 5px}
   /* The page does not scroll on a phone: the help scrolls within its own box and leaves the map room. */
@@ -355,8 +363,8 @@ map.on("popupopen",e=>{if(!NARROW)return;sizePeek();popupWidth();refit(e.popup,f
 // On a phone it is no taller than the map left above the peek; its contents scroll.
 const popupWidth=()=>L_.Popup.mergeOptions({maxWidth:NARROW?Math.max(180,Math.min(300,innerWidth-70)):300,autoPanPaddingBottomRight:[5,5+peekPad()[1]],
   maxHeight:NARROW?Math.max(60,$("map").clientHeight-peekH()-90):null});popupWidth();
-// A phone keeps its own arrangement: one row of the destination, the way of getting there and
-// the longest trip, then Filters, which holds the rest: the route model, the comparisons, the
+// A phone keeps its own arrangement: two rows of the destination, the longest trip, Filters and
+// the way of getting there, with Filters holding the rest: the route model, the comparisons, the
 // guide, Copy link and Print.  The layers are on the map at every width.
 // The page as written is the wide screen's arrangement; arrange() goes back to it before
 // making a phone's, so a window that crosses the width can go either way, as often as it likes.
@@ -399,7 +407,8 @@ map.attributionControl.addAttribution(`${CREDIT_LINE?`<span class="srcs" title="
 map.attributionControl.getContainer().addEventListener("click",e=>{if(!e.target.closest("a.allsrc"))return;e.preventDefault();
   SOURCES_OPEN=true;const d=$("sources");if(!d)return;if(NARROW)sheet(true);d.open=true;d.scrollIntoView({block:"start"});d.querySelector("summary").focus({preventScroll:true});});
 const osm=TILES?L_.tileLayer(TILES,{maxZoom:19,attribution:""}):null;
-if(osm)L_.control.layers({"Built-in streets":builtin,"OpenStreetMap":osm},null,{position:"topright",collapsed:NARROW}).addTo(map);
+if(osm){const bm=L_.control.layers({"Built-in streets":builtin,"OpenStreetMap":osm},null,{position:"topright",collapsed:NARROW}).addTo(map),t=bm.getContainer().querySelector(".leaflet-control-layers-toggle");
+  if(t){t.textContent="Base map";t.title="Base map: built-in streets or OpenStreetMap";t.setAttribute("aria-label","Base map");}}
 // The layers' panel, on the map under the choice of background.
 // Held by reference: once Leaflet takes the panel off the page, looking it up by id finds nothing.
 // A phone shows it from a Layers button above the zoom buttons.
@@ -889,8 +898,14 @@ lg.addTo(map);
 // Leaflet sizes itself again a moment after a resize, so this runs once more after it.
 // Its own auto-pan is held off meanwhile: it glides, and a glide cut short by this pan leaves the pop-up part hidden.
 // A pan Leaflet has under way is stopped first, then the pop-up is moved both across and up or down.
-function refit(pp,again=true){if(!map.hasLayer(pp))return;map.stop();const auto=pp.options.autoPan;pp.options.autoPan=false;pp.update();pp.options.autoPan=auto;if(again)setTimeout(()=>refit(pp,false),150);const m=$("map").getBoundingClientRect(),b=pp.getElement().getBoundingClientRect(),low=m.bottom-(NARROW?peekH():0)-5;
-  let dy=b.bottom>low?b.bottom-low:0;if(b.top-dy<m.top+5)dy=b.top-m.top-5;
+function refit(pp,again=true){if(!map.hasLayer(pp))return;map.stop();const auto=pp.options.autoPan;pp.options.autoPan=false;delete pp.options.maxHeight;pp.update();if(again)setTimeout(()=>refit(pp,false),150);const m=$("map").getBoundingClientRect(),low=m.bottom-(NARROW?peekH():0)-5;let b=pp.getElement().getBoundingClientRect();
+  // On a phone it also keeps under the buttons at the map's top right, where it would meet them,
+  // and if it is then too tall for the room above the peek, its contents scroll in a shorter box.
+  const tr=NARROW&&document.querySelector(".leaflet-top.leaflet-right").getBoundingClientRect(),top=tr&&b.right>tr.left&&tr.height?Math.max(m.top,tr.bottom)+5:m.top+5;
+  if(NARROW&&b.height>low-top){const c=pp.getElement().querySelector(".leaflet-popup-content");
+    pp.options.maxHeight=Math.max(60,c.offsetHeight-(b.height-(low-top)));pp.update();b=pp.getElement().getBoundingClientRect();}
+  pp.options.autoPan=auto;
+  let dy=b.bottom>low?b.bottom-low:0;if(b.top-dy<top)dy=b.top-top;
   let dx=b.right>m.right-5?b.right-m.right+5:0;if(b.left-dx<m.left+5)dx=b.left-m.left-5;
   if(dx||dy)map.panBy([dx,dy],{animate:false});}
 function onWidth(){const pp=map._popup,open=pp&&map.hasLayer(pp);
