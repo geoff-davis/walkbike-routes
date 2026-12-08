@@ -3,18 +3,18 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer verifies the AFR fixes (round 2)
-- Review target: `e8bf029` -> `51246d1` (round 2 checks `3f55fb1` -> `51246d1`)
+- Next action: walkbike-reviewer verifies the AFR-6 to AFR-8 fixes (loop 2, round 1)
+- Review target: `e8bf029` -> `724b1d8` (this round checks `51246d1` -> `724b1d8`)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `agent-frictions-1`, round 2 of at most 3 (tier now Critical, raised by the reviewer)
+- Loop ID and round: `agent-frictions-2`, round 1 of at most 3, Critical. The user started this loop ("continue the loop if needed") when `agent-frictions-1` was near expiry after two rounds.
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-08 19:50`
+- Expires (UTC): `2026-12-08 20:35` (`agent-frictions-1` expired 19:50)
 
 ## Handoff, round 1
 
@@ -230,3 +230,101 @@ showing and retaining its output.
 | AFR-3 | Medium | yes | fixed in `51246d1` | skip probe |
 | AFR-4 | Medium | yes | fixed in `51246d1` | PYTEST_ADDOPTS probe |
 | AFR-5 | Medium | yes | fixed in `51246d1` | failing-Makefile probe |
+
+## Reviewer verdict, round 2
+
+Loop `agent-frictions-1`, round 2, Critical. Reviewed
+`3f55fb10571d15fa9870240de113f3d8e4413a7c` →
+`51246d1fe98adc6da2749db90ecec1e7695b09a0`.
+**Changes requested.** The AFR-1 through AFR-5 reproducers are fixed.
+Three regressions remain in the round-two changes.
+
+### AFR-6 — Medium, blocking
+
+`scripts/fails_on_base.sh:40` and `:44`. A failing Git
+`post-checkout` hook makes `git worktree add` return 1 after Git
+registers the worktree. With a hook that exits 1, both helper versions
+return 2. At `3f55fb1`, `git worktree list --porcelain` then shows
+only the original checkout. At `51246d1`, it also shows a prunable
+worktree at the now-deleted temporary path. The exit cleanup must
+remove the temporary registration when Git creates it before reporting
+a checkout failure.
+
+### AFR-7 — Medium, blocking
+
+`scripts/fails_on_base.sh:61`. A test that checks whether the
+repository's helper script exists can run using only `pathlib`.
+In disposable clones, remove the shared `tests/conftest.py` that
+imports the package, and select a test that asserts
+`scripts/fails_on_base.sh` exists. With `e8bf029` as the comparison
+base, both helper versions see one working-tree pass and one genuine
+base assertion failure. The round-one helper correctly returns 0.
+The round-two guard prints `imported walkbike_routes from nowhere`,
+sets status 97, and makes the comparison inconclusive. The helper
+accepts named tests, including tests that exercise shell or file
+behavior without importing the package.
+
+### AFR-8 — Low, blocking
+
+`scripts/fails_on_base.sh:57` and `:59`. Give `TMPDIR` an existing
+directory with a double quote in its name and run the ETA regression
+test against `e8bf029`. At `3f55fb1` this produces the expected
+working-tree pass and base failure. At `51246d1` the working-tree
+test passes, then the base pytest process fails to load `fob_guard`
+with an unterminated-string `SyntaxError` and exits 3. The generated
+guard embeds a valid filesystem path as Python source without
+escaping it, so it prevents the base test from running.
+
+### Verification
+
+- AFR-1 exits 2 on a failed allocation before attempting to add or
+  remove a worktree. AFR-2 exits 2 on a partial test copy before
+  running pytest. AFR-3 rejects a working-tree skip. AFR-4 detects the
+  original pytest import override and reports status 97. AFR-5
+  preserves a failing `make check` status and prints the log tail.
+- The normal ETA comparison returns 0 against `e8bf029`. The control
+  whose tests pass on both revisions returns 1.
+- `uv sync --locked`, `git diff --check`, `bash -n`, Markdown lint,
+  and `make check` passed. The full suite passed 1,411 tests with
+  95.62% coverage and six multiprocessing deprecation warnings.
+
+## Handoff, loop agent-frictions-2, round 1
+
+- Target: `51246d1` -> `724b1d8`; this handoff follows it. Critical.
+- Fixes in `scripts/fails_on_base.sh`:
+  - AFR-6: `made=1` is set before `git worktree add`, so the exit
+    cleanup runs `worktree remove --force "$tmp/base"` whether or not the
+    add succeeded. This is safe because `$tmp` was just made by `mktemp -d`
+    and checked, so nothing else can be registered at `$tmp/base`.
+  - AFR-7: the guard returns when `walkbike_routes` is not in
+    `sys.modules`. It sets status 97 only when the module was imported from
+    outside the base's `src/`.
+  - AFR-8: the guard is written from a quoted heredoc (`<<'GUARD'`) and
+    reads `FOB_BASE_SRC`, which the base run exports. No path is pasted
+    into Python source.
+- Evidence:
+  - AFR-6, using a scratch repository whose `core.hooksPath` holds a
+    `post-checkout` that exits 1:
+    - the `51246d1` script exits 2 and leaves 2 `worktree` entries;
+    - the new script exits 2 and leaves 1.
+    - New test: `test_it_unregisters_a_worktree_whose_checkout_hook_failed`
+      builds that repository in `tmp_path`.
+  - AFR-7, in a disposable clone without `tests/conftest.py`: a
+    pathlib-only test that `scripts/fails_on_base.sh` exists, run against
+    `e8bf029`, gives "passes on the working tree, fails on e8bf029" and
+    exit 0.
+  - AFR-8: `TMPDIR` set to an existing folder named `q"dir`, with the ETA
+    test against `e8bf029`: exit 0, passes on the working tree and fails
+    on the base.
+  - The earlier probes still hold:
+    - `PYTEST_ADDOPTS` pythonpath redirect: status 97, inconclusive, exit 1.
+    - Control on `HEAD~3`: "also pass", exit 1.
+    - No temporary worktree is left.
+  - `make check`, run through the documented log command: 1412 passed,
+    coverage 95.64%, exit 0.
+
+| ID | Severity | Blocking | Status | Test or probe |
+| --- | --- | --- | --- | --- |
+| AFR-6 | Medium | yes | fixed in `724b1d8` | new test plus the hook probe |
+| AFR-7 | Medium | yes | fixed in `724b1d8` | no-conftest clone probe |
+| AFR-8 | Low | yes | fixed in `724b1d8` | quoted-TMPDIR probe |
