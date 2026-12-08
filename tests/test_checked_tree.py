@@ -142,6 +142,42 @@ def test_index_flags_do_not_hide_files_on_disk(repo: Path, flag: str) -> None:
     assert not is_verified(repo)
 
 
+def test_a_tracked_file_matching_an_ignore_rule_is_part_of_the_tree(repo: Path) -> None:
+    """PS-6: a force-added file the tests read must be in the checked tree, so a
+    commit removing it is not taken for the checked one."""
+    (repo / ".gitignore").write_text("output/\nfixture.txt\n")
+    (repo / "fixture.txt").write_text("data\n")
+    git(repo, "add", "-f", "fixture.txt")
+    commit_all(repo, "fixture")
+    check_passes(repo)
+    assert is_verified(repo)
+
+    git(repo, "rm", "-q", "fixture.txt")
+    commit_all(repo, "drop the fixture")
+    assert not is_verified(repo)
+
+
+def test_a_staged_ignored_file_is_part_of_the_tree(repo: Path) -> None:
+    (repo / ".gitignore").write_text("output/\nfixture.txt\n")
+    commit_all(repo, "ignore")
+    (repo / "fixture.txt").write_text("data\n")
+    git(repo, "add", "-f", "fixture.txt")
+    check_passes(repo)
+    git(repo, "commit", "-q", "-m", "fixture")
+    assert is_verified(repo)
+
+
+def test_a_file_untracked_with_rm_cached_is_not_dropped(repo: Path) -> None:
+    """Still on disk and in HEAD, so the tests may read it: the commit dropping it
+    is not the checked tree."""
+    (repo / ".gitignore").write_text("output/\ncode.py\n")
+    commit_all(repo, "ignore code.py")
+    git(repo, "rm", "-q", "--cached", "code.py")
+    check_passes(repo)
+    git(repo, "commit", "-q", "-m", "untrack")
+    assert not is_verified(repo)
+
+
 def test_ignored_files_are_not_part_of_the_tree(repo: Path) -> None:
     (repo / "output").mkdir()
     (repo / "output" / "result.csv").write_text("a\n")

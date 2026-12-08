@@ -26,9 +26,16 @@ snapshot() {
     top=$(git rev-parse --show-toplevel) || return 1
     # A fresh index, not a copy of the real one: assume-unchanged or
     # skip-worktree entries in a copy would keep content the tests do not see.
+    # Tracked paths go in first, from the index and from HEAD, read from disk
+    # whatever the ignore rules say (a tracked file can match them) and removed
+    # where missing; `add -A` then adds untracked files that are not ignored.
     dir=$(mktemp -d) || return 1
     index="$dir/index"
-    if GIT_INDEX_FILE="$index" git -C "$top" add -A >/dev/null 2>&1 &&
+    if {
+        git -C "$top" ls-files -z
+        git -C "$top" ls-tree -r -z --name-only HEAD 2>/dev/null
+    } | GIT_INDEX_FILE="$index" git -C "$top" update-index --add --remove -z --stdin >/dev/null 2>&1 &&
+        GIT_INDEX_FILE="$index" git -C "$top" add -A >/dev/null 2>&1 &&
         tree=$(GIT_INDEX_FILE="$index" git -C "$top" write-tree 2>/dev/null); then
         rm -rf "$dir"
         printf '%s\n' "$tree"
