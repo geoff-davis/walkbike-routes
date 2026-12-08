@@ -3,19 +3,19 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer verifies round 3
+- Next action: walkbike-reviewer reviews loop guide-sync-2, round 1
 - Review target: `e8bf029` -> `7908aee`
 - Open findings: GDE-1, GDE-2 (addressed in 7908aee, to verify)
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `guide-sync-1`, round 3 of at most 3 (the user allows
+- Loop ID and round: `guide-sync-2`, round 1 (guide-sync-1 expired before round 3; new loop approved by the user)
   more rounds if needed)
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-08T19:08Z`
+- Expires (UTC): `2026-12-08T23:05Z`
 
 ## Handoff, round 1
 
@@ -178,3 +178,10 @@ on `e8bf029`. Acceptance requires preserving ordinary link behavior.
   `methods/routes.md#route-models`). GitHub opens a picture full size on
   click; a site's renderer can do the same (to be passed to bike-safety-ca).
 - `git diff e8bf029 7908aee -- src` is empty. `make check` at `7908aee`: 1408 passed.
+
+## Handoff, loop guide-sync-2, round 1
+
+- guide-sync-1 expired before its round 3 was reviewed. The user approved a
+  new loop. Target and content as in round 3 above: `e8bf029` -> `7908aee`.
+- Please verify GDE-1 and GDE-2 are resolved by removing the feature
+  (`git diff e8bf029 7908aee -- src` is empty) and review the guide text.
