@@ -138,7 +138,7 @@ body.printing #banner{display:block}
   /* The three figures in one line: "67 priority places: 62 streets, 5 crossings". */
   .tiles{display:block;margin:2px 0}.tile{display:inline;border:0;padding:0}.tile b{display:inline;margin-right:.25em;font-size:inherit;line-height:inherit}.tile span{font-size:inherit;color:inherit}
   .tile:first-child b,.tile:first-child span{font-weight:700}.tile:first-child::after{content:": "}.tile:nth-child(2)::after{content:", "}
-  .pwarn{margin:4px 0;padding:2px 6px;border-radius:4px;background:var(--warn-bg);color:var(--warn-fg);font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sheet.up .pwarn{white-space:normal}#sheet.tight:not(.up) .pwarn{display:none}
+  .pwarn{margin:4px 0;padding:2px 6px;border-radius:4px;background:var(--warn-bg);color:var(--warn-fg);font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sheet.up .pwarn{white-space:normal}#sheet.tight:not(.up) .pwarn{display:none}#sheet.min:not(.up) #panel{visibility:hidden}
   #tolists{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:6px;padding:0;border:0;border-top:1px solid var(--hair);border-radius:0;background:none;font-weight:600;font-size:15px;text-align:left}
   #tolists span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#tolists::after{content:"\203A";font-size:22px;line-height:1}
   /* The map's controls: Layers and zoom at the top right, the key and the credits above the sheet's peek. */
@@ -326,11 +326,13 @@ const bgPart=()=>osm&&map.hasLayer(osm)?",osm":"";
 function remember(){const c=map.getCenter();history.replaceState(null,"","#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom()+","+encodeURIComponent(run().id)+","+encodeURIComponent(OPEN)+","+layersOn()+bgPart());}
 map.on("moveend",remember);
 map.on("popupopen",e=>{const s=e.popup._source;OPEN=(s&&s.options.key)||"";remember();});
-map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===OPEN){OPEN="";remember();}});
+map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===OPEN){OPEN="";remember();}if(NARROW)sizePeek();});
+// On a phone an opened pop-up makes room for itself: the peek may give way, and it is moved into view.
+map.on("popupopen",e=>{if(!NARROW)return;sizePeek();popupWidth();refit(e.popup,false);});
 // A pop-up keeps clear of a phone's panel too.
 // On a phone it is no taller than the map left above the peek; its contents scroll.
 const popupWidth=()=>L_.Popup.mergeOptions({maxWidth:NARROW?Math.max(180,Math.min(300,innerWidth-70)):300,autoPanPaddingBottomRight:[5,5+peekPad()[1]],
-  maxHeight:NARROW?Math.max(90,$("map").clientHeight-peekH()-50):null});popupWidth();
+  maxHeight:NARROW?Math.max(60,$("map").clientHeight-peekH()-90):null});popupWidth();
 // A phone keeps its own arrangement: one row of the destination, the way of getting there and
 // the longest trip, then Filters, which holds the rest: the route model, the comparisons, the
 // guide, Copy link and Print.  The layers are on the map at every width.
@@ -373,7 +375,7 @@ const labs=L_.layerGroup(),builtin=L_.layerGroup([...lines.map(x=>x[1]),labs]).a
 // One line on the map; the full list is the panel's Sources (and, printed, the line under the map).
 map.attributionControl.addAttribution(`${CREDIT_LINE?`<span class="srcs" title="${esc(CREDIT_LINE)}">${esc(CREDIT_LINE)}</span><span aria-hidden="true">·</span>`:""}<a href="#sources" class="allsrc">All sources</a>`);
 map.attributionControl.getContainer().addEventListener("click",e=>{if(!e.target.closest("a.allsrc"))return;e.preventDefault();
-  SOURCES_OPEN=true;const d=$("sources");if(!d)return;d.open=true;d.scrollIntoView({block:"start"});d.querySelector("summary").focus({preventScroll:true});});
+  SOURCES_OPEN=true;const d=$("sources");if(!d)return;if(NARROW)sheet(true);d.open=true;d.scrollIntoView({block:"start"});d.querySelector("summary").focus({preventScroll:true});});
 const osm=TILES?L_.tileLayer(TILES,{maxZoom:19,attribution:""}):null;
 if(osm)L_.control.layers({"Built-in streets":builtin,"OpenStreetMap tiles (need the internet)":osm},null,{position:"topright",collapsed:NARROW}).addTo(map);
 // The layers' panel, on the map under the choice of background.
@@ -778,13 +780,18 @@ function sheet(up){SHEET.classList.toggle("up",up);GRIP.setAttribute("aria-expan
 function peekOnly(){const low=NARROW&&!SHEET.classList.contains("up");for(const c of $("panel").children)c.inert=low&&!c.matches("h2.pt,.tiles,.ph");}
 // The peek holds the headline, the notice and the row for the lists, leaving the map room for
 // Layers and zoom above it; where that is too little the notice gives way.
-function sizePeek(){if(!NARROW)return;const p=$("panel"),most=Math.max(80,SHEET.parentElement.clientHeight-64);SHEET.classList.remove("tight");
+// Where the map left above it would be too short for an open pop-up, or shorter than 64px
+// (the help open on a short screen), the peek gives way to its handle until that closes.
+function sizePeek(){if(!NARROW)return;const p=$("panel"),mh=SHEET.parentElement.clientHeight,most=Math.max(80,mh-64);SHEET.classList.remove("tight","min");
   const need=()=>{const t=$("tolists")||p.querySelector(".tiles");return t?GRIP.offsetHeight+t.offsetTop+t.offsetHeight+10:120;};
-  let n=need();if(n>most){SHEET.classList.add("tight");n=need();}
-  PEEK=Math.round(Math.min(n,most));document.documentElement.style.setProperty("--peek",PEEK+"px");}
+  let n=need();if(n>most){SHEET.classList.add("tight");n=need();}n=Math.min(n,most);
+  const pp=map._popup,pe=pp&&map.hasLayer(pp)&&pp.getElement();
+  if(mh-n<64||(pe&&mh-n<pe.offsetHeight+30)){SHEET.classList.add("min");n=GRIP.offsetHeight+4;}
+  PEEK=Math.round(n);document.documentElement.style.setProperty("--peek",PEEK+"px");}
 // A drag ends with a click on the handle from the same press, which is not a tap: only that one is passed over.
+// A new press clears it, so the click that ends a fresh tap always counts.
 let drag=null,dragged=-1e9;
-GRIP.addEventListener("pointerdown",e=>{if(!NARROW)return;drag={y:e.clientY,h:SHEET.offsetHeight,moved:false};try{GRIP.setPointerCapture(e.pointerId);}catch(_){}SHEET.style.transition="none";});
+GRIP.addEventListener("pointerdown",e=>{dragged=-1e9;if(!NARROW)return;drag={y:e.clientY,h:SHEET.offsetHeight,moved:false};try{GRIP.setPointerCapture(e.pointerId);}catch(_){}SHEET.style.transition="none";});
 GRIP.addEventListener("pointermove",e=>{if(!drag)return;const dy=e.clientY-drag.y;if(Math.abs(dy)>6)drag.moved=true;
   if(drag.moved)SHEET.style.height=Math.max(60,Math.min(SHEET.parentElement.clientHeight-40,drag.h-dy))+"px";});
 const letGo=e=>{if(!drag)return;const dy=e.clientY-drag.y,was=SHEET.classList.contains("up");SHEET.style.height="";SHEET.style.transition="";
@@ -845,17 +852,20 @@ lg.addTo(map);
 // An open pop-up laid out again, then moved into the map left above a phone's peek.
 // Leaflet sizes itself again a moment after a resize, so this runs once more after it.
 // Its own auto-pan is held off meanwhile: it glides, and a glide cut short by this pan leaves the pop-up part hidden.
-function refit(pp,again=true){if(!map.hasLayer(pp))return;const auto=pp.options.autoPan;pp.options.autoPan=false;pp.update();pp.options.autoPan=auto;if(again)setTimeout(()=>refit(pp,false),150);const m=$("map").getBoundingClientRect(),b=pp.getElement().getBoundingClientRect(),low=m.bottom-(NARROW?peekH():0)-5;
-  let dy=b.bottom>low?b.bottom-low:0;if(b.top-dy<m.top+5)dy=b.top-m.top-5;if(dy)map.panBy([0,dy],{animate:false});}
+// A pan Leaflet has under way is stopped first, then the pop-up is moved both across and up or down.
+function refit(pp,again=true){if(!map.hasLayer(pp))return;map.stop();const auto=pp.options.autoPan;pp.options.autoPan=false;pp.update();pp.options.autoPan=auto;if(again)setTimeout(()=>refit(pp,false),150);const m=$("map").getBoundingClientRect(),b=pp.getElement().getBoundingClientRect(),low=m.bottom-(NARROW?peekH():0)-5;
+  let dy=b.bottom>low?b.bottom-low:0;if(b.top-dy<m.top+5)dy=b.top-m.top-5;
+  let dx=b.right>m.right-5?b.right-m.right+5:0;if(b.left-dx<m.left+5)dx=b.left-m.left-5;
+  if(dx||dy)map.panBy([dx,dy],{animate:false});}
 function onWidth(){const pp=map._popup,open=pp&&map.hasLayer(pp);
   // A phone that turns stays a phone: the peek is sized again and an open pop-up moved clear of it.
-  if(NARROWQ.matches===NARROW){if(NARROW){sizePeek();popupWidth();map.invalidateSize({animate:false});if(open)refit(pp);fit();}return;}
+  if(NARROWQ.matches===NARROW){if(NARROW){helpRoom();sizePeek();popupWidth();map.invalidateSize({animate:false});if(open)refit(pp);fit();}return;}
   NARROW=NARROWQ.matches;
   showMore(false);showLayersBox(false);sheet(false);arrange();zoomAt();lg.getContainer().querySelector("details").open=!NARROW;sizePeek();popupWidth();
   // Nothing drawn depends on the width, so nothing is redrawn: an open pop-up stays open, and in the link.
   // The key is filled again; the help names where each control now is; an open pop-up is
   // laid out again at its new width.
-  const r=run();legend(r,shownBands(bandsOf(r.summary),capOf(r)));helpBox();
+  const r=run();legend(r,shownBands(bandsOf(r.summary),capOf(r)));helpBox();helpRoom();
   map.invalidateSize({animate:false});if(open)refit(pp);fit();}
 NARROWQ.addEventListener("change",onWidth);addEventListener("resize",onWidth);
 ["run","showflow","showcells","showagree","showexposure","showscreen","showoverlap","showoutline","showcrash","showcrashes","showunusual"].forEach(i=>$(i).addEventListener("change",draw));
@@ -897,7 +907,11 @@ function helpBox(){const box=$("help");if(box.hidden)return;const had=box.contai
   box.innerHTML=`<p>${DOCS.guide?away(DOCS.guide,"How to use this map"):""}<button type="button" id="helpclose">Close</button></p><dl>${rows}</dl>`;
   $("helpclose").addEventListener("click",()=>{showHelp(false);helpOpener().focus();});
   if(had)(box.querySelector(had)||$("helpclose")).focus();}
-function showHelp(on){$("help").hidden=!on;$("helpbtn").setAttribute("aria-expanded",on?"true":"false");helpBox();}
+function showHelp(on){$("help").hidden=!on;$("helpbtn").setAttribute("aria-expanded",on?"true":"false");helpBox();helpRoom();}
+// On a phone the help leaves at least 80px of map above the panel's handle; it scrolls in its box.
+function helpRoom(){const b=$("help");b.style.maxHeight="";
+  if(NARROW&&!b.hidden)b.style.maxHeight=Math.max(60,innerHeight-b.getBoundingClientRect().top-GRIP.offsetHeight-84)+"px";
+  if(NARROW){sizePeek();popupWidth();}map.invalidateSize({animate:false});fit();}
 $("helpbtn").addEventListener("click",()=>showHelp($("help").hidden));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("help").hidden){showHelp(false);helpOpener().focus();}});
 if(DOCS.guide){$("guidelink").href=DOCS.guide;$("guidelink").hidden=false;}
@@ -935,6 +949,8 @@ function showLinked(v){map.closePopup();showLayers(v.layers);if(v.place&&!v.laye
     let hit=null;g.eachLayer(l=>{if(!hit&&l.options.key===v.place)hit=l;});
     if(hit){hit.openPopup(hit.getLatLng?hit.getLatLng():hit.getBounds().getCenter());return;}}}
 showBackground(FIRST.bg);showLinked(FIRST);
+// The first fit used a guess at the peek; with the panel drawn it is fitted again to the measured one.
+if(NARROW&&!FIRST.at)map.fitBounds(D.bounds,{paddingBottomRight:peekPad(),animate:false});
 // A link pasted into a tab that already shows this map changes only the address: show its
 // view.  An address that holds no view changes nothing, and is put right.
 addEventListener("hashchange",()=>{const v=linked();if(!v.at&&!v.run&&!v.place&&!v.layers){remember();return;}showRun(v.run);if(v.at)map.setView([v.at[0],v.at[1]],v.at[2],{animate:false});showBackground(v.bg);showLinked(v);});
