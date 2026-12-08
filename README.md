@@ -35,7 +35,7 @@ Each street and crossing on those routes gets traffic danger points from
 factors in published safety guides: traffic volume, speed, lanes to cross,
 missing sidewalks and drop-off traffic. Where many people's routes meet much
 traffic danger, the place is marked
-**priority** (black, marked "!"); the rest with points are **watch**
+**priority** (dark ink); the rest with points are **watch**
 (amber). Every place says why in plain words. In the picture, the top
 street has 6 traffic danger points for very heavy traffic and drop-off cars, and about
 189 riders' routes use it: 88% heading to the intermediate school and 12% to
@@ -356,8 +356,10 @@ layers. The
   the shading roughly matches the homes whose trips are drawn (a square can
   hold homes on both sides of the limit).
 - **Where routes meet traffic danger.** Priority and watch: every priority
-  street (S) and crossing (C), in black and marked "!", and the ten highest-ranked watch
-  places, in amber. A popup gives the factors behind each place's points.
+  street (S) and crossing (C), in dark ink, and the ten highest-ranked watch
+  places, in amber, each line on a white edge over the trips. Each place has a
+  small white dot and a label with its rank, set where it covers no other label,
+  place or line. A popup gives the factors behind each place's points.
 - **Barriers** (off at first): where a change would open new routes. The
   improvement screen's top places for each treatment, in its own colour, with
   junctions as circles. Candidates come from the routes of homes within the

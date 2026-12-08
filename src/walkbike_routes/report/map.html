@@ -8,7 +8,7 @@
 @font-face{font-family:'Public Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/public-sans-latin.woff2) format('woff2')}
 :root{--bg:#f3f5f3;--fg:#14202b;--muted:#55636e;--line:#d0d7d4;--hair:#e6eae8;--accent:#17643a;--accent-hover:#0f4a2a;--panel:#ffffff;--warn-bg:#fbeebf;--warn-fg:#5c4400;
 --font:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--card:0 2px 10px rgba(20,32,43,.14);
---walk:#7a3fb8;--bike:#c8342a;--car:#2563c9;--hi:#ffe066;--first:#111111;--watch:#f0a500}
+--walk:#7a3fb8;--bike:#c8342a;--car:#2563c9;--hi:#ffe066;--first:#14202b;--watch:#e39a12}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{font:14px/1.45 var(--font);background:var(--panel);color:var(--fg);display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 a{color:var(--accent);text-underline-offset:3px}a:hover{color:var(--accent-hover)}
@@ -55,8 +55,11 @@ body.printing #banner{display:block}
 /* Area names, small and muted, inside each outline. */
 .ol span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:600 11px/1.2 var(--font);color:#7f8a91;letter-spacing:.02em;
   text-shadow:-1px -1px 0 #fbfbf9,1px -1px 0 #fbfbf9,-1px 1px 0 #fbfbf9,1px 1px 0 #fbfbf9,0 0 3px #fbfbf9;pointer-events:none}
+/* A danger place's label: a dot on the place, a leader, and a pill with its rank, set clear of the others. */
 .rk{background:none;border:none;font-size:11px;font-weight:700;color:#fff;text-align:center;line-height:16px}
 .rk span{display:inline-block;min-width:16px;height:16px;border-radius:8px;background:#222;padding:0 4px;white-space:nowrap}
+.dk{background:none;border:none}.dk svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.dk .tm{position:absolute;box-sizing:border-box;height:16px;line-height:16px;text-align:center;box-shadow:0 0 0 1.3px #fff;cursor:pointer}
 #panel{width:340px;overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:16px 18px;font-size:13.5px}
 #panel h2{font-size:15px;margin:18px 0 6px}#panel h2.pt{font-size:20px;line-height:1.25;margin:0}
 #panel table{border-collapse:collapse;width:100%}#panel td,#panel th{text-align:left;vertical-align:top;padding:4px 6px 4px 0;border-bottom:1px solid var(--hair)}
@@ -71,7 +74,8 @@ body.printing #banner{display:block}
 .tile b{display:block;font-size:26px;line-height:1.1}.tile span{font-size:13px;color:var(--muted)}
 .figs{margin:2px 0 8px;border:1px solid var(--line);border-radius:6px}.fig{display:flex;gap:10px;align-items:baseline;padding:5px 10px;border-bottom:1px solid var(--line)}.fig:last-child{border-bottom:0}
 .fig b{font-size:20px;line-height:1.2;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}.fig span{color:var(--muted);line-height:1.3}
-.tm{display:inline-block;border-radius:8px;padding:0 5px;font-size:11px;font-weight:700;white-space:nowrap}
+.tm{display:inline-block;border-radius:8px;padding:0 5px;font-size:12px;font-weight:700;white-space:nowrap}
+.tm.pri{background:var(--first);color:#fff}.tm.wat{background:var(--watch);color:var(--first)}
 #pfoot,#pkey{display:none}
 .leaflet-control-layers{font-size:13px}
 .leaflet-bottom.leaflet-right{left:0}
@@ -377,7 +381,7 @@ function showBackground(bg){if(!osm)return;const want=bg==="osm";if(want===map.h
 // under it, so nothing goes below it.  On it, bottom to top: travel-time squares,
 // streets, flows, then agreement and overlap, read against the flows.  The
 // destination and the screen's sections are drawn above it.
-for(const [p,z] of [["dest",430],["crash",440],["unusual",442],["crashes",445],["exposure",450],["screen",460]])map.createPane(p).style.zIndex=z;
+for(const [p,z] of [["dcase",424],["exposure",426],["dlabels",470],["dest",430],["crash",440],["unusual",442],["crashes",445],["screen",460]])map.createPane(p).style.zIndex=z;
 const cellR=cv,flowR=cv,overR=cv;
 const cellLayer=L_.layerGroup().addTo(map),agreeLayer=L_.layerGroup().addTo(map),overlapLayer=L_.layerGroup().addTo(map),flowLayer=L_.layerGroup().addTo(map),screenLayer=L_.layerGroup().addTo(map),exposureLayer=L_.layerGroup().addTo(map);
 // Outlines such as an attendance area: drawn under the destination, toggled as one.
@@ -501,15 +505,16 @@ function fit(){const m=$("map"),h=m.clientHeight,w=m.clientWidth,tall=s=>{const 
   m.style.setProperty("--key-max",Math.max(40,h-(tight?Math.max(tall(".leaflet-top.leaflet-left"),tall(".leaflet-top.leaflet-right")):tall(".leaflet-top.leaflet-left"))-110)+"px");}
 function draw(){
   const r=run(),col=modeColour(r.mode),cap=capOf(r),bands=shownBands(bandsOf(r.summary),cap);
-  for(const k in PLACE)delete PLACE[k];BADGES.length=0;
+  for(const k in PLACE)delete PLACE[k];BADGES.length=0;DLINES.length=0;DSPOTS.length=0;
   cellLayer.clearLayers();flowLayer.clearLayers();agreeLayer.clearLayers();overlapLayer.clearLayers();screenLayer.clearLayers();exposureLayer.clearLayers();
   if($("showexposure").checked)for(const e of r.exposure){const first=e.tier==="priority",c=first?TIER_COL["priority"]:TIER_COL.watch,
     pop=`<div class="pop"><h3>${esc(e.tag)}. ${esc(e.label)}</h3><div>${e.kind==="street"?"Along the street":"Crossing"}: ${esc(e.people)} ${esc(r.flow_words)}${e.kind==="street"?` at the busiest point, over ${esc(e.length)}`:""}</div><div><b>${gl(e.reason||e.tier)}</b></div><div>${gl(`Why ${e.points} traffic danger points: ${e.factors}`)}</div>${e.from?`<div>From each destination: ${esc(e.from)}</div>`:""}</div>`;
     const drawn=[];
-    for(const ln of e.lines)drawn.push(L_.polyline(ln,{pane:"exposure",key:e.tag,color:c,weight:6,opacity:.8,lineCap:"round"}).bindPopup(pop).addTo(exposureLayer));
-    for(const pt of e.spots)drawn.push(L_.circleMarker(pt,{pane:"exposure",key:e.tag,radius:8,color:"#fff",weight:2,fillColor:c,fillOpacity:.95}).bindPopup(pop).addTo(exposureLayer));
+    // A white casing, in its own pane under every line, keeps the lines apart from the trips beneath.
+    for(const ln of e.lines){L_.polyline(ln,{pane:"dcase",color:"#fff",weight:12,opacity:1,lineCap:"round",interactive:false}).addTo(exposureLayer);
+      drawn.push(L_.polyline(ln,{pane:"exposure",key:e.tag,color:c,weight:6,opacity:1,lineCap:"round"}).bindPopup(pop).addTo(exposureLayer));DLINES.push(ln);}
+    for(const pt of e.spots){drawn.push(L_.circleMarker(pt,{pane:"exposure",key:e.tag,radius:8,color:"#fff",weight:2,fillColor:c,fillOpacity:.95}).bindPopup(pop).addTo(exposureLayer));DSPOTS.push(pt);}
     const at=e.spots.length?e.spots[0]:e.lines.length?e.lines[0][Math.floor(e.lines[0].length/2)]:null;
-    // The tier is in the badge's mark as well as its colour: "!" is priority.
     if(at)BADGES.push([e,at,pop]);
     if(drawn.length)PLACE[e.tag]={layer:drawn[0],at:at,box:L_.latLngBounds([...e.lines.flat(),...e.spots])};}
   // With a trip limit, only squares whose median home is within it are shaded, as
@@ -553,10 +558,43 @@ function draw(){
   $("runnote").textContent=`Route model: the rules for choosing each route, such as how far people go to avoid busy streets, hills and crossings. In use: ${r.label||r.preset}${r.main&&runSel.options.length>1?", the study's main choice":""}.`;
   badges();heading(r,col);panel(r,bandsOf(r.summary));legend(r,bands);remember();outlineNote();describe();helpBox();fit();
 }
-// Name tags: zoomed out, only each list's top ten, so they do not bury the map.
-const BADGES=[],BADGE_TOP=10,BADGE_ZOOM=15,badgeLayer=L_.layerGroup().addTo(map);
+// Name tags: zoomed out, only each list's top ten, so they do not bury the map.  Each sits in
+// the first of eight directions, at three distances, that covers no other tag, no other place
+// and no danger line, priority places first; a 1px leader joins it to a dot on its place.
+// A crossing's circle reaches SPOT_R px from its point: radius 8 and half its 2px rim.
+const BADGES=[],DLINES=[],DSPOTS=[],SPOT_R=9,BADGE_TOP=10,BADGE_ZOOM=15,badgeLayer=L_.layerGroup().addTo(map);
+const TAG_H=16,TAG_PAD=10,TAG_GAP=[9,20,32],TAG_DIRS=[[1,0],[1,-1],[1,1],[0,-1],[0,1],[-1,0],[-1,-1],[-1,1]];
+let tagMeasure=null;
+function tagWidth(s){if(!tagMeasure){tagMeasure=document.createElement("canvas").getContext("2d");}
+  tagMeasure.font="700 12px "+getComputedStyle(document.body).fontFamily;return Math.ceil(tagMeasure.measureText(s).width)+TAG_PAD;}
+// Does the segment a-b pass through the box (Liang-Barsky)?
+function segHits(a,b,x0,y0,x1,y1){let t0=0,t1=1;const dx=b.x-a.x,dy=b.y-a.y;
+  for(const [p,q] of [[-dx,a.x-x0],[dx,x1-a.x],[-dy,a.y-y0],[dy,y1-a.y]]){if(p===0){if(q<0)return false;continue;}
+    const r=q/p;if(p<0){if(r>t1)return false;if(r>t0)t0=r;}else{if(r<t0)return false;if(r<t1)t1=r;}}return true;}
+function placeTags(list){const pts=list.map(([e,at])=>map.latLngToLayerPoint(at)),segs=[],circles=DSPOTS.map(s=>map.latLngToLayerPoint(s));
+  for(const ln of DLINES){let prev=null;for(const ll of ln){const q=map.latLngToLayerPoint(ll);if(prev)segs.push([prev,q]);prev=q;}}
+  const boxes=[];
+  return list.map(([e],i)=>{const p=pts[i],w=tagWidth(e.tag),near=segs.filter(([a,b])=>Math.min(a.x,b.x)<p.x+w+50&&Math.max(a.x,b.x)>p.x-w-50&&Math.min(a.y,b.y)<p.y+70&&Math.max(a.y,b.y)>p.y-70);
+    let best=null;
+    for(const d of TAG_GAP){for(const [dx,dy] of TAG_DIRS){const k=dx&&dy?Math.SQRT1_2:1,cx=p.x+dx*d*k+dx*w/2,cy=p.y+dy*d*k+dy*TAG_H/2;
+      const x0=cx-w/2,y0=cy-TAG_H/2,x1=x0+w,y1=y0+TAG_H;
+      let bad=boxes.filter(b=>x0<b[2]+2&&x1>b[0]-2&&y0<b[3]+2&&y1>b[1]-2).length;
+      bad+=pts.filter((q,j)=>j!==i&&q.x>x0-4&&q.x<x1+4&&q.y>y0-4&&q.y<y1+4).length;
+      bad+=near.filter(([a,b])=>segHits(a,b,x0-4,y0-4,x1+4,y1+4)).length;
+      // Every crossing circle but the one the label belongs to, by its painted edge.
+      bad+=circles.filter(q=>(q.x!==p.x||q.y!==p.y)&&Math.hypot(Math.max(x0-q.x,0,q.x-x1),Math.max(y0-q.y,0,q.y-y1))<SPOT_R+1).length;
+      if(!best||bad<best.bad)best={bad,x0,y0,x1,y1};if(!bad)break;}
+      if(best.bad===0)break;}
+    boxes.push([best.x0,best.y0,best.x1,best.y1]);
+    const lx=Math.max(best.x0,Math.min(p.x,best.x1)),ly=Math.max(best.y0,Math.min(p.y,best.y1));
+    return {x:best.x0-p.x,y:best.y0-p.y,w,lx:lx-p.x,ly:ly-p.y,bad:best.bad};});}
 function badges(){badgeLayer.clearLayers();const near=map.getZoom()>=BADGE_ZOOM;
-  for(const [e,at,pop] of BADGES)if(near||e.rank<=BADGE_TOP)L_.marker(at,{pane:"exposure",key:e.tag,keyboard:false,icon:L_.divIcon({className:"rk",iconSize:[36,16],iconAnchor:[-6,8],html:tierMark(e)})}).bindPopup(pop).addTo(badgeLayer);}
+  const list=BADGES.filter(([e])=>near||e.rank<=BADGE_TOP).sort(([a],[b])=>(b.tier==="priority")-(a.tier==="priority")||a.rank-b.rank);
+  const spots=placeTags(list);
+  list.forEach(([e,at,pop],i)=>{const s=spots[i],ink=TIER_COL.priority;
+    L_.marker(at,{pane:"dlabels",key:e.tag,keyboard:false,icon:L_.divIcon({className:"dk",iconSize:[0,0],iconAnchor:[0,0],
+      html:`<svg width="1" height="1"><line x1="0" y1="0" x2="${s.lx}" y2="${s.ly}" stroke="${ink}" stroke-width="1"/><circle r="3" fill="#fff" stroke="${ink}" stroke-width="1.5"/></svg>`+
+        tierMark(e).replace('<span class="tm','<span data-bad="'+s.bad+'" style="left:'+s.x+'px;top:'+s.y+'px;width:'+s.w+'px" class="tm')})}).bindPopup(pop).addTo(badgeLayer);});}
 map.on("zoomend",badges);
 // Each treatment in the screen has its own colour; the list is ranked within each.
 // Keyed by the treatment's key, so new words for it keep its colour.
@@ -564,7 +602,8 @@ const TREAT={"bike_lane":"#111","sidewalk":"#111","crosswalk":"#6a3d9a","signal"
 function treatColour(k){return TREAT[k]||"#444";}
 // Outside the modes' colours, so a place never reads as a flow: priority is black, watch amber.
 const TIER_COL={"priority":css("--first")||"#111111",watch:css("--watch")||"#f0a500"},PLACE={};
-const tierMark=e=>{const first=e.tier==="priority";return `<span class="tm" style="background:${first?TIER_COL["priority"]:TIER_COL.watch};color:${first?"#fff":"#1d2126"}">${esc(e.tag)}${first?" !":""}</span>`;};
+// The tier is in the pill's colours: ink for priority, amber for watch.
+const tierMark=e=>`<span class="tm ${e.tier==="priority"?"pri":"wat"}">${esc(e.tag)}</span>`;
 function treatments(rows){return [...new Set(rows.map(x=>x.treatment))];}
 // A shorter limit has no barriers of its own, so it shows the full limit's and says so.
 // Each trip limit has its own barriers: only the homes within it count.
@@ -686,7 +725,8 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
     else{if(bands.length)h+=`<div><span class="sq" style="background:${SEQ[Math.min(bands.length,SEQ.length-1)]}"></span>over ${dec(lo)} min</div>`;h+=`<div><span class="sq" style="background:${NEVER}"></span>cannot get there</div><div class="note" style="color:#5d646c">Not shaded: where no homes are counted.</div>`;}}
   if(D.agreement[r.agree||r.mode]&&$("showagree").checked)h+=`<b>Model agreement: the busiest 10% of streets with trips</b><div><span class="sw" style="background:#111;opacity:.55;height:7px"></span>under every route model tested</div><div><span class="sw" style="background:#e08a1e;height:7px"></span>under only some of them</div><div class="note" style="color:#5d646c">Compares the ${D.runs.filter(x=>x.mode===r.mode&&limitKey(x)===limitKey(r)).length} route models tested for ${esc((MODE[r.mode]||r.mode).toLowerCase())}${limitKey(r)!==""?` within ${dec(r.limit)} minutes`:capOf(r)!==null?` within ${dec(capOf(r))} minutes, the longest trip counted`:""}.</div>`;
   if(overlapOf(run()).length&&$("showoverlap").checked)h+=`<b>Car and ${OVERLAP_WITH[run().mode]||"walk/bike"} overlap</b>${Object.entries(OVERLAP).map(([t,c])=>`<div><span class="sw" style="background:${c};height:9px"></span>${t}</div>`).join("")}<div class="note" style="color:#5d646c">A blue band around the trips line. Car trips are modelled trips to ${ALL?"these destinations":"this destination"} only, not all traffic. Where to look, not a measure of traffic danger.</div>`;
-  if(r.exposure.length&&$("showexposure").checked)h+=`<b>Where routes meet traffic danger</b><div><span class="sw" style="background:${TIER_COL["priority"]};height:7px"></span>priority, marked “!”</div><div><span class="sw" style="background:${TIER_COL.watch};height:7px"></span>watch</div><div class="note" style="color:#5d646c">S: along a street. C: a crossing. Numbered by rank; zoom in to see every number.</div>`;
+  if(r.exposure.length&&$("showexposure").checked){const one=t=>r.exposure.find(x=>(x.tier==="priority")===(t==="priority"))||{tag:t==="priority"?"S1":"C1",tier:t};
+    h+=`<b>Where routes meet traffic danger</b><div>${tierMark(one("priority"))} Priority</div><div>${tierMark(one("watch"))} Watch</div><div class="note" style="color:#5d646c">S: along a street. C: a crossing. Numbered by rank; zoom in to see every number.</div>`;}
   const LS=screenOf(r);
   if(LS.length&&$("showscreen").checked){h+=`<b>Barriers: where a change would open new routes</b>`;
     for(const t of treatments(LS)){const c=treatColour(LS.find(x=>x.treatment===t).key),at=LS.some(x=>x.treatment===t&&x.points.length);
