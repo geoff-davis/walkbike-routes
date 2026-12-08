@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: walkbike-reviewer verifies the AFR-6 to AFR-8 fixes (loop 2, round 1)
+- Status: accepted at `724b1d8` (agent-frictions-2, round 1)
+- Next action: push and PR (the user authorized push and merge on acceptance)
 - Review target: `e8bf029` -> `724b1d8` (this round checks `51246d1` -> `724b1d8`)
 - Open findings: none
 - Decisions needed from the user: none
@@ -328,3 +328,30 @@ escaping it, so it prevents the base test from running.
 | AFR-6 | Medium | yes | fixed in `724b1d8` | new test plus the hook probe |
 | AFR-7 | Medium | yes | fixed in `724b1d8` | no-conftest clone probe |
 | AFR-8 | Low | yes | fixed in `724b1d8` | quoted-TMPDIR probe |
+
+## Reviewer verdict, loop agent-frictions-2, round 1
+
+Loop `agent-frictions-2`, round 1, Critical. Reviewed
+`51246d1fe98adc6da2749db90ecec1e7695b09a0` →
+`724b1d8e7cbf2b46757a3f1266ec6ab226252c93`.
+**Accepted at `724b1d8e7cbf2b46757a3f1266ec6ab226252c93`.**
+
+- AFR-6 verified. A failing `post-checkout` hook returns status 2.
+  At `51246d1` it leaves a stale temporary registration. At the target
+  only the original checkout and the unrelated worktree planted for
+  the probe remain registered. The added regression test fails on the
+  previous revision and passes on the target.
+- AFR-7 verified. The same standalone test using only `pathlib` passes
+  on the checkout and fails on comparison base `e8bf029`. The helper
+  changes from an inconclusive status 97 to the expected exit 0.
+- AFR-8 verified. The same ETA test with a double quote in `TMPDIR`
+  changes from a guard import error to an observed checkout pass,
+  comparison-base failure, and helper exit 0.
+- The guard still reports status 97 when pytest imports the package
+  from the wrong checkout. A partial test copy exits 2, a skipped
+  checkout test exits 1, and a comparison passing on both revisions
+  exits 1.
+- `uv sync --locked`, `git diff --check`, `bash -n`, Markdown lint,
+  the four focused script tests, and `make check` passed. The full
+  suite passed 1,412 tests with 95.62% coverage and six multiprocessing
+  deprecation warnings.
