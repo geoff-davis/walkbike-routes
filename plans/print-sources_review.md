@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer (round 2)
-- Next action: walkbike-reviewer verifies the SRC-1 fix (round 2)
+- Status: accepted at `2389678` (round 2)
+- Next action: the user decides on the push and the pull request
 - Review target: `4993290` -> `2389678` (round 2 checks `916855c` -> `2389678`)
 - Open findings: none
 - Decisions needed from the user: none
@@ -145,3 +145,23 @@ at most three printed lines.
 | ID | Severity | Blocking | Status | Test |
 | --- | --- | --- | --- | --- |
 | SRC-1 | Medium | yes | fixed in `2389678` | print test, mixed-script credit |
+
+## Reviewer verdict, round 2
+
+**Accepted at `2389678b215806d7c3e247fd1c7dd498787a194f`.** Loop
+`print-sources-1`, round 2, Standard. Reviewed
+`916855cdede6ed671b8376c7079d6db01b1d1e57` to
+`2389678b215806d7c3e247fd1c7dd498787a194f`. SRC-1 is fixed.
+No findings.
+
+- The same three focused tests failed on the base for the mixed-script
+  credit and passed on the target. In native Chromium PDFs the base
+  moved both the one-line and two-line credits to a second sheet. The
+  target kept them in the footer on one Letter landscape page, including
+  the one-line probe with DejaVu Sans.
+- Three ordinary lines stayed on page 1. Four ordinary lines and a
+  five-line mixed-script list went to page 2, with the footer link on
+  page 1. The combined fallback kept the footer and Sources together
+  on page 2. Print state cleared after each case.
+- `uv sync --locked`, `make check` (1,402 tests passed, 95.63%
+  coverage), and `git diff --check` passed in the isolated snapshot.
