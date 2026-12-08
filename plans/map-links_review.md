@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: walkbike-reviewer-2 verifies the round 3 fix
+- Status: complete
+- Next action: none; accepted at 36f2671
 - Review target: `c97250a` -> `36f2671`
-- Open findings: MAP-LINKS-03 (fixed in 36f2671, to verify)
+- Open findings: none (MAP-LINKS-01 to -03 fixed and verified)
 - Decisions needed from the user: none
 
 ## Loop
@@ -191,3 +191,22 @@ initial map draw. The same two headless Chrome probes on `c97250a` and
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
 | MAP-LINKS-03 | Medium | yes | map.html link refresh | fixed | 36f2671, HOST_BAR |
+
+## Reviewer verdict, round 3
+
+- Loop `map-links-1`, round 3 (final).
+- Target `c97250a..36f2671` on `map-links`.
+  - Base `c97250aa79dcc87365a31f1e12f644f324b44e26`.
+  - Head `36f2671e5098570b9d4ad4745d96490f9d880b2d`.
+- **Accepted** at `36f2671e5098570b9d4ad4745d96490f9d880b2d` with no open findings.
+- MAP-LINKS-03 verified fixed. On `f2ce3d8`, the headless Chrome probes
+  reproduced the host link rewrite with `data-page="1"` and the script
+  error with `data-page="about"`. On `36f2671`, both probes preserved the
+  host link through the initial draw, a click, and a layer change. The same
+  probes also passed with `data-dest-page` in the host bar, confirming the
+  refresh and click handler are scoped to the map.
+- Destination popup links still follow layer changes and refresh on click.
+  The suite passed the existing tests for both round-one fixes.
+- `uv sync --locked --offline` and `git diff --check` passed. On Python 3.14.3,
+  `make check` passed all 1,408 tests and `make validation-check` passed all
+  58 tests.
