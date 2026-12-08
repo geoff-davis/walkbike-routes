@@ -113,14 +113,17 @@ button. Click the button again, or anywhere else, to put them away.
 
 ![The demo school's map on a phone, with Where routes meet traffic danger on](images/guide/phone.png)
 
-On a narrow screen the map fills the screen under one row of controls:
-the destination, **Walking** and **Cycling**, **Longest trip**, then
-**Filters**. Swipe the row sideways if it runs past the edge. **Filters**
+On a narrow screen the map fills the screen under two rows of controls:
+the destination, **Longest trip** and **Filters**, then **Walking** and
+**Cycling** across the screen. A long destination name is cut short in
+the menu; open it to read the names in full. **Filters**
 holds what **More options** holds on a wide screen, with the link to this
 guide, **Copy link** and **Print**.
 
 **Layers**, at the top right of the map beside the zoom buttons, opens the
-list of layers; tap it again, or tap the map, to close it. **Key**, at the
+list of layers; tap it again, or tap the map, to close it. Where the map
+has a choice of background, **Base map**, beside it, switches between the
+built-in streets and OpenStreetMap. **Key**, at the
 bottom left, opens the key across the foot of the screen; tap **Close** to
 put it away.
 
