@@ -996,6 +996,7 @@ if (getComputedStyle($("banner")).display !== "none") fail("the banner repeats t
 const row = [$("destwrap"), $("modewrap"), $("limitwrap"), $("morebtn")].filter(shown);
 if (new Set(row.map(e => Math.round(box(e).top / 8))).size > 2) fail("the controls take more than two rows");
 if (Math.abs(box($("destwrap")).top - box($("morebtn")).top) > 2) fail("Filters is not beside the destination");
+if (box($("destwrap")).width - box($("dest")).width > 2) fail("the destination menu is narrower than its place: " + box($("dest")).width + " of " + box($("destwrap")).width);
 for (const e of [...row, ...$("modesw").children]) if (box(e).left < 0 || box(e).right > innerWidth + 0.5) fail((e.id || e.textContent) + " is past the screen's edge");
 if (getComputedStyle($("bar")).overflowX !== "visible") fail("the row of controls scrolls");
 if (!$("pick").contains($("limitwrap")) || !$("more").contains($("print")) || !$("more").contains($("copy"))) fail("what the row and Filters hold");
@@ -1107,7 +1108,7 @@ LONG_NAME = "Saint Bartholomew the Great Elementary and Middle School"
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
-@pytest.mark.parametrize("width", [320, 390])
+@pytest.mark.parametrize("width", [320, 390, 760])
 def test_the_map_fits_a_phone_and_opens_on_the_map(pages: list[Path], width: int) -> None:
     for page in pages:
         text = page.read_text().replace("Demo Elementary", LONG_NAME)

@@ -102,3 +102,33 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+
+## Reviewer verdict, round 1
+
+- Loop `map-phone-fixes-1`, round 1 (Standard).
+- Target `5e8166b..7a6972b` on `map-phone-fixes`.
+  - Base `5e8166bb9c600055f27bd7317b00d57707698d08`.
+  - Head `7a6972b0dd43cdb1abce3ab89cf1cada88c5247a`.
+- **Changes required** at `7a6972b0dd43cdb1abce3ab89cf1cada88c5247a`.
+- The four headless Chrome regression cases failed on the base and passed
+  on the head. The phone bar fits at 320 and 390 px. The long figure retains
+  its gap at 390 and 1,280 px, and the 44 px Base map button opens both
+  Built-in streets and OpenStreetMap.
+- `uv sync --locked --offline` and `git diff --check` passed. On Python
+  3.15.2, `make check` passed all 1,429 tests and `make validation-check`
+  passed all 58 tests.
+
+### MPF-1 — The destination select still truncates names with room to spare
+
+Low, blocking, open. `src/walkbike_routes/report/map.html:129` and
+`src/walkbike_routes/report/map.html:37`.
+
+At 760 px, on the joint demo map, select the long synthetic school name
+used by the phone test. Chrome measures 555 px for `#destwrap`, 224 px
+for `#dest`, and about 394 px for the name. The global `max-width:16em`
+still caps the select, leaving 331 px unused before the next control.
+The name would fit in the available space. The same probe at 600 px
+measures a 395 px wrapper and the same 224 px select. The base also
+measures 224 px for the select, as part of its single scrolling row.
+Criterion 1 assigns the remaining first-row width to the destination
+menu so long names are cut only when the available space calls for it.

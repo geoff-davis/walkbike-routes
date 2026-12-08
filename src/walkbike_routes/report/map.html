@@ -126,7 +126,7 @@ body.printing #banner{display:block}
   #bar label{flex:none;position:relative;max-width:100%}
   /* Two rows: the destination (its name cut short if need be), the trip length and Filters, then
      the ways of getting there across the screen. */
-  #pick{display:contents}#bar>*{order:5}#bar #destwrap{order:1;flex:1 1 0;min-width:0}#dest{width:100%;text-overflow:ellipsis}
+  #pick{display:contents}#bar>*{order:5}#bar #destwrap{order:1;flex:1 1 0;min-width:0}#dest{width:100%;max-width:none;text-overflow:ellipsis}
   #bar #limitwrap{order:2}#morebtn{order:3}#bar #modewrap{order:4;flex:1 1 100%}
   #modesw{display:flex;width:100%}#bar .seg button{flex:1;padding:0 8px}#limitwrap .lab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   #more{left:8px;right:8px;max-width:none}#more>button,#more>a{min-height:44px}#runnote{max-width:none}
