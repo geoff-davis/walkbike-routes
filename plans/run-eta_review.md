@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: walkbike-reviewer-2 reviews round 2
+- Status: accepted at `1533856` (round 2)
+- Next action: push and open the PR
 - Review target: `14890ae` -> `1533856`
-- Open findings: ETA-1, fixed in `1533856`, for verification
+- Open findings: none (ETA-1 closed)
 - Decisions needed from the user: none
 
 ## Loop
@@ -134,3 +134,23 @@ finish when a worker raises an ordinary exception.
   base and target directly.
 - The error raised is the first to arrive, not the first in destination
   order as with `pool.map`. Only one is reported either way.
+
+## Reviewer verdict, loop run-eta-1, round 2
+
+- **Accepted** for loop `run-eta-1`, round 2 of 2 (Standard). ETA-1 is closed.
+- Exact target on `run-eta`:
+  `14890ae3b43c8e633a17bd362185926209198a26..153385669ec1d248a668a6d84665ce8d9dcf2e26`.
+- The new worker-error test failed on `5f329ed` because the sibling's
+  output was missing. All five tests in `test_parallel_runs.py` passed
+  on `1533856`.
+- In the same controlled parallel rerun, `5f329ed` left the sibling's
+  Parquet file without a footer and `report --fresh --offline --jobs 1`
+  failed. On `1533856`, the writer closed before the error propagated.
+  The previous manifest's checksum still matched, the file had 556 rows,
+  and the report succeeded.
+- The three-destination success probe logged the faster worker first,
+  omitted the ETA on the last completion, and matched the serial run's
+  15 manifest-listed files and summary order.
+- Locked offline sync and `git diff --check` passed. On Python 3.15.2,
+  `make check` passed all 1,432 tests and `make validation-check` passed
+  all 58 tests.
