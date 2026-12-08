@@ -526,3 +526,26 @@ settled cache threat model and the one-process narrow-fill decision.
 - All 17 focused scheduler and cache tests passed.
 - `make validation-check` passed all 58 tests. `git diff --check` passed.
 - `make check` passed all 1,393 tests with Chromium outside the sandbox.
+
+## Loop parallel-rebuild-4
+
+- Loop ID and round: `parallel-rebuild-4`, round 1 of 1 (Small)
+- Implementer: `walkbike-implementer` (Claude), pane `wG:p1`
+- Reviewer: `walkbike-reviewer` or `walkbike-reviewer-2`
+- Expires (UTC): `2026-12-08 01:11`
+
+## Handoff, loop parallel-rebuild-4, round 1
+
+- Target: `f02391e` -> `4204dfa`, a one-line CI change. The `test` job's
+  `timeout-minutes` goes from 20 to 30.
+- **Why.** On PR #131, CI run 47946896434 cancelled `test (3.12)` at the
+  20-minute limit, at 82% of the tests, with no failures. `test (3.14)`
+  passed in 15.6 minutes.
+  - `tests/test_render_cache.py` took about 9.5 minutes on 3.12 and 6.7 on
+    3.14, against about 4 on main.
+  - Pinned to 4 local cores, the same file takes 2:35 on this branch and
+    2:06 on main. Hosted runners are just slow to start the extra Python
+    processes the guard and `--jobs` tests need.
+  - Coverage doesn't follow subprocesses, and no test hit the 60 s
+    per-test timeout.
+- **Settled.** The new tests stay as accepted. No code changes.
