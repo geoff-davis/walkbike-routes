@@ -15,13 +15,13 @@ the methods.
 
 ## Start here: pick a destination
 
-[![The Destination menu, first in the controls](images/guide/destination-controls.png)](images/guide/destination-controls.png)
+![The Destination menu, first in the controls](images/guide/destination-controls.png)
 
 A study with several destinations has a map for each one, and a map of
 **all destinations** together. A link to a study often opens the
 all-destinations map first.
 
-[![The all-destinations map of the demo town](images/guide/destination.png)](images/guide/destination.png)
+![The all-destinations map of the demo town](images/guide/destination.png)
 
 The **Destination** menu, first in the controls, names the map you are on.
 Pick a destination to open its own map, or **All destinations** to go
@@ -49,9 +49,9 @@ destination has a single map and no Destination menu.
 
 ## 1. Reading the map
 
-[![The controls a map opens with: the menus, then the layers](images/guide/reading-controls.png)](images/guide/reading-controls.png)
+![The controls a map opens with: the menus, then the layers](images/guide/reading-controls.png)
 
-[![The demo school's map with trips and travel time on](images/guide/reading.png)](images/guide/reading.png)
+![The demo school's map with trips and travel time on](images/guide/reading.png)
 
 - **Trips** (green lines): the wider and darker the line, the more people's routes
   use that street. These are modelled potential trips, not counts: where
@@ -95,7 +95,7 @@ or ranked, and links to the method and to this guide's section on it.
 
 ### More options
 
-[![The More options button, and the settings it opens](images/guide/more-controls.png)](images/guide/more-controls.png)
+![The More options button, and the settings it opens](images/guide/more-controls.png)
 
 **More options** opens the settings fewer readers need, in a box under the
 button. Click the button again, or anywhere else, to put them away.
@@ -111,7 +111,7 @@ button. Click the button again, or anywhere else, to put them away.
 
 ### On a phone
 
-[![The demo school's map on a phone, with Where routes meet traffic danger on](images/guide/phone.png)](images/guide/phone.png)
+![The demo school's map on a phone, with Where routes meet traffic danger on](images/guide/phone.png)
 
 On a narrow screen the map fills the screen under one row of controls:
 the destination, **Walking** and **Cycling**, **Longest trip**, then
@@ -135,9 +135,9 @@ A tap on a checkbox turns its layer on or off and shows no note. Tap
 
 ### A shorter longest trip
 
-[![The Longest trip menu](images/guide/limit-controls.png)](images/guide/limit-controls.png)
+![The Longest trip menu](images/guide/limit-controls.png)
 
-[![The same map at a 10-minute limit](images/guide/limit.png)](images/guide/limit.png)
+![The same map at a 10-minute limit](images/guide/limit.png)
 
 **Longest trip** sets the longest trip the
 map counts. A shorter one, where a study offers it, keeps only the homes within it. Use
@@ -145,9 +145,9 @@ it to look at the trips most likely to be made on foot.
 
 ## 2. Where routes meet traffic danger
 
-[![The Where routes meet traffic danger checkbox](images/guide/risk-controls.png)](images/guide/risk-controls.png)
+![The Where routes meet traffic danger checkbox](images/guide/risk-controls.png)
 
-[![Priority and watch places, with one street's popup open](images/guide/risk.png)](images/guide/risk.png)
+![Priority and watch places, with one street's popup open](images/guide/risk.png)
 
 Tick **Where routes meet traffic danger** to see the places where many routes run
 along or across traffic.
@@ -184,9 +184,9 @@ Two terms:
 
 ## 3. Car overlap
 
-[![The Car overlap checkbox](images/guide/car-overlap-controls.png)](images/guide/car-overlap-controls.png)
+![The Car overlap checkbox](images/guide/car-overlap-controls.png)
 
-[![Blue bands on the streets near the school](images/guide/car-overlap.png)](images/guide/car-overlap.png)
+![Blue bands on the streets near the school](images/guide/car-overlap.png)
 
 Tick **Car overlap**, under **More options**, to see where walking or
 cycling routes and car trips to the same place use the same streets. For a school, that is where
@@ -200,9 +200,9 @@ children's routes meet drop-off traffic.
 
 ## 4. Barriers
 
-[![The Barriers checkbox](images/guide/barriers-controls.png)](images/guide/barriers-controls.png)
+![The Barriers checkbox](images/guide/barriers-controls.png)
 
-[![Numbered barrier places, with the top crosswalk's popup open](images/guide/barriers.png)](images/guide/barriers.png)
+![Numbered barrier places, with the top crosswalk's popup open](images/guide/barriers.png)
 
 Tick **Barriers** to see where one change would open better routes. Each
 change is tried on its own: a sidewalk, a marked crosswalk, a signal or
@@ -230,7 +230,7 @@ was added has barriers for the full longest trip only, and says so.
 
 ### Barriers across every destination
 
-[![The all-destinations map with a barrier popup that names each destination](images/guide/all-destinations.png)](images/guide/all-destinations.png)
+![The all-destinations map with a barrier popup that names each destination](images/guide/all-destinations.png)
 
 A study with several destinations also has an **all destinations** map.
 Its barrier list adds up each change over the destinations it helps, and
@@ -242,9 +242,9 @@ top places, so a destination that ranked a place lower adds nothing.
 
 ## 5. Model agreement
 
-[![The Model agreement checkbox](images/guide/agreement-controls.png)](images/guide/agreement-controls.png)
+![The Model agreement checkbox](images/guide/agreement-controls.png)
 
-[![Streets busy under every route model in grey, under only some in orange](images/guide/agreement.png)](images/guide/agreement.png)
+![Streets busy under every route model in grey, under only some in orange](images/guide/agreement.png)
 
 When a study ran more than one route model, tick **Model agreement**, under
 **More options**, to see where those models agree. It compares the route
@@ -320,7 +320,7 @@ without them is not saying that the area has no crashes.
 
 ## 7. Sharing and printing
 
-[![The Copy link button](images/guide/share-controls.png)](images/guide/share-controls.png)
+![The Copy link button](images/guide/share-controls.png)
 
 - **Sharing:** click **Copy link** and paste the link into a
   message. It opens the map as you have it: the destination, the way of

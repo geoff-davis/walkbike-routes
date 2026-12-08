@@ -223,9 +223,7 @@ how to read a map and its lists, illustrated from the made-up demo town.
 Like the methods pages it is Markdown with one `#` heading, tables and no
 raw HTML. Its pictures are the files under `images`, which it shows by
 those same relative addresses, so copy them beside the page in the same
-layout or rewrite the addresses. Each picture is also a link to its own
-file, `[![description](file)](file)`, so a reader on a phone can open it
-full size; that link keeps the relative address too. Every other link is an absolute address
+layout or rewrite the addresses. Every other link is an absolute address
 under `.../docs/`, most of them to the methods pages, which a site may
 point at its own copies in the same way.
 
