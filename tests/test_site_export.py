@@ -137,7 +137,7 @@ def test_the_guide_is_exported_with_its_pictures_and_absolute_links(published: P
     links = re.findall("(?<!!)" + LINK, page)
     assert links and all(link.startswith(f"{words.DOCS}/") for link in links)
     assert f"{words.METHODS_PAGES}/barriers.md" in links
-    assert words.ROUTE_COST_DOC in links
+    assert f"{words.METHODS_PAGES}/routes.md#route-models" in links
     # Nothing but the links differs from the page in docs/.
     source = (docs / "using-the-maps.md").read_text(encoding="utf-8")
     assert re.sub(LINK, "", page) == re.sub(LINK, "", source)
