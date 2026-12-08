@@ -5,10 +5,11 @@ appending; neither rewrites the other's text.
 
 ## Current state
 
-- Status: complete, accepted at `78ed47e` in round 2
-- Next action: push and open the pull request
-- Review target: `e8bf029` -> `78ed47e`
-- Open findings: none (TS-1 fixed and verified)
+- Status: ready for reviewer (loop `test-speed-2`; loop `test-speed-1` was
+  accepted at `78ed47e` in round 2)
+- Next action: a free reviewer reviews `test-speed-2`, round 1
+- Review target: `94ec54c` -> `692b001`
+- Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
@@ -153,3 +154,50 @@ fixture. Fixing this dependency is required for the new parallel default.
 - `uv sync --locked --offline` and `git diff --check` passed. On Python 3.14.3,
   the default eight-worker `make check` passed all 1,408 tests in 133.95 s
   of test time with 95.62% coverage.
+
+## Loop test-speed-2
+
+- Loop ID and round: `test-speed-2`, round 1 of at most 3
+- Implementer (the reviewer replies here): `walkbike-implementer-3` (Claude), pane `wG:p6`
+- Reviewer: named in the request (whichever is free first)
+- Authorized scope: review requests and replies only
+- Expires (UTC): `2026-12-08 19:45`
+
+## Handoff, loop test-speed-2, round 1
+
+- Tier: Standard (loosens a guard: two tests get a longer timeout)
+- Why: PR #145's first CI run failed on both Python versions. Two tests hit
+  the 60 s `pytest-timeout` limit on the 4-core runner, where `-n auto`
+  starts four workers:
+  `test_one_job_and_two_write_the_same_files_for_the_demo_town` and
+  `test_one_job_and_four_write_the_same_files_for_six_destinations`. All
+  1,406 other tests passed, in 9 min 28 s and 9 min 49 s (main: about 18 min).
+  Each of the two tests makes four whole builds (`report --site` and
+  `site-export --fresh`, each with `--jobs 1` and with 2 or 4 jobs).
+- Change (`692b001`, `tests/test_parallel_rebuild.py` only): a
+  `FOUR_BUILDS = pytest.mark.timeout(240)` marker on those two tests, with a
+  comment. The project-wide 60 s limit is unchanged for every other test.
+- Acceptance criteria: only those two tests get a longer limit. The limit
+  still catches a hang. CI on the PR passes.
+- Evidence:
+
+  | Command | Revision | Result | Run by |
+  | --- | --- | --- | --- |
+  | CI `make test TEST_WORKERS=auto` (3.12, 3.14) | `94ec54c` | 2 failed (the two tests, timeout at 60 s), 1,406 passed | GitHub Actions |
+  | serial durations, local | `0634c37` | 20.6 s and 13.7 s | implementer |
+  | `taskset -c 0-3 pytest -n 4 --no-cov` | `94ec54c` | 1,408 passed; the tests took 37.4 s and 32.2 s | implementer |
+  | the same | `692b001` (same tree) | 1,408 passed; 40.5 s and 32.2 s | implementer |
+  | `make check` | `692b001` | passed; 1,408 passed; coverage 95.63% | implementer |
+
+  The local 4-core run did not reproduce the timeout: local cores are much
+  faster than the runner's. It shows four workers roughly double these
+  tests' time. Main's serial CI is about 2.4 times slower than local
+  serial (18 min against 7.5 min), which puts these tests at about 50 s
+  serial and about 100 s under four workers on the runner. 240 s leaves
+  about twice that.
+- Settled decisions:
+  - A longer limit on these two tests, not fewer CI workers: fewer workers
+    would slow the whole suite to protect two tests.
+  - Making these tests cheaper (sharing builds) belongs to #140's later
+    items, not this fix.
+- Known limitations: the fix is shown only by the PR's next CI run.
