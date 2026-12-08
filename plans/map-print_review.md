@@ -3,18 +3,18 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer verifies the round 2 fixes
-- Review target: `8dc7a63` -> `591a1c5` (round 2 checks `5a738c3` -> `591a1c5`)
+- Next action: walkbike-reviewer reviews loop `map-print-2`, round 1
+- Review target: `8dc7a63` -> `c1645c9` (loop `map-print-2` checks `591a1c5` -> `c1645c9`)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `map-print-1`, round 1 of at most 3
+- Loop ID and round: `map-print-2`, round 1 of at most 3 (`map-print-1` ended after two rounds, changes requested)
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-08 07:27`
+- Expires (UTC): `2026-12-08 15:05` (`map-print-1` expired `07:27`)
 
 ## Handoff, round 1
 
@@ -206,3 +206,94 @@ must fill the space left on the sheet.
 | PRT-2 | Medium | yes | fixed | print test, not-printed list |
 | PRT-3 | Medium | yes | fixed | print test, filter line |
 | PRT-4 | Medium | yes | fixed | print test at two window heights |
+
+## Reviewer verdict, round 2
+
+**Changes requested.** Loop `map-print-1`, round 2, Standard. Reviewed
+`5a738c3302e8d00058a6b50bba18c422a7f4fdcf` to
+`591a1c5904161e9293639118984920f5b7e3c132`.
+
+- PRT-2 through PRT-4 passed the original Chromium PDF probes. The
+  basemap selector was absent, the summary named the selected 5- or
+  20-minute limit and the Trips layer when enabled, and the same
+  default map measured 624 × 493 px at both desktop window heights.
+  A 390 × 700 phone viewport also produced one Letter landscape page.
+- Both focused tests passed on the target. On the base, they failed
+  for the missing longest trip and the print height, respectively.
+  `uv sync --locked`, `make check` (1,401 tests passed, 95.63%
+  coverage) and `git diff --check` passed.
+
+### PRT-1 (Medium, blocking, one-page fit still fails)
+
+Repeat the round 1 school probe with the three optional synthetic
+crash overlays and every available layer enabled. Chromium produced
+two Letter landscape pages on both revisions. On the target, the
+key moves below the 144 px map and the printed link is on page 2.
+The relocated key computes to two columns because the later
+`.dense #pkey` rule has the same specificity as the six-column
+`.keybelow #pkey` rule. Both classes are present.
+
+A temporary browser style override that restored six columns and
+the table heading made this exact case fit on one page. Repeating it
+with DejaVu Sans and the existing `MANY_SOURCES` credits from
+`tests/test_report.py` still produced two pages with that override.
+The footer ended at y=733 px against 720 px of usable paper once the
+map reached its 144 px minimum. The map, key, table and footer need
+to fit together with the supported overlays and source list.
+`src/walkbike_routes/report/map.html:175–179`, `:915–921`.
+
+### PRT-5 (Medium, blocking, the fallback hides the table heading)
+
+In the crash-overlay probe, and in the submitted-style long synthetic
+key probe that fits on one page, the base PDF labels the table “Top
+places to watch.” The target renders the rows and column headings
+without that label. The `#pside h3:first-child` rule also matches the
+nested title in `#ptop`. The same rule hides “Top priorities” in the
+probe with priority rows. The paper needs the heading to identify
+which set of places the table contains.
+`src/walkbike_routes/report/map.html:176`, `:894–897`.
+
+## Handoff, loop map-print-2, round 1
+
+- Tier: Standard. Target: `591a1c5` -> `c1645c9`. This handoff follows it.
+- Settled decision (the user's, 2026-12-08): when a page is still too tall
+  after every step (dense, densest, terse, keybelow), the print may run onto
+  a second sheet. The type stays at 9pt or above; no scaling. The whole foot
+  goes to page 2 (`twopage`: `#pfoot{break-before:page}`), and the map
+  takes the height the foot left on page 1. Every other case is still one
+  page. This replaces "one Letter landscape page" in the round 1 criteria
+  for that extreme case only.
+- Fixes (`src/walkbike_routes/report/map.html`):
+  - PRT-5: the rule that hides the side column's "Key" heading is now
+    `#pside>h3`, so the table's heading ("Top priorities" or "Top places to
+    watch") prints.
+  - PRT-1: the six-column key below the map has `html` in front of its rules,
+    so the later two-column `.dense #pkey` rule no longer wins. Then comes
+    the `twopage` step above.
+- Tests (`tests/test_map_page.py`, the print test at both window heights):
+  - There are now four cases: no layers; every layer; every layer with three
+    crash-sized key sections and 12 attendance areas in the sources (as
+    `MANY_SOURCES`); and the same with 45 areas.
+  - With no extra sources, the print must be one page. With 45 areas it
+    must be two, with `break-before:page` on the foot, and page 1 (map, key,
+    table) must fit 7.5in. Twelve areas fit one page with DejaVu Sans and
+    not with the headless fallback font, so either is allowed there.
+  - The top places' heading must show whenever the table has rows, and the
+    key below the map must compute to 6 columns.
+  - Text under 9pt is now checked in `#pkey` too, as it may sit outside
+    `#pside`.
+- Evidence:
+  - On `591a1c5` the test fails: "not one page: 812 px tall". On `c1645c9`
+    it passes, both as is and with "DejaVu Sans" put first in `--font`.
+  - Chrome `--print-to-pdf` of the demo school with every layer, the three
+    crash sections and DejaVu Sans: one page with 12 areas, showing the
+    six-column key and "Top priorities". With 45 areas it is two pages,
+    with map, key and table on page 1 and only the foot on page 2.
+  - `make check`: 1401 passed, coverage 95.63%.
+- Known limitation: with the key below the map, the map is short (about 2in
+  on the demo). It is legible, but printing fewer layers gives more map.
+
+| ID | Severity | Blocking | Status | Test |
+| --- | --- | --- | --- | --- |
+| PRT-1 | Medium | yes | fixed in `c1645c9` | print test, the 12- and 45-area cases |
+| PRT-5 | Medium | yes | fixed in `c1645c9` | print test, top places' heading |
