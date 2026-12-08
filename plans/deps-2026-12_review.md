@@ -4,7 +4,7 @@
 
 - Loop ID and round: `deps-2026-12-1`, round 1 of 1 (Small)
 - Implementer: `walkbike-implementer` (Claude), pane `wG:p1`
-- Reviewer: `walkbike-reviewer` (Codex)
+- Reviewer: `walkbike-reviewer-2` (Codex), pane `wG:p5`
 - Expires (UTC): `2026-12-08 03:09`
 
 ## Handoff, round 1
