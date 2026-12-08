@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: walkbike-reviewer reviews round 1
+- Status: complete
+- Next action: none; accepted at 65d939c
 - Review target: `8dc7a63` -> `65d939c`
 - Open findings: none
 - Decisions needed from the user: none
@@ -44,3 +44,22 @@
 - Settled decisions: "fewer than 1 of fewer than 1" is the intended reading
   for a tiny area; the share stays as computed.
 - Known limitations and out of scope: none.
+
+## Reviewer verdict, round 1
+
+**Accepted at `65d939c8e4ff264a1e60f42c2dda7d2f6df99081`.** Loop
+`small-fixes-1`, round 1, Small. Reviewed
+`8dc7a637523b1f970132c3d61aebcde7899a313a` to
+`65d939c8e4ff264a1e60f42c2dda7d2f6df99081`. No findings.
+
+- The focused Chromium test reproduced “of 0” on the base and passed
+  on the target. Independent browser checks verified that positive
+  totals of 0.20 and 0.49 render as “of fewer than 1” on the target.
+  The 0.50 threshold, overall share, zero and missing totals, and the
+  display when a destination lacks a defined area behaved as intended.
+- The parsed Oakland configuration is identical. The opening note
+  now matches the existing 2026–27 OUSD GIS grades credit and retains
+  the OpenStreetMap and aerial imagery credit for entrances and
+  drop-off points.
+- `uv sync --locked`, `make check` (1,400 tests passed, 95.63%
+  coverage), the YAML hook, and `git diff --check` passed.
