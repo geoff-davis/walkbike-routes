@@ -2,15 +2,15 @@
 
 ## Current state
 
-- Status: accepted at `724b1d8` (agent-frictions-2, round 1)
-- Next action: push and PR (the user authorized push and merge on acceptance)
-- Review target: `e8bf029` -> `724b1d8` (this round checks `51246d1` -> `724b1d8`)
+- Status: ready for reviewer (round 2: a test fix after acceptance at `724b1d8`)
+- Next action: walkbike-reviewer reviews loop 2, round 2
+- Review target: `c0b3900` (origin/main, merged in `d97ddb8`) -> `3a384d6`; this round checks `d97ddb8` -> `3a384d6`
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `agent-frictions-2`, round 1 of at most 3, Critical. The user started this loop ("continue the loop if needed") when `agent-frictions-1` was near expiry after two rounds.
+- Loop ID and round: `agent-frictions-2`, round 2 of at most 3, Critical. The user started this loop ("continue the loop if needed") when `agent-frictions-1` was near expiry after two rounds.
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -355,3 +355,33 @@ Loop `agent-frictions-2`, round 1, Critical. Reviewed
   the four focused script tests, and `make check` passed. The full
   suite passed 1,412 tests with 95.62% coverage and six multiprocessing
   deprecation warnings.
+
+## Handoff, loop agent-frictions-2, round 2
+
+- Target: `d97ddb8` -> `3a384d6`, test only. Tier: Small, a test fix; it
+  adds no guard to the script.
+- `d97ddb8` merges `origin/main` (`c0b3900`, #140 and #145) with no
+  conflicts. After the merge, the three focused test files passed and
+  the ETA comparison still gave exit 0.
+- What happened:
+  - The first push ran the suite in the pre-push hook, which exports
+    `GIT_DIR` (and the worktree's git directory). There
+    `test_it_unregisters_a_worktree_whose_checkout_hook_failed` failed, and
+    its git commands acted on this repository, not the scratch one:
+    - `git -C <scratch> init` set `core.bare = true` in the main
+      checkout's `.git/config`;
+    - `git add .` replaced the worktree's index with the scratch file;
+    - the test's commit then failed, so nothing was committed.
+  - Recovery, in the implementer's own tree only:
+    - `git config core.bare false` in the main checkout;
+    - `git reset -q` to rebuild the worktree's index from `HEAD`; the
+      working files were intact.
+    - The reflog shows no stray commit.
+- Fix: the test builds `env` from `os.environ` without any `GIT_*`
+  variable. Every git command in it, and the script run, use that `env`.
+- Evidence:
+  - `GIT_DIR=<decoy>/.git GIT_WORK_TREE=<decoy> uv run pytest tests/test_fails_on_base.py -k unregisters`
+    passes. The decoy repository's local config is unchanged and it has
+    no index, so nothing was added to it.
+  - Without the fix, the failed push above is the reproduction.
+  - The pre-push hook's full suite runs on the next push.
