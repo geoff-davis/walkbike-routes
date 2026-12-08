@@ -5,8 +5,8 @@ The phone layout of the route map (#122, redesign spec section 14, "Phone — ro
 ## Current state
 
 - Status: ready for reviewer (round 2)
-- Next action: walkbike-reviewer verifies the fixes (loop map-phone-2, round 2)
-- Review target: `2f0d78f` -> `4ad5883` (map-phone-2 round 2 checks `4ae2ab1` -> `4ad5883`)
+- Next action: walkbike-reviewer verifies PHN-10 (loop map-phone-3, round 1)
+- Review target: `2f0d78f` -> `4115163` (map-phone-3 checks `4ad5883` -> `4115163`)
 - Open findings: none
 - Decisions needed from the user: none
 
@@ -504,5 +504,13 @@ the peek on dismissal. Exercise that last step in the rotation test.
   `4ad5883` it fails for both turns with "the peek stays at 28 px (was 28)
   after the pop-up closed". On the fix the phone, short, turned and crossing
   tests pass (14), and `make check` passes (1398 tests, coverage 95.63%).
-- map-phone-2 used its two Standard rounds and reached its 04:04 UTC
-  expiry. Whether to verify this in a new loop is the user's decision.
+- map-phone-2 used both of its Standard rounds. The user approved a new loop.
+
+## Loop map-phone-3
+
+- Loop ID and round: `map-phone-3`, round 1 of at most 3 (Small: it verifies
+  one fix)
+- Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
+- Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
+- Started (UTC): 2026-12-08 04:00; expires (UTC): 2026-12-08 05:00
+- Target: `4ad5883` -> `4115163` (PHN-10); the whole slice is `2f0d78f` -> `4115163`
