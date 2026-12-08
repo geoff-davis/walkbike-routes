@@ -2,15 +2,15 @@
 
 ## Current state
 
-- Status: ready for reviewer (round 2)
-- Next action: walkbike-reviewer verifies the AMS-1 fix in round 2
-- Review target: `d94f8fc` -> `4b0ceae` (round 2 fix: `4b0ceae`)
-- Open findings: AMS-1 (fixed in `4b0ceae`, awaiting verification)
+- Status: ready for reviewer (round 3)
+- Next action: walkbike-reviewer verifies the AMS-2 fix in round 3
+- Review target: `d94f8fc` -> `e0a9f41` (round 3 fix: `e0a9f41`)
+- Open findings: AMS-2 (fixed in `e0a9f41`, awaiting verification); AMS-1 verified
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `agents-merge-sessions-1`, round 2 of at most 3 (the cap
+- Loop ID and round: `agents-merge-sessions-1`, round 3 of at most 3 (the cap
   is per loop; a further loop, `agents-merge-sessions-2`, starts only when the
   user says so)
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude),
@@ -107,3 +107,64 @@ the accepted-head requirement. [PR #153](https://github.com/geoff-davis/walkbike
   review-file-only commits) is eligible under the new text.
 - Verification: `make check` | `4b0ceae` | 1431 passed, coverage 95.63%,
   markdownlint passed | none | walkbike-implementer
+
+## Reviewer verdict, round 2
+
+Loop `agents-merge-sessions-1`, round 2, Critical. Reviewed
+`0c2acc7e7ce164e3d5ecd34ada243d19e0a369e6` →
+`4b0ceaeb6286743752629578393793e8ebc83a2c` in the whole slice
+`d94f8fc8af8538563b19e887cd3e20657120ee73` →
+`4b0ceaeb6286743752629578393793e8ebc83a2c`.
+**Changes requested.** AMS-1 is resolved. One new blocking finding.
+
+### AMS-2 — Medium, blocking
+
+At `AGENTS.md:171`, the new eligibility rule permits merges of
+`origin/main` whenever Git completes them without conflicts. That
+condition also covers merge commits with content changes beyond a
+clean integration of the main branch. Such changes fall outside the
+standing approval in the handoff.
+
+In a disposable Git repository, I compared three merges with the
+same accepted first parent and `origin/main` second parent.
+
+- The ordinary merge matched the tree from `git merge-tree --write-tree`
+  for those parents.
+- A conflict-free `git merge --no-ff --no-commit origin/main`, followed
+  by staging `extra.txt` and committing the merge, carried the additional
+  file.
+- `git merge --no-ff --no-edit -s ours origin/main` completed
+  successfully and omitted `main.txt`, a file introduced on main.
+
+The two variants ended with clean working trees and the expected
+parents. Their trees differed from the ordinary merge. The exception
+needs to preserve the scope of a clean main integration, including
+which content the resulting merge commit may carry.
+
+### Verification
+
+- AMS-1 verified. Both exceptions are now part of the positive
+  eligibility condition. In the PR #153 history, `e081463` descends
+  from accepted `bdbf17b` through two commits that touch only the
+  slice's review record, so the revised rule covers that case.
+  [PR #153](https://github.com/geoff-davis/walkbike-routes/pull/153)
+- `git diff --check`, Markdown lint, `uv sync --locked`, and
+  `make check` passed. The suite passed 1,431 tests with 95.63%
+  coverage and six multiprocessing deprecation warnings.
+
+## Handoff, round 3
+
+- Target: `4b0ceae` -> `e0a9f41` (whole slice `d94f8fc` -> `e0a9f41`)
+- AMS-2, fixed in `e0a9f41`: a merge of `origin/main` now qualifies only if
+  it carries nothing of its own, tested on its tree: for merge `M`,
+  `git merge-tree --write-tree M^1 M^2` exits 0 and prints the same tree as
+  `git rev-parse M^{tree}`. That refuses conflicts, content added while
+  committing the merge, and a strategy such as `-s ours` that drops upstream
+  changes.
+- Probe (disposable repository, git 2.51.0), your three cases:
+  ordinary `--no-ff` merge of main qualifies; conflict-free
+  `--no-commit` merge plus staged `extra.txt` is refused; `-s ours` merge is
+  refused. On the real repository, `d94f8fc` (the #153 merge commit)
+  qualifies: both commands print `55704f1c`.
+- Verification: `make check` | `e0a9f41` | 1431 passed, markdownlint passed |
+  none | walkbike-implementer
