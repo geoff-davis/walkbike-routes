@@ -425,3 +425,26 @@ no record and runs pytest for the same sequence.
 - Locked offline sync and `git diff --check` passed. `make check`
   passed all 1,479 tests on Python 3.15.2. `verified HEAD` matched the
   snapshot tree `acfb56c55aaad8f757097dfbb64d79aee3aa5827`.
+
+## Loop prepush-skip-3, round 1 (Small)
+
+- Loop: `prepush-skip-3`, at most 3 submissions, expires 2026-12-09 00:42 UTC.
+  Implementer `walkbike-implementer-3` (pane `wG:p6`), reviewer
+  `walkbike-reviewer-2`.
+- Target on `prepush-skip`:
+  `65f99151c1bd63cef2f61bbe98f9344c35eddb60..a683f40` (one commit, tests only).
+- Why: PR #154's CI `test` job failed `test_a_passing_make_check_records`.
+  CI runs `make test TEST_WORKERS=auto PYTEST_ARGS=--durations=15`, and
+  make exports that override through `MAKEFLAGS`. `clean_env` kept
+  `MAKEFLAGS`, so the test's inner `make check` saw `PYTEST_ARGS` set and,
+  as designed, recorded nothing. The scripts and Makefile are unchanged.
+- Fix: `clean_env` also drops variables starting `MAKE` or `MFLAGS`.
+- Acceptance: the test file passes when it runs under an outer make's
+  `MAKEFLAGS`, and no script, Makefile or hook behaviour changes.
+- Evidence:
+
+  | Command | Revision | Result |
+  | --- | --- | --- |
+  | `MAKEFLAGS=" -- PYTEST_ARGS=--durations=15" MAKELEVEL=1 uv run pytest -q -p no:xdist tests/test_checked_tree.py -k make_check` | `65f9915` | `test_a_passing_make_check_records` fails, as in CI |
+  | the same, whole file | `a683f40` | 52 passed |
+  | `make check` (Python 3.15) | `a683f40` | 1483 passed |
