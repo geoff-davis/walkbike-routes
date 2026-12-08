@@ -135,7 +135,7 @@ def _volume(latest: pd.DataFrame) -> tuple[float, str]:
 
 
 def _text(value: object) -> str:
-    return "" if value is None or bool(pd.isna(value)) else str(value)  # type: ignore[call-overload]
+    return "" if value is None or bool(pd.isna(value)) else str(value)
 
 
 def _road(name: str) -> str:
