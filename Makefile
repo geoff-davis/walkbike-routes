@@ -40,15 +40,17 @@ test:  ## Run the tests with coverage, in parallel (TEST_WORKERS=8)
 # Recursive calls in one shell line keep this order under `make -j`: a failed
 # cheap check stops before the tests start. A pass records the tree of the files
 # on disk, so the pre-push hook can skip the tests on it (scripts/checked_tree.sh).
-# `make -n` still runs lines that call $(MAKE), so a dry run must not record.
-DRY_RUN = $(findstring n,$(firstword -$(MAKEFLAGS)))
+# The record is optional: a failed snapshot leaves the checks to run as before.
+# No record under -n, -t or -q, which run no tests (make still runs lines that
+# call $(MAKE) under them), or -i, which hides failures.
+NO_RECORD = $(strip $(foreach f,n t q i,$(findstring $(f),$(firstword -$(MAKEFLAGS)))))
 
 check:  ## Definition of done: lint, types, tests
-	tree=$$(scripts/checked_tree.sh snapshot) && \
+	tree=$$(scripts/checked_tree.sh snapshot 2>/dev/null) || tree=; \
 	$(MAKE) lint && \
 	$(MAKE) typecheck && \
 	$(MAKE) test && \
-	$(if $(DRY_RUN),true,PYTEST_ARGS='$(if $(strip $(PYTEST_ARGS)),set)' scripts/checked_tree.sh record "$$tree")
+	$(if $(NO_RECORD),true,{ [ -z "$$tree" ] || PYTEST_ARGS='$(if $(strip $(PYTEST_ARGS)),set)' scripts/checked_tree.sh record "$$tree"; })
 
 audit:  ## Check every locked dependency for known vulnerabilities
 	@req=$$(mktemp) && trap 'rm -f "$$req"' EXIT && \

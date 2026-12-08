@@ -5,12 +5,15 @@ review records to differ. Everything else must still run the tests."""
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = ROOT / "scripts"
 CHECKED_TREE = SCRIPTS / "checked_tree.sh"
 PREPUSH = SCRIPTS / "prepush_tests.sh"
 
@@ -129,6 +132,16 @@ def test_the_check_covers_the_files_on_disk_not_the_last_commit(repo: Path) -> N
     assert is_verified(repo)
 
 
+@pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree"])
+def test_index_flags_do_not_hide_files_on_disk(repo: Path, flag: str) -> None:
+    """The tests read code.py from disk; an index entry marked unchanged must not
+    make the snapshot claim the committed content was checked."""
+    git(repo, "update-index", flag, "code.py")
+    (repo / "code.py").write_text("x = 2\n")
+    check_passes(repo)
+    assert not is_verified(repo)
+
+
 def test_ignored_files_are_not_part_of_the_tree(repo: Path) -> None:
     (repo / "output").mkdir()
     (repo / "output" / "result.csv").write_text("a\n")
@@ -179,6 +192,18 @@ def test_records_keep_the_last_fifty(repo: Path) -> None:
     assert is_verified(repo)
 
 
+@pytest.mark.skipif(shutil.which("flock") is None, reason="no flock: a lost line is accepted")
+def test_checks_finishing_together_keep_every_record(repo: Path) -> None:
+    tree = tree_script(repo, "snapshot").stdout.strip()
+    writers = [
+        subprocess.Popen([str(CHECKED_TREE), "record", tree], cwd=repo, env=clean_env())
+        for _ in range(20)
+    ]
+    assert all(w.wait() == 0 for w in writers)
+    records = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    assert len((records / "walkbike-checked-trees").read_text().splitlines()) == 20
+
+
 def test_worktrees_share_the_records(repo: Path, tmp_path: Path) -> None:
     other = tmp_path / "other"
     git(repo, "worktree", "add", "-q", "-b", "side", str(other))
@@ -186,45 +211,221 @@ def test_worktrees_share_the_records(repo: Path, tmp_path: Path) -> None:
     assert is_verified(repo, "side")
 
 
-def fake_uv(tmp_path: Path) -> dict[str, str]:
-    """A `uv` that says it ran, so the hook's test branch is seen without running pytest."""
+def fake_uv(tmp_path: Path) -> tuple[dict[str, str], Path]:
+    """A `uv` that logs its arguments instead of running anything; it fails a
+    pytest run when FAIL_TESTS is set. Returns the environment and the log."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
+    log = tmp_path / "uv.log"
     uv = bin_dir / "uv"
-    uv.write_text('#!/bin/sh\necho "fake uv $*"\n')
+    uv.write_text(
+        "#!/bin/sh\n"
+        f'echo "$*" >>"{log}"\n'
+        'case "$*" in *pytest*) [ -z "${FAIL_TESTS:-}" ] || exit 1 ;; esac\n'
+    )
     uv.chmod(0o755)
-    return {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
+    return {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}, log
 
 
-def prepush(repo: Path, tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [str(PREPUSH)],
+def ran_tests(log: Path) -> bool:
+    return log.exists() and "pytest" in log.read_text()
+
+
+# The hook, end to end under a real `git push`. The shim stands in for prek
+# 0.6.0: it passes on only the first pushed ref and swallows the rest.
+needs_proc = pytest.mark.skipif(
+    not sys.platform.startswith("linux"), reason="the single-ref proof reads /proc"
+)
+
+
+@pytest.fixture
+def pushing(repo: Path, tmp_path: Path) -> tuple[Path, Path, dict[str, str]]:
+    remote = tmp_path / "remote.git"
+    git(tmp_path, "init", "-q", "--bare", str(remote))
+    git(repo, "remote", "add", "origin", str(remote))
+    hook = repo / ".git" / "hooks" / "pre-push"
+    hook.write_text(
+        "#!/bin/sh\n"
+        "read -r _ sha _ _\n"
+        "cat >/dev/null\n"
+        'PRE_COMMIT_TO_REF="$sha" ' + str(PREPUSH) + "\n"
+    )
+    hook.chmod(0o755)
+    env, log = fake_uv(tmp_path)
+    return repo, log, env
+
+
+def push(pushing: tuple[Path, Path, dict[str, str]], *args: str) -> bool:
+    """Push and say whether the hook ran the tests."""
+    repo, log, env = pushing
+    log.unlink(missing_ok=True)
+    subprocess.run(
+        ["git", "push", "-q", *args],
         cwd=repo,
-        env=clean_env(**fake_uv(tmp_path), **env),
+        env=clean_env(**env),
+        check=True,
+        capture_output=True,
+    )
+    return ran_tests(log)
+
+
+def test_the_hook_runs_the_tests_on_an_unchecked_push(
+    pushing: tuple[Path, Path, dict[str, str]],
+) -> None:
+    assert push(pushing, "origin", "work")
+
+
+@needs_proc
+@pytest.mark.parametrize(
+    "args",
+    [("origin", "work"), ("origin", "HEAD"), ("-u", "--force-with-lease", "origin", "work:work")],
+)
+def test_the_hook_skips_a_checked_single_ref_push(
+    pushing: tuple[Path, Path, dict[str, str]], args: tuple[str, ...]
+) -> None:
+    check_passes(pushing[0])
+    assert not push(pushing, *args)
+
+
+@needs_proc
+def test_the_hook_checks_the_pushed_commit_not_head(
+    pushing: tuple[Path, Path, dict[str, str]],
+) -> None:
+    repo = pushing[0]
+    check_passes(repo)
+    git(repo, "branch", "checked")
+    (repo / "code.py").write_text("x = 9\n")
+    commit_all(repo, "unchecked")
+    assert not push(pushing, "origin", "checked")
+    assert push(pushing, "origin", "work")
+
+
+@pytest.mark.parametrize("order", ["checked first", "unchecked first"])
+def test_a_second_unchecked_ref_runs_the_tests(
+    pushing: tuple[Path, Path, dict[str, str]], order: str
+) -> None:
+    """prek names only the first ref, so a checked first ref must not cover a second."""
+    repo = pushing[0]
+    check_passes(repo)
+    git(repo, "branch", "checked")
+    (repo / "code.py").write_text("x = 9\n")
+    commit_all(repo, "unchecked")
+    refs = ["checked", "work"] if order == "checked first" else ["work", "checked"]
+    assert push(pushing, "origin", *refs)
+
+
+@pytest.mark.parametrize(
+    "args", [("--all", "origin"), ("--follow-tags", "origin", "work"), ("origin", "refs/heads/*")]
+)
+def test_options_that_can_add_refs_run_the_tests(
+    pushing: tuple[Path, Path, dict[str, str]], args: tuple[str, ...]
+) -> None:
+    check_passes(pushing[0])
+    assert push(pushing, *args)
+
+
+@needs_proc
+def test_a_plain_push_of_the_current_branch_skips(
+    pushing: tuple[Path, Path, dict[str, str]],
+) -> None:
+    """The control for the config cases below: `git push` with no arguments."""
+    repo = pushing[0]
+    push(pushing, "-u", "origin", "work")
+    (repo / "code.py").write_text("x = 7\n")
+    commit_all(repo, "next")
+    check_passes(repo)
+    assert not push(pushing)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [("push.followTags", "true"), ("push.default", "matching"), ("remote.origin.mirror", "true")],
+)
+def test_config_that_can_add_refs_runs_the_tests(
+    pushing: tuple[Path, Path, dict[str, str]], key: str, value: str
+) -> None:
+    repo = pushing[0]
+    push(pushing, "-u", "origin", "work")
+    (repo / "code.py").write_text("x = 7\n")
+    commit_all(repo, "next")
+    check_passes(repo)
+    git(repo, "config", key, value)
+    assert push(pushing)
+
+
+def test_the_hook_runs_the_tests_outside_git_push(repo: Path, tmp_path: Path) -> None:
+    check_passes(repo)
+    env, log = fake_uv(tmp_path)
+    subprocess.run([str(PREPUSH)], cwd=repo, env=clean_env(**env), check=True, capture_output=True)
+    assert ran_tests(log)
+
+
+# `make check` itself, with the real Makefile and scripts and a fake uv.
+
+
+@pytest.fixture
+def make_repo(repo: Path, tmp_path: Path) -> tuple[Path, Path, dict[str, str]]:
+    shutil.copy(ROOT / "Makefile", repo / "Makefile")
+    shutil.copytree(SCRIPTS, repo / "scripts")
+    commit_all(repo, "make")
+    env, log = fake_uv(tmp_path)
+    return repo, log, env
+
+
+def make(make_repo: tuple[Path, Path, dict[str, str]], *args: str, **env: str) -> int:
+    repo, _, base = make_repo
+    done = subprocess.run(
+        ["make", "--no-print-directory", *args, "check"],
+        cwd=repo,
+        env=clean_env(**base, **env),
         capture_output=True,
         text=True,
     )
+    return done.returncode
 
 
-def test_the_hook_runs_the_tests_on_an_unchecked_push(repo: Path, tmp_path: Path) -> None:
-    done = prepush(repo, tmp_path)
-    assert done.returncode == 0
-    assert "fake uv run --locked pytest -q -n 8" in done.stdout
+def test_a_passing_make_check_records(make_repo: tuple[Path, Path, dict[str, str]]) -> None:
+    assert make(make_repo) == 0
+    assert ran_tests(make_repo[1])
+    assert is_verified(make_repo[0])
 
 
-def test_the_hook_skips_a_checked_push(repo: Path, tmp_path: Path) -> None:
-    check_passes(repo)
-    done = prepush(repo, tmp_path)
-    assert done.returncode == 0
-    assert "skipped" in done.stdout
-    assert "fake uv" not in done.stdout
+def test_a_failing_make_check_records_nothing(make_repo: tuple[Path, Path, dict[str, str]]) -> None:
+    assert make(make_repo, FAIL_TESTS="1") != 0
+    assert not is_verified(make_repo[0])
 
 
-def test_the_hook_checks_the_pushed_commit_not_head(repo: Path, tmp_path: Path) -> None:
-    checked = git(repo, "rev-parse", "HEAD")
-    check_passes(repo)
-    (repo / "code.py").write_text("x = 9\n")
-    unchecked = commit_all(repo, "unchecked")
+@pytest.mark.parametrize("flag", ["-n", "-t", "-q", "-i", "-ik"])
+def test_make_flags_that_skip_or_hide_the_tests_record_nothing(
+    make_repo: tuple[Path, Path, dict[str, str]], flag: str
+) -> None:
+    make(make_repo, flag, FAIL_TESTS="1")
+    assert not is_verified(make_repo[0])
 
-    assert "skipped" in prepush(repo, tmp_path, PRE_COMMIT_TO_REF=checked).stdout
-    assert "fake uv" in prepush(repo, tmp_path, PRE_COMMIT_TO_REF=unchecked).stdout
+
+def test_extra_pytest_arguments_record_nothing(
+    make_repo: tuple[Path, Path, dict[str, str]],
+) -> None:
+    assert make(make_repo, "PYTEST_ARGS=-k one") == 0
+    assert not is_verified(make_repo[0])
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores the read-only object store")
+def test_a_failed_snapshot_still_runs_the_checks(
+    make_repo: tuple[Path, Path, dict[str, str]],
+) -> None:
+    repo, log, _ = make_repo
+    (repo / "code.py").write_text("x = 5\n")  # a blob the snapshot must write
+    objects = repo / ".git" / "objects"
+    dirs = [objects, *[p for p in objects.rglob("*") if p.is_dir()]]
+    for d in dirs:
+        d.chmod(0o555)
+    try:
+        assert make(make_repo) == 0
+    finally:
+        for d in dirs:
+            d.chmod(0o755)
+    calls = log.read_text()
+    assert "ruff check" in calls and "mypy" in calls and "pytest" in calls
+    commit_all(repo, "edit")
+    assert not is_verified(repo)

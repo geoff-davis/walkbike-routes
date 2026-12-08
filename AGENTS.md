@@ -197,8 +197,10 @@ or ambiguous identity.
   follow the same rules as any other commit.
 - The pre-push hook skips the tests when `make check` passed on the same
   files (only review records in `plans/` may differ since); run `make check`
-  on the tree you are about to push. A run with `PYTEST_ARGS`, a dry run, or
-  files changed mid-run records nothing.
+  on the tree you are about to push. A run with `PYTEST_ARGS`, `make -n`,
+  `-t`, `-q` or `-i`, or files changed mid-run records nothing. The skip needs
+  a push of one ref (prek passes the hook only the first), shown from the
+  `git push` command line, so it works on Linux only; elsewhere the tests run.
 - A push whose hooks run for minutes can lose an idle SSH connection. Push
   with keepalives: `ServerAliveInterval 30` under `Host github.com` in
   `~/.ssh/config`, or

@@ -22,22 +22,20 @@ records() {
 }
 
 snapshot() {
-    local tmp index top status=0
+    local dir index top tree
     top=$(git rev-parse --show-toplevel) || return 1
-    tmp=$(mktemp) || return 1
-    index=$(git rev-parse --path-format=absolute --git-path index) || index=
-    # Start from the real index so unchanged files are not hashed again.
-    if [ -n "$index" ] && [ -f "$index" ]; then
-        cp "$index" "$tmp" || status=1
-    else
-        rm -f "$tmp"
+    # A fresh index, not a copy of the real one: assume-unchanged or
+    # skip-worktree entries in a copy would keep content the tests do not see.
+    dir=$(mktemp -d) || return 1
+    index="$dir/index"
+    if GIT_INDEX_FILE="$index" git -C "$top" add -A >/dev/null 2>&1 &&
+        tree=$(GIT_INDEX_FILE="$index" git -C "$top" write-tree 2>/dev/null); then
+        rm -rf "$dir"
+        printf '%s\n' "$tree"
+        return 0
     fi
-    if [ "$status" -eq 0 ]; then
-        GIT_INDEX_FILE="$tmp" git -C "$top" add -A >/dev/null 2>&1 &&
-            GIT_INDEX_FILE="$tmp" git -C "$top" write-tree || status=1
-    fi
-    rm -f "$tmp"
-    return "$status"
+    rm -rf "$dir"
+    return 1
 }
 
 record() {
@@ -55,9 +53,22 @@ record() {
         return 0
     fi
     file=$(records) || return 0
-    { cat "$file" 2>/dev/null; printf '%s %s\n' "$tree" "$(date +%s)"; } |
-        tail -n 50 >"$file.tmp" && mv "$file.tmp" "$file"
+    append "$file" "$tree $(date +%s)" ||
+        echo "checked_tree: could not write $file; this run is not recorded" >&2
     return 0
+}
+
+# Add a line, keeping the last 50. Under flock where there is one, so two
+# checks finishing together do not drop each other's line; without it the
+# worst case is a lost line, which costs one extra test run.
+append() {
+    local file=$1 line=$2 tmp
+    (
+        command -v flock >/dev/null 2>&1 && flock 9
+        tmp=$(mktemp "$file.XXXXXX") || exit 1
+        { cat "$file" 2>/dev/null; printf '%s\n' "$line"; } | tail -n 50 >"$tmp" &&
+            mv "$tmp" "$file" || { rm -f "$tmp"; exit 1; }
+    ) 9>>"$file.lock"
 }
 
 # Paths that may differ between the checked tree and the pushed one: the
