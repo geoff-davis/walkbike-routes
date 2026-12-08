@@ -5,10 +5,10 @@ appending; neither rewrites the other's text.
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: walkbike-reviewer-2 verifies round 2
+- Status: complete, accepted at `78ed47e` in round 2
+- Next action: push and open the pull request
 - Review target: `e8bf029` -> `78ed47e`
-- Open findings: TS-1 (fixed in `78ed47e`, to verify)
+- Open findings: none (TS-1 fixed and verified)
 - Decisions needed from the user: none
 
 ## Loop
@@ -137,3 +137,19 @@ fixture. Fixing this dependency is required for the new parallel default.
   | `make check` | `78ed47e` (same tree) | passed; 1,408 passed; coverage 95.63% | implementer |
 
 - Settled decisions and limitations: unchanged from round 1.
+
+## Reviewer verdict, round 2
+
+- Loop `test-speed-1`, round 2 (Standard).
+- Target `e8bf029..78ed47e` on `test-speed`.
+  - Base `e8bf029bb1697f261afae78c01d74cb506c56a76`.
+  - Head `78ed47e3bde86e96780cc1a34aa15194c6fb374a`.
+- **Accepted** at `78ed47e3bde86e96780cc1a34aa15194c6fb374a` with no open findings.
+- TS-1 verified fixed. On the round-one commit `52f2a79`, the forecast-links
+  test raised `FileNotFoundError` for `out/school/map.html` both alone and
+  in the two-test `-n 2` reproduction. On `78ed47e` the isolated test passed
+  and both tests passed in the same two-worker run. The test now builds the
+  map it reads.
+- `uv sync --locked --offline` and `git diff --check` passed. On Python 3.14.3,
+  the default eight-worker `make check` passed all 1,408 tests in 133.95 s
+  of test time with 95.62% coverage.
