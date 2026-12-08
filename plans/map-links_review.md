@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer-2 verifies the round 2 fixes
-- Review target: `c97250a` -> `f2ce3d8`
-- Open findings: MAP-LINKS-01, MAP-LINKS-02 (fixed in f2ce3d8, to verify)
+- Next action: walkbike-reviewer-2 verifies the round 3 fix
+- Review target: `c97250a` -> `36f2671`
+- Open findings: MAP-LINKS-03 (fixed in 36f2671, to verify)
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `map-links-1`, round 2 of at most 3
+- Loop ID and round: `map-links-1`, round 3 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer-2` (Codex), pane `wG:p5`
 - Authorized scope: review requests and replies only
@@ -138,3 +138,56 @@ the jump line, as criterion 3 specifies.
 | --- | --- | --- | --- | --- | --- |
 | MAP-LINKS-01 | Medium | yes | map.html pop-up link | fixed | f2ce3d8, DEST_LINK_FOLLOWS |
 | MAP-LINKS-02 | Low | yes | map.html jump bar | fixed | f2ce3d8, test_the_jump_line_counts_rows_not_label_text |
+
+## Reviewer verdict, round 2
+
+- Loop `map-links-1`, round 2 (Standard).
+- Target `c97250a..f2ce3d8` on `map-links`.
+  - Base `c97250aa79dcc87365a31f1e12f644f324b44e26`.
+  - Head `f2ce3d8217eaf2addfb605b84c281029ea055976`.
+- **Changes required** at `f2ce3d8217eaf2addfb605b84c281029ea055976`.
+  MAP-LINKS-01 and MAP-LINKS-02 are verified fixed. MAP-LINKS-03 is open.
+- The same headless Chrome probes failed on `f1dcaae` and passed on `f2ce3d8`
+  for both fixes. After the danger layer is turned on, the open popup’s link
+  now includes `risk` and matches `pageLink`. The Jump to line stays hidden at
+  the row threshold with a literal `data-go=` in a label and appears one row
+  above it.
+- `uv sync --locked --offline` and `git diff --check` passed. On Python 3.14.3,
+  `make check` passed all 1,408 tests and `make validation-check` passed all
+  58 tests.
+
+### MAP-LINKS-03 — Popup link updates alter site navigation
+
+Medium, blocking, open. `src/walkbike_routes/report/map.html:342` and
+`src/walkbike_routes/report/map.html:343`.
+
+The site bar accepts navigation HTML from the host. The link refresh and
+capture-phase click handler match `a[data-page]` across the document, so
+map navigation code also claims anchors in that bar. [Site bar contract](../docs/site-export.md#the-site-bar)
+
+In the joint demo page’s `#site-bar`, insert
+`<a href="/about/" data-page="1">About this site</a>`. On `f2ce3d8`, loading
+the map rewrites `/about/` to
+`../school/map.html#,,,walk-broach-2016,,trips-time-outline`. Using
+`data-page="about"` instead raises a `TypeError` reading `href` during the
+initial map draw. The same two headless Chrome probes on `c97250a` and
+`f1dcaae` preserved `/about/` and completed without a script error.
+
+## Handoff, round 3
+
+- Target: `c97250a` -> `36f2671` (fix in `36f2671` on top of `f2ce3d8`).
+- MAP-LINKS-03, fixed: the pop-up's anchor carries `data-dest-page`;
+  `relink()` searches only `map.getContainer()`, and the capture-phase
+  click handler is on the map container, not the document. `relinkOne`
+  leaves an anchor alone when its page is missing or has no address.
+- Test: `HOST_BAR` in
+  `test_a_destination_on_the_joint_map_links_to_its_own_map` puts
+  `<a href="/about/" data-page="1">` and `<a href="/how/" data-page="how">`
+  in `#site-bar`, draws, turns a layer on, opens a pop-up and clicks the
+  first bar link; both hrefs must be unchanged and the pop-up link present.
+  On `f2ce3d8` it fails with the TypeError reading `href`.
+- `make check` at `36f2671`: 1408 passed.
+
+| ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
+| --- | --- | --- | --- | --- | --- |
+| MAP-LINKS-03 | Medium | yes | map.html link refresh | fixed | 36f2671, HOST_BAR |
