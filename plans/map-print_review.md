@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: walkbike-reviewer verifies the PRT-6 fix (`map-print-2`, round 2)
+- Status: accepted at `b56bb11` (loop `map-print-2`, round 2)
+- Next action: the user decides on the push and the pull request
 - Review target: `8dc7a63` -> `b56bb11` (round 2 of `map-print-2` checks `c1645c9` -> `b56bb11`)
 - Open findings: none
 - Decisions needed from the user: none
@@ -362,3 +362,25 @@ on one sheet. This ordinary two-credit view fits without the break.
 | ID | Severity | Blocking | Status | Test |
 | --- | --- | --- | --- | --- |
 | PRT-6 | Medium | yes | fixed in `b56bb11` | print test, two-credit fractional case |
+
+## Reviewer verdict, loop map-print-2, round 2
+
+**Accepted at `b56bb1125212fd64f191815c07f61de83f61ad38`.** Standard.
+Reviewed `c1645c9221bdd44d16622980d82b6f26528a857d` to
+`b56bb1125212fd64f191815c07f61de83f61ad38`. PRT-6 is fixed.
+No findings.
+
+- The three focused Chromium tests failed on the base for the
+  premature second page and passed on the target. The independent
+  two-credit probe kept the complete footer on one Letter landscape
+  page at 1280 × 600, 1280 × 800 and 1280 × 1080. The same inputs
+  produced two pages on the base at all three sizes.
+- In a near-threshold diagnostic with a 10 px footer margin, the
+  target reduced the map from 477 px to 473 px and printed the whole
+  view on one page. The original crash-overlay view kept its
+  six-column key and table heading on one page.
+- The 45-area case kept the map, key and table on page 1 and the
+  entire footer on page 2 in desktop and phone Chromium PDFs.
+  The key returned to the sidebar after printing.
+- `uv sync --locked`, `make check` (1,402 tests passed, 95.62%
+  coverage) and `git diff --check` passed in the isolated snapshot.
