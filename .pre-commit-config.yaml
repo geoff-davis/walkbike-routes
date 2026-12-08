@@ -1,6 +1,7 @@
 # Git hooks, run with prek (reads the pre-commit config format).
 # Install once per clone with `make hooks`. Commit runs the fast checks; push
-# runs the tests and the branch-freshness check.
+# runs the tests, unless `make check` passed on the same files, and the
+# branch-freshness check.
 #
 # Python tools are local hooks that call the locked environment, so hooks,
 # `make check` and CI all run the version in uv.lock.
@@ -55,10 +56,12 @@ repos:
         pass_filenames: false
         files: ^(pyproject\.toml|uv\.lock)$
 
+      # Skips when `make check` passed on the pushed tree (scripts/prepush_tests.sh).
       - id: pytest
         name: pytest
-        entry: uv run --locked pytest -q -n 8
+        entry: scripts/prepush_tests.sh
         language: system
+        verbose: true
         pass_filenames: false
         always_run: true
         stages: [pre-push]
