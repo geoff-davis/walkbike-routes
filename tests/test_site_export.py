@@ -38,13 +38,13 @@ DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 DOCS = Path(__file__).resolve().parents[1] / "docs" / "methods"
 
 
-def _run(folder: Path, site: dict[str, Any] | None) -> Path:
+def _run(folder: Path, site: dict[str, Any] | None, kind: str | None = None) -> Path:
     raw = yaml.safe_load(DEMO.read_text())
     raw["presets"] = {"walk": ["shortest"], "bike": ["shortest"]}
     raw["modes"] = ["walk", "bike"]
     raw["time_caps_min"] = {"walk": 20, "bike": 20}
     for d in raw["destinations"]:
-        d["category"] = "school" if d["id"] == "school" else "downtown"
+        d["category"] = kind or ("school" if d["id"] == "school" else "downtown")
     if site is not None:
         raw["site"] = site
     path = folder / "study.yaml"
@@ -387,3 +387,34 @@ def test_a_destination_called_na_keeps_its_priority_places(tmp_path: Path) -> No
     places = priority(out, read_summary(out), {run / "exposure_streets.parquet": streets})
     assert [(p["tag"], p["where"], p["people"]) for p in places] == [("S1", "Made-up Street", 12)]
     assert priority(out, read_summary(out), {}) == []
+
+
+def test_the_joint_map_of_mixed_kinds_is_all_destinations(published: Path) -> None:
+    found = json.loads((published / "site.json").read_text())
+    assert found["map_name"] == "All destinations"
+    assert _data((published / found["files"]["map"]).read_text())["name"] == "All destinations"
+
+
+def test_the_joint_map_of_one_kind_is_named_for_it_everywhere(tmp_path: Path) -> None:
+    out = _run(tmp_path, {"publish": True, "city": "Demo Town"}, kind="school")
+    cli.main(["site-export", "--out", str(out)])
+    found = json.loads((out / "site" / "site.json").read_text())
+    assert found["map_name"] == "All schools"
+    joint = (out / "site" / found["files"]["map"]).read_text()
+    assert _data(joint)["name"] == "All schools"
+    assert "<title>All schools, " in joint
+    # The Destination menu on every page names it the same way.
+    for page in [
+        joint,
+        *((out / "site" / f).read_text() for f in found["files"]["destinations"].values()),
+    ]:
+        assert _data(page)["pages"][0] == {
+            "id": "all-destinations", "name": "All schools", "href": _data(page)["pages"][0]["href"]
+        }  # fmt: skip
+
+
+def test_a_study_title_holding_the_data_marker_still_names_the_map() -> None:
+    page = (
+        '<title>Demo const D= Town</title><script id="map-data">\nconst D={"name":"All schools"};'
+    )
+    assert site_export.map_name(page) == "All schools"
