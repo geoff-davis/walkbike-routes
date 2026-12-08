@@ -1213,6 +1213,24 @@ def test_an_older_link_pasted_over_an_open_map_shows_the_starting_layers(
     assert found == ['data-ok="ok"']
 
 
+# The same with the map moving between the paste and the browser's report of it, as a
+# late resize of the map does on a busy machine: the move writes the old view back into
+# the address, and the pasted link must still win.
+PASTED_THEN_MOVED = PASTED_OLD_LINK.replace(
+    "location.hash = fragment;", 'location.hash = fragment; map.fire("moveend");', 1
+)
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_pasted_link_wins_over_a_move_before_the_browser_reports_it(
+    pages: list[Path],
+) -> None:
+    assert PASTED_THEN_MOVED != PASTED_OLD_LINK
+    school = next(p for p in pages if p.parent.name == "school")
+    found = _linked(school, VIEW_LINK, PASTED_THEN_MOVED, RUN_WAITING)
+    assert found == ['data-ok="ok"']
+
+
 @pytest.fixture(scope="module")
 def compared(tmp_path_factory: pytest.TempPathFactory) -> list[Path]:
     """The demo town's maps with two route models for walking and one for cycling."""

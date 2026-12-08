@@ -276,7 +276,7 @@ fillLimits();fillRuns();
 // streets).  A link made before a part was added stops short of it and that part keeps its
 // default, so old links still open; anything else in the address is ignored.
 const LAYER_BOX={trips:"showflow",time:"showcells",risk:"showexposure",barriers:"showscreen",crashes:"showcrashes",unusual:"showunusual",agreement:"showagree",cars:"showoverlap",corners:"showcrash",outline:"showoutline"};
-function linked(){const hv=location.hash.slice(1).split(","),hn=hv.slice(0,3).map(Number);
+function linked(hash=location.hash){const hv=hash.slice(1).split(","),hn=hv.slice(0,3).map(Number);
   const ok=hv.length>=3&&hv.slice(0,3).every(x=>x.trim()!=="")&&hn.every(isFinite)&&Math.abs(hn[0])<=90&&Math.abs(hn[1])<=180&&hn[2]>=0&&hn[2]<=22;
   const part=i=>{try{return hv[i]?decodeURIComponent(hv[i]):"";}catch(e){return "";}};
   return {at:ok?hn:null,run:part(3),place:part(4),layers:hv.length>5?part(5).split("-"):null,bg:part(6)};}
@@ -953,6 +953,9 @@ showBackground(FIRST.bg);showLinked(FIRST);
 // The first fit used a guess at the peek; with the panel drawn it is fitted again to the measured one.
 if(NARROW&&!FIRST.at)map.fitBounds(D.bounds,{paddingBottomRight:peekPad(),animate:false});
 // A link pasted into a tab that already shows this map changes only the address: show its
-// view.  An address that holds no view changes nothing, and is put right.
-addEventListener("hashchange",()=>{const v=linked();if(!v.at&&!v.run&&!v.place&&!v.layers){remember();return;}showRun(v.run);if(v.at)map.setView([v.at[0],v.at[1]],v.at[2],{animate:false});showBackground(v.bg);showLinked(v);});
+// view.  An address that holds no view changes nothing, and is put right.  The link is
+// read from the event, not the address: a move of the map (a resize, say) can rewrite the
+// address with the old view before the browser tells the page of the paste.  An event
+// made by a script may carry no address: then the address bar's is read.
+addEventListener("hashchange",e=>{const v=linked(e.newURL?new URL(e.newURL).hash:location.hash);if(!v.at&&!v.run&&!v.place&&!v.layers){remember();return;}showRun(v.run);if(v.at)map.setView([v.at[0],v.at[1]],v.at[2],{animate:false});showBackground(v.bg);showLinked(v);});
 </script></body></html>
