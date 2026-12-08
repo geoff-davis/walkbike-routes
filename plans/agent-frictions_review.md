@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer (round 2: a test fix after acceptance at `724b1d8`)
-- Next action: walkbike-reviewer reviews loop 2, round 2
+- Status: accepted at `3a384d6` (agent-frictions-2, round 2)
+- Next action: push and PR (the user authorized push and merge on acceptance)
 - Review target: `c0b3900` (origin/main, merged in `d97ddb8`) -> `3a384d6`; this round checks `d97ddb8` -> `3a384d6`
 - Open findings: none
 - Decisions needed from the user: none
@@ -385,3 +385,24 @@ Loop `agent-frictions-2`, round 1, Critical. Reviewed
     no index, so nothing was added to it.
   - Without the fix, the failed push above is the reproduction.
   - The pre-push hook's full suite runs on the next push.
+
+## Reviewer verdict, loop agent-frictions-2, round 2
+
+Loop `agent-frictions-2`, round 2, Small test-only follow-up. Reviewed
+`d97ddb8ad568eab373737a6791deb4315f6b19f5` →
+`3a384d6cf3a52a5e3a901cb2ecd63b5720891eeb`.
+**Accepted at `3a384d6cf3a52a5e3a901cb2ecd63b5720891eeb`.**
+
+- With `GIT_DIR` and `GIT_WORK_TREE` pointed at a decoy, the old test
+  created an index in that decoy and failed during the fixture commit.
+  The target test passed and left its decoy's config, index and refs
+  unchanged. The scratch repository retained only its own worktree
+  registration after the checkout-hook failure.
+- The target also passed with decoy values for `GIT_COMMON_DIR` and
+  `GIT_INDEX_FILE`, and a `GIT_CONFIG_*` hook-path override. The decoy
+  metadata remained unchanged. All injected Git paths pointed inside
+  the disposable review snapshot.
+- `uv sync --locked`, `git diff --check`, and the full `make check`
+  passed in the review snapshot with a decoy Git environment. The
+  suite passed 1,412 tests with 95.64% coverage and six multiprocessing
+  deprecation warnings.
