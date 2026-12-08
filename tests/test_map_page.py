@@ -1160,6 +1160,42 @@ def test_the_all_destinations_banner_counts_its_places(pages: list[Path]) -> Non
     assert _result(together, ALL_BANNER) == ['data-ok="ok"']
 
 
+# The print view (redesign spec section 17), set as a print sets it: one Letter landscape page
+# of 10 by 7.5 in inside its margins; the title and a line of the count and filters; the map at
+# about two thirds of the width (a little less beside a long key) with the key and the top
+# priorities beside it; the notices,
+# sources, this view's address and the date below; no menus, panel or map buttons; nothing
+# under 9pt (12px). Run with no layer on and with every layer on.
+PRINT = """
+const fail = why => { throw new Error(why); }, box = e => e.getBoundingClientRect(), shown = e => !!e && getComputedStyle(e).display !== "none" && e.offsetParent !== null;
+for (const every of [false, true]) {
+  for (const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) b.checked = every && b.parentElement.style.display !== "none";
+  draw(); toPrint();
+  for (const sel of ["#panel", "#laybtn", ".leaflet-control-zoom", ".leaflet-control-container .legend", "#bar"]) if (shown(document.querySelector(sel))) fail(sel + " prints");
+  const m = box($("map")), s = box($("pside")), f = box($("pfoot")), b = box($("banner"));
+  const part = m.width / (m.width + s.width);
+  if (part > 0.72 || part < (document.body.classList.contains("densest") ? 0.54 : 0.6)) fail("the map is not about two thirds of the width: " + Math.round(m.width) + " and " + Math.round(s.width));
+  if (s.left < m.right || s.top > m.top + 1 || s.height > m.height + 1) fail("the key is not beside the map: " + [s.left, m.right, s.height, m.height].map(Math.round));
+  if (f.top < m.bottom || f.bottom - b.top > 7.5 * 96) fail("not one page: " + Math.round(f.bottom - b.top) + " px tall");
+  if (getComputedStyle($("banner")).borderBottomWidth !== "2px") fail("no 2px rule under the title");
+  if (!$("pcount").textContent.includes("priority place") || !$("pfilters").textContent) fail("no line of the count and filters");
+  if (!$("pview").textContent.includes(location.href) || !/Printed /.test($("pview").textContent) || !$("pwarn").textContent) fail("the foot's address, date or notice");
+  const rows = $("ptop").querySelectorAll("tr");
+  if ((run().exposure || []).length && rows.length < 2 || rows.length > 6 || [...rows].some(r => r.children.length !== 4)) fail("the top priorities: " + rows.length + " rows");
+  for (const e of document.querySelectorAll("#banner *, #pside *, #pfoot *")) if (e.childNodes.length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && shown(e) && parseFloat(getComputedStyle(e).fontSize) < 11.9) fail("text under 9pt: " + e.outerHTML.slice(0, 60));
+  fromPrint();
+  if (shown($("pside")) || !shown($("panel"))) fail("the page did not come back from printing");
+}
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_print_view_is_one_landscape_page(pages: list[Path]) -> None:
+    for name in ("school", "all-destinations"):
+        page = next(p for p in pages if p.parent.name == name)
+        assert _result(page, PRINT) == ['data-ok="ok"'], name
+
+
 # A link that lists its layers shows exactly those, even with a place in it: only a
 # link from before the layers were listed turns Where routes meet traffic danger on for its place.
 PLACE_AND_LAYERS = """

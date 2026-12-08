@@ -76,7 +76,7 @@ body.printing #banner{display:block}
 .fig b{font-size:20px;line-height:1.2;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}.fig span{color:var(--muted);line-height:1.3}
 .tm{display:inline-block;border-radius:8px;padding:0 5px;font-size:12px;font-weight:700;white-space:nowrap}
 .tm.pri{background:var(--first);color:#fff}.tm.wat{background:var(--watch);color:var(--first)}
-#pfoot,#pkey{display:none}
+#pfoot,#pside,#pline{display:none}
 .leaflet-control-layers{font-size:13px}
 .leaflet-bottom.leaflet-right{left:0}
 .leaflet-control-attribution{display:flex;align-items:baseline;column-gap:.3em;white-space:nowrap;max-width:calc(100% - 110px)}.leaflet-control-attribution>*{flex-shrink:0}.leaflet-control-attribution>.srcs{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -155,25 +155,33 @@ body.printing #banner{display:block}
   .legend:has(details[open]) .kb{max-height:55vh;max-height:55dvh}
   body:has(.legend details[open]) :is(.leaflet-control-scale,.leaflet-control-attribution){visibility:hidden}
 }
-body.printing main{display:block}
-body.printing #sheet{display:contents}body.printing #grip,body.printing .ph{display:none}
-body.printing #map{width:10.2in;height:5.5in;flex:none;border:1px solid #999}
-body.printing .leaflet-control-attribution,body.printing #sources{display:none}body.printing #layers.onmap{display:none}
+/* The print view, Letter landscape on one page: the title and a line of what is shown over a
+   2px rule; the map at two thirds of the width beside the key and the top priorities; the
+   notices, sources, this view's address and the date at the foot. Near-black, nothing under 9pt. */
+body.printing{background:#fff;color:#111}
+/* The page's width, 11in less its margins, on screen too, so the key is measured as it prints. */
+body.printing :is(#banner,main){width:10in;box-sizing:border-box}
+body.printing #banner{display:block;padding:0 0 6px;border:0;border-bottom:2px solid #111;background:#fff}
+body.printing #btitle{font-size:20pt;line-height:1.15}body.printing #bsub{font-size:11pt;color:#111}
+body.printing #pline{display:block;font-size:12pt;line-height:1.3;margin-top:3px}
+body.printing main{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.16in .22in;padding-top:.14in;background:#fff}
+body.printing #map{width:6.5in;height:4.8in;flex:none;border:1px solid #111}
+body.printing #pside{display:block;flex:1;min-width:0;font-size:9.5pt;line-height:1.22}
+body.printing #pside h3{margin:0 0 3px;font-size:10.5pt}body.printing #ptop{margin-top:9px}
+body.printing #ptop table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+body.printing #ptop :is(td,th){padding:2px 4px 2px 0;border-bottom:1px solid #777;text-align:left;vertical-align:top}
+body.printing #ptop th{font-weight:600}body.printing #ptop .n{text-align:right}
+/* A long key: the map gives up a little width, and the key takes two columns. */
+body.printing.dense #map{width:6in}body.printing.densest #map{width:5.4in}body.printing.dense #pkey{columns:2;column-gap:12px}body.printing.dense #pside{font-size:9pt}
+body.printing #pkey b{display:block;margin-top:3px;break-after:avoid}body.printing #pkey .sw{width:14px;margin-right:4px}
+body.printing #pfoot{display:block;flex-basis:100%;font-size:9pt;line-height:1.35;color:#111}
+body.printing #pfoot .note{color:#111}body.printing #pwarn{font-weight:600}body.printing #pview{overflow-wrap:anywhere}
+body.printing :is(#sheet,header,#site-bar){display:none}
+body.printing :is(.lbox,.leaflet-control-zoom,.leaflet-control-attribution,.leaflet-popup-pane,.leaflet-control-container .legend,#tip,#sources){display:none!important}
 @media print{
-  @page{size:landscape;margin:.35in}
-  html,body{height:auto;display:block;background:#fff}
-  html body #site-bar,header,.leaflet-control-layers,.leaflet-control-zoom,#layers{display:none!important}
-  #banner{display:block}
-  #pfoot{display:block;margin:4px 0 0;font-size:10px;line-height:1.3}
-  main{display:block}
-  #map{width:10.2in;height:5.5in;flex:none}
-  #panel{width:auto;max-height:none;overflow:visible;border:0;padding:8px 0 0;font-size:11px;columns:2;column-gap:24px}
-  #panel tr{break-inside:avoid}#panel h2{break-after:avoid}
-  #sheet{display:contents!important}#grip,.ph{display:none!important}
-  #tip,.leaflet-popup-pane,.leaflet-control-container .legend,#sources{display:none!important}
-  #pkey{display:block;columns:4;column-gap:14px;font-size:10px;line-height:1.3;margin-top:5px}
-  #pkey b{display:block;margin-top:3px;break-after:avoid}
-  #pkey .sw{width:14px;margin-right:4px}
+  @page{size:letter landscape;margin:.5in}
+  html,body{height:auto;display:block;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  html body #site-bar,header{display:none!important}
 }
 </style></head><body>
 <div id="site-bar"></div>
@@ -212,8 +220,8 @@ body.printing .leaflet-control-attribution,body.printing #sources{display:none}b
 </div>
 <div id="help" role="region" aria-label="Layer help" hidden></div>
 </header>
-<div id="banner"><div id="btitle"></div><div id="bsub"></div></div>
-<main><div id="map"></div><div id="pkey"></div><div id="pfoot"><div id="pfilters"></div><div class="note">/*NOTCOUNTS*/ Data: /*CREDITS*/.</div></div><div id="sheet"><button id="grip" type="button" aria-controls="panel" aria-expanded="false" aria-label="Raise the panel for its lists"></button><aside id="panel"></aside></div></main>
+<div id="banner"><div id="btitle"></div><div id="bsub"></div><div id="pline"><b id="pcount"></b> <span id="pfilters"></span></div></div>
+<main><div id="map"></div><div id="pside"><h3>Key</h3><div id="pkey"></div><div id="ptop"></div></div><div id="pfoot"><div id="pwarn"></div><div class="note">/*NOTCOUNTS*/ Data: /*CREDITS*/.</div><div id="pview"></div></div><div id="sheet"><button id="grip" type="button" aria-controls="panel" aria-expanded="false" aria-label="Raise the panel for its lists"></button><aside id="panel"></aside></div></main>
 <!-- The data block: everything that differs between maps. The code block after it is the
      same in every map built by one version, so a site can share it. -->
 <script id="map-data">
@@ -872,7 +880,15 @@ NARROWQ.addEventListener("change",onWidth);addEventListener("resize",onWidth);
 ["run","showflow","showcells","showagree","showexposure","showscreen","showoverlap","showoutline","showcrash","showcrashes","showunusual"].forEach(i=>$(i).addEventListener("change",draw));
 function filters(){const r=run(),t=[`${MODE[r.mode]||r.mode}, route model ${r.label||r.preset}: ${r.title}`];
   for(const [id,txt] of [["showcells","time to get there"],["showexposure","where routes meet traffic danger: priority places and places to watch"],["showscreen","barriers: where a change would open new routes"],["showagree","model agreement: streets busy under every route model tested, or under only some"],["showoverlap","car overlap"],["showoutline","outlines"],["showcrash","risky intersections"],["showcrashes","recorded bike crashes"],["showunusual","corners with unusually many crashes"]])if($(id).checked&&$(id).parentElement.style.display!=="none")t.push(txt);
-  return t.join(" · ")+` · zoom ${map.getZoom()} · background: ${osm&&map.hasLayer(osm)?"OpenStreetMap tiles":"built-in streets"} · printed ${new Date().toLocaleDateString()}`;}
+  return t.join(" · ")+` · zoom ${map.getZoom()} · background: ${osm&&map.hasLayer(osm)?"OpenStreetMap tiles":"built-in streets"}`;}
+// The print view's count: the panel's headline figures and its count of priority places.
+function printCount(){const pair=e=>[...e.children].map(c=>c.textContent.trim()).join(" "),t=[...$("panel").querySelectorAll(".tiles .tile")].map(pair);
+  return [...[...$("panel").querySelectorAll(".fig")].map(pair),...(t.length?[t[0]+(t.length>1?": "+t.slice(1).join(", "):"")]:[])].join(" · ");}
+// The print view's top priorities, whichever layers are on: label, place, weighted trips and points.
+// With no priority place, the first places to watch.
+function printTop(r){const ex=r.exposure||[],pri=ex.some(x=>x.tier==="priority");
+  const rows=ex.filter(x=>!pri||x.tier==="priority").sort((a,b)=>a.rank-b.rank||(a.kind==="street"?0:1)-(b.kind==="street"?0:1)).slice(0,TOP_PLACES);
+  return rows.length?`<h3>${pri?"Top priorities":"Top places to watch"}</h3><table><tr><th></th><th>Place</th><th class="n">${esc(r.flow_heading)}</th><th class="n">Points</th></tr>${rows.map(x=>`<tr><td>${tierMark(x)}</td><td>${esc(x.label)}</td><td class="n">${esc(x.people)}</td><td class="n">${esc(x.points)}</td></tr>`).join("")}</table>`:"";}
 // Copy link to this view: the page's address, which is kept in step with the view.
 const COPY=$("copy").textContent;let copied=0;
 async function copyLink(){remember();const link=location.href;
@@ -883,12 +899,23 @@ async function copyLink(){remember();const link=location.href;
 $("copy").addEventListener("click",async()=>{const ok=await copyLink();$("copy").textContent=ok?"Link copied":"Copy the address from the address bar";
   clearTimeout(copied);copied=setTimeout(()=>{$("copy").textContent=COPY;},3000);});
 let saved=null;
-function toPrint(){if(saved)return;saved=[map.getCenter(),map.getZoom()];$("pfilters").textContent=filters();$("pkey").innerHTML=lg.getContainer().querySelector(".kb").innerHTML;
-  document.body.classList.add("printing");map.invalidateSize({animate:false});map.setView(saved[0],saved[1],{animate:false});draw();paintNow();}
+function toPrint(){if(saved)return;document.body.classList.remove("dense","densest");saved=[map.getCenter(),map.getZoom()];remember();$("pfilters").textContent=filters();$("pcount").textContent=printCount();$("ptop").innerHTML=printTop(run());
+  $("pwarn").textContent=WARN;$("pkey").innerHTML=lg.getContainer().querySelector(".kb").innerHTML;
+  document.body.classList.add("printing");map.invalidateSize({animate:false});map.setView(saved[0],saved[1],{animate:false});draw();paintNow();
+  // The address of this view: written now for its length, and again once the map has settled.
+  remember();$("pview").textContent=`Printed ${new Date().toLocaleDateString()} · This view: ${location.href}`;
+  // The map takes the page's height left by the title, the line and the foot (7.5in inside the margins).
+  const mp=$("map"),bx=e=>$(e).getBoundingClientRect(),b=bx("banner"),m=bx("map"),sd=bx("pside"),f=bx("pfoot");
+  const used=b.height+(m.top-b.bottom)+(f.top-Math.max(m.bottom,sd.bottom))+f.height;
+  const room=Math.max(3*96,Math.min(5.6*96,Math.floor(7.5*96-used-8)));mp.style.height=room+"px";
+  // A key too long to stand beside it takes two columns, and then more of the width if it needs it.
+  const cls=document.body.classList;for(const c of ["dense","densest"])if($("pside").offsetHeight>room)cls.add(c);
+  map.invalidateSize({animate:false});map.setView(saved[0],saved[1],{animate:false});draw();paintNow();
+  remember();$("pview").textContent=`Printed ${new Date().toLocaleDateString()} · This view: ${location.href}`;}
 // Canvases repaint on the next animation frame, which a print may not wait for:
 // paint them now (Leaflet 1.9 renderer internals; the vendored copy is fixed).
 function paintNow(){if(cv._map&&cv._reset&&cv._redraw){cv._reset();cv._redraw();}}
-function fromPrint(){if(!saved)return;document.body.classList.remove("printing");map.invalidateSize({animate:false});map.setView(saved[0],saved[1],{animate:false});saved=null;draw();}
+function fromPrint(){if(!saved)return;document.body.classList.remove("printing","dense","densest");$("map").style.height="";map.invalidateSize({animate:false});map.setView(saved[0],saved[1],{animate:false});saved=null;draw();}
 $("print").addEventListener("click",()=>{toPrint();setTimeout(()=>window.print(),400);}); // time for the map to redraw at page size
 addEventListener("beforeprint",toPrint);addEventListener("afterprint",fromPrint);
 // Help for the layers and settings, opened by its own button: reading a note never
