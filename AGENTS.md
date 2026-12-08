@@ -38,8 +38,9 @@ instead of hand-written equivalents.
    `make check`. If the change touches `validation/` or anything it imports
    from `src/`, also run `make validation-check`. Do not commit while the
    hooks fail and do not use `--no-verify`. Write a check's whole output to a
-   log file and print its tail (`make check > <log> 2>&1; tail -5 <log>`), so
-   that a failure can be read from the log without running the suite again.
+   log file and print its tail, keeping the check's status:
+   `(make check > <log> 2>&1; s=$?; tail -5 <log>; exit $s)`. Then
+   a failure can be read from the log without running the suite again.
 2. Commit. Unless the slice is exempt (below), it then goes to the reviewer
    before it is pushed.
 
