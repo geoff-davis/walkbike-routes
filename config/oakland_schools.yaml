@@ -1,7 +1,8 @@
 # Oakland schools, from public data only: Oakland Unified School District's
 # district-run elementary, middle and high schools. Charter schools are left
 # out. A DRAFT: not yet checked on the ground or with the district. The
-# grades, the walk entrances and the drop-off points are provisional: they
+# grades come from the district's own 2026-27 GIS layer (see the school list
+# below). The walk entrances and the drop-off points are provisional: they
 # come from OpenStreetMap and aerial imagery, and many gates and loop
 # directions are assumed (each point's comment says which). Drafted in three
 # parts (elementary A to K, elementary L to Z, middle and high); each part's

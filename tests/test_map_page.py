@@ -1749,6 +1749,22 @@ def test_part_of_one_person_able_to_get_there_reads_fewer_than_1(pages: list[Pat
     assert _result(school, CAN_GET_THERE) == ['data-ok="ok"']
 
 
+# A counted total under half of one reads "fewer than 1" too, never "of 0" (#115).
+TINY_TOTAL = """
+for (const r of D.runs) if (r.summary) Object.assign(r.summary, {within_cap_weight: 0.2, total_weight: 0.2, homes_counted: "attendance area"});
+draw();
+const panel = $("panel").textContent;
+if (/of 0 /.test(panel)) throw new Error("a 0 total is shown: " + panel.slice(0, 300));
+if (!/of fewer than 1 /.test(panel)) throw new Error("panel: " + panel.slice(0, 300));
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_counted_total_under_half_of_one_reads_fewer_than_1(pages: list[Path]) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    assert _result(school, TINY_TOTAL) == ['data-ok="ok"']
+
+
 # Many outlines go by their count: the label and key stay short, the names folded away.
 MANY_OUTLINES = """
 const fail = why => { throw new Error(why); };
