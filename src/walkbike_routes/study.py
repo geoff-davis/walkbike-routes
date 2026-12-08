@@ -27,7 +27,10 @@ from __future__ import annotations
 
 import logging
 import multiprocessing
+import time
+from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import geopandas as gpd
@@ -45,6 +48,7 @@ from walkbike_routes.network import (
     prepare,
 )
 from walkbike_routes.network.motor import MotorPenaltyProfile
+from walkbike_routes.progress import eta
 from walkbike_routes.study_active import active_run
 from walkbike_routes.study_car import car_network, car_run
 from walkbike_routes.study_context import SNAP_M, Context
@@ -113,6 +117,10 @@ def analyze(study: settings.Study, town: Town, out: Path, *, workers: int = 1) -
     With ``workers`` above 1, each preset's network is built once and its
     destinations are routed in that many forked processes, which share it.
     The results are the same as with one.
+
+    Each run is logged as it finishes, with how many of the study's runs are
+    done and, while some are left, the clock time all should be done by at the
+    pace so far ("ETA 14:05").
     """
     homes = town.homes.rename(columns={"home_id": "origin_id"})
     edges = prepare.physical_edges(town.links, town.nodes)
@@ -133,6 +141,17 @@ def analyze(study: settings.Study, town: Town, out: Path, *, workers: int = 1) -
     # Each preset's network is built once and used for every destination, then let go
     # before the next is built, so only one is held at a time.
     ran: dict[tuple[str, str, str], Ran] = {}
+    total = len(study.destinations) * sum(len(study.presets[mode]) for mode in study.modes)
+    started, done = time.monotonic(), 0
+
+    def finished(destination: settings.Destination, mode: str, name: str) -> None:
+        nonlocal done
+        done += 1
+        log.info(
+            "%s: %s by %s (%s) done (%d of %d done%s)",
+            study.study, destination.id, mode, name, done, total, eta(started, done, total),
+        )  # fmt: skip
+
     for mode in study.modes:
         for index, name in enumerate(study.presets[mode]):
             network: Network | None = None
@@ -143,9 +162,12 @@ def analyze(study: settings.Study, town: Town, out: Path, *, workers: int = 1) -
                     context, destination, mode, name, network, main=index == 0
                 )
                 ran[destination.id, mode, name] = (files, rows)
-            for (_, destination), result in zip(
-                rest, _each(rest, mode, name, network, index == 0, workers), strict=True
-            ):
+                finished(destination, mode, name)
+            results = _each(
+                rest, mode, name, network, index == 0, workers,
+                partial(finished, mode=mode, name=name),
+            )  # fmt: skip
+            for (_, destination), result in zip(rest, results, strict=True):
                 ran[destination.id, mode, name] = result
     written: list[Path] = []
     summary: list[dict[str, object]] = []
@@ -193,25 +215,37 @@ def _each(
     network: Network | None,
     main: bool,
     workers: int,
+    finished: Callable[[settings.Destination], None] = lambda destination: None,
 ) -> list[Ran]:
-    """Each destination's run on one network, in order: in ``workers`` forked processes if > 1."""
+    """Each destination's run on one network, in order: in ``workers`` forked processes if > 1.
+
+    ``finished(destination)`` is called here as each destination's run finishes.
+    """
     global _SHARED
     if workers <= 1 or not pairs:
-        return [_run(c, d, mode, name, network, main=main)[:2] for c, d in pairs]
+        results = []
+        for c, d in pairs:
+            results.append(_run(c, d, mode, name, network, main=main)[:2])
+            finished(d)
+        return results
     _SHARED = (pairs, mode, name, network, main)
+    found: dict[int, Ran] = {}
     try:
         with multiprocessing.get_context("fork").Pool(min(workers, len(pairs))) as pool:
-            return pool.map(_shared_run, range(len(pairs)), chunksize=1)
+            for i, result in pool.imap_unordered(_shared_run, range(len(pairs)), chunksize=1):
+                found[i] = result
+                finished(pairs[i][1])
     finally:
         _SHARED = None
+    return [found[i] for i in range(len(pairs))]
 
 
-def _shared_run(i: int) -> Ran:
+def _shared_run(i: int) -> tuple[int, Ran]:
     assert _SHARED is not None
     pairs, mode, name, network, main = _SHARED
     context, destination = pairs[i]
     files, rows, _ = _run(context, destination, mode, name, network, main=main)
-    return files, rows
+    return i, (files, rows)
 
 
 def _run(

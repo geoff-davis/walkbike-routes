@@ -19,8 +19,9 @@ import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
-from datetime import datetime, timedelta
 from typing import Any
+
+from walkbike_routes.progress import eta as _eta
 
 log = logging.getLogger(__name__)
 
@@ -32,14 +33,6 @@ DEFAULT_JOBS = min(8, os.cpu_count() or 1)
 
 # In a worker: what :func:`each`'s ``setup`` returned, for every item it is given.
 _CONTEXT: list[Any] = []
-
-
-def _eta(started: float, done: int, total: int) -> str:
-    """ ", ETA HH:MM" at the pace so far, once an item is done and while some are left."""
-    if done < 1 or done >= total:
-        return ""
-    left = (time.monotonic() - started) / done * (total - done)
-    return f", ETA {datetime.now() + timedelta(seconds=left):%H:%M}"
 
 
 def each[C, T, R](

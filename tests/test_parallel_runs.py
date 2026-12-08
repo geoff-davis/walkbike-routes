@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import dataclasses
+import logging
 import os
+import re
 import types
 from pathlib import Path
 
@@ -23,10 +25,41 @@ def _study() -> config.Study:
     return dataclasses.replace(config.load(DEMO), shorter_limits_min=(5.0,))
 
 
-def test_parallel_workers_write_the_same_outputs(tmp_path: Path) -> None:
+def _progress(caplog: pytest.LogCaptureFixture) -> list[tuple[str, int, int, bool]]:
+    """Each "... done (n of N done, ETA hh:mm)" line since the last clear: (run, n, N, ETA?)."""
+    found = []
+    for record in caplog.records:
+        line = record.getMessage()
+        if hit := re.fullmatch(
+            r".+?: (\S+ by \S+ \(\S+\)) done \((\d+) of (\d+) done(, ETA \d\d:\d\d)?\)", line
+        ):
+            found.append((hit[1], int(hit[2]), int(hit[3]), hit[4] is not None))
+    return found
+
+
+def test_parallel_workers_write_the_same_outputs(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     alone, together = tmp_path / "alone", tmp_path / "together"
-    cli.build(_study(), alone)
-    cli.build(_study(), together, workers=2)
+    study = _study()
+    runs = {
+        f"{d.id} by {mode} ({name})"
+        for d in study.destinations
+        for mode in study.modes
+        for name in study.presets[mode]
+    }
+    caplog.set_level(logging.INFO, logger="walkbike_routes.study")
+    for out, workers in ((alone, 1), (together, 2)):
+        caplog.clear()
+        cli.build(_study(), out, workers=workers)
+        # Each run is logged once as it finishes, counted up to all of them, with an
+        # ETA while some are left.
+        lines = _progress(caplog)
+        assert sorted(run for run, *_ in lines) == sorted(runs), workers
+        assert [(n, total) for _, n, total, _ in lines] == [
+            (n, len(runs)) for n in range(1, len(runs) + 1)
+        ]
+        assert [eta for *_, eta in lines] == [True] * (len(runs) - 1) + [False]
     found = sorted(p.relative_to(alone) for p in alone.rglob("*.parquet"))
     assert found == sorted(p.relative_to(together) for p in together.rglob("*.parquet"))
     assert {p.parts[0] for p in found} >= {"school", "downtown"}
