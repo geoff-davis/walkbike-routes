@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: walkbike-reviewer verifies PY315-1 (round 2)
+- Status: accepted at `98ed8e5` (round 2)
+- Next action: push and PR; merge needs the user's word, then the required checks change to quality and test
 - Review target: `914404b` -> `98ed8e5` (round 2 checks `b1b6519` -> `98ed8e5`)
 - Open findings: none
 - Decisions needed from the user: none
@@ -121,3 +121,21 @@ and flagged exactly `validation/wbvalidate/routes.py`. The required
 | ID | Severity | Blocking | Status | Evidence |
 | --- | --- | --- | --- | --- |
 | PY315-1 | Medium | yes | fixed in `98ed8e5` | the format check above |
+
+## Reviewer verdict, round 2
+
+Loop `python-315-1`, round 2, Standard. Reviewed
+`b1b6519c98b0c0c4ea4769d4d5ed9a78394af413` →
+`98ed8e56927d5e44d68560f7bfe548831d02ab22`.
+**Accepted at `98ed8e56927d5e44d68560f7bfe548831d02ab22`.**
+
+- PY315-1 verified. The CI formatter path list
+  `ruff format --check src tests scripts validation` exits 1 on
+  `b1b6519` and flags `validation/wbvalidate/routes.py:129`. The same
+  Ruff version reports all 184 files formatted at `98ed8e5`.
+  The changed route file has an identical Python syntax tree.
+- `uv sync --locked` selected Python 3.15.2. `git diff --check`,
+  the CI lint command, and `make validation-check` passed, including
+  all 58 validation tests.
+- `make check` passed 1,423 tests with 95.63% coverage and six
+  multiprocessing deprecation warnings.
