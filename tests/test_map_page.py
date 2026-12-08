@@ -1168,15 +1168,27 @@ def test_the_all_destinations_banner_counts_its_places(pages: list[Path]) -> Non
 # under 9pt (12px). Run with no layer on and with every layer on.
 PRINT = """
 const fail = why => { throw new Error(why); }, box = e => e.getBoundingClientRect(), shown = e => !!e && getComputedStyle(e).display !== "none" && e.offsetParent !== null;
-for (const every of [false, true]) {
+for (const [every, long] of [[false, false], [true, false], [true, true]]) {
   for (const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) b.checked = every && b.parentElement.style.display !== "none";
-  draw(); toPrint();
-  for (const sel of ["#panel", "#laybtn", ".leaflet-control-zoom", ".leaflet-control-container .legend", "#bar"]) if (shown(document.querySelector(sel))) fail(sel + " prints");
+  draw();
+  // A key as long as the crash layers make it on a real study's map.
+  const note = '<div class="note">' + "A note on what this layer counts and where it comes from, as long as the real ones. ".repeat(3) + "</div>";
+  if (long) lg.getContainer().querySelector(".kb").insertAdjacentHTML("beforeend", ["Recorded crashes", "Risky intersections", "Unusual corners"].map(n => `<b>${n}</b>` + '<div><span class="sw"></span>one kind of mark</div>'.repeat(5) + note).join(""));
+  toPrint();
+  const below = document.body.classList.contains("keybelow");
+  if (long && !document.body.classList.contains("dense")) fail("a long key was not fitted");
+  for (const sel of ["#panel", "#laybtn", ".leaflet-control-layers", ".leaflet-control-zoom", ".leaflet-control-container .legend", "#bar"]) if (shown(document.querySelector(sel))) fail(sel + " prints");
   const m = box($("map")), s = box($("pside")), f = box($("pfoot")), b = box($("banner"));
   const part = m.width / (m.width + s.width);
-  if (part > 0.72 || part < (document.body.classList.contains("densest") ? 0.54 : 0.6)) fail("the map is not about two thirds of the width: " + Math.round(m.width) + " and " + Math.round(s.width));
+  if ((part > 0.72 || part < (document.body.classList.contains("densest") ? 0.54 : 0.6))) fail("the map is not about two thirds of the width: " + Math.round(m.width) + " and " + Math.round(s.width));
+  if (below && box($("pkey")).top < m.bottom) fail("the key below the map overlaps it");
   if (s.left < m.right || s.top > m.top + 1 || s.height > m.height + 1) fail("the key is not beside the map: " + [s.left, m.right, s.height, m.height].map(Math.round));
-  if (f.top < m.bottom || f.bottom - b.top > 7.5 * 96) fail("not one page: " + Math.round(f.bottom - b.top) + " px tall");
+  const tall = Math.max(f.bottom, s.bottom, box($("pkey")).bottom) - b.top;
+  if (f.top < Math.max(m.bottom, s.bottom) || tall > 7.5 * 96) fail("not one page: " + Math.round(tall) + " px tall " + [b.top, m.top, m.bottom, s.top, s.bottom, f.top, f.bottom, long, every].map(v => typeof v === "number" ? Math.round(v) : v));
+  if (tall < 7.5 * 96 - 48 && m.height < 5.6 * 96 - 1) fail("the map leaves the page part empty: " + Math.round(tall) + " px of 720, map " + Math.round(m.height));
+  const shownTrips = $("showflow").checked, said = $("pfilters").textContent;
+  if (said.includes("modelled potential trips") !== shownTrips) fail("the line does not say whether Trips is on: " + said);
+  if (capOf(run()) !== null && !said.includes("longest trip")) fail("the line leaves out the longest trip: " + said);
   if (getComputedStyle($("banner")).borderBottomWidth !== "2px") fail("no 2px rule under the title");
   if (!$("pcount").textContent.includes("priority place") || !$("pfilters").textContent) fail("no line of the count and filters");
   if (!$("pview").textContent.includes(location.href) || !/Printed /.test($("pview").textContent) || !$("pwarn").textContent) fail("the foot's address, date or notice");
@@ -1190,10 +1202,12 @@ for (const every of [false, true]) {
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
-def test_the_print_view_is_one_landscape_page(pages: list[Path]) -> None:
+@pytest.mark.parametrize("size", [(1280, 600), (1280, 1080)])
+def test_the_print_view_is_one_landscape_page(pages: list[Path], size: tuple[int, int]) -> None:
+    # The window's height changes nothing on paper.
     for name in ("school", "all-destinations"):
         page = next(p for p in pages if p.parent.name == name)
-        assert _result(page, PRINT) == ['data-ok="ok"'], name
+        assert _result(page, PRINT, size=size) == ['data-ok="ok"'], name
 
 
 # A link that lists its layers shows exactly those, even with a place in it: only a
