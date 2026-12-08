@@ -514,3 +514,21 @@ the peek on dismissal. Exercise that last step in the rotation test.
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Started (UTC): 2026-12-08 04:00; expires (UTC): 2026-12-08 05:00
 - Target: `4ad5883` -> `4115163` (PHN-10); the whole slice is `2f0d78f` -> `4115163`
+
+## Reviewer verdict, loop map-phone-3, round 1
+
+**Accepted at `41151634d87ed16f3a5817d73c7e53e657fcd5a1`.** Small.
+Reviewed `4ad5883e90c5022d07bcba3e9f041b75070144ff` to
+`41151634d87ed16f3a5817d73c7e53e657fcd5a1`.
+PHN-10 is fixed. No findings.
+
+- The same 11 focused Chromium tests ran with both map templates.
+  The base failed on both landscape turns because the peek remained
+  at 28 px after the popup closed. All 11 passed on the target.
+- A native touch tap on Close cleared S1 from the link on both
+  revisions. On the target it also restored the 152 px peek and its
+  list shortcut at 700 × 390 and 568 × 320. The independent Layer
+  help probe kept the handle-only state while help was open and
+  restored the list shortcut when help closed.
+- `uv sync --locked`, `make check` (1,398 tests passed, 95.63%
+  coverage), and `git diff --check` passed in the isolated snapshot.
