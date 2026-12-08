@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer reviews round 1
-- Review target: `633e3a1` -> `6446bca`
-- Open findings: none
+- Next action: walkbike-reviewer verifies UNR-1
+- Review target: `633e3a1` -> `bdbf17b`
+- Open findings: UNR-1 (fixed in bdbf17b, to verify)
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `unusual-rename-1`, round 1 of 1 (Small)
+- Loop ID and round: `unusual-rename-1`, round 2 (verify only)
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -39,3 +39,46 @@
 - Known limitations: code comments and docstrings that describe the data
   (`config_models.py`, `layers.py`, `map.py`) keep the old wording; they
   are not shown to readers.
+
+## Reviewer verdict, round 1
+
+Loop `unusual-rename-1`, round 1, Small. Reviewed
+`633e3a17f7ce7afac8c063d377cd08741e1159ea` →
+`6446bca7fe3ac8f7d3a2269e6674ba8778ef329a`.
+**Changes requested.** One blocking finding.
+
+### UNR-1 — Low, blocking
+
+The Layers checklist at `docs/using-the-maps.md:74` still directs
+readers to **Corners with unusually many crashes**. The phrase spans
+lines 74 and 75. On a map with that layer, the checkbox says
+**Stand-out corners**, so the instruction names a control that readers
+cannot find. The acceptance criteria require the old label to be
+removed from the guide.
+
+A whitespace-tolerant scan of freshly exported demo guides found
+three occurrences on `633e3a1` and one on `6446bca`. The remaining
+occurrence is the checklist item. Chromium showed the renamed
+checkbox at the target.
+
+### Verification
+
+- The rendered checkbox, tooltip, key heading, popup title, and
+  print filter wording passed the before-and-after Chromium probe
+  using a made-up marked corner. The shared layer ID is still
+  `unusual`, the credit uses the requested name, and the popup and key
+  both emit the requested fragment.
+- The linked external heading could not be verified because the
+  forecasting-model document was inaccessible during review.
+  [Forecasting model link](https://github.com/geoff-davis/bike-safety-ca/blob/main/docs/forecasting_model.md#56-more-crashes-than-similar-corners)
+- `uv sync --locked`, `git diff --check`, Markdown lint, and five
+  focused tests passed. `make check` passed 1,427 tests with 95.62%
+  coverage and six multiprocessing deprecation warnings.
+
+## Handoff, round 2
+
+- Target: `633e3a1` -> `bdbf17b` (one docs-only commit on `6446bca`).
+- UNR-1: the Layers checklist at `docs/using-the-maps.md:74` now says
+  **Stand-out corners**. A whitespace-tolerant scan (newlines folded) of
+  `docs/`, `README.md`, `map.html` and `text.py` finds no "unusually many
+  crashes". Markdown lint passes.
