@@ -27,3 +27,22 @@
   limits, tiers and limits.
 - **Acceptance.** The text matches how the two reviewers have been used.
   Nothing loosens what a reviewer may read or who may be messaged.
+
+## Reviewer verdict, round 1
+
+**Accepted at `45dac1a62c38b5196604aa74a7540d518a33881c`.** Loop
+`agents-two-reviewers-1`, round 1 of 1, Small. Reviewed
+`d6bc8de2a59fd59705c149ea6b829c16b333efa3` to
+`45dac1a62c38b5196604aa74a7540d518a33881c`. No findings.
+
+- Herdr showed both named reviewers in the walkbike-routes workspace.
+  The instructions and template agree on naming the assigned reviewer
+  in the handoff. The workflow sends to an idle or done reviewer and
+  allows a resend only after a restart that lost the request.
+- The base-to-target comparison confirmed the same workspace and
+  working-directory checks, reply recipient, reviewer reading limits,
+  and round and expiry limits. Restart recovery was reviewed by
+  inspection of the instructions.
+- `uv sync --locked`, `make check` (1,395 tests passed, 95.63% coverage),
+  the Markdown hook for both changed files, and `git diff --check`
+  passed in the isolated snapshot.
