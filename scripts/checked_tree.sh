@@ -21,20 +21,35 @@ records() {
     printf '%s/walkbike-checked-trees\n' "$common"
 }
 
+# Print, NUL-separated, every tracked path: those in the real index and those
+# in HEAD. Fails if either list cannot be read in full (a damaged index, say);
+# only a repository with no commit yet may lack HEAD.
+tracked_paths() {
+    local top=$1
+    git -C "$top" ls-files -z || return 1
+    if git -C "$top" rev-parse --verify --quiet HEAD >/dev/null; then
+        git -C "$top" ls-tree -r -z --name-only HEAD || return 1
+    fi
+}
+
 snapshot() {
-    local dir index top tree
+    local dir index top tree path
     top=$(git rev-parse --show-toplevel) || return 1
     # A fresh index, not a copy of the real one: assume-unchanged or
     # skip-worktree entries in a copy would keep content the tests do not see.
-    # Tracked paths go in first, from the index and from HEAD, read from disk
-    # whatever the ignore rules say (a tracked file can match them) and removed
-    # where missing; `add -A` then adds untracked files that are not ignored.
+    # Tracked paths go in first, read from disk whatever the ignore rules say (a
+    # tracked file can match them) and removed where missing; `add -A` then adds
+    # untracked files that are not ignored.
     dir=$(mktemp -d) || return 1
     index="$dir/index"
-    if {
-        git -C "$top" ls-files -z
-        git -C "$top" ls-tree -r -z --name-only HEAD 2>/dev/null
-    } | GIT_INDEX_FILE="$index" git -C "$top" update-index --add --remove -z --stdin >/dev/null 2>&1 &&
+    if tracked_paths "$top" >"$dir/paths" &&
+        # A tracked file now replaced by a directory: the directory's files come
+        # in with `add -A`; update-index would refuse the path.
+        while IFS= read -r -d '' path; do
+            [ -d "$top/$path" ] && [ ! -L "$top/$path" ] || printf '%s\0' "$path"
+        done <"$dir/paths" >"$dir/files" &&
+        GIT_INDEX_FILE="$index" git -C "$top" update-index --add --remove -z --stdin \
+            <"$dir/files" >/dev/null 2>&1 &&
         GIT_INDEX_FILE="$index" git -C "$top" add -A >/dev/null 2>&1 &&
         tree=$(GIT_INDEX_FILE="$index" git -C "$top" write-tree 2>/dev/null); then
         rm -rf "$dir"

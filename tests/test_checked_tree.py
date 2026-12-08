@@ -178,6 +178,45 @@ def test_a_file_untracked_with_rm_cached_is_not_dropped(repo: Path) -> None:
     assert not is_verified(repo)
 
 
+def damage_index(repo: Path) -> bytes:
+    """Cut the index short of its header, so `git ls-files` fails (exit 128)."""
+    index = repo / ".git" / "index"
+    whole = index.read_bytes()
+    index.write_bytes(whole[:10])
+    return whole
+
+
+def test_a_damaged_index_gives_no_snapshot_and_no_record(repo: Path) -> None:
+    """PS-7: the staged, ignored fixture is listed only in the real index, so an
+    unreadable index must not leave a snapshot built from HEAD alone."""
+    (repo / ".gitignore").write_text("output/\nfixture.txt\n")
+    commit_all(repo, "ignore")
+    (repo / "fixture.txt").write_text("data\n")
+    git(repo, "add", "-f", "fixture.txt")
+    tree = tree_script(repo, "snapshot").stdout.strip()
+    whole = damage_index(repo)
+
+    done = tree_script(repo, "snapshot")
+    assert done.returncode != 0
+    assert done.stdout == ""
+    assert "not recording" in tree_script(repo, "record", tree).stderr
+
+    (repo / ".git" / "index").write_bytes(whole)
+    git(repo, "rm", "-q", "--cached", "fixture.txt")
+    assert not is_verified(repo)
+
+
+def test_a_file_replaced_by_a_directory_is_snapshotted(repo: Path) -> None:
+    """PS-8: update-index refuses a tracked path that is now a directory."""
+    git(repo, "rm", "-q", "code.py")
+    (repo / "code.py").mkdir()
+    (repo / "code.py" / "module.py").write_text("y = 1\n")
+    git(repo, "add", "code.py/module.py")
+    check_passes(repo)
+    git(repo, "commit", "-q", "-m", "a package")
+    assert is_verified(repo)
+
+
 def test_ignored_files_are_not_part_of_the_tree(repo: Path) -> None:
     (repo / "output").mkdir()
     (repo / "output" / "result.csv").write_text("a\n")
@@ -444,6 +483,19 @@ def test_extra_pytest_arguments_record_nothing(
 ) -> None:
     assert make(make_repo, "PYTEST_ARGS=-k one") == 0
     assert not is_verified(make_repo[0])
+
+
+def test_a_damaged_index_still_runs_the_checks(
+    make_repo: tuple[Path, Path, dict[str, str]],
+) -> None:
+    repo, log, _ = make_repo
+    whole = damage_index(repo)
+    try:
+        assert make(make_repo) == 0
+    finally:
+        (repo / ".git" / "index").write_bytes(whole)
+    assert ran_tests(log)
+    assert not is_verified(repo)
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root ignores the read-only object store")
