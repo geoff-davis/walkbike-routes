@@ -206,6 +206,38 @@ def test_a_damaged_index_gives_no_snapshot_and_no_record(repo: Path) -> None:
     assert not is_verified(repo)
 
 
+def test_a_broken_head_ref_gives_no_snapshot(repo: Path) -> None:
+    """PS-9: a branch ref git cannot read must not pass for a branch with no
+    commit; the HEAD list is needed for files untracked with `rm --cached`."""
+    (repo / ".gitignore").write_text("output/\nfixture.txt\n")
+    (repo / "fixture.txt").write_text("data\n")
+    git(repo, "add", "-f", ".gitignore", "fixture.txt")
+    commit_all(repo, "fixture")
+    git(repo, "rm", "-q", "--cached", "fixture.txt")
+    tree = tree_script(repo, "snapshot").stdout.strip()
+    ref = repo / ".git" / "refs" / "heads" / "work"
+    good = ref.read_text()
+    ref.write_text("not a hash\n")
+    try:
+        done = tree_script(repo, "snapshot")
+        assert done.returncode != 0
+        assert done.stdout == ""
+        assert "not recording" in tree_script(repo, "record", tree).stderr
+    finally:
+        ref.write_text(good)
+    (repo / "fixture.txt").unlink()
+    git(repo, "commit", "-q", "-m", "drop the fixture")
+    assert not is_verified(repo)
+
+
+def test_a_branch_with_no_commit_gives_no_snapshot(tmp_path: Path) -> None:
+    repo = tmp_path / "new"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "work")
+    (repo / "code.py").write_text("x = 1\n")
+    assert tree_script(repo, "snapshot").returncode != 0
+
+
 def test_a_file_replaced_by_a_directory_is_snapshotted(repo: Path) -> None:
     """PS-8: update-index refuses a tracked path that is now a directory."""
     git(repo, "rm", "-q", "code.py")

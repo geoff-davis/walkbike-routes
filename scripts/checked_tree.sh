@@ -22,14 +22,13 @@ records() {
 }
 
 # Print, NUL-separated, every tracked path: those in the real index and those
-# in HEAD. Fails if either list cannot be read in full (a damaged index, say);
-# only a repository with no commit yet may lack HEAD.
+# in HEAD. Fails if either list cannot be read in full: a damaged index, or a
+# HEAD that does not resolve. That includes a branch with no commit yet, which
+# git cannot tell apart from a broken ref here; such a tree is never recorded.
 tracked_paths() {
     local top=$1
     git -C "$top" ls-files -z || return 1
-    if git -C "$top" rev-parse --verify --quiet HEAD >/dev/null; then
-        git -C "$top" ls-tree -r -z --name-only HEAD || return 1
-    fi
+    git -C "$top" ls-tree -r -z --name-only HEAD 2>/dev/null || return 1
 }
 
 snapshot() {
