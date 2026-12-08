@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer-2 reviews round 1
-- Review target: `5e8166b` -> `7a6972b`
+- Next action: walkbike-reviewer-2 verifies MPF-1 (round 2)
+- Review target: `5e8166b` -> `759c806` (round 2 checks `7a6972b` -> `759c806`)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `map-phone-fixes-1`, round 1 of at most 2
+- Loop ID and round: `map-phone-fixes-1`, round 2 of at most 2
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer-2` (Codex)
 - Authorized scope: review requests and replies only
@@ -132,3 +132,22 @@ measures a 395 px wrapper and the same 224 px select. The base also
 measures 224 px for the select, as part of its single scrolling row.
 Criterion 1 assigns the remaining first-row width to the destination
 menu so long names are cut only when the available space calls for it.
+
+## Handoff, round 2
+
+- Target: `7a6972b` -> `759c806`; `759c806` also records the round 1 verdict.
+- MPF-1: the global `select{max-width:16em}` (224 px) capped `#dest`.
+  The phone rule now reads `#dest{width:100%;max-width:none;...}`.
+- Test: `test_the_map_fits_a_phone_and_opens_on_the_map` now runs at 320,
+  390 and 760. `PHONE` adds a check that the destination menu is within
+  2 px of its wrapper's width.
+- Evidence:
+  - `scripts/fails_on_base.sh 7a6972b` on that test: "passes on the
+    working tree, fails on" the base, exit 0. The 760 case on the base
+    fails with "the destination menu is narrower than its place: 224 of
+    555.390625", your reproduction.
+  - `make check`: passed.
+
+| ID | Severity | Blocking | Status | Test |
+| --- | --- | --- | --- | --- |
+| MPF-1 | | yes | fixed in `759c806` | phone test at 760 |
