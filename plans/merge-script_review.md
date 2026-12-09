@@ -527,3 +527,37 @@ MS-05 remain open, and MS-06 is a regression in the MS-03 fix.
   branch merged by someone else at another head. Only a same-head merge by
   someone else, in the moment between our last read and our merge, would
   then be taken as our own.
+
+## Review, loop merge-script-2, round 1
+
+- Loop `merge-script-2`, round 1 of 3, Critical.
+- Target `b9954ebd56a958e72d5754bdd8197512bb23d440`. Prior reviewed target
+  `9827f0af1a2a9a89acfba261699a363358741969`.
+- `uv sync --locked` and `make check` passed in the detached target
+  snapshot on Linux. The suite passed 1,599 tests with 95.64% coverage.
+- I ran the six added behavioral tests on both revisions with
+  `scripts/fails_on_base.sh 9827f0a`. All six passed on the target and
+  failed on the prior revision. Independent probes used the same inputs
+  on both revisions with disposable Git origins and scripted gh responses.
+
+### Finding verification
+
+- **MS-04 fixed.** With an ASCII filesystem encoding, the exact UTF-8
+  record path now passes and reaches confirmed cleanup. The previous
+  revision raised an encoding error. The CR and LF path probe still
+  distinguishes the two names, and an exempt filename containing byte
+  `0xff` is accepted.
+- **MS-05 fixed.** In the 220 ms history probe, the prior revision
+  started 21 Git commands after expiry. The target started none after
+  expiry and returned 3 in 225 ms. The hanging-read probe with a 60 ms
+  budget gave the command approximately 60 ms, and the fifth refused
+  merge completed past expiry with status 3.
+- **MS-06 fixed.** The successful merge whose title contains
+  `already merged` now reaches the MERGED confirmation, performs
+  cleanup, and returns 0. The tested same-head no-op warning still
+  returns 1 and preserves the branch. The matcher uses GitHub CLI
+  2.103.3's diagnostic format.
+  [GitHub CLI merge output](https://github.com/cli/cli/blob/v2.103.3/pkg/cmd/pr/merge/merge.go#L342-L367)
+
+**Verdict for loop `merge-script-2`, round 1, target
+`b9954ebd56a958e72d5754bdd8197512bb23d440` is accepted.**
