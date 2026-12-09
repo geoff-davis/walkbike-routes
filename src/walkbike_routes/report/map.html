@@ -685,7 +685,9 @@ function badges(){badgeLayer.clearLayers();const near=map.getZoom()>=BADGE_ZOOM;
       html:`<svg width="1" height="1"><line x1="0" y1="0" x2="${s.lx}" y2="${s.ly}" stroke="${ink}" stroke-width="1"/><circle r="3" fill="#fff" stroke="${ink}" stroke-width="1.5"/></svg>`+
         tierMark(e).replace('<span class="tm','<span data-bad="'+s.bad+'" style="left:'+s.x+'px;top:'+s.y+'px;width:'+s.w+'px" class="tm')})}).bindPopup(pop).addTo(badgeLayer);});
   if(FOCUS)fade(FOCUS);}
-map.on("zoomend",badges);
+// A zoom redraws the tags, which closes a pop-up opened from one: it opens again on its place.
+map.on("zoomend",()=>{const pop=map._popup,src=pop&&map.hasLayer(pop)&&pop._source,k=src&&badgeLayer.hasLayer(src)&&src.options.key;
+  badges();const p=k&&PLACE[k];if(p)p.layer.openPopup(p.at||p.box.getCenter());});
 // While a place's pop-up is open, the other places on its layer and their name tags fade to
 // a quarter, so the chosen street or crossing stands alone; closing the pop-up restores them.
 let FOCUS="";const FADE=.25;

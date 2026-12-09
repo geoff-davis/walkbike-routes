@@ -232,6 +232,13 @@ faded("open");
 if (!badgeLayer.getLayers().some(l => l.options.key !== one)) fail("no other tag drawn");
 await new Promise(ok => { map.once("zoomend", ok); map.setZoom(map.getZoom() + 1, {animate: false}); });
 faded("after a zoom");
+// A pop-up opened from a name tag outlives a zoom that redraws the tags, and keeps the fade.
+const tag = badgeLayer.getLayers().find(l => l.options.key === one);
+if (!tag) fail("no tag for the chosen place");
+tag.openPopup();
+await new Promise(ok => { map.once("zoomend", ok); map.setZoom(map.getZoom() - 1, {animate: false}); });
+if (!map._popup || !map.hasLayer(map._popup) || map._popup._source.options.key !== one) fail("the tag's pop-up closed on a zoom");
+faded("after a zoom from a tag");
 map.closePopup();
 // Lines and circles get back exactly the style they had; tags, redrawn at the new zoom, are whole.
 const paths = o => JSON.stringify(o.filter(([, , f]) => f !== null));
