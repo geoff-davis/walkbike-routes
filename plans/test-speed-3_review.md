@@ -124,3 +124,26 @@ the suite.
   `*.yaml`, `*.toml`, `*.py` and the `Makefile` (outside `.venv` and
   `plans/`) finds only `scripts/prepush_tests.sh:16` and the `test`
   target. CI calls `make test`.
+
+## Reviewer verdict, round 2
+
+Loop `test-speed-3-1`, round 2, Small verification. Reviewed
+`f260b260431ca2a4398d9d82838726a2f3adcaac` →
+`45db9c3d03828f7af712ab9bead1f9e7de06c5f4`, with
+`c65374b1cc4c34be4bb07b9510adf01643a924a4` as the TS3-1 comparison base.
+**Accepted at `45db9c3d03828f7af712ab9bead1f9e7de06c5f4`.**
+
+- TS3-1 verified. The real fallback script selected
+  `--dist worksteal` at the target. The same argv-capture probe on
+  `c65374b1` showed the missing flag. The new command-parity test
+  failed on that revision and passed at the target. All ten
+  focused hook tests passed, including the verified-tree skip case.
+- The first target suite passed 1,485 tests with 95.63% coverage.
+  It missed two lines in the worker-submission error path that the
+  second target run covered. I excluded an initial comparison run
+  that still used the copied regression test on the previous revision.
+  The clean eight-worker reruns passed 1,484 and 1,485 tests at
+  95.64% each, with identical missing lines and branches across all
+  99 measured source files.
+- `uv sync --locked`, `git diff --check`, Bash syntax checking, and
+  `make check` passed.
