@@ -26,7 +26,8 @@ exempt one (``--exempt``). It:
 - tries a gh or git call that fails (or gives no answer within two minutes) again at
   the next look, up to five in a row, and says which call failed; a merge GitHub
   refuses is reported and tried again, up to five refusals in a row; the timeout
-  holds throughout, until a merge is sent;
+  holds throughout, until a merge is sent: no call starts after it or may outlast it,
+  and running out of tries after it is a timeout;
 - after its own merge, checks the pull request reads MERGED at the head it merged,
   into main, then deletes the remote branch only while it still points at that head,
   and prints the commands for the local worktree and branch, which it never removes.
@@ -40,6 +41,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -69,16 +71,47 @@ def _text(b: bytes | None) -> str:
 
 
 def _show(s: str) -> str:
-    """Text safe to print: a path with control characters or undecodable bytes escaped."""
+    """Text safe to print: a path with control characters or undecodable bytes, or one
+    the terminal's encoding cannot show (an ASCII locale, say), escaped."""
+    try:
+        s.encode(sys.stdout.encoding or "utf-8")
+    except UnicodeEncodeError:
+        return ascii(s)
     return s if s.isprintable() else ascii(s)
+
+
+def _bytes(path: str) -> bytes:
+    """The bytes of a path read from git's output (see _text)."""
+    return path.encode("utf-8", "surrogateescape")
+
+
+# What gh pr merge prints on stderr, and exits 0, when the pull request was merged before
+# it sent anything (pkg/cmd/pr/merge/merge.go: "%s Pull request %s#%d was already merged"),
+# after its warning icon, coloured when gh thinks it writes to a terminal. Its success
+# line, "%s Merged pull request %s#%d (%s)", carries the title, so it is told apart by
+# the whole line, not by words that a title may also hold.
+_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def _already_merged(said: str, pr: int) -> bool:
+    """Whether gh said this pull request was already merged."""
+    warning = re.compile(rf"\S+ Pull request [^\s#]+#{pr} was already merged")
+    return any(warning.fullmatch(_COLOUR.sub("", x).strip()) for x in said.splitlines())
+
+
+def _no_time(args: list[str]) -> subprocess.CalledProcessError:
+    return subprocess.CalledProcessError(124, args, "", "error: no time left before the deadline")
 
 
 def _call(args: list[str], timeout: float | None) -> subprocess.CompletedProcess[bytes]:
     """Run a command; a call that fails, or gives no answer within ``timeout`` seconds
-    (at most CALL_TIMEOUT_S), raises CalledProcessError."""
-    limit = CALL_TIMEOUT_S if timeout is None else max(0.1, min(timeout, CALL_TIMEOUT_S))
+    (at most CALL_TIMEOUT_S), raises CalledProcessError, and with no time left it is not
+    started. It reads nothing from the terminal, so gh never stops to ask a question."""
+    limit = CALL_TIMEOUT_S if timeout is None else min(timeout, CALL_TIMEOUT_S)
+    if limit <= 0:
+        raise _no_time(args)
     try:
-        done = subprocess.run(args, capture_output=True, timeout=limit)
+        done = subprocess.run(args, capture_output=True, stdin=subprocess.DEVNULL, timeout=limit)
     except subprocess.TimeoutExpired as e:
         raise subprocess.CalledProcessError(
             124, args, "", f"error: no answer after {limit:g} s"
@@ -256,8 +289,12 @@ def head_problem(pr: int, head: str, accepted: str, review: str | None, sh: Runn
                     at,
                 )
             )
-            if review is None or changed != [review]:
-                allowed = "only merges of origin/main" if review is None else f"only {review}"
+            # Compared as bytes: git's output is read as UTF-8 and the argument in the
+            # locale's encoding, so one name can be two different strings.
+            if review is None or [_bytes(c) for c in changed] != [os.fsencode(review)]:
+                allowed = (
+                    "only merges of origin/main" if review is None else f"only {_show(review)}"
+                )
                 what = ", ".join(_show(c) for c in changed[:5]) or "nothing"
                 return f"commit {at[:7]} changes {what}, and after it {allowed} may change"
         elif len(parents) == 2:
@@ -352,7 +389,7 @@ def main(
     p.add_argument("--interval", type=float, default=30, help="seconds between looks")
     a = p.parse_args(argv)
     if a.review is not None and not REVIEW_RECORD.fullmatch(a.review):
-        p.error(f"--review must be plans/<task>_review.md, not {a.review!r}")
+        p.error(f"--review must be plans/<task>_review.md, not {ascii(a.review)}")
     if not re.fullmatch(r"[0-9a-f]{40}", a.head):
         p.error("--head must be a full 40-character commit SHA")
 
@@ -371,9 +408,18 @@ def main(
         return 3
 
     def bounded(runner: Runner) -> Runner:
-        """The runner, each call given no more than the time left before the deadline;
-        after a merge is sent, only the per-call limit."""
-        return lambda args: runner(args, None if merge_sent else deadline - now())
+        """The runner, each call given no more than the time left before the deadline and
+        none started once it has passed; after a merge is sent, only the per-call limit."""
+
+        def call(args: list[str]) -> str:
+            if merge_sent:
+                return runner(args, None)
+            left = deadline - now()
+            if left <= 0:
+                raise _no_time(args)
+            return runner(args, left)
+
+        return call
 
     gh_, sh_ = bounded(gh), bounded(sh)
     while True:
@@ -454,7 +500,7 @@ def main(
                 said = merge(
                     ["gh", "pr", "merge", str(a.pr), "--merge", "--match-head-commit", sha]
                 )
-                if "already merged" in said.lower():
+                if _already_merged(said, a.pr):
                     # gh read the pull request as merged before sending anything, and exits
                     # 0: someone else's merge, so the branch is not this run's to delete.
                     print(
@@ -473,7 +519,7 @@ def main(
                     flush=True,
                 )
                 if refused >= LOOKS:
-                    return 1
+                    return timed_out("merge refused") if now() >= deadline else 1
                 last = None  # print the next look even if it reads as before
         pause(a.interval if action == "wait" else 5)
 

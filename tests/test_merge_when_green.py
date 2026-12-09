@@ -13,6 +13,7 @@ import os
 import re
 import shlex
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -731,7 +732,7 @@ def test_a_merge_gh_finds_already_made_keeps_the_branch(
 ) -> None:  # MS-03
     head = repo.publish(repo.branch())
     gh = GH([view(head), view(head, state="MERGED")])
-    gh.merge_says = "! Pull request OWNER/REPO#7 (the slice) was already merged\n"
+    gh.merge_says = "! Pull request OWNER/REPO#7 was already merged\n"
     assert go(gh, head) == 1
     assert gh.merges() == [merge_call(head)]
     assert repo.remote_branch() != ""
@@ -792,3 +793,99 @@ def test_a_last_failed_read_that_ends_past_the_deadline_is_a_timeout(repo: Repo)
 def test_a_run_keeps_the_bytes_git_prints() -> None:  # MS-04
     out = mwg.run(["printf", "a\\r\\nb\\377"])
     assert out.encode("utf-8", "surrogateescape") == b"a\r\nb\xff"
+
+
+# ---- round 3 findings
+
+
+def test_a_record_named_in_utf8_is_matched_under_an_ascii_locale(repo: Repo) -> None:  # MS-04
+    record = "plans/caf\u00e9_review.md"
+    accepted = repo.branch()
+    head = repo.publish(repo.commit({record: "r\n"}, "the record"))
+    other = repo.publish(repo.commit({"plans/cafe_review.md": "r\n"}, "another file"))
+    child = (
+        "import importlib.util, sys\n"
+        f"spec = importlib.util.spec_from_file_location('m', {str(SCRIPT)!r})\n"
+        "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+        "assert sys.getfilesystemencoding() != 'utf-8', sys.getfilesystemencoding()\n"
+        "record, accepted = sys.argv[1:3]\n"
+        "for head in sys.argv[3:]:\n"
+        "    print(m._show(m.head_problem(7, head, accepted, record, m.run) or 'ok'))\n"
+    )
+    env = {**os.environ, "LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
+    out = subprocess.run(
+        [sys.executable, "-c", child, record.encode(), accepted, head, other],
+        capture_output=True,
+        env=env,
+    )
+    assert out.returncode == 0, out.stderr.decode()
+    ok, refused = out.stdout.decode("ascii").splitlines()
+    assert ok == "ok"
+    assert "changes plans/cafe_review.md, and after it only" in refused
+
+
+def test_no_call_starts_once_the_deadline_has_passed(repo: Repo) -> None:  # MS-05
+    accepted = repo.branch()
+    for n in range(8):
+        head = repo.commit({REVIEW: f"{n}\n"}, "the record")
+    repo.publish(head)
+    gh = GH([view(head, "BLOCKED", checks=[])])
+    started: list[tuple[float, float | None]] = []
+
+    def sh(args: list[str], timeout: float | None = None) -> str:
+        started.append((gh.clock.t, timeout))
+        out = mwg.run(args, timeout)
+        gh.clock.t += 1  # each git call takes a second
+        return out
+
+    assert go(gh, accepted, "--timeout-min", str(5 / 60), sh=sh) == 3
+    assert started
+    assert all(t < 5 and limit is not None and limit <= 5 - t for t, limit in started)
+
+
+def test_a_call_with_no_time_left_is_not_started(monkeypatch: pytest.MonkeyPatch) -> None:  # MS-05
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise AssertionError("started")
+
+    monkeypatch.setattr(mwg.subprocess, "run", refuse)
+    for left in (0, -1):
+        with pytest.raises(subprocess.CalledProcessError) as e:
+            mwg.run(["true"], timeout=left)
+        assert mwg._failure(e.value) == "error: no time left before the deadline"
+
+
+def test_a_short_time_left_is_not_rounded_up(monkeypatch: pytest.MonkeyPatch) -> None:  # MS-05
+    with pytest.raises(subprocess.CalledProcessError) as e:
+        mwg.run(["sleep", "5"], timeout=0.03)
+    assert mwg._failure(e.value) == "error: no answer after 0.03 s"
+
+
+def test_a_last_refused_merge_that_ends_past_the_deadline_is_a_timeout(repo: Repo) -> None:  # MS-05
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)])
+    gh.fails["merge"] = 99
+    gh.slow = 22  # each refusal takes 22 s, so the fifth starts at 108 s and ends at 130 s
+    assert go(gh, head, "--timeout-min", "2", "--interval", "1") == 3
+    assert len(gh.merges()) == mwg.LOOKS
+
+
+def test_a_merged_title_saying_already_merged_is_this_runs_merge(repo: Repo) -> None:  # MS-06
+    head = repo.publish(repo.branch())
+    gh = GH([view(head), view(head, state="MERGED")])
+    gh.merge_says = "\u2713 Merged pull request OWNER/REPO#7 (Say when it was already merged)\n"
+    assert go(gh, head) == 0
+    assert repo.remote_branch() == ""
+
+
+@pytest.mark.parametrize(
+    ("said", "already"),
+    [
+        ("! Pull request OWNER/REPO#7 was already merged\n", True),
+        ("\x1b[0;33m!\x1b[0m Pull request OWNER/REPO#7 was already merged\n", True),  # a tty
+        ("! Pull request OWNER/REPO#17 was already merged\n", False),
+        ("\u2713 Merged pull request OWNER/REPO#7 (Pull request X/Y#7 was already merged)", False),
+        ("", False),
+    ],
+)
+def test_gh_already_merged_warning(said: str, already: bool) -> None:  # MS-06
+    assert mwg._already_merged(said, 7) is already
