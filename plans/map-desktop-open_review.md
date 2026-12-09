@@ -74,3 +74,30 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+
+## Reviewer verdict, round 1
+
+Loop `map-desktop-open-1`, round 1, Standard. Reviewed
+`60da51a00889e93ad1b47086e296434f1d02732a` →
+`ae017ba85343c6194eeaefc231f92af54e068b7a`.
+**Accepted at `ae017ba85343c6194eeaefc231f92af54e068b7a`.**
+
+- The baseline and target Chromium probe confirmed that the two
+  desktop controls now start collapsed, with Base map before Layers.
+  The Key starts open on desktop and closed at phone widths. The
+  trip legend has exactly two swatches, Few and Many. These changes
+  address the opening and legend behavior in
+  [issue #223](https://github.com/geoff-davis/bike-safety-ca/issues/223).
+- On the target, opening Layers places its panel under the right
+  edge of the control row, including Zoom on phones. Outside
+  pointer presses close it. With Layer help open, the first Escape
+  closes help and returns focus to Layer help. The second closes
+  Layers and returns focus to the Layers button. These checks passed
+  at both desktop sizes and the phone width tested.
+- A separate geometry probe found no overlap between the open Key
+  and the other controls at twelve desktop window sizes, down to
+  a requested 761 by 390 pixels. The six selected laptop and
+  small-window test cases passed.
+- `git diff --check`, `uv sync --locked`, and `make check` passed.
+  The full suite passed 1,485 tests with 95.64% coverage and 347
+  lines missed.
