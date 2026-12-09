@@ -6,14 +6,14 @@ neither rewrites the other's text.
 ## Current state
 
 - Status: ready for reviewer
-- Next action: review round 1
-- Review target: `016b5e3` -> `2561bdaa744f6379f719bfb5d1354ed9a1bc0e31`
-- Open findings: none yet
+- Next action: review round 2
+- Review target: `016b5e3` -> `75f2e0fbb14e9481b39c9b2618b80d69f8b4a030`
+- Open findings: MS-01 to MS-05, fixed in `75f2e0f`, to verify
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `merge-script-1`, round 1 of at most 3 (the cap is per
+- Loop ID and round: `merge-script-1`, round 2 of at most 3 (the cap is per
   loop; a further loop, `merge-script-2`, starts only when the user says so)
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
@@ -123,3 +123,152 @@ neither rewrites the other's text.
   - The exempt path check reads the slice's files from `origin/main`'s
     merge-base. It trusts that the person running it chose `--exempt`
     honestly; the check catches a mistake, not intent.
+
+## Review, round 1
+
+- Loop `merge-script-1`, round 1 of 3, Critical.
+- Target `2561bdaa744f6379f719bfb5d1354ed9a1bc0e31`, base `016b5e3`.
+- `uv sync --locked` and `make check` passed in the detached target checkout.
+  1,572 tests passed with 95.64% coverage.
+- Independent probes used real Git operations against disposable bare origins,
+  scripted GitHub views and merge responses, and a fake clock for the timeout.
+  I ran the probes against both revisions. The base has no merge helper, so
+  they exercise newly introduced behavior. No live PR was merged or modified.
+- GitHub's documented match flag compares the head SHA. The probes did
+  not verify a retarget between the final read and the server-side merge.
+  [GitHub CLI reference](https://cli.github.com/manual/gh_pr_merge)
+- **Verdict for loop `merge-script-1`, round 1, target
+  `2561bdaa744f6379f719bfb5d1354ed9a1bc0e31` is changes required.**
+
+### Findings
+
+- **MS-01 (high, blocking)** — Use `origin/main` to qualify merges and exempt
+  paths. At `scripts/merge_when_green.py:188` and `:332`, the PR's first
+  observed target selects the trusted Git ref. A PR already targeting
+  `release` can therefore substitute `origin/release` for `origin/main`.
+  The probe made a clean merge with a second parent reachable only from
+  `release`, supplied green checks on a PR initially targeting `release`,
+  and observed one merge request and exit 0. This violates the explicit
+  `origin/main` requirement even when the PR was retargeted before the
+  script started. Add a case that starts with a non-main base and verifies
+  that no merge request is sent for this history.
+
+- **MS-02 (high, blocking)** — Revalidate exemption against the current
+  main before sending the merge. At `scripts/merge_when_green.py:312` and
+  `:339`, `allowed` caches a result keyed only by PR head. The exemption
+  also depends on where the PR and main diverge. In the probe, P1 added a doc
+  and changed a source file, and P2 reverted the source change. The first
+  poll saw only the doc in the net diff and cached the exemption. Main then
+  fast-forwarded to P1 while checks were pending. A fresh check reported
+  `not exempt by path: src/x.py`, but the script sent a merge request for
+  the unchanged P2 when checks turned green. Add that fast-forward case and
+  assert no merge request is sent.
+
+- **MS-03 (high, blocking)** — Verify the merged head before deleting its
+  branch. At `scripts/merge_when_green.py:128`, `:334`, and `:359`, a
+  `MERGED` response skips the head and retarget checks and calls
+  `remove_branch` directly. In the probe, the first view showed the accepted
+  SHA waiting for checks. A second view showed the PR merged by another
+  actor at a different SHA containing a disallowed source commit. The
+  script made no merge request itself, deleted the branch at that second
+  SHA, and exited 0. A second probe kept the SHA steady and switched the
+  terminal view to `release`. The script again deleted the branch and
+  exited 0. The lease verifies the reported tip's identity and the script
+  still needs to verify the tip and target are eligible. Bind
+  cleanup to the authorized merge attempt and verify the base and SHA
+  before deletion. On a resumed run, verify eligibility at the merge
+  before deleting anything. For an exempt PR, the pre-merge base matters
+  because today's main can already contain the PR head. Add coverage for a
+  changed merged SHA and a retargeted terminal view.
+
+- **MS-04 (medium, blocking)** — Parse Git paths with NUL delimiters.
+  At `scripts/merge_when_green.py:199` and `:237`, the commands split
+  Git's default human-readable output on newlines. With stock Git settings,
+  `docs/café.md` was emitted as a quoted name with octal escapes and
+  rejected by `--exempt`. The same happened for a record-only commit to
+  `plans/café_review.md` when that exact path was supplied with `--review`.
+  Both runs returned 1 with no merge request even though the paths met the
+  respective criteria. Add both cases with Git's default quoting settings.
+
+- **MS-05 (medium, blocking)** — Enforce the timeout throughout pre-merge
+  polling. At `scripts/merge_when_green.py:319`–`:329`, a failed read
+  sleeps and retries without checking the deadline at `:371`. The probe set
+  a 0.6-second timeout and a 30-second interval, injected two failed reads,
+  then returned a healthy view. It did three reads and took 60 simulated
+  seconds to return 3. A fifth failure can return 1 instead, and the
+  subprocess runner at `:59` gives individual calls no bound. Check the
+  remaining time before pre-merge polls and sleeps, and bound blocking calls.
+  Preserve the separate confirmation grace for a merge already sent.
+
+### Finding ledger
+
+| ID | Severity | Blocking | Location | Status |
+| --- | --- | --- | --- | --- |
+| MS-01 | High | Yes | `scripts/merge_when_green.py:188` | Open |
+| MS-02 | High | Yes | `scripts/merge_when_green.py:339` | Open |
+| MS-03 | High | Yes | `scripts/merge_when_green.py:359` | Open |
+| MS-04 | Medium | Yes | `scripts/merge_when_green.py:199` | Open |
+| MS-05 | Medium | Yes | `scripts/merge_when_green.py:319` | Open |
+
+## Handoff, round 2
+
+- Target: `75f2e0fbb14e9481b39c9b2618b80d69f8b4a030`, one commit after the
+  round 1 target `2561bda`. The commit between them, `db91f32`, is the
+  round 1 handoff. This round 2 handoff is in the next commit.
+- Fixes:
+  - MS-01: the script now only works on pull requests into `main`
+    (`BASE`). A PR that targets anything else stops it, from the first look
+    on. The head check always uses `refs/remotes/origin/main`, whatever the
+    PR's target is.
+  - MS-02: the head is checked again right before every merge, in the same
+    look that sends the merge, against a fresh fetch of main. The cache only
+    lets a head stop early while checks run; it no longer allows a merge.
+  - MS-03: a MERGED view leads to deletion only when it shows this run's
+    own merge: `merge_sent` equal to the view's head, with the target still
+    `main`.
+    - Merged at another head, merged into another target, or already merged
+      before the run: each is a stop (exit 1) that leaves the branch alone
+      and says so.
+    - Settled: an interrupted run's merge is not resumed. Its branch is
+      deleted by hand, and the message says why.
+  - MS-04: `diff-tree` and `diff` run with `-z`, and their output is split
+    on NUL.
+  - MS-05: the deadline is checked at the top of every look until a merge
+    is sent, so failed reads are covered too. Sleeps before a merge stop at
+    the deadline. `run` gives every call `CALL_TIMEOUT_S` (120 s) and
+    turns a timeout into a failed call (exit 124, "no answer after 120 s"),
+    which is retried like any other. The grace period after a sent merge is
+    unchanged.
+- Verification:
+
+  | Command | Revision | Result | Run by |
+  | --- | --- | --- | --- |
+  | `scripts/fails_on_base.sh 2561bda` with the 8 new tests | `75f2e0f` tree | all 8 fail on `2561bda` and pass on the tree | implementer |
+  | `uv run pytest -q -n 4 tests/test_merge_when_green.py` | `75f2e0f` | 75 passed | implementer |
+  | `make check` | `75f2e0f` (same tree) | passed; 1,580 passed; coverage 95.64% | implementer |
+
+- Regression tests, each named for its finding:
+
+  | Finding | Test |
+  | --- | --- |
+  | MS-01 | `test_a_pull_request_into_another_branch_is_never_merged` (the reviewer's history: a merge of `release` into the slice, on a PR targeting `release`) |
+  | MS-02 | `test_an_exempt_slice_is_checked_again_after_main_moves` (the reviewer's P1/P2 fast-forward) |
+  | MS-03 | `test_a_pull_request_merged_at_another_head_keeps_its_branch`, `test_a_merged_view_into_another_branch_keeps_its_branch`, `test_a_pull_request_already_merged_before_the_run_keeps_its_branch` |
+  | MS-04 | `test_paths_git_would_quote_are_read_as_they_are` (`docs/café.md` with `--exempt`, then `plans/café_review.md` with `--review`, under git's default `core.quotePath`) |
+  | MS-05 | `test_failed_reads_do_not_outlast_the_timeout`, `test_a_call_that_hangs_is_a_failed_call` |
+
+- Existing tests changed:
+  - The four cleanup tests (local side untouched, branch moved, branch
+    already gone, fork) now run through the script's own merge first; under
+    MS-03 a bare MERGED view is a stop.
+  - In "moved" and "already gone", the branch changes after the merge is
+    sent, not before the run.
+  - `test_a_sent_merge_is_waited_for_not_timed_out_or_resent` uses a
+    1-minute timeout, because the deadline is now also read at the top of
+    each look.
+- Known limitation: a few seconds pass between the last head check and
+  GitHub's merge. `--match-head-commit` pins the head in that time, but
+  main can still move. For a reviewed slice that doesn't matter, as main
+  plays no part in the allowed commits other than as the second parent of
+  merges already checked. For an exempt slice, main would have to
+  fast-forward to an exempt slice's own commit in those seconds.
