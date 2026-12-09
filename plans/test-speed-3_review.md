@@ -3,10 +3,10 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer reviews round 1
+- Next action: walkbike-reviewer reviews round 2
 - Review target: `f260b260431ca2a4398d9d82838726a2f3adcaac` -> the commit that adds
-  this file (its parent, `9537e71`, holds the change)
-- Open findings: none
+  the round 2 handoff (its parent, `cbe9a72`, holds the TS3-1 fix)
+- Open findings: TS3-1 fixed, for verification
 - Decisions needed from the user: none
 
 ## Loop
@@ -66,3 +66,61 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+| TS3-1 | Low | yes | `scripts/prepush_tests.sh:16` | fixed | `cbe9a72`; `test_the_hook_runs_pytest_as_make_test_does` |
+
+## Reviewer verdict, round 1
+
+Loop `test-speed-3-1`, round 1, Small. Reviewed
+`f260b260431ca2a4398d9d82838726a2f3adcaac` →
+`c65374b1cc4c34be4bb07b9510adf01643a924a4`.
+**Changes requested.** One blocking finding.
+
+### TS3-1 — Low, blocking
+
+The pre-push hook still selects the default scheduler when it runs
+the suite. The entry in `.pre-commit-config.yaml:62` calls
+`scripts/prepush_tests.sh`, whose fallback at line 16 directly
+invokes `uv run --locked pytest -q -n 8`. It does not use the
+Makefile's test target. This defeats the handoff's requirement for
+the pre-push run to switch to `worksteal`.
+
+I ran the real hook script against each detached head with a fresh
+checkout and an argv-capturing `uv` shim. With no verified check
+record, the fallback command was identical at both revisions and
+had no scheduler flag. The target's `make test` command included
+`--dist worksteal`. The hook needs the same scheduler when it runs
+the suite.
+
+### Verification
+
+- `uv sync --locked`, `git diff --check`, and `make check` passed
+  at the target. Both revisions passed all 1,484 tests. The
+  coverage reports listed the same missing lines and branches
+  for every source file, with 95.64% overall.
+- With four workers, coverage and `--durations=15`, the observed
+  pytest wall time was 180.66 s on the base and 128.47 s on the
+  target. These are single local runs.
+- The two helper tests passed with zero workers. An explicit
+  `--dist=load` after the default option selected
+  `LoadScheduling` in pytest.
+
+## Handoff, round 2
+
+- Fix for TS3-1 (`cbe9a72`): the hook's fallback in
+  `scripts/prepush_tests.sh` now runs
+  `uv run --locked pytest -q -n 8 --dist worksteal`.
+- Regression test: `tests/test_checked_tree.py::test_the_hook_runs_pytest_as_make_test_does`
+  pushes through the real hook with the `uv` shim and checks that its
+  pytest command equals `make -n test TEST_WORKERS=8 PYTEST_ARGS=`'s, less
+  `--cov`. So the two cannot drift apart again in either direction.
+- Verification:
+
+  | Command | Revision | Result | Run by |
+  | --- | --- | --- | --- |
+  | `scripts/fails_on_base.sh 9537e71 tests/test_checked_tree.py::test_the_hook_runs_pytest_as_make_test_does` | working tree vs `9537e71` | passes on the working tree, fails on `9537e71` (the hook-command assertion) | implementer |
+  | `make check` | `cbe9a72` | 1,485 passed in 78 s; 347 lines missed | implementer |
+
+- Pattern inventory: `grep` for direct pytest calls over `*.sh`, `*.yml`,
+  `*.yaml`, `*.toml`, `*.py` and the `Makefile` (outside `.venv` and
+  `plans/`) finds only `scripts/prepush_tests.sh:16` and the `test`
+  target. CI calls `make test`.
