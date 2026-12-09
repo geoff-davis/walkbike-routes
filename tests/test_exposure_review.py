@@ -144,7 +144,7 @@ def test_car_flows_keyed_by_number_still_find_their_streets() -> None:
     edges = T._edges()
     edges["physical_edge_id"] = ["1", "2", "3", "4", "5"]
     cars = pd.Series({1: 9.0, 2: 1.0, 3: 1.0, 4: 1.0})
-    assert "drop-off" in exposure.street_risk(edges, "bike", cars).risk_factors["1"]
+    assert "dropping off" in exposure.street_risk(edges, "bike", cars).risk_factors["1"]
 
 
 def test_a_junction_with_no_street_near_has_a_plain_label() -> None:

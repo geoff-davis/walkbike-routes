@@ -17,6 +17,7 @@ from shapely.geometry import LineString
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config
 from walkbike_routes.analysis import exposure_lists, exposure_rules
+from walkbike_routes.analysis.exposure_factors import BIKE_LTS, factor, factors_json, factors_text
 from walkbike_routes.costs import presets
 from walkbike_routes.report import map as page_map
 from walkbike_routes.report import scoring, tables
@@ -433,6 +434,19 @@ def test_a_place_links_to_the_map_and_to_a_street_map() -> None:
         pd.DataFrame(streets.drop(columns="geometry")), "People", streets=False
     )
     assert bare.rows[0][:2] == ("C1", "Made-up Street 0")
+
+
+def test_the_report_and_map_say_why_in_the_current_words() -> None:
+    """Both read a place's factors again, not the words its run saved (bsc#227)."""
+    kept = (factor(BIKE_LTS, 3, level=3),)
+    streets = _places(["priority"])
+    streets["factors"] = factors_json(kept)  # risk_factors holds older words
+    table = tables.exposure_table(streets, "People", streets=True)
+    assert table.rows[0][5] == factors_text(kept)  # one factor is one line
+    folder = Path("run")
+    to_degrees = Transformer.from_crs(CRS, 4326, always_xy=True)
+    drawn = page_map._exposure(folder, to_degrees, {folder / "exposure_streets.parquet": streets})
+    assert [p["factors"] for p in drawn["exposure"]] == [factors_text(kept)]
 
 
 def test_factors_and_destinations_are_one_to_a_line_in_the_page() -> None:

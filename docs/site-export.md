@@ -106,7 +106,7 @@ local_layers:
       "mode": "bike",
       "tag": "S1",
       "where": "Main Street: 1st Street to 3rd Street",
-      "why": "high traffic stress for cycling (level 3 of 4) (+3); ...",
+      "why": "high traffic stress for cycling (level 3 of 4: suits confident adults) (+3); ...",
       "people": 114,
       "at": [37.0001, -122.0001]
     }
@@ -151,7 +151,9 @@ local_layers:
   - `mode`: `walk` or `bike`.
   - `tag`: its label on the map, `S` for a street or `C` for a crossing.
   - `where`: the street or crossing.
-  - `why`: its traffic danger factors in words, each with its points.
+  - `why`: its traffic danger factors in words, each with its points. The words
+    are made at export from the factors the run saved, so a run scored before a
+    change of wording reads as a new one would.
   - `people`: how many people's routes use it, rounded. These are potential
     trips, not counts; say so wherever the number is shown.
   - `at`: latitude and longitude of a point on it, or null.

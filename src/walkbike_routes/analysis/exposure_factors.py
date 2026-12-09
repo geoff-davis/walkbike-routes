@@ -30,11 +30,12 @@ SIGNAL = "signal"  # factor: what a signal multiplies the points by; no points o
 
 # Plain words for each factor, so a reader can see why a place has its points.
 TRAFFIC_WORDS = BAND_WORDS
+# Each level says who it suits, so a reader need not know the scale (bsc#227).
 STRESS_WORDS = {
     1: "low-stress street for cycling",
-    2: "some traffic stress for cycling (level 2 of 4)",
-    3: "high traffic stress for cycling (level 3 of 4)",
-    4: "very high traffic stress for cycling (level 4 of 4)",
+    2: "some traffic stress for cycling (level 2 of 4: suits most adults)",
+    3: "high traffic stress for cycling (level 3 of 4: suits confident adults)",
+    4: "very high traffic stress for cycling (level 4 of 4: suits only the most confident adults)",
 }
 
 
@@ -83,7 +84,8 @@ def factor_words(item: Factor) -> str:
     if code == FAST:
         return f"{item.get('mph'):.12g} mph or faster"
     if code == DROP_OFF:
-        return f"among the busiest {percent(item.get('share'))} of streets for car trips here (drop-off)"
+        share = percent(item.get("share"))
+        return f"among the busiest {share} of streets for cars dropping off or picking up here"
     if code == CROSSING_BAND:
         return traffic_words(item.get("band"), item.get("counted"))
     if code == WIDE:
@@ -107,6 +109,18 @@ def factors_text(factors: Iterable[Factor]) -> str:
              if f.code not in {CROSSING_ROAD, SIGNAL} and f.points]  # fmt: skip
     parts += [factor_words(f) for f in items if f.code == SIGNAL]
     return lead + "; ".join(parts)
+
+
+def reasons(row: Mapping[Any, Any]) -> str:
+    """A saved place's factors in words: made again from its ``factors`` column,
+    so a run scored before a change of wording reads as a new one would.
+
+    A run saved before that column keeps the words it was saved with.
+    """
+    saved = row.get("factors")
+    if isinstance(saved, str) and saved:
+        return factors_text(factors_from_json(saved))
+    return str(row["risk_factors"])
 
 
 def factors_json(factors: Iterable[Factor]) -> str:
