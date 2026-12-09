@@ -21,9 +21,9 @@ from typing import Any
 import pytest
 import yaml
 
+from tests import runs
 from tests.test_render_from_run import DEMO, _build
 from walkbike_routes import __main__ as cli
-from walkbike_routes import config
 from walkbike_routes.analysis import exposure_rules
 from walkbike_routes.report import cache, parallel, scoring, site_export, tables, text
 from walkbike_routes.report import map as report_map
@@ -380,10 +380,7 @@ def _build_both(folder: Path) -> Path:
     of them with weighted trips) and a shorter limit."""
     raw = yaml.safe_load(DEMO.read_text())
     raw["shorter_limits_min"] = [10]
-    path = folder / "study.yaml"
-    path.write_text(yaml.safe_dump(raw))
-    cli.build(config.load(path), folder / "out")
-    return folder / "out"
+    return runs.built(folder, raw)
 
 
 def _scored_bytes(out: Path, jobs: int = 1) -> dict[str, bytes]:
@@ -664,22 +661,12 @@ def test_a_score_apart_writing_bytes_that_are_not_text_still_falls_back(
     assert _which_key(out) == "all"
 
 
-def test_a_cold_rebuild_shows_scoring_progress(tmp_path: Path) -> None:
-    """CK-8: scoring apart logs its progress as the command line does."""
-    out = _build_both(tmp_path)
-    done = subprocess.run(
-        [sys.executable, "-m", "walkbike_routes", "report", "--out", str(out)],
-        capture_output=True,
-        check=True,
-    )
-    log = done.stderr.decode(errors="replace")
-    assert "INFO scoring school (1 of 2)" in log and "INFO scoring downtown (2 of 2, ETA " in log
-    assert _which_key(out) == "narrow"
-
-
-def test_a_relative_run_path_still_uses_the_narrow_key(tmp_path: Path) -> None:
-    """CK-11: ``--out`` given relative to the working folder, as the docs show,
-    scores once, under the narrow key, not as a relative open in the child."""
+def test_a_cold_rebuild_from_a_relative_run_path_shows_progress_and_uses_the_narrow_key(
+    tmp_path: Path,
+) -> None:
+    """CK-8: scoring apart logs its progress as the command line does.  CK-11:
+    ``--out`` given relative to the working folder, as the docs show, scores once,
+    under the narrow key, not as a relative open in the child."""
     out = _build_both(tmp_path)
     done = subprocess.run(
         [sys.executable, "-m", "walkbike_routes", "report", "--out", out.name],
@@ -690,6 +677,7 @@ def test_a_relative_run_path_still_uses_the_narrow_key(tmp_path: Path) -> None:
     log = done.stderr.decode(errors="replace")
     assert "relative open" not in log
     assert log.count("INFO scoring school (1 of 2)") == 1
+    assert "INFO scoring downtown (2 of 2, ETA " in log
     assert _which_key(out) == "narrow"
 
 

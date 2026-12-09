@@ -3,6 +3,7 @@ worker process, with the same files as one process writes."""
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import multiprocessing
 import os
@@ -18,53 +19,53 @@ from pathlib import Path
 from typing import Any
 
 import geopandas as gpd
+import pandas as pd
 import pytest
 import yaml
 from shapely.geometry import Point
 
+from tests import runs
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config, demo
 from walkbike_routes.report import cache, parallel
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
-# Made-up schools on the demo town's grid: (row, column) of each block's corner.
-SPOTS = ((1, 1), (1, 10), (4, 3), (8, 1), (10, 10), (11, 5))
+# A made-up school on the demo town's grid, at a block's corner (row, column).
+EXTRA = "far-school"
+EXTRA_SPOT = (1, 10)
 
 
 def _demo_run(folder: Path) -> Path:
-    """The demo run to both its destinations, with the site published."""
+    """The demo run to both its destinations, with the site published (built once,
+    copied here)."""
     raw = yaml.safe_load(DEMO.read_text())
     raw["site"] = {"publish": True}
     raw["shorter_limits_min"] = [10]
-    path = folder / "study.yaml"
-    path.write_text(yaml.safe_dump(raw))
-    cli.build(config.load(path), folder / "out")
-    return folder / "out"
+    return runs.built(folder, raw)
 
 
-def _many_run(folder: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A run to six made-up schools on the demo town's streets."""
-    ids = [f"school-{i}" for i in range(len(SPOTS))]
+def _three_run(folder: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The demo run to its own two destinations (the school with its gates and ages,
+    downtown with its area) and to a third, made-up school: more destinations than
+    two workers, so one waits for the first worker free."""
     real = demo.build
 
     def town(seed: int = demo.SEED) -> demo.Town:
-        points = [Point(x + 60, y + 60) for x, y in (demo.xy(r, c) for r, c in SPOTS)]
-        schools = gpd.GeoDataFrame(
-            {"destination_id": ids, "name": ids, "kind": ["point"] * len(ids)},
-            geometry=points,
+        made = real(seed)
+        x, y = demo.xy(*EXTRA_SPOT)
+        extra = gpd.GeoDataFrame(
+            {"destination_id": [EXTRA], "name": [EXTRA], "kind": ["point"]},
+            geometry=[Point(x + 60, y + 60)],
             crs=demo.CRS,
         )
-        no_gates = gpd.GeoDataFrame(
-            {"destination_id": [], "access_point_id": []}, geometry=[], crs=demo.CRS
-        )
-        return demo.Town(real(seed).nodes, real(seed).links, real(seed).homes, schools, no_gates)
+        three = gpd.GeoDataFrame(pd.concat([made.destinations, extra], ignore_index=True))
+        return dataclasses.replace(made, destinations=three)
 
     monkeypatch.setattr(demo, "build", town)
     raw = yaml.safe_load(DEMO.read_text())
     raw.update(
         site={"publish": True},
-        destinations=[{"id": i, "name": i, "kind": "point"} for i in ids],
-        presets={"walk": ["shortest"], "bike": ["shortest"], "car": ["central"]},
+        destinations=[*raw["destinations"], {"id": EXTRA, "name": EXTRA, "kind": "point"}],
         shorter_limits_min=[10],
     )
     path = folder / "study.yaml"
@@ -86,39 +87,27 @@ def _written(out: Path) -> dict[str, bytes]:
     return found
 
 
-def _same_with_one_and_several_jobs(out: Path, jobs: str) -> None:
+# Four whole rebuilds, two of them with worker pools of their own. Under parallel
+# tests on a 4-core CI runner the two tests this one replaced took over the usual 60 s.
+@pytest.mark.timeout(240)
+def test_one_job_and_two_write_the_same_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = _three_run(tmp_path, monkeypatch)
     one, several = out.parent / "one", out.parent / "several"
     shutil.copytree(out, one)
     shutil.copytree(out, several)
     cli.main(["report", "--site", "--jobs", "1", "--out", str(one)])
-    cli.main(["report", "--site", "--jobs", jobs, "--out", str(several)])
+    cli.main(["report", "--site", "--jobs", "2", "--out", str(several)])
     first, second = _written(one), _written(several)
     assert any(name.endswith(".parquet") for name in first)  # the saved lists are compared too
+    assert {p.parent.name for p in one.glob("*/map.html")} >= {"school", "downtown", EXTRA}
     assert list(first) == list(second)
     assert first == second
     # site-export on its own, working everything out again.
     cli.main(["site-export", "--fresh", "--jobs", "1", "--out", str(one)])
-    cli.main(["site-export", "--fresh", "--jobs", jobs, "--out", str(several)])
+    cli.main(["site-export", "--fresh", "--jobs", "2", "--out", str(several)])
     assert _written(one) == _written(several)
-
-
-# Each of the next two tests makes four whole builds, two of them with worker pools of
-# their own. Under parallel tests on a 4-core CI runner they took over the usual 60 s.
-FOUR_BUILDS = pytest.mark.timeout(240)
-
-
-@FOUR_BUILDS
-def test_one_job_and_two_write_the_same_files_for_the_demo_town(tmp_path: Path) -> None:
-    _same_with_one_and_several_jobs(_demo_run(tmp_path), "2")
-
-
-@FOUR_BUILDS
-def test_one_job_and_four_write_the_same_files_for_six_destinations(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    out = _many_run(tmp_path, monkeypatch)
-    _same_with_one_and_several_jobs(out, "4")
-    assert len(list((out.parent / "one").glob("school-*/map.html"))) == len(SPOTS)
 
 
 @pytest.mark.parametrize("command", ["report", "site-export"])
