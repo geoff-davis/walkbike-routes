@@ -186,9 +186,16 @@ def test_a_junction_is_named_by_its_own_streets_not_those_along_the_road() -> No
               ("wc", "cwa", "cw", big), ("ec", "ce", "cea", big),
               ("west", "cw", "wl", {"name": "West Lane"}),
               ("east", "ce", "el", {"name": "East Lane"})]  # fmt: skip
-    found = places.Places(_net(pts, links)[0])
-    assert found.junction("v0") == "Big Road and West Lane"
-    assert found.junction("v50") == "Big Road and East Lane"
+    # Nor may a same-named parallel link on every other stretch (review PN-10),
+    # or a driveway at every vertex, which makes each one a node a route may
+    # cross at.
+    parallel = [(f"p{i}", f"v{i}", f"v{i + 1}", big) for i in range(0, 50, 2)]
+    drives = {f"d{i}": (40 * i, -10) for i in range(1, 50)}
+    driveways = [(f"dw{i}", f"v{i}", f"d{i}", {"name": ""}) for i in range(1, 50)]
+    for more_pts, more_links in [({}, []), ({}, parallel), (drives, driveways)]:
+        found = places.Places(_net(pts | more_pts, links + more_links)[0])
+        assert found.junction("v0") == "Big Road and West Lane"
+        assert found.junction("v50") == "Big Road and East Lane"
 
 
 def test_a_junction_group_on_loop_roads_keeps_its_name_in_every_list() -> None:

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import itertools
 import re
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -73,7 +73,8 @@ def junction_groups(places: Places, flow: Mapping[str, float]) -> list[tuple[str
 
     Groups are connected components, so the order nodes come in does not matter.
     Each group is listed with its keys busiest first, the busiest groups first,
-    and is named from all its nodes' whole junctions (:meth:`Places.junction`).
+    and is named from its busiest key, the node it is listed by, and what is
+    near that node (:meth:`Places.place_nodes`).
     """
     keys = sorted(
         (k for k, value in flow.items() if k.startswith(JUNCTION) and value > 0),
@@ -97,7 +98,7 @@ def junction_groups(places: Places, flow: Mapping[str, float]) -> list[tuple[str
     rank = {k: n for n, k in enumerate(keys)}
     groups = [sorted(c, key=rank.__getitem__) for c in nx.connected_components(joined)]
     groups.sort(key=lambda g: rank[g[0]])
-    return [(places.junction(*(k[len(JUNCTION) :] for k in g)), g) for g in groups]
+    return [(places.junction(g[0][len(JUNCTION) :]), g) for g in groups]
 
 
 class Places:
@@ -143,19 +144,12 @@ class Places:
         self._cells: dict[tuple[int, int], list[str]] | None = None
         self._junctions: dict[str, frozenset[str]] = {}
         self._node_names: dict[str, tuple[list[str], str]] = {}
-        # Link ends at each node: a loop leaves and comes back, so counts twice,
-        # as the crossing scorer counts its legs (review PN-9).
-        self.meeting: Counter[str] = Counter([*ends_u, *ends_v])
 
     def junction_nodes(self, node: str) -> frozenset[str]:
         """Every node of the junction at ``node``, whatever carries flow.
 
-        Nodes join as :func:`junction_groups` joins them, by :func:`same_junction`
-        or by the same streets of their own within JUNCTION_JOIN_M (only where
-        three or more link ends meet, as at every node a route can cross), followed
-        from node to node over the whole network. So a junction is the same place,
-        with the same name, in every list it is in, whichever of its nodes carry
-        flow there (bsc#222, review PN-7).
+        Nodes join when :func:`same_junction` says so, followed from node to
+        node, so a junction is the same place in every list it is in (bsc#222).
         """
         if node in self._junctions:
             return self._junctions[node]
@@ -171,7 +165,7 @@ class Places:
             i, j = _cell(self.points[here])
             for di, dj in itertools.product((-1, 0, 1), repeat=2):
                 for other in self._cells.get((i + di, j + dj), ()):
-                    if other not in seen and self._joins(here, other):
+                    if other not in seen and same_junction(self, here, other):
                         seen.add(other)
                         todo.append(other)
         found = frozenset(seen)
@@ -179,33 +173,41 @@ class Places:
             self._junctions[n] = found
         return found
 
-    def _joins(self, a: str, b: str) -> bool:
-        if same_junction(self, a, b):
-            return True
-        # Joined by their own streets only where routes can cross: a node where
-        # three or more link ends meet (a crossing needs a road's leg and two
-        # more, or a turn with three motor legs). A plain bend or vertex of a
-        # road never gives a junction key, and through it the names of junctions
-        # far apart would join (review PN-8).
-        pa, pb = self.points[a], self.points.get(b)
-        return (
-            pb is not None
-            and min(self.meeting[a], self.meeting[b]) >= 3
-            and pa.distance(pb) <= JUNCTION_JOIN_M
-            and junction_label(*self.node_names(a)) == junction_label(*self.node_names(b))
-        )
+    def place_nodes(self, node: str) -> frozenset[str]:
+        """The nodes a junction place listed by ``node`` is named from.
+
+        Its own junction, and the junction of every node within JUNCTION_JOIN_M
+        with the same streets of its own, which :func:`junction_groups` may list
+        with it. One step from ``node`` only: followed further, a road's plain
+        vertices, which share its name, would carry a junction's streets to one
+        far along it (reviews PN-8, PN-10). It depends on ``node`` alone, not on
+        which nodes carry flow, so the place has one name in every list
+        (review PN-7).
+        """
+        if node not in self.points:
+            return self.junction_nodes(node)
+        self.junction_nodes(node)  # builds the grid
+        assert self._cells is not None
+        here, label = self.points[node], junction_label(*self.node_names(node))
+        found = set(self.junction_nodes(node))
+        i, j = _cell(here)
+        for di, dj in itertools.product((-1, 0, 1), repeat=2):
+            for other in self._cells.get((i + di, j + dj), ()):
+                if (
+                    other not in found
+                    and here.distance(self.points[other]) <= JUNCTION_JOIN_M
+                    and junction_label(*self.node_names(other)) == label
+                ):
+                    found |= self.junction_nodes(other)
+        return frozenset(found)
 
     def junction(self, *nodes: str) -> str:
         return junction_label(*self.junction_names(*nodes))
 
     def junction_names(self, *nodes: str) -> tuple[list[str], str]:
-        """The streets meeting at the junctions of ``nodes`` (:meth:`junction_nodes`),
-        and the street nearest them when that says more.
-
-        Every node counts alike, so a group of nodes keeps its name whichever
-        of them is busiest (review PN-5).
-        """
-        every = frozenset[str]().union(*(self.junction_nodes(n) for n in nodes))
+        """The streets meeting at the places of ``nodes`` (:meth:`place_nodes`),
+        and the street nearest them when that says more."""
+        every = frozenset[str]().union(*(self.place_nodes(n) for n in nodes))
         found = sorted(set().union(*(self.streets_at.get(n, set()) for n in every)))
         if len(found) > 1:
             return found, ""
