@@ -367,7 +367,7 @@ neither rewrites the other's text.
   | Command | Revision | Result | Run by |
   | --- | --- | --- | --- |
   | `scripts/fails_on_base.sh 75f2e0f` with the 8 new tests | `9827f0a` tree | all 8 fail on `75f2e0f` and pass on the tree; see the note below | implementer |
-  | `uv run pytest -q -n 4 tests/test_merge_when_green.py` | `9827f0a` | 82 passed | implementer |
+  | `uv run pytest -q -n 4 tests/test_merge_when_green.py` | `9827f0a` | 83 passed | implementer |
   | `make check` | `9827f0a` (same tree) | passed; 1,588 passed; coverage 95.64% | implementer |
 
 - Note on the base run: on `75f2e0f`, every test that goes through the
