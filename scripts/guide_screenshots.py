@@ -105,15 +105,15 @@ def _chrome(browser: str, page: Path, script: str, *args: str, phone: bool = Fal
     added = f"<script>try{{{script}}}catch(e){{document.body.setAttribute('data-err',String(e))}}</script></body>"
     copy.write_text(page.read_text().replace("</body>", added, 1))
     frame.write_text(FRAME % (copy.name, *PHONE))
-    # Chrome gets a profile and temp folder of its own, removed when it exits, and no
-    # session bus: otherwise every launch leaves files in /tmp and a request in the
-    # desktop portal, which grows without bound.
+    # Chrome gets a temp folder of its own, removed when it exits, and no session bus:
+    # otherwise every launch can leave files in /tmp and leaves a request in the desktop
+    # portal, which grows without bound. No --user-data-dir: any explicit profile shrinks
+    # the page by 56 px at a given --window-size, so the pictures would change.
     try:
         with tempfile.TemporaryDirectory(prefix="chrome-", ignore_cleanup_errors=True) as home:
             env = {**os.environ, "TMPDIR": home, "DBUS_SESSION_BUS_ADDRESS": "disabled:"}
             done = subprocess.run(
                 [browser, "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-                 f"--user-data-dir={home}/profile",
                  "--virtual-time-budget=8000", *args, (frame if phone else copy).as_uri()],
                 check=True, capture_output=True, text=True, timeout=120, env=env,
             )  # fmt: skip
