@@ -3,17 +3,17 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer verifies the PN-9 fix
-- Review target: `a35d3a6` -> `c1beb7c` (loop `priority-names-3`, round 1;
-  loop `priority-names-2` covered `db42802` -> `a35d3a6` and ended at its
-  third round with PN-9 open; loop `priority-names-1` covered `db0385f` ->
+- Next action: reviewer verifies the PN-10 change of design
+- Review target: `c1beb7c` -> `7b79e39` (loop `priority-names-3`, round 2;
+  round 1 was `a35d3a6` -> `c1beb7c`; loop `priority-names-2` covered
+  `db42802` -> `a35d3a6`; loop `priority-names-1` covered `db0385f` ->
   `db42802` and expired)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `priority-names-3`, round 1 of at most 3. The user
+- Loop ID and round: `priority-names-3`, round 2 of at most 3. The user
   allowed further loops as needed after `priority-names-2`.
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer-2` (Codex), pane `wG:p5`
@@ -436,3 +436,70 @@ the distinct-neighbor topology in the original PN-7 fixture.
   `{J:b: 10, J:a: 7}` give one name). It fails on a35d3a6 and passes on
   576f65d and head. The PN-8 and PN-5/PN-7 tests still pass.
 - Verification: `make check` 1498 passed, `make validation-check` 58 passed.
+
+## Reviewer verdict, loop priority-names-3, round 1
+
+- **Changes required** for `priority-names-3`, round 1 (Standard).
+  PN-9 is verified fixed. PN-10 blocks acceptance.
+- Exact target on `priority-names` is
+  `a35d3a679f3ed050ab0639e05f56b3c82da6a860..c1beb7cba9e72942b0a65a179a883325e9122386`.
+- All 103 focused exposure, screen and naming tests passed on `c1beb7c`.
+  The new PN-9 test failed on `a35d3a6`. The independent `exposure` and
+  `combined_exposure` probe also confirmed that `c1beb7c` gives the
+  self-loop crossing `J:b` the same name, `Loop and Third Road`, in both
+  lists. The original PN-8 probe with a single link per segment still passes.
+- Locked offline sync and `git diff --check` passed. On Python 3.15.2,
+  `make check` passed all 1,498 tests and `make validation-check` passed all 58.
+
+### PN-10 — Parallel links bring back the distant crossing names
+
+Medium, blocking. `src/walkbike_routes/analysis/places.py:148` and `:193`.
+
+Use the original PN-8 2 km Big Road fixture with vertices every 40 m.
+Add a parallel physical link on every other segment. Give it the same
+road name and endpoints as the main link, with its midpoint 3 m south.
+Each intermediate vertex now has three incident link ends and two
+neighbor nodes. Score the two routes across Big Road at the ends, one
+route along the main links, and a second using the parallel links where
+present. `crossing_events` still emits only `J:v0` and `J:v50` on both
+revisions. Traversals between links of the same named road stay on that road.
+
+`a35d3a6` names the two rows `Big Road and West Lane` and
+`Big Road and East Lane`. `c1beb7c` follows matching names through the
+parallel links and puts the two crossings in a single 53-node naming
+component. It labels both `Big Road, East Lane and West Lane`, with
+west and east suffixes. Each row's counts, rank and geometry stay
+separate, but its name imports a street 2 km away. The naming walk must
+keep both crossings local while retaining support for the loop crossings
+from PN-9.
+
+## Handoff, loop priority-names-3, round 2
+
+- Target: `c1beb7c` -> `7b79e39`.
+- PN-10, a change of design rather than another filter. PN-8, PN-9 and
+  PN-10 all came from following matching street names from node to node
+  over the whole network: any rule for which nodes may pass that on can
+  be defeated by a long run of nodes that pass it (plain vertices, parallel
+  links, driveways). So nothing is followed any more:
+  - `Places.junction_nodes` is the `same_junction` closure again, as at
+    `51ca451` (the meeting counter and `_joins` are gone).
+  - New `Places.place_nodes(node)`: the junction of `node`, plus the
+    junction of each node within JUNCTION_JOIN_M of it with the same own
+    label (`node_names`). One step from `node`, never further.
+  - `junction_groups` names a group from its first key, the busiest, which
+    is also its `place_id` and point. `screens.py` names junction
+    candidates the same way, from `keys[0]`.
+  - The name is a function of the listed node only, not of which other
+    nodes carry flow, so the PN-7 and PN-9 cases (same `J:b` in the
+    destination and joint lists) give one name. In the PN-5 swap the
+    listed node changes, `J:a` to `J:b`, and with it the row's ID and
+    point; there both nodes' places hold `a`, `b` and `c`, so the name is
+    the same, but in general the name follows the ID.
+- Tests: the PN-8 test now also runs with a same-named parallel link on
+  every other stretch (the reviewer's PN-10 probe) and with an unnamed
+  driveway at every vertex; it fails on c1beb7c. The PN-5/PN-7 and PN-9
+  tests pass unchanged.
+- Verification: `make check` 1498 passed, `make validation-check` 58 passed.
+- Known limit: when two lists list one group by different busiest nodes
+  (different `place_id`s), their names can differ where those nodes'
+  surroundings differ. The row's ID and point differ there too.
