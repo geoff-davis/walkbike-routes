@@ -5,10 +5,10 @@ appending; neither rewrites the other's text.
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: review round 2 (verify the TS2-1 fix)
+- Status: complete; `test-speed-2-1` accepted at `d8476e4` (round 2)
+- Next action: push and check CI
 - Review target: `5674fa5` -> `d8476e4` (round 2: `ee523af` -> `d8476e4`)
-- Open findings: TS2-1 (fixed in `d8476e4`, to verify)
+- Open findings: none (TS2-1 fixed in `d8476e4`, verified)
 - Decisions needed from the user: none
 
 ## Loop
@@ -149,3 +149,23 @@ builder called only once across both invocations.
 - `make check` at `d8476e4`: passed; 1,432 passed; coverage 95.64%.
 - Process note: while preparing the fix I ran `git stash` on `tests/runs.py`
   in my own worktree by mistake and popped it straight back; nothing was lost.
+
+## Reviewer verdict, round 2
+
+Loop `test-speed-2-1`, round 2, Standard. Reviewed
+`ee523af02321e70d20dcb6e02505f6a1ebee172e` →
+`d8476e4c85e919cf90939542505e63ce6ff2e57c` in the whole slice
+`5674fa5be84c43c1dbdd6cf23c79f9938eb67a6e` →
+`d8476e4c85e919cf90939542505e63ce6ff2e57c`.
+**Accepted at `d8476e4c85e919cf90939542505e63ce6ff2e57c`.**
+
+- TS2-1 verified. With the new test copied into a disposable base
+  checkout, `ee523af` failed with `FileExistsError` at the second
+  build. Both helper tests passed at `d8476e4`.
+- An independent fault probe through the regular `_build` entry
+  point showed the first exception reaching the caller and the
+  complete run being built and cached on the second attempt. A
+  third attempt reused that complete run. This also worked when
+  the probe left the partial directory behind.
+- `uv sync --locked`, `git diff --check`, and `make check` passed.
+  The full suite passed 1,432 tests with 95.64% coverage.
