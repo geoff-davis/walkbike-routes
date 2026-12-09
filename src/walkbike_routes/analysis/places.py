@@ -144,6 +144,7 @@ class Places:
         self._cells: dict[tuple[int, int], list[str]] | None = None
         self._junctions: dict[str, frozenset[str]] = {}
         self._node_names: dict[str, tuple[list[str], str]] = {}
+        self._places: dict[frozenset[str], frozenset[str]] = {}
 
     def junction_nodes(self, node: str) -> frozenset[str]:
         """Every node of the junction at ``node``, whatever carries flow.
@@ -176,30 +177,33 @@ class Places:
     def place_nodes(self, node: str) -> frozenset[str]:
         """The nodes a junction place listed by ``node`` is named from.
 
-        Its own junction, and the junction of every node within JUNCTION_JOIN_M
-        with the same streets of its own, which :func:`junction_groups` may list
-        with it. One step from ``node`` only: followed further, a road's plain
+        Its own junction (:meth:`junction_nodes`), and the junction of every
+        node within JUNCTION_JOIN_M of one of its nodes with the same streets of
+        its own as that node, which :func:`junction_groups` may list with it.
+        One step from the junction only: followed further, a road's plain
         vertices, which share its name, would carry a junction's streets to one
-        far along it (reviews PN-8, PN-10). It depends on ``node`` alone, not on
-        which nodes carry flow, so the place has one name in every list
-        (review PN-7).
+        far along it (reviews PN-8, PN-10). It depends on the junction alone,
+        not on which of its nodes is listed or which nodes carry flow, so the
+        place has one name in every list (reviews PN-7, PN-11).
         """
-        if node not in self.points:
-            return self.junction_nodes(node)
-        self.junction_nodes(node)  # builds the grid
-        assert self._cells is not None
-        here, label = self.points[node], junction_label(*self.node_names(node))
-        found = set(self.junction_nodes(node))
-        i, j = _cell(here)
-        for di, dj in itertools.product((-1, 0, 1), repeat=2):
-            for other in self._cells.get((i + di, j + dj), ()):
-                if (
-                    other not in found
-                    and here.distance(self.points[other]) <= JUNCTION_JOIN_M
-                    and junction_label(*self.node_names(other)) == label
-                ):
-                    found |= self.junction_nodes(other)
-        return frozenset(found)
+        own = self.junction_nodes(node)
+        if own in self._places:
+            return self._places[own]
+        assert self._cells is not None  # junction_nodes built the grid
+        found = set(own)
+        for centre in sorted(n for n in own if n in self.points):
+            here, label = self.points[centre], junction_label(*self.node_names(centre))
+            i, j = _cell(here)
+            for di, dj in itertools.product((-1, 0, 1), repeat=2):
+                for other in self._cells.get((i + di, j + dj), ()):
+                    if (
+                        other not in found
+                        and here.distance(self.points[other]) <= JUNCTION_JOIN_M
+                        and junction_label(*self.node_names(other)) == label
+                    ):
+                        found |= self.junction_nodes(other)
+        self._places[own] = frozenset(found)
+        return self._places[own]
 
     def junction(self, *nodes: str) -> str:
         return junction_label(*self.junction_names(*nodes))

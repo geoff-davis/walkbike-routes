@@ -218,6 +218,28 @@ def test_a_junction_group_on_loop_roads_keeps_its_name_in_every_list() -> None:
     assert alone[0][0] == joint[0][0]
 
 
+def test_both_carriageways_of_one_junction_give_it_one_name() -> None:
+    # a and b, Big Road's two carriageways 40 m apart, are one junction.  Only
+    # a is within 60 m of d, which has the same streets of its own and is one
+    # junction with q, where Third Road meets Big Road.  The name must not
+    # depend on which carriageway the junction is listed by (review PN-11).
+    big = {"name": "Big Road"}
+    edges, _ = _net(
+        {"a": (0, 0), "b": (40, 0), "d": (-45, 0), "q": (-85, 0),
+         "as": (0, -100), "bs": (40, -100), "ds": (-45, -100), "qs": (-85, -100),
+         "t": (-85, -200), "s1": (-150, 15), "s2": (150, 15)},
+        [("a1", "a", "as", big), ("b1", "b", "bs", big), ("d1", "d", "ds", big),
+         ("q1", "q", "qs", big), ("third", "q", "t", {"name": "Third Road"}),
+         ("ab", "a", "b", {"name": ""}), ("dq", "d", "q", {"name": ""}),
+         ("side", "s1", "s2", {"name": "Side Lane"})],
+    )  # fmt: skip
+    found = places.Places(edges)
+    assert found.junction("a") == found.junction("b")
+    one = places.junction_groups(found, {"J:a": 10.0, "J:b": 7.0})
+    other = places.junction_groups(found, {"J:a": 7.0, "J:b": 10.0})
+    assert one[0][0] == other[0][0]
+
+
 def test_places_on_one_run_share_its_end_names_without_working_them_out_again() -> None:
     n = 400  # flow on every other link of one road: 200 places, one run (review PN-6)
     pts = {f"n{i}": (i * 10, 0) for i in range(n + 1)}
