@@ -180,6 +180,20 @@ the accepted head, a failed, skipped or pending check, a conflict, or a pull
 request the user said to hold. Tags, releases and publishing on the site stay
 the user's call.
 
+Apply the rule with the script, not by hand. Run it in the background, from a
+checkout of this repository, once the pull request is pushed:
+
+```bash
+uv run --locked python scripts/merge_when_green.py <PR> --head <accepted SHA> --review plans/<task>_review.md
+uv run --locked python scripts/merge_when_green.py <PR> --head <pushed SHA> --exempt
+```
+
+It checks the commits after the head and, for `--exempt`, the paths. It
+waits for every check, merges only the head it checked, and deletes the
+remote branch once the pull request reads MERGED. It prints the local
+cleanup without running it. A stop (exit 1) or timeout (exit 3) prints its
+reason: report it to the user, and don't merge by hand.
+
 ## Sessions
 
 Start a fresh agent session for each task or PR-sized slice (issue #143); a

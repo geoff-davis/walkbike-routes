@@ -1,0 +1,891 @@
+"""scripts/merge_when_green.py against a real git repository, with gh's answers scripted.
+
+Each test builds a small repository with a bare ``origin`` beside it. The pull request's
+head is published as ``refs/pull/7/head`` and ``refs/heads/task``, as GitHub keeps them,
+so the script's fetch, ``git merge-tree`` comparison and branch deletion all run for real.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "merge_when_green.py"
+_spec = importlib.util.spec_from_file_location("merge_when_green", SCRIPT)
+assert _spec is not None and _spec.loader is not None
+mwg = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(mwg)
+
+REVIEW = "plans/task_review.md"
+GREEN = [
+    {"__typename": "CheckRun", "name": "quality", "status": "COMPLETED", "conclusion": "SUCCESS"},
+    {"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "SUCCESS"},
+]
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+class Repo:
+    """A working clone of a bare origin, in the current directory."""
+
+    def __init__(self, root: Path) -> None:
+        self.origin = root / "origin.git"
+        git("init", "--quiet", "--bare", "-b", "main", str(self.origin))
+        git("init", "--quiet", "-b", "main")
+        git("remote", "add", "origin", str(self.origin))
+        self.base = self.commit({"a.txt": "one\n", "src/x.py": "x = 1\n"}, "start")
+        git("push", "--quiet", "origin", "main")
+
+    def commit(self, files: dict[str, str], message: str) -> str:
+        for name, text in files.items():
+            Path(name).parent.mkdir(parents=True, exist_ok=True)
+            Path(name).write_text(text)
+            git("add", name)
+        git("commit", "--quiet", "--allow-empty", "-m", message)
+        return git("rev-parse", "HEAD")
+
+    def branch(self, files: dict[str, str] | None = None) -> str:
+        """Start the slice's branch from main with one commit: the accepted head."""
+        git("switch", "--quiet", "-c", "task", "main")
+        return self.commit(files or {"src/x.py": "x = 2\n"}, "the slice")
+
+    def advance_main(self, files: dict[str, str]) -> str:
+        """A commit on main, pushed, then back on the slice's branch."""
+        git("switch", "--quiet", "main")
+        sha = self.commit(files, "main moves on")
+        git("push", "--quiet", "origin", "main")
+        git("switch", "--quiet", "task")
+        return sha
+
+    def merge_main(self) -> str:
+        git("fetch", "--quiet", "origin")
+        git("merge", "--quiet", "--no-edit", "origin/main")
+        return git("rev-parse", "HEAD")
+
+    def publish(self, sha: str) -> str:
+        git(
+            "push",
+            "--quiet",
+            "--force",
+            "origin",
+            f"{sha}:refs/pull/7/head",
+            f"{sha}:refs/heads/task",
+        )
+        return sha
+
+    def remote_branch(self) -> str:
+        return git("ls-remote", "origin", "refs/heads/task")
+
+
+@pytest.fixture
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
+    empty = tmp_path / "gitconfig"
+    empty.write_text("")
+    for k, v in {
+        "GIT_CONFIG_GLOBAL": str(empty),  # no user hooks or settings
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@example.com",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@example.com",
+    }.items():
+        monkeypatch.setenv(k, v)
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.chdir(work)
+    return Repo(tmp_path)
+
+
+def view(
+    head: str,
+    merge_state: str = "CLEAN",
+    state: str = "OPEN",
+    checks: list | None = None,
+    **more: Any,
+) -> dict:
+    return {
+        "state": state,
+        "mergeable": "CONFLICTING" if merge_state == "DIRTY" else "MERGEABLE",
+        "mergeStateStatus": merge_state,
+        "baseRefName": "main",
+        "headRefName": "task",
+        "headRefOid": head,
+        "isCrossRepository": False,
+        "statusCheckRollup": GREEN if checks is None else checks,
+        **more,
+    }
+
+
+def failing(name: str) -> subprocess.CalledProcessError:
+    return subprocess.CalledProcessError(128, [name], "", "warning: x\nfatal: network down")
+
+
+class Clock:
+    """Time that passes only when the script sleeps, or a fake call says it took time."""
+
+    def __init__(self) -> None:
+        self.t = 0.0
+
+    def sleep(self, seconds: float) -> None:
+        self.t += seconds
+
+
+class GH:
+    """gh: answers pr view from a script of views (the last repeats) and records every call."""
+
+    def __init__(self, views: list[dict]) -> None:
+        self.views = views
+        self.clock = Clock()
+        self.calls: list[list[str]] = []
+        self.limits: list[float | None] = []  # each call's time limit
+        self.merge_says = ""  # what gh pr merge prints
+        self.slow = 0.0  # seconds each failing call takes
+        self.fails: dict[str, int] = {}  # "view" or "merge": failures before it works
+        self.after_merge: Callable[[], object] = lambda: None  # what happens once merged
+
+    def __call__(self, args: list[str], timeout: float | None = None) -> str:
+        call = args[1:]
+        self.calls.append(call)
+        self.limits.append(timeout)
+        kind = call[1]
+        if self.fails.get(kind, 0) > 0:
+            self.fails[kind] -= 1
+            self.clock.t += self.slow
+            raise failing("gh")
+        if kind == "view":
+            return json.dumps(self.views.pop(0) if len(self.views) > 1 else self.views[0])
+        if kind == "merge":
+            self.after_merge()
+            return self.merge_says
+        return ""
+
+    def merges(self) -> list[list[str]]:
+        return [c for c in self.calls if c[:2] == ["pr", "merge"]]
+
+
+def flaky(fails: dict[str, int]) -> Callable[[list[str]], str]:
+    """Real git, but the named git subcommands fail with a network error that many times."""
+
+    def sh(args: list[str], timeout: float | None = None) -> str:
+        if fails.get(args[1], 0) > 0:
+            fails[args[1]] -= 1
+            raise failing("git")
+        return mwg.run(args, timeout)
+
+    return sh
+
+
+def go(gh: GH, head: str, *extra: str, sh: Callable[[list[str]], str] = mwg.run) -> int:
+    kind = (
+        list(extra)
+        if any(x in ("--review", "--exempt") for x in extra)
+        else ["--review", REVIEW, *extra]
+    )
+    return mwg.main(
+        ["7", "--head", head, *kind],
+        gh=gh,
+        sh=sh,
+        sleep=gh.clock.sleep,
+        now=lambda: gh.clock.t,
+        merge=gh,
+    )
+
+
+def merge_call(sha: str) -> list[str]:
+    return ["pr", "merge", "7", "--merge", "--match-head-commit", sha]
+
+
+# ---- the whole run
+
+
+def test_waits_for_checks_merges_the_head_it_saw_then_deletes_the_branch(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    head = repo.publish(repo.branch())
+    running = [dict(GREEN[0]), {"name": "test", "status": "IN_PROGRESS", "conclusion": None}]
+    gh = GH([view(head, "BLOCKED", checks=running), view(head), view(head, state="MERGED")])
+    assert go(gh, head) == 0
+    assert gh.merges() == [merge_call(head)]
+    assert repo.remote_branch() == ""
+    out = capsys.readouterr().out
+    assert "wait: checks running: test" in out
+    assert f"#7 {head[:7]} merge: checks passed" in out
+    assert "git worktree remove" in out  # printed for the owner, never run
+
+
+def test_the_local_side_is_never_touched(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    assert go(GH([view(head), view(head, state="MERGED")]), head) == 0
+    assert git("rev-parse", "task") == head
+    assert git("branch", "--show-current") == "task"
+
+
+# ---- commits after the accepted head
+
+
+def test_the_review_record_and_a_clean_merge_of_main_may_follow(repo: Repo) -> None:
+    accepted = repo.branch()
+    repo.commit({REVIEW: "accepted\n"}, "record the review")
+    repo.advance_main({"b.txt": "main\n"})
+    head = repo.publish(repo.merge_main())
+    gh = GH([view(head), view(head, state="MERGED")])
+    assert go(gh, accepted) == 0
+    assert gh.merges() == [merge_call(head)]
+
+
+@pytest.mark.parametrize(
+    ("files", "said"),
+    [
+        (
+            {"src/x.py": "x = 3\n"},
+            "changes src/x.py, and after it only plans/task_review.md may change",
+        ),
+        ({REVIEW: "r\n", "a.txt": "two\n"}, "changes a.txt, plans/task_review.md"),
+        ({"plans/other_review.md": "r\n"}, "changes plans/other_review.md"),
+        ({}, "changes nothing"),
+    ],
+)
+def test_any_other_commit_after_the_accepted_head_stops(
+    repo: Repo, files: dict[str, str], said: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    accepted = repo.branch()
+    head = repo.publish(repo.commit(files, "more"))
+    gh = GH([view(head)])
+    assert go(gh, accepted) == 1
+    assert gh.merges() == []
+    assert said in capsys.readouterr().out
+
+
+def test_an_exempt_slice_allows_no_commit_but_merges_of_main(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pushed = repo.branch({"docs/a.md": "a\n"})
+    head = repo.publish(repo.commit({REVIEW: "r\n"}, "a review record"))
+    assert go(GH([view(head)]), pushed, "--exempt") == 1
+    assert "after it only merges of origin/main may change" in capsys.readouterr().out
+
+
+def test_a_merge_resolved_by_hand_stops(repo: Repo, capsys: pytest.CaptureFixture[str]) -> None:
+    accepted = repo.branch()
+    repo.advance_main({"src/x.py": "x = 9\n"})
+    git("fetch", "--quiet", "origin")
+    subprocess.run(["git", "merge", "--quiet", "origin/main"], capture_output=True, check=False)
+    Path("src/x.py").write_text("x = 2\n")
+    git("commit", "--quiet", "-am", "resolved")
+    head = repo.publish(git("rev-parse", "HEAD"))
+    gh = GH([view(head)])
+    assert go(gh, accepted) == 1
+    assert gh.merges() == []
+    assert "its parents conflict, so it was resolved by hand" in capsys.readouterr().out
+
+
+def test_a_merge_that_adds_a_change_of_its_own_stops(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    accepted = repo.branch()
+    repo.advance_main({"b.txt": "main\n"})
+    repo.merge_main()
+    Path("a.txt").write_text("slipped in\n")
+    git("commit", "--quiet", "--amend", "--no-edit", "-a")
+    head = repo.publish(git("rev-parse", "HEAD"))
+    assert go(GH([view(head)]), accepted) == 1
+    assert "its tree is not the clean merge of its parents" in capsys.readouterr().out
+
+
+def test_a_merge_of_a_branch_not_on_main_stops(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    accepted = repo.branch()
+    git("switch", "--quiet", "-c", "side", "main")
+    repo.commit({"c.txt": "side\n"}, "side work")
+    git("switch", "--quiet", "task")
+    git("merge", "--quiet", "--no-edit", "side")
+    head = repo.publish(git("rev-parse", "HEAD"))
+    assert go(GH([view(head)]), accepted) == 1
+    assert "is not on origin/main" in capsys.readouterr().out
+
+
+def test_a_head_without_the_accepted_commit_stops(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    accepted = repo.branch()
+    git("switch", "--quiet", "-c", "other", "main")
+    head = repo.publish(repo.commit({"src/x.py": "x = 5\n"}, "something else"))
+    gh = GH([view(head)])
+    assert go(gh, accepted) == 1
+    assert gh.merges() == []
+    assert f"{accepted[:7]} is not in its history" in capsys.readouterr().out
+
+
+def test_an_accepted_commit_reached_only_through_a_merge_stops(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    accepted = repo.branch()
+    repo.advance_main({"b.txt": "main\n"})
+    git("switch", "--quiet", "main")
+    git("merge", "--quiet", "--no-ff", "--no-edit", "task")  # the slice as main's second parent
+    git("push", "--quiet", "origin", "main")
+    head = repo.publish(git("rev-parse", "HEAD"))
+    assert go(GH([view(head)]), accepted) == 1
+    assert "is not on its first-parent line" in capsys.readouterr().out
+
+
+def test_a_push_while_waiting_stops_before_any_merge(repo: Repo) -> None:
+    accepted = repo.publish(repo.branch())
+    later = repo.publish(repo.commit({"src/x.py": "x = 4\n"}, "pushed later"))
+    gh = GH([view(accepted, "BLOCKED", checks=[]), view(later)])
+    assert go(gh, accepted) == 1
+    assert gh.merges() == []
+
+
+# ---- exempt slices
+
+
+@pytest.mark.parametrize(
+    ("files", "merged"),
+    [
+        ({"docs/guide.md": "g\n", "docs/images/a.png": "png"}, True),
+        ({"README.md": "r\n", "plans/x.md": "p\n"}, True),
+        ({"uv.lock": "lock\n"}, True),
+        ({"uv.lock": "lock\n", "pyproject.toml": "p\n"}, False),
+        ({"AGENTS.md": "a\n"}, False),
+        ({"CLAUDE.md": "c\n"}, False),
+        ({"docs/a.md": "a\n", "src/x.py": "x = 3\n"}, False),
+    ],
+)
+def test_an_exempt_slice_is_checked_by_path(
+    repo: Repo, files: dict[str, str], merged: bool
+) -> None:
+    head = repo.publish(repo.branch(files))
+    gh = GH([view(head), view(head, state="MERGED")])
+    assert go(gh, head, "--exempt") == (0 if merged else 1)
+    assert gh.merges() == ([merge_call(head)] if merged else [])
+
+
+def test_an_exempt_slice_counts_only_its_own_paths_after_a_merge_of_main(repo: Repo) -> None:
+    pushed = repo.branch({"docs/a.md": "a\n"})
+    repo.advance_main({"src/x.py": "x = 7\n"})  # main's own code change is not the slice's
+    head = repo.publish(repo.merge_main())
+    gh = GH([view(head), view(head, state="MERGED")])
+    assert go(gh, pushed, "--exempt") == 0
+
+
+def test_exempt_paths() -> None:
+    assert mwg.exempt_problem([]) == "it changes no file"
+    assert mwg.exempt_problem(["docs/a.md", "x.md"]) == ""
+    assert mwg.exempt_problem(["Makefile"]) == "not exempt by path: Makefile"
+
+
+# ---- checks and GitHub's state
+
+
+def run_(status: str, conclusion: str | None, name: str = "test") -> dict:
+    return {"__typename": "CheckRun", "name": name, "status": status, "conclusion": conclusion}
+
+
+@pytest.mark.parametrize(
+    ("checks", "action", "said"),
+    [
+        (GREEN, "merge", "checks passed"),
+        ([GREEN[0], run_("COMPLETED", "FAILURE")], "stop", "checks not green: test (failure)"),
+        ([GREEN[0], run_("COMPLETED", "SKIPPED")], "stop", "test (skipped)"),
+        ([GREEN[0], run_("COMPLETED", "NEUTRAL")], "stop", "test (neutral)"),
+        ([GREEN[0], run_("COMPLETED", "CANCELLED")], "stop", "test (cancelled)"),
+        ([GREEN[0], run_("QUEUED", None)], "wait", "checks running: test"),
+        ([GREEN[0]], "wait", "waiting for checks: test"),
+        ([], "wait", "waiting for checks: quality, test"),
+        ([*GREEN, run_("COMPLETED", "FAILURE", "extra")], "stop", "extra (failure)"),
+        ([*GREEN, {"context": "ci/legacy", "state": "ERROR"}], "stop", "ci/legacy (error)"),
+        (
+            [*GREEN, {"context": "ci/legacy", "state": "PENDING"}],
+            "wait",
+            "checks running: ci/legacy",
+        ),
+        ([*GREEN, {"context": "ci/legacy", "state": "SUCCESS"}], "merge", "checks passed"),
+    ],
+)
+def test_every_check_must_succeed(checks: list, action: str, said: str) -> None:
+    got, why = mwg.decide(view("a" * 40, checks=checks))
+    assert got == action and said in why
+
+
+@pytest.mark.parametrize(
+    ("v", "action"),
+    [
+        (view("a" * 40, state="MERGED"), "done"),
+        (view("a" * 40, state="CLOSED"), "stop"),
+        (view("a" * 40, "DIRTY"), "stop"),
+        (view("a" * 40, "UNKNOWN"), "wait"),
+        (view("a" * 40, "BLOCKED"), "wait"),
+        (view("a" * 40, "HAS_HOOKS"), "merge"),
+        (view("a" * 40, "CLEAN", mergeable="CONFLICTING"), "stop"),
+    ],
+)
+def test_decide(v: dict, action: str) -> None:
+    assert mwg.decide(v)[0] == action
+
+
+def test_a_failed_check_stops_without_merging(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH(
+        [
+            view(head, "BLOCKED", checks=[]),
+            view(head, "UNSTABLE", checks=[GREEN[0], run_("COMPLETED", "FAILURE")]),
+        ]
+    )
+    assert go(gh, head) == 1
+    assert gh.merges() == []
+
+
+def test_a_retargeted_pull_request_stops(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head, "BLOCKED", checks=[]), view(head, baseRefName="release")])
+    assert go(gh, head) == 1
+    assert gh.merges() == []
+
+
+# ---- network errors and refusals
+
+
+@pytest.mark.parametrize("call", ["fetch", "merge-base", "rev-list", "merge-tree"])
+def test_a_failed_git_call_is_tried_again(
+    repo: Repo, call: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    accepted = repo.branch()
+    repo.commit({REVIEW: "r\n"}, "record")
+    repo.advance_main({"b.txt": "main\n"})
+    head = repo.publish(repo.merge_main())
+    gh = GH([view(head)] * 3 + [view(head, state="MERGED")])
+    assert go(gh, accepted, sh=flaky({call: 2})) == 0
+    assert gh.merges() == [merge_call(head)]
+    out = capsys.readouterr().out
+    assert "wait: could not check the head: could not" in out
+    assert "fatal: network down (1 of 5 tries)" in out
+
+
+def test_a_head_that_can_never_be_checked_stops(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    head = repo.publish(repo.branch())
+    fails = {"fetch": 99}
+    gh = GH([view(head, "BLOCKED", checks=[])])  # checks still running: the stop still comes
+    assert go(gh, head, sh=flaky(fails)) == 1
+    assert 99 - fails["fetch"] == mwg.LOOKS
+    out = capsys.readouterr().out
+    assert "stop: head may not be merged under" in out
+    assert "fatal: network down (5 of 5 tries)" in out
+
+
+def test_a_failed_read_of_the_pull_request_is_tried_again(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head), view(head, state="MERGED")])
+    gh.fails["view"] = 2
+    assert go(gh, head) == 0
+
+
+def test_a_pull_request_that_can_never_be_read_stops(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)])
+    gh.fails["view"] = 99
+    assert go(gh, head) == 1
+    assert (
+        "could not read the pull request: fatal: network down (5 of 5 tries)"
+        in capsys.readouterr().out
+    )
+
+
+def test_a_refused_merge_is_reported_and_tried_again(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head), view(head), view(head, state="MERGED")])
+    gh.fails["merge"] = 1
+    assert go(gh, head) == 0
+    assert gh.merges() == [merge_call(head)] * 2
+    assert "#7 merge refused (1 of 5): fatal: network down" in capsys.readouterr().out
+
+
+def test_a_merge_refused_again_and_again_stops(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)])
+    gh.fails["merge"] = 99
+    assert go(gh, head) == 1
+    assert len(gh.merges()) == mwg.LOOKS
+
+
+# ---- time
+
+
+def test_times_out_while_checks_never_finish(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    head = repo.publish(repo.branch())
+    assert go(GH([view(head, "BLOCKED", checks=[])]), head, "--timeout-min", "1") == 3
+    assert "timed out after 1 minutes" in capsys.readouterr().out
+
+
+def test_no_merge_after_the_deadline(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    waiting = view(head, "BLOCKED", checks=[])
+    gh = GH([waiting, waiting, waiting, view(head)])
+    assert go(gh, head, "--timeout-min", "1") == 3
+    assert gh.merges() == []
+
+
+def test_a_sent_merge_is_waited_for_not_timed_out_or_resent(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)] * 3 + [view(head, state="MERGED")])
+    # The merge is sent with time to spare; GitHub reports it after the deadline.
+    gh.after_merge = lambda: gh.clock.sleep(120)
+    assert go(gh, head, "--timeout-min", "1") == 0
+    assert gh.merges() == [merge_call(head)]
+
+
+# ---- after the merge
+
+
+def test_a_remote_branch_that_moved_is_left_alone(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    head = repo.publish(repo.branch())
+    newer = repo.commit({"a.txt": "newer\n"}, "pushed after the merge")
+    gh = GH([view(head), view(head, state="MERGED")])
+    gh.after_merge = lambda: git("push", "--quiet", "origin", f"{newer}:refs/heads/task")
+    assert go(gh, head) == 0
+    assert repo.remote_branch().startswith(newer)
+    assert "has moved past the merged head" in capsys.readouterr().out
+
+
+def test_a_branch_deleted_by_someone_else_is_fine(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head), view(head, state="MERGED")])
+    gh.after_merge = lambda: git("push", "--quiet", "origin", ":refs/heads/task")
+    assert go(gh, head) == 0
+    assert "already gone" in capsys.readouterr().out
+
+
+def test_a_forks_branch_is_left_alone(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH(
+        [view(head, isCrossRepository=True), view(head, state="MERGED", isCrossRepository=True)]
+    )
+    assert go(gh, head) == 0
+    assert repo.remote_branch() != ""
+
+
+def test_the_printed_local_cleanup_quotes_the_branch(capsys: pytest.CaptureFixture[str]) -> None:
+    name = "x;touch-y$(id)`z`'q'&w"  # git allows it (git check-ref-format --branch)
+    head = "a" * 40
+    assert mwg.remove_branch(view(head, headRefName=name), lambda args: "") is True
+    command = re.search(r"then (git update-ref .*?), which", capsys.readouterr().out)
+    assert command is not None
+    assert shlex.split(command.group(1)) == ["git", "update-ref", "-d", f"refs/heads/{name}", head]
+
+
+# ---- arguments
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--head", "a" * 40],  # neither --review nor --exempt
+        ["--head", "a" * 40, "--review", REVIEW, "--exempt"],
+        ["--head", "a" * 40, "--review", "plans/task.md"],
+        ["--head", "a" * 40, "--review", "../plans/task_review.md"],
+        ["--head", "abc1234", "--exempt"],  # a short SHA
+        ["--review", REVIEW],  # no --head
+    ],
+)
+def test_bad_arguments_are_refused(args: list[str]) -> None:
+    with pytest.raises(SystemExit) as e:
+        mwg.main(["7", *args], gh=GH([]), sh=mwg.run)
+    assert e.value.code == 2
+
+
+def test_a_failed_fetch_is_reported_by_its_error_line_not_gits_advice() -> None:
+    stderr = (
+        "ssh: connect to host github.com port 22: Connection timed out\n"
+        "fatal: Could not read from remote repository.\n\n"
+        "Please make sure you have the correct access rights\nand the repository exists.\n"
+    )
+    e = subprocess.CalledProcessError(128, ["git", "fetch"], "", stderr)
+    assert mwg._failure(e) == "ssh: connect to host github.com port 22: Connection timed out"
+    plain = subprocess.CalledProcessError(1, ["gh"], "", "HTTP 405: not mergeable\n")
+    assert mwg._failure(plain) == "HTTP 405: not mergeable"
+
+
+# ---- round 1 findings
+
+
+def test_a_pull_request_into_another_branch_is_never_merged(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:  # MS-01
+    accepted = repo.branch()
+    git("switch", "--quiet", "-c", "release", "main")
+    repo.commit({"c.txt": "release only\n"}, "on release")
+    git("push", "--quiet", "origin", "release")
+    git("switch", "--quiet", "task")
+    git("merge", "--quiet", "--no-edit", "release")
+    head = repo.publish(git("rev-parse", "HEAD"))
+    gh = GH([view(head, baseRefName="release")])
+    assert go(gh, accepted) == 1
+    assert gh.merges() == []
+    assert "the pull request targets release, not main" in capsys.readouterr().out
+
+
+def test_an_exempt_slice_is_checked_again_after_main_moves(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:  # MS-02
+    git("switch", "--quiet", "-c", "task", "main")
+    p1 = repo.commit({"docs/a.md": "a\n", "src/x.py": "x = 2\n"}, "a doc and a code change")
+    p2 = repo.publish(repo.commit({"src/x.py": "x = 1\n"}, "the code change undone"))
+    waiting = view(p2, "BLOCKED", checks=[])
+
+    class MainMoves(GH):
+        def __call__(self, args: list[str], timeout: float | None = None) -> str:
+            if len(self.calls) == 1:  # after the first look: main takes P1
+                git("push", "--quiet", "origin", f"{p1}:refs/heads/main")
+            return super().__call__(args, timeout)
+
+    gh = MainMoves([waiting, view(p2)])
+    assert go(gh, p2, "--exempt") == 1
+    assert gh.merges() == []
+    assert "not exempt by path: src/x.py" in capsys.readouterr().out
+
+
+def test_a_pull_request_merged_at_another_head_keeps_its_branch(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:  # MS-03
+    accepted = repo.publish(repo.branch())
+    other = repo.publish(repo.commit({"src/x.py": "x = 6\n"}, "not allowed"))
+    gh = GH([view(accepted, "BLOCKED", checks=[]), view(other, state="MERGED")])
+    assert go(gh, accepted) == 1
+    assert gh.merges() == []
+    assert repo.remote_branch().startswith(other)
+    assert (
+        f"merged at {other[:7]}, but not by this run: the branch is left alone"
+        in capsys.readouterr().out
+    )
+
+
+def test_a_merged_view_into_another_branch_keeps_its_branch(repo: Repo) -> None:  # MS-03
+    head = repo.publish(repo.branch())
+    gh = GH([view(head), view(head, state="MERGED", baseRefName="release")])
+    assert go(gh, head) == 1
+    assert repo.remote_branch() != ""
+
+
+def test_a_pull_request_already_merged_before_the_run_keeps_its_branch(repo: Repo) -> None:  # MS-03
+    head = repo.publish(repo.branch())
+    assert go(GH([view(head, state="MERGED")]), head) == 1
+    assert repo.remote_branch() != ""
+
+
+def test_paths_git_would_quote_are_read_as_they_are(repo: Repo) -> None:  # MS-04
+    head = repo.publish(repo.branch({"docs/café.md": "c\n"}))
+    gh = GH([view(head), view(head, state="MERGED")])
+    assert go(gh, head, "--exempt") == 0
+    accepted = git("rev-parse", "HEAD")
+    record = "plans/café_review.md"
+    head = repo.publish(repo.commit({record: "accepted\n"}, "record"))
+    gh = GH([view(head), view(head, state="MERGED")])
+    assert go(gh, accepted, "--review", record) == 0
+    assert gh.merges() == [merge_call(head)]
+
+
+def test_failed_reads_do_not_outlast_the_timeout(repo: Repo) -> None:  # MS-05
+    head = repo.publish(repo.branch())
+    gh = GH([view(head, "BLOCKED", checks=[])])
+    gh.fails["view"] = 99
+    assert go(gh, head, "--timeout-min", "1") == 3
+    assert sum(c[:2] == ["pr", "view"] for c in gh.calls) == 2
+
+
+def test_a_call_that_hangs_is_a_failed_call(monkeypatch: pytest.MonkeyPatch) -> None:  # MS-05
+    monkeypatch.setattr(mwg, "CALL_TIMEOUT_S", 0.2)
+    with pytest.raises(subprocess.CalledProcessError) as e:
+        mwg.run(["sleep", "5"])
+    assert mwg._failure(e.value) == "error: no answer after 0.2 s"
+
+
+# ---- round 2 findings
+
+
+def test_a_merge_gh_finds_already_made_keeps_the_branch(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:  # MS-03
+    head = repo.publish(repo.branch())
+    gh = GH([view(head), view(head, state="MERGED")])
+    gh.merge_says = "! Pull request OWNER/REPO#7 was already merged\n"
+    assert go(gh, head) == 1
+    assert gh.merges() == [merge_call(head)]
+    assert repo.remote_branch() != ""
+    assert "merged by someone else just before this run's merge" in capsys.readouterr().out
+
+
+def test_paths_that_differ_only_in_line_endings_are_told_apart(repo: Repo) -> None:  # MS-04
+    record = "plans/task\n_review.md"
+    accepted = repo.branch()
+    head = repo.publish(repo.commit({"plans/task\r_review.md": "r\n"}, "another file"))
+    gh = GH([view(head)])
+    assert go(gh, accepted, "--review", record) == 1
+    assert gh.merges() == []
+
+
+def test_a_record_with_a_line_feed_in_its_name_is_matched_exactly(repo: Repo) -> None:  # MS-04
+    record = "plans/task\n_review.md"
+    accepted = repo.branch()
+    head = repo.publish(repo.commit({record: "r\n"}, "the record"))
+    gh = GH([view(head), view(head, state="MERGED")])
+    assert go(gh, accepted, "--review", record) == 0
+
+
+@pytest.mark.parametrize(("name", "merged"), [(b"docs/\xff.md", True), (b"src/\xff.py", False)])
+def test_a_name_that_is_not_utf8_is_checked_not_crashed_on(
+    repo: Repo, name: bytes, merged: bool, capsys: pytest.CaptureFixture[str]
+) -> None:  # MS-04
+    head = repo.publish(repo.branch({os.fsdecode(name): "x\n"}))
+    gh = GH([view(head), view(head, state="MERGED")])
+    assert go(gh, head, "--exempt") == (0 if merged else 1)
+    if not merged:
+        assert "not exempt by path: 'src/\\udcff.py'" in capsys.readouterr().out
+
+
+def test_no_call_before_a_merge_may_outlast_the_deadline(repo: Repo) -> None:  # MS-05
+    head = repo.publish(repo.branch())
+    limits: list[float | None] = []
+
+    def sh(args: list[str], timeout: float | None = None) -> str:
+        limits.append(timeout)
+        return mwg.run(args, timeout)
+
+    gh = GH([view(head, "BLOCKED", checks=[])])
+    assert go(gh, head, "--timeout-min", "0.5", sh=sh) == 3
+    assert limits and gh.limits
+    assert all(t is not None and 0 < t <= 30 for t in [*limits, *gh.limits])
+
+
+def test_a_last_failed_read_that_ends_past_the_deadline_is_a_timeout(repo: Repo) -> None:  # MS-05
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)])
+    gh.fails["view"] = 99
+    gh.slow = 25  # each failed read takes 25 s, so the fifth starts in time and ends late
+    assert go(gh, head, "--timeout-min", "2", "--interval", "1") == 3
+    assert sum(c[:2] == ["pr", "view"] for c in gh.calls) == mwg.LOOKS
+
+
+def test_a_run_keeps_the_bytes_git_prints() -> None:  # MS-04
+    out = mwg.run(["printf", "a\\r\\nb\\377"])
+    assert out.encode("utf-8", "surrogateescape") == b"a\r\nb\xff"
+
+
+# ---- round 3 findings
+
+
+def test_a_record_named_in_utf8_is_matched_under_an_ascii_locale(repo: Repo) -> None:  # MS-04
+    record = "plans/caf\u00e9_review.md"
+    accepted = repo.branch()
+    head = repo.publish(repo.commit({record: "r\n"}, "the record"))
+    other = repo.publish(repo.commit({"plans/cafe_review.md": "r\n"}, "another file"))
+    child = (
+        "import importlib.util, sys\n"
+        f"spec = importlib.util.spec_from_file_location('m', {str(SCRIPT)!r})\n"
+        "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+        "assert sys.getfilesystemencoding() != 'utf-8', sys.getfilesystemencoding()\n"
+        "record, accepted = sys.argv[1:3]\n"
+        "for head in sys.argv[3:]:\n"
+        "    print(m._show(m.head_problem(7, head, accepted, record, m.run) or 'ok'))\n"
+    )
+    env = {**os.environ, "LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
+    out = subprocess.run(
+        [sys.executable, "-c", child, record.encode(), accepted, head, other],
+        capture_output=True,
+        env=env,
+    )
+    assert out.returncode == 0, out.stderr.decode()
+    ok, refused = out.stdout.decode("ascii").splitlines()
+    assert ok == "ok"
+    assert "changes plans/cafe_review.md, and after it only" in refused
+
+
+def test_no_call_starts_once_the_deadline_has_passed(repo: Repo) -> None:  # MS-05
+    accepted = repo.branch()
+    for n in range(8):
+        head = repo.commit({REVIEW: f"{n}\n"}, "the record")
+    repo.publish(head)
+    gh = GH([view(head, "BLOCKED", checks=[])])
+    started: list[tuple[float, float | None]] = []
+
+    def sh(args: list[str], timeout: float | None = None) -> str:
+        started.append((gh.clock.t, timeout))
+        out = mwg.run(args, timeout)
+        gh.clock.t += 1  # each git call takes a second
+        return out
+
+    assert go(gh, accepted, "--timeout-min", str(5 / 60), sh=sh) == 3
+    assert started
+    assert all(t < 5 and limit is not None and limit <= 5 - t for t, limit in started)
+
+
+def test_a_call_with_no_time_left_is_not_started(monkeypatch: pytest.MonkeyPatch) -> None:  # MS-05
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise AssertionError("started")
+
+    monkeypatch.setattr(mwg.subprocess, "run", refuse)
+    for left in (0, -1):
+        with pytest.raises(subprocess.CalledProcessError) as e:
+            mwg.run(["true"], timeout=left)
+        assert mwg._failure(e.value) == "error: no time left before the deadline"
+
+
+def test_a_short_time_left_is_not_rounded_up(monkeypatch: pytest.MonkeyPatch) -> None:  # MS-05
+    with pytest.raises(subprocess.CalledProcessError) as e:
+        mwg.run(["sleep", "5"], timeout=0.03)
+    assert mwg._failure(e.value) == "error: no answer after 0.03 s"
+
+
+def test_a_last_refused_merge_that_ends_past_the_deadline_is_a_timeout(repo: Repo) -> None:  # MS-05
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)])
+    gh.fails["merge"] = 99
+    gh.slow = 22  # each refusal takes 22 s, so the fifth starts at 108 s and ends at 130 s
+    assert go(gh, head, "--timeout-min", "2", "--interval", "1") == 3
+    assert len(gh.merges()) == mwg.LOOKS
+
+
+def test_a_merged_title_saying_already_merged_is_this_runs_merge(repo: Repo) -> None:  # MS-06
+    head = repo.publish(repo.branch())
+    gh = GH([view(head), view(head, state="MERGED")])
+    gh.merge_says = "\u2713 Merged pull request OWNER/REPO#7 (Say when it was already merged)\n"
+    assert go(gh, head) == 0
+    assert repo.remote_branch() == ""
+
+
+@pytest.mark.parametrize(
+    ("said", "already"),
+    [
+        ("! Pull request OWNER/REPO#7 was already merged\n", True),
+        ("\x1b[0;33m!\x1b[0m Pull request OWNER/REPO#7 was already merged\n", True),  # a tty
+        ("! Pull request OWNER/REPO#17 was already merged\n", False),
+        ("\u2713 Merged pull request OWNER/REPO#7 (Pull request X/Y#7 was already merged)", False),
+        ("", False),
+    ],
+)
+def test_gh_already_merged_warning(said: str, already: bool) -> None:  # MS-06
+    assert mwg._already_merged(said, 7) is already
