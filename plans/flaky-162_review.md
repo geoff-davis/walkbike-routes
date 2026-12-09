@@ -106,3 +106,23 @@
   - `make check` at `0b9d4b6`: 1504 passed.
 - Finding ledger: F162-1, medium, blocking, `tests/test_parallel_rebuild.py`,
   fixed in `0b9d4b6`.
+
+## Review, round 2
+
+- Loop `flaky-162-1`, reviewed by `walkbike-reviewer-2`.
+- Round target `d40b0755855a154a72c9e9adfc5ac641553ccab7` to
+  `0b9d4b64d2b4e8c79aac694fc1ed201f42db2949`. Slice base
+  `bbde0265b2ee9689a27e15e87b8b9075e06608ac`.
+- F162-1 verified fixed. The held worker waits for a parent-side signal set
+  by the completed future's callback after the future holds the error.
+  The scheduler checks completed futures before submitting more work.
+- With a 1.5-second delay in delivering the worker exception, `d40b075`
+  started queued work in three of three runs and `0b9d4b6` passed all three.
+  Adding a two-second setup delay produced the same three failures on
+  `d40b075` and three passes on `0b9d4b6`.
+- The setup delay alone reproduced the original failure on slice base
+  `bbde026` in all three runs. All three runs passed on `0b9d4b6`.
+- `uv sync --locked` and `make check` passed in the isolated head checkout.
+  Pytest reported 1,504 passed. The full check ran outside the sandbox so
+  Chrome could start.
+- Verdict: **accepted** at `0b9d4b64d2b4e8c79aac694fc1ed201f42db2949`.
