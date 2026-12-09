@@ -26,6 +26,7 @@ from walkbike_routes.analysis.exposure_factors import (
     factors_from_json,
     factors_json,
     factors_text,
+    reasons,
     traffic_words,
 )
 from walkbike_routes.analysis.exposure_rules import RiskPoints, signal_words, tidy
@@ -36,11 +37,17 @@ from walkbike_routes.analysis.exposure_rules import RiskPoints, signal_words, ti
     [
         (
             [factor(BIKE_LTS, 3, level=3), factor(DROP_OFF, 1, share=0.1)],
-            "high traffic stress for cycling (level 3 of 4) (+3); among the busiest 10% of "
-            "streets for car trips here (drop-off) (+1)",
+            "high traffic stress for cycling (level 3 of 4: suits confident adults) (+3); among the "
+            "busiest 10% of streets for car trips to the destination (such as school drop-off) (+1)",
         ),
-        ([factor(BIKE_LTS, 1, level=2)], "some traffic stress for cycling (level 2 of 4) (+1)"),
-        ([factor(BIKE_LTS, 5, level=4)], "very high traffic stress for cycling (level 4 of 4) (+5)"),
+        ([factor(BIKE_LTS, 1, level=2)],
+         "some traffic stress for cycling (level 2 of 4: suits most adults) (+1)"),
+        ([factor(BIKE_LTS, 5, level=4)],
+         "very high traffic stress for cycling (level 4 of 4: suits only the most confident "
+         "adults) (+5)"),
+        # A study may give level 1 points; it too says who it suits (PRN-1).
+        ([factor(BIKE_LTS, 3, level=1)],
+         "low traffic stress for cycling (level 1 of 4: suits children) (+3)"),
         ([factor(BIKE_LTS, 2, level=5)], "traffic stress 5 (+2)"),
         (
             [factor(NO_SIDEWALK, 4, band=2, counted=False), factor(FAST, 1, mph=35.0)],
@@ -50,7 +57,7 @@ from walkbike_routes.analysis.exposure_rules import RiskPoints, signal_words, ti
         (
             [factor(NO_SIDEWALK, 4, band=4, counted=True), factor(DROP_OFF, 1, share=0.5)],
             "no known sidewalk, on a street with 30,000 or more vehicles a day (+4); among the "
-            "busiest 50% of streets for car trips here (drop-off) (+1)",
+            "busiest 50% of streets for car trips to the destination (such as school drop-off) (+1)",
         ),
         (
             [factor(CROSSING_ROAD, road="East Main Street / West Main Street"),
@@ -126,8 +133,8 @@ def test_every_crossing_reads_as_it_did(points: RiskPoints) -> None:
 def test_street_risk_keeps_its_factors_and_their_words() -> None:
     risk = exposure.street_risk(_edges(), "bike", pd.Series({"mw": 9.0, "me": 1.0}))
     assert risk.risk_factors["mw"] == (
-        "high traffic stress for cycling (level 3 of 4) (+3); among the busiest 10% of "
-        "streets for car trips here (drop-off) (+1)"
+        "high traffic stress for cycling (level 3 of 4: suits confident adults) (+3); among the "
+        "busiest 10% of streets for car trips to the destination (such as school drop-off) (+1)"
     )
     assert risk.factors["mw"] == (factor(BIKE_LTS, 3, level=3), factor(DROP_OFF, 1, share=0.1))
     assert risk.factors["on"] == ()  # a low-stress street adds no points, so no reason
@@ -197,3 +204,14 @@ def test_the_street_risk_cache_holds_one_table_per_mode() -> None:
             exposure.street_risk(edges, mode, pd.Series(flow))
     held = exposure_streets._RISKS
     assert held is not None and sorted(held[2]) == ["bike", "walk"]
+
+
+def test_a_saved_place_reads_in_the_current_words() -> None:
+    """A run scored before a change of wording prints the new words (bsc#227)."""
+    kept = (factor(BIKE_LTS, 4, level=4), factor(DROP_OFF, 1, share=0.1))
+    old = "very high traffic stress for cycling (level 4 of 4) (+4); ... (drop-off) (+1)"
+    assert reasons({"risk_factors": old, "factors": factors_json(kept)}) == factors_text(kept)
+    assert "(drop-off)" not in factors_text(kept) and "suits only" in factors_text(kept)
+    # A run saved before the factors column keeps its words.
+    assert reasons({"risk_factors": old}) == old
+    assert reasons({"risk_factors": old, "factors": math.nan}) == old

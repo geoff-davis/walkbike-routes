@@ -17,6 +17,7 @@ from shapely.geometry import Point
 from tests.test_report import _code, _credits, _data, site_bar_is_first
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config
+from walkbike_routes.analysis.exposure_factors import BIKE_LTS, factor, factors_json, factors_text
 from walkbike_routes.report import site_export
 from walkbike_routes.report import text as words
 from walkbike_routes.report.map import OSM_CREDIT, build_maps, credit_line, read_summary
@@ -387,6 +388,27 @@ def test_a_destination_called_na_keeps_its_priority_places(tmp_path: Path) -> No
     places = priority(out, read_summary(out), {run / "exposure_streets.parquet": streets})
     assert [(p["tag"], p["where"], p["people"]) for p in places] == [("S1", "Made-up Street", 12)]
     assert priority(out, read_summary(out), {}) == []
+
+
+def test_a_priority_place_says_why_in_the_current_words(tmp_path: Path) -> None:
+    """The site reads a place's factors again, not the words its run saved (bsc#227)."""
+    out = tmp_path / "out"
+    run = out / "school" / "bike-shortest"
+    run.mkdir(parents=True)
+    kept = (factor(BIKE_LTS, 4, level=4),)
+    streets = gpd.GeoDataFrame(
+        {"rank": [1], "tier": ["priority"], "label": ["Made-up Street"], "people": [12.4],
+         "risk_factors": ["words an older run saved (+4)"],
+         "factors": [factors_json(kept)], "exposure": [49.6]},
+        geometry=[Point(0, 0)],
+    )  # fmt: skip
+    pd.DataFrame(
+        {"destination_id": ["school"], "mode": ["bike"], "preset": ["shortest"],
+         "weight_unit": [""]}
+    ).to_csv(out / "summary.csv", index=False)  # fmt: skip
+    (out / "manifest.json").write_text(json.dumps({"settings": {"destinations": []}}))
+    places = priority(out, read_summary(out), {run / "exposure_streets.parquet": streets})
+    assert [p["why"] for p in places] == [factors_text(kept)]
 
 
 def test_the_joint_map_of_mixed_kinds_is_all_destinations(published: Path) -> None:

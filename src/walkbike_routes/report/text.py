@@ -351,7 +351,7 @@ MODEL_RULES = (
 # or map text (phrases match whole words, ignoring case; keys are lower case).
 GLOSSARY: dict[str, str] = {
     "traffic stress": "Level of traffic stress (LTS): how stressful a street is to cycle "
-    "on, from 1 (calm enough for children) to 4 (only for confident adults), judged from "
+    "on, from 1 (calm enough for children) to 4 (only the most confident adults ride there), judged from "
     "its speed limit, lanes, traffic and bike lanes.",
     "traffic danger points": "How much traffic danger a place has: points for traffic, "
     "speed, lanes to cross, a missing sidewalk or crosswalk, cycling stress and drop-off "
