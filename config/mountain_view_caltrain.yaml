@@ -1,0 +1,72 @@
+# Walking and cycling to the Caltrain stations serving Mountain View,
+# California, from public data only (OpenStreetMap, Census, Overture, USGS).
+#
+# Mountain View has two stations, San Antonio and Mountain View (downtown, at
+# the Transit Center). Sunnyvale and California Avenue (Palo Alto) are just
+# outside the city but serve its east and northwest sides, so they are
+# included, as Daly City and Bayshore are in sf_stations.yaml. Each home
+# counts once, toward its nearest station along streets and paths
+# (`nearest: caltrain`).
+#
+# Travellers are residents 16 and over. There is no distance-decay curve for
+# trips to a train yet; the walk and bike curves for trips to work stand in.
+#
+# Each station is the OpenStreetMap station node (railway=station), read in
+# December 2026; the node id is in each comment. Caltrain entrances are not
+# mapped, so the stations are entered at the station point.
+study: Mountain View Caltrain stations
+site:
+  # Exported for public sites by `walkbike-routes site-export`.
+  publish: true
+  city: Mountain View
+  # The maps keep their crash layers when exported (docs/site-export.md).
+  crash_layers: true
+destinations:
+  - id: san-antonio
+    name: San Antonio Caltrain
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.107241, 37.407411]  # 30236493
+    nearest: caltrain
+  - id: mountain-view
+    name: Mountain View Caltrain
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.075877, 37.394340]  # 30236612
+    nearest: caltrain
+  - id: sunnyvale
+    name: Sunnyvale Caltrain
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.030776, 37.378419]  # 647651427
+    nearest: caltrain
+  - id: california-avenue
+    name: California Avenue Caltrain
+    kind: point
+    category: station
+    purpose: work
+    min_age: 16
+    location: [-122.141903, 37.429170]  # 2160213349
+    nearest: caltrain
+modes: [walk, bike]
+presets:
+  # broach-2016-sidewalks first: the plain walking model has no sidewalk
+  # term, so only this one gives a walking improvement screen.
+  walk: [broach-2016-sidewalks, broach-2016, shortest]
+  bike: [broach-2011, broach-2011-lanes, shortest]
+time_caps_min:
+  walk: 20
+  bike: 15
+time_bands_min: [5, 10, 15]
+shorter_limits_min: [10]  # the map can switch to 10-minute trips
+map:  # the view each map opens on
+  mode: walk
+  limit_min: 20
+demand:
+  weight: residents

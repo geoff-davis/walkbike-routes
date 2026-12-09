@@ -2,8 +2,8 @@
 # Census, Overture, USGS). The destination is the Castro Street commercial
 # stretch, entered at each of its cross streets from W Evelyn Avenue to High
 # School Way. OpenStreetMap maps Castro as a pedestrian street from W Evelyn
-# Avenue to California Street. The Transit Center is its own study,
-# mountain_view_transit.yaml.
+# Avenue to California Street. The Caltrain stations are their own study,
+# mountain_view_caltrain.yaml.
 #
 # Every point is an OpenStreetMap node, read in December 2026; the node id is
 # in each comment. Where Castro or the cross street is split in two at an
