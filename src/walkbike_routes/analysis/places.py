@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import itertools
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -143,13 +143,17 @@ class Places:
         self._cells: dict[tuple[int, int], list[str]] | None = None
         self._junctions: dict[str, frozenset[str]] = {}
         self._node_names: dict[str, tuple[list[str], str]] = {}
+        self.meeting: Counter[str] = Counter(  # links, by the nodes at their far ends
+            n for pair in self.links if len(pair) == 2 for n in pair
+        )
 
     def junction_nodes(self, node: str) -> frozenset[str]:
         """Every node of the junction at ``node``, whatever carries flow.
 
         Nodes join as :func:`junction_groups` joins them, by :func:`same_junction`
-        or by the same streets of their own within JUNCTION_JOIN_M, followed from
-        node to node over the whole network. So a junction is the same place,
+        or by the same streets of their own within JUNCTION_JOIN_M (only where
+        three or more links meet, as at every node a route can cross), followed
+        from node to node over the whole network. So a junction is the same place,
         with the same name, in every list it is in, whichever of its nodes carry
         flow there (bsc#222, review PN-7).
         """
@@ -178,9 +182,14 @@ class Places:
     def _joins(self, a: str, b: str) -> bool:
         if same_junction(self, a, b):
             return True
+        # Joined by their own streets only where routes can cross: a node where
+        # three or more links meet. A plain bend or vertex of a road never gives
+        # a junction key, and through it the names of junctions far apart would
+        # join (review PN-8).
         pa, pb = self.points[a], self.points.get(b)
         return (
             pb is not None
+            and min(self.meeting[a], self.meeting[b]) >= 3
             and pa.distance(pb) <= JUNCTION_JOIN_M
             and junction_label(*self.node_names(a)) == junction_label(*self.node_names(b))
         )

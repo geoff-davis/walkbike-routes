@@ -148,10 +148,11 @@ def test_a_junction_group_keeps_its_name_whichever_node_is_busiest() -> None:
     big = {"name": "Big Road"}
     edges, _ = _net(
         {"c": (-45, 0), "a": (0, 0), "b": (50, 0), "e": (150, 0), "t": (-45, 100),
-         "s1": (-100, 15), "s2": (200, 15), "w": (-145, 0)},
+         "s1": (-100, 15), "s2": (200, 15), "w": (-145, 0), "as": (0, -30), "bs": (50, -30)},
         [("w1", "w", "c", big), ("gap", "c", "a", {"name": ""}), ("ab", "a", "b", big),
          ("be", "b", "e", big), ("third", "c", "t", {"name": "Third Road"}),
-         ("side", "s1", "s2", {"name": "Side Lane"})],
+         ("side", "s1", "s2", {"name": "Side Lane"}),
+         ("a_path", "a", "as", {"name": ""}), ("b_path", "b", "bs", {"name": ""})],
     )  # fmt: skip
     found = places.Places(edges)
     one = places.junction_groups(found, {"J:a": 10.0, "J:b": 7.0})
@@ -166,6 +167,28 @@ def test_a_junction_group_keeps_its_name_whichever_node_is_busiest() -> None:
     joint = places.junction_groups(found, {"J:b": 10.0, "J:a": 7.0})
     assert alone[0][1][0] == joint[0][1][0] == "J:b"
     assert alone[0][0] == joint[0][0] == one[0][0]
+
+
+def test_a_junction_is_named_by_its_own_streets_not_those_along_the_road() -> None:
+    # Big Road runs 2 km through plain vertices 40 m apart, Frontage Road 15 m
+    # beside it.  At each end a crossing node joins, by a short connector, the
+    # other carriageway's node where West Lane or East Lane meets.  The plain
+    # vertices must not carry one end's streets to the other (review PN-8).
+    big = {"name": "Big Road"}
+    pts = {f"v{i}": (40 * i, 0) for i in range(51)}
+    pts |= {"f1": (-100, 15), "f2": (2100, 15), "vs": (-30, 0), "ve": (2030, 0),
+            "cw": (0, -20), "cwa": (-60, -20), "wl": (0, -80),
+            "ce": (2000, -20), "cea": (2060, -20), "el": (2000, -80)}  # fmt: skip
+    links = [(f"r{i}", f"v{i}", f"v{i + 1}", big) for i in range(50)]
+    links += [("front", "f1", "f2", {"name": "Frontage Road"}),
+              ("ws", "v0", "vs", {"name": ""}), ("es", "v50", "ve", {"name": ""}),
+              ("wgap", "v0", "cw", {"name": ""}), ("egap", "v50", "ce", {"name": ""}),
+              ("wc", "cwa", "cw", big), ("ec", "ce", "cea", big),
+              ("west", "cw", "wl", {"name": "West Lane"}),
+              ("east", "ce", "el", {"name": "East Lane"})]  # fmt: skip
+    found = places.Places(_net(pts, links)[0])
+    assert found.junction("v0") == "Big Road and West Lane"
+    assert found.junction("v50") == "Big Road and East Lane"
 
 
 def test_places_on_one_run_share_its_end_names_without_working_them_out_again() -> None:
