@@ -3,15 +3,16 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer verifies the PN-5 and PN-6 fixes
-- Review target: `db42802` -> `51ca451` (loop `priority-names-2`, round 1;
-  loop `priority-names-1` covered `db0385f` -> `db42802` and expired)
+- Next action: reviewer verifies the PN-7 fix
+- Review target: `51ca451` -> `576f65d` (loop `priority-names-2`, round 2;
+  round 1 was `db42802` -> `51ca451`; loop `priority-names-1` covered
+  `db0385f` -> `db42802` and expired)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `priority-names-2`, round 1 of at most 3. The user
+- Loop ID and round: `priority-names-2`, round 2 of at most 3. The user
   approved this loop after `priority-names-1` expired with PN-5 open.
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer-2` (Codex), pane `wG:p5`
@@ -262,3 +263,61 @@ scales with the length of the run times the number of its flow groups.
 - Known limits, unchanged: the joint and per-destination lists add sides
   separately; drop-off differences can split runs; names need a new
   `run`; tested on made-up streets only.
+
+## Reviewer verdict, loop priority-names-2, round 1
+
+- **Changes required** for `priority-names-2`, round 1 (Standard).
+  The PN-5 and PN-6 probes pass. PN-7 blocks acceptance.
+- Exact target on `priority-names` is
+  `db4280265ea35be914d89b3b7f39a29517b796e9..51ca451e7ff91dd91677c25df632dcb4f882d413`.
+- All 101 focused exposure, naming and screen tests passed on `51ca451`.
+  Both new regression assertions failed as expected on `db42802`.
+  Swapping the two member weights with the group intact now produces
+  `Big Road and Third Road` both times. In the 4,000-link fragmented-flow
+  probe, both revisions returned 2,000 distinct labels. The median of
+  three calls dropped from 2.933 s on `db42802` to 0.185 s on `51ca451`.
+- Locked offline sync and `git diff --check` passed. On Python 3.15.2,
+  `make check` passed all 1,496 tests and `make validation-check` passed all 58.
+
+### PN-7 — A crossing changes name between the destination and joint lists
+
+Medium, blocking. `src/walkbike_routes/analysis/places.py:100`.
+
+Reuse the PN-5 network. The Big Road nodes `a` and `b` group under their
+shared local label `Big Road near Side Lane`. Only `a` is connected by
+`same_junction` to a node that meets Third Road. Give destination East
+a route across Big Road at `b` with weight 10, and destination West a
+route across it at `a` with weight 7. Compare `exposure` for East with
+`combined_exposure` for both destinations.
+
+On both revisions, each list has one crossing row with `place_id` `J:b`,
+rank 1, and geometry `POINT (50 0)`. The East list has 10 people and key
+`J:b`. The joint list has 17 people and keys `J:b;J:a`. `db42802` calls
+both rows `Big Road near Side Lane`. `51ca451` keeps that name for East
+and calls the joint row `Big Road and Third Road`. The same screen
+candidate ID also changes its displayed streets under the same flows.
+
+The name now depends on which crossing keys carry flow in the list.
+The same crossing must keep its name when another destination adds flow
+to a member node. Grouping, people and geometry must retain their current
+behavior.
+
+## Handoff, loop priority-names-2, round 2
+
+- Target: `51ca451` -> `576f65d`.
+- PN-7 fixed: `Places.junction_nodes` now joins nodes as
+  `junction_groups` does, by `same_junction` or by the same own streets
+  (`node_names`) within JUNCTION_JOIN_M, followed over the whole network.
+  Every group's nodes lie in one such junction, so its name no longer
+  depends on which nodes carry flow in a list. Grouping, people, ranks and
+  geometry are untouched (`junction_groups` itself is unchanged).
+  `node_names` is cached, since the walk asks for near nodes' names.
+- Test: `test_a_junction_group_keeps_its_name_whichever_node_is_busiest`
+  now also checks the reviewer's case: `{J:b: 10}` alone and
+  `{J:b: 10, J:a: 7}` give the same name and the same first key `J:b`.
+- Verification: `make check` 1496 passed, `make validation-check` 58
+  passed. `scripts/fails_on_base.sh 51ca451` with that test: fails on
+  51ca451, passes on head.
+- Known limit: a chain of nodes each within 60 m with the same own
+  streets now shares one name across the whole chain, as such a chain
+  already shared one group when all carried flow.
