@@ -178,19 +178,27 @@ def exposed_streets(
             named_at[u].add(names[pid])
             named_at[v].add(names[pid])
     rows = []
+    ends_of: dict[str, list[str]] = {}  # each run's end names, worked out once (review PN-6)
+
+    def run_ends(run: str, name: str) -> list[str]:
+        if run not in ends_of:
+            degree: defaultdict[str, int] = defaultdict(int)
+            for pid in runs[run]:
+                for node in set(ends[pid]):
+                    degree[node] += 1
+            cross: list[str] = []
+            for node in sorted(n for n, d in degree.items() if d == 1):
+                # An end with no street meeting it is named by the street nearest it.
+                other = sorted(named_at[node] - {name})
+                end = other[0] if other else places.street_near(node, {name})
+                if end and end not in cross:
+                    cross.append(end)
+            ends_of[run] = cross
+        return ends_of[run]
+
     for root, pids in groups.items():
         name, points, factors = key[pids[0]]
-        degree: defaultdict[str, int] = defaultdict(int)
-        for pid in runs[run_of[pids[0]]]:
-            for node in set(ends[pid]):
-                degree[node] += 1
-        cross: list[str] = []
-        for node in sorted(n for n, d in degree.items() if d == 1):
-            # An end with no street meeting it is named by the street nearest it.
-            other = sorted(named_at[node] - {name})
-            end = other[0] if other else places.street_near(node, {name})
-            if end and end not in cross:
-                cross.append(end)
+        cross = run_ends(run_of[pids[0]], name)
         person_km = sum(flows[p] * lengths[p] for p in pids) / 1000.0
         busiest = max(sorted(pids), key=lambda p: flows[p])
         people = flows[busiest]

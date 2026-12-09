@@ -139,3 +139,45 @@ def test_a_long_run_is_named_without_a_copy_of_it_for_each_link() -> None:
     peak = tracemalloc.get_traced_memory()[1]
     tracemalloc.stop()
     assert len(found) == 1 and peak < 15 * 2**20  # a copy per link took 35 MiB
+
+
+def test_a_junction_group_keeps_its_name_whichever_node_is_busiest() -> None:
+    # a and b, 50 m apart on Big Road, join by their own names ("Big Road near
+    # Side Lane"); c, 45 m beyond a, is a's junction and brings Third Road.  The
+    # group's name must not follow whichever of a and b is busiest (review PN-5).
+    big = {"name": "Big Road"}
+    edges, _ = _net(
+        {"c": (-45, 0), "a": (0, 0), "b": (50, 0), "e": (150, 0), "t": (-45, 100),
+         "s1": (-100, 15), "s2": (200, 15), "w": (-145, 0)},
+        [("w1", "w", "c", big), ("gap", "c", "a", {"name": ""}), ("ab", "a", "b", big),
+         ("be", "b", "e", big), ("third", "c", "t", {"name": "Third Road"}),
+         ("side", "s1", "s2", {"name": "Side Lane"})],
+    )  # fmt: skip
+    found = places.Places(edges)
+    one = places.junction_groups(found, {"J:a": 10.0, "J:b": 7.0})
+    other = places.junction_groups(found, {"J:a": 7.0, "J:b": 10.0})
+    assert (
+        [sorted(keys) for _, keys in one] == [sorted(keys) for _, keys in other] == [["J:a", "J:b"]]
+    )
+    assert one[0][0] == other[0][0]
+
+
+def test_places_on_one_run_share_its_end_names_without_working_them_out_again() -> None:
+    n = 400  # flow on every other link of one road: 200 places, one run (review PN-6)
+    pts = {f"n{i}": (i * 10, 0) for i in range(n + 1)}
+    edges = _net(pts, [(f"r{i}", f"n{i}", f"n{i + 1}", LONG) for i in range(n)])[0]
+    risk = exposure.street_risk(edges, "bike")
+    flow = pd.Series({f"r{i}": 10.0 for i in range(0, n, 2)})
+    calls = []
+    near = places.Places.street_near
+
+    def counted(self: places.Places, node: str, besides: set[str]) -> str:
+        calls.append(node)
+        return near(self, node, besides)
+
+    places.Places.street_near = counted  # type: ignore[method-assign]
+    try:
+        found = exposure.exposed_streets(edges, flow, risk, counted=30)
+    finally:
+        places.Places.street_near = near  # type: ignore[method-assign]
+    assert len(found) == n // 2 and len(calls) == 2  # the run's two ends, once

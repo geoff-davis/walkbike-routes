@@ -73,7 +73,7 @@ def junction_groups(places: Places, flow: Mapping[str, float]) -> list[tuple[str
 
     Groups are connected components, so the order nodes come in does not matter.
     Each group is listed with its keys busiest first, the busiest groups first,
-    and is named as the whole junction of its busiest node (:meth:`Places.junction`).
+    and is named from all its nodes' whole junctions (:meth:`Places.junction`).
     """
     keys = sorted(
         (k for k, value in flow.items() if k.startswith(JUNCTION) and value > 0),
@@ -97,7 +97,7 @@ def junction_groups(places: Places, flow: Mapping[str, float]) -> list[tuple[str
     rank = {k: n for n, k in enumerate(keys)}
     groups = [sorted(c, key=rank.__getitem__) for c in nx.connected_components(joined)]
     groups.sort(key=lambda g: rank[g[0]])
-    return [(places.junction(g[0][len(JUNCTION) :]), g) for g in groups]
+    return [(places.junction(*(k[len(JUNCTION) :] for k in g)), g) for g in groups]
 
 
 class Places:
@@ -172,19 +172,23 @@ class Places:
             self._junctions[n] = found
         return found
 
-    def junction(self, node: str) -> str:
-        return junction_label(*self.junction_names(node))
+    def junction(self, *nodes: str) -> str:
+        return junction_label(*self.junction_names(*nodes))
 
-    def junction_names(self, node: str) -> tuple[list[str], str]:
-        """The streets meeting at the junction of ``node`` (:meth:`junction_nodes`),
-        and the street nearest it when that says more."""
-        nodes = self.junction_nodes(node)
-        found = sorted(set().union(*(self.streets_at.get(n, set()) for n in nodes)))
+    def junction_names(self, *nodes: str) -> tuple[list[str], str]:
+        """The streets meeting at the junctions of ``nodes`` (:meth:`junction_nodes`),
+        and the street nearest them when that says more.
+
+        Every node counts alike, so a group of nodes keeps its name whichever
+        of them is busiest (review PN-5).
+        """
+        every = frozenset[str]().union(*(self.junction_nodes(n) for n in nodes))
+        found = sorted(set().union(*(self.streets_at.get(n, set()) for n in every)))
         if len(found) > 1:
             return found, ""
         # No street, or one meeting itself here: say which cross street is near the
         # junction's middle, the same whichever of its nodes a list uses (review PN-2).
-        points = [self.points[n] for n in sorted(nodes) if n in self.points]
+        points = [self.points[n] for n in sorted(every) if n in self.points]
         if not points:
             return found, ""
         middle = Point(
