@@ -7,9 +7,11 @@ streets it meets.
 
 from __future__ import annotations
 
+import itertools
 import re
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
+from typing import Any
 
 import geopandas as gpd
 import networkx as nx
@@ -71,13 +73,16 @@ def junction_groups(places: Places, flow: Mapping[str, float]) -> list[tuple[str
 
     Groups are connected components, so the order nodes come in does not matter.
     Each group is listed with its keys busiest first, the busiest groups first,
-    and is labelled by its busiest node.
+    and is named from its busiest key, the node it is listed by, and what is
+    near that node (:meth:`Places.place_nodes`).
     """
     keys = sorted(
         (k for k, value in flow.items() if k.startswith(JUNCTION) and value > 0),
         key=lambda k: (-flow[k], k),
     )
-    label = {k: places.junction(k[len(JUNCTION) :]) for k in keys}
+    # Joined by each node's own streets, as before the whole junction named
+    # them (review PN-1): that name would join nodes same_junction keeps apart.
+    label = {k: junction_label(*places.node_names(k[len(JUNCTION) :])) for k in keys}
     point = {k: places.points.get(k[len(JUNCTION) :]) for k in keys}
     joined: nx.Graph[str] = nx.Graph()
     joined.add_nodes_from(keys)
@@ -93,7 +98,7 @@ def junction_groups(places: Places, flow: Mapping[str, float]) -> list[tuple[str
     rank = {k: n for n, k in enumerate(keys)}
     groups = [sorted(c, key=rank.__getitem__) for c in nx.connected_components(joined)]
     groups.sort(key=lambda g: rank[g[0]])
-    return [(label[g[0]], g) for g in groups]
+    return [(places.junction(g[0][len(JUNCTION) :]), g) for g in groups]
 
 
 class Places:
@@ -136,18 +141,102 @@ class Places:
             geometry=edges.geometry.to_numpy()[keep],
             crs=edges.crs,
         )
+        self._cells: dict[tuple[int, int], list[str]] | None = None
+        self._junctions: dict[str, frozenset[str]] = {}
+        self._node_names: dict[str, tuple[list[str], str]] = {}
+        self._places: dict[frozenset[str], frozenset[str]] = {}
 
-    def junction(self, node: str) -> str:
-        return junction_label(*self.junction_names(node))
+    def junction_nodes(self, node: str) -> frozenset[str]:
+        """Every node of the junction at ``node``, whatever carries flow.
 
-    def junction_names(self, node: str) -> tuple[list[str], str]:
-        """The streets meeting at ``node``, and the street nearest it when that says more."""
+        Nodes join when :func:`same_junction` says so, followed from node to
+        node, so a junction is the same place in every list it is in (bsc#222).
+        """
+        if node in self._junctions:
+            return self._junctions[node]
+        if self._cells is None:
+            self._cells = defaultdict(list)
+            for n, point in self.points.items():
+                self._cells[_cell(point)].append(n)
+        seen, todo = {node}, [node]
+        while todo:
+            here = todo.pop()
+            if here not in self.points:
+                continue
+            i, j = _cell(self.points[here])
+            for di, dj in itertools.product((-1, 0, 1), repeat=2):
+                for other in self._cells.get((i + di, j + dj), ()):
+                    if other not in seen and same_junction(self, here, other):
+                        seen.add(other)
+                        todo.append(other)
+        found = frozenset(seen)
+        for n in found:
+            self._junctions[n] = found
+        return found
+
+    def place_nodes(self, node: str) -> frozenset[str]:
+        """The nodes a junction place listed by ``node`` is named from.
+
+        Its own junction (:meth:`junction_nodes`), and the junction of every
+        node within JUNCTION_JOIN_M of one of its nodes with the same streets of
+        its own as that node, which :func:`junction_groups` may list with it.
+        One step from the junction only: followed further, a road's plain
+        vertices, which share its name, would carry a junction's streets to one
+        far along it (reviews PN-8, PN-10). It depends on the junction alone,
+        not on which of its nodes is listed or which nodes carry flow, so the
+        place has one name in every list (reviews PN-7, PN-11).
+        """
+        own = self.junction_nodes(node)
+        if own in self._places:
+            return self._places[own]
+        assert self._cells is not None  # junction_nodes built the grid
+        found = set(own)
+        for centre in sorted(n for n in own if n in self.points):
+            here, label = self.points[centre], junction_label(*self.node_names(centre))
+            i, j = _cell(here)
+            for di, dj in itertools.product((-1, 0, 1), repeat=2):
+                for other in self._cells.get((i + di, j + dj), ()):
+                    if (
+                        other not in found
+                        and here.distance(self.points[other]) <= JUNCTION_JOIN_M
+                        and junction_label(*self.node_names(other)) == label
+                    ):
+                        found |= self.junction_nodes(other)
+        self._places[own] = frozenset(found)
+        return self._places[own]
+
+    def junction(self, *nodes: str) -> str:
+        return junction_label(*self.junction_names(*nodes))
+
+    def junction_names(self, *nodes: str) -> tuple[list[str], str]:
+        """The streets meeting at the places of ``nodes`` (:meth:`place_nodes`),
+        and the street nearest them when that says more."""
+        every = frozenset[str]().union(*(self.place_nodes(n) for n in nodes))
+        found = sorted(set().union(*(self.streets_at.get(n, set()) for n in every)))
+        if len(found) > 1:
+            return found, ""
+        # No street, or one meeting itself here: say which cross street is near the
+        # junction's middle, the same whichever of its nodes a list uses (review PN-2).
+        points = [self.points[n] for n in sorted(every) if n in self.points]
+        if not points:
+            return found, ""
+        middle = Point(
+            sum(q.x for q in points) / len(points), sum(q.y for q in points) / len(points)
+        )
+        return found, self._nearest(middle, set(found))
+
+    def node_names(self, node: str) -> tuple[list[str], str]:
+        """The streets meeting at ``node`` alone, and the street nearest it when that says more."""
+        if node in self._node_names:
+            return self._node_names[node]
+        self._node_names[node] = self._own_names(node)
+        return self._node_names[node]
+
+    def _own_names(self, node: str) -> tuple[list[str], str]:
         found = sorted(self.streets_at.get(node, set()))
         if len(found) > 1:
             return found, ""
-        # No street, or one meeting itself here: say which cross street is near.
-        near = self._nearest(self.points[node], set(found)) if node in self.points else ""
-        return found, near
+        return found, self._nearest(self.points[node], set(found)) if node in self.points else ""
 
     def crossing(self, ids: Iterable[str]) -> str:
         return crossing_label(*self.crossing_names(ids))
@@ -163,6 +252,10 @@ class Places:
     def length(self, ids: Iterable[str]) -> float:
         return float(sum(self.lines[p].length for p in ids))
 
+    def street_near(self, node: str, besides: set[str]) -> str:
+        """The named street nearest ``node``, other than ``besides``; "" if none is close."""
+        return self._nearest(self.points[node], besides) if node in self.points else ""
+
     def _nearest(self, point: Point, besides: set[str], within_m: float = 80.0) -> str:
         others = self.streets[~self.streets.name.isin(besides)]
         if others.empty:
@@ -173,6 +266,48 @@ class Places:
 
     def point(self, key: str) -> Point:
         return self.points[key[len(JUNCTION) :]]
+
+
+def _cell(point: Point) -> tuple[int, int]:
+    """The grid square of ``point``, JUNCTION_JOIN_M on a side, for finding near nodes."""
+    return int(point.x // JUNCTION_JOIN_M), int(point.y // JUNCTION_JOIN_M)
+
+
+SIDES = (("west", "east"), ("south", "north"))  # along x, along y
+
+
+def _ordinal(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def tell_apart(rows: list[dict[str, Any]]) -> None:
+    """Give places of one list that share a ``label`` a side, so no two read alike (bsc#219).
+
+    The side is along the direction they are most spread out: "(west)" and
+    "(east)" for two, "(1st from the west)" and so on for more.  Each row's
+    ``geometry`` gives where it is.
+    """
+    alike: defaultdict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        alike[str(row["label"])].append(row)
+    taken = set(alike)
+    for label, same in alike.items():
+        if len(same) < 2:
+            continue
+        centres = [row["geometry"].centroid for row in same]
+        xs, ys = [c.x for c in centres], [c.y for c in centres]
+        axis = 0 if max(xs) - min(xs) >= max(ys) - min(ys) else 1
+        low, high = SIDES[axis]
+        order = sorted(range(len(same)), key=lambda k: ((xs, ys)[axis][k], k))
+        for place, k in enumerate(order):
+            side = (low, high)[place] if len(same) == 2 else f"{_ordinal(place + 1)} from the {low}"
+            named, extra = f"{label} ({side})", 1
+            while named in taken:  # a mapped name can look like a side (review PN-3)
+                extra += 1
+                named = f"{label} ({side}, {extra})"
+            taken.add(named)
+            same[k]["label"] = named
 
 
 class UnionFind:

@@ -611,7 +611,7 @@ def _crossing_places(
             "treated_flow": max(flow[k] for k in keys),
         }
         for _, keys in junction_groups(places, flow)
-        # Named by its busiest node, as junction_groups labels it.
+        # Named from the node it is listed by, as junction_groups labels it.
         for streets, near in [places.junction_names(keys[0][len(JUNCTION) :])]
     ]  # fmt: skip
     table = pd.DataFrame(rows, columns=[*SECTION_COLUMNS, "treated_flow"])

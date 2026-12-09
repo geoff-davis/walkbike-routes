@@ -75,9 +75,14 @@ stop is all-way, so it is taken to be for the side street only.
 ## Step 2: weighing points by use
 
 **Places.** Neighbouring stretches of one street with the same points for
-the same reasons are joined into one place, named after the street and a
-nearby cross street ("Main Street near Oak Avenue"). Crossings are listed
-by the road crossed and the nearest other street.
+the same reasons are joined into one place. It is named after the street
+and the streets at the two ends of its whole stretch with those reasons,
+whether or not routes use all of it ("Main Street: Oak Avenue to Pine
+Street"), so every list names it alike. An end that meets no street takes
+the nearest one ("Main Street near Oak Avenue"). Crossings are listed by
+the road crossed and the nearest other street; a junction by every street
+that meets it. Two places of one list with the same name say which side
+each is: "(west)" and "(east)".
 
 **People.** For a crossing, the people whose routes cross there. For a
 street, the people on its busiest stretch. When homes are weighted by trip
