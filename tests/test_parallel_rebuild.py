@@ -183,17 +183,15 @@ def _probe(context: int, item: tuple[Path, str]) -> str:
     if name == "slow-first":
         time.sleep(1)
     elif name == "held":
-        # Runs until "second" is failing, however late its worker starts, and a
-        # second past that: the failure is seen while this one is still running.
-        failing, until = record.with_name("second-failing"), time.monotonic() + 60
-        while not failing.exists() and time.monotonic() < until:
+        # Runs until the scheduler holds an item's error (the test marks it), however
+        # late either worker starts or the error arrives; 60 s only guards a hang.
+        seen, until = record.with_name("failure-seen"), time.monotonic() + 60
+        while not seen.exists() and time.monotonic() < until:
             time.sleep(0.02)
-        time.sleep(1)
     elif name == "first":
         pass
     elif name == "second":
         time.sleep(0.3)  # while the slow one runs
-        record.with_name("second-failing").touch()
         raise ValueError("second failed")
     elif name == "dies":
         time.sleep(0.3)
@@ -239,11 +237,26 @@ def no_stray_errors(
 
 @pytest.mark.usefixtures("no_stray_errors")
 @pytest.mark.parametrize("late", [False, True], ids=["prompt", "one-worker-late"])
-def test_the_first_error_stops_the_queued_items_from_starting(tmp_path: Path, late: bool) -> None:
+def test_the_first_error_stops_the_queued_items_from_starting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, late: bool
+) -> None:
     record = tmp_path / "started.txt"
     quick = [f"quick-{i}" for i in range(15)]
     items = [(n, (record, n)) for n in ["held", "second", *quick]]
     setup = partial(_one_late_setup, tmp_path / "claimed") if late else _ten
+    seen = record.with_name("failure-seen")
+    real_wait = wait
+
+    def mark(future: Future[Any]) -> None:
+        if not future.cancelled() and future.exception() is not None:
+            seen.touch()  # this future already holds the error: "held" may end
+
+    def watched(futures: Any, **kwargs: Any) -> Any:
+        for future in futures:
+            future.add_done_callback(mark)
+        return real_wait(futures, **kwargs)
+
+    monkeypatch.setattr(parallel, "wait", watched)
     with pytest.raises(ValueError, match="second failed") as raised:
         parallel.each(_probe, items, jobs=2, setup=setup, doing="scoring")
     assert "while scoring second," in " ".join(raised.value.__notes__)
