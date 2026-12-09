@@ -47,6 +47,8 @@ testpaths = ["tests"]
 # A hung test fails instead of running to the CI job cap, and dumps stacks.
 timeout = 60
 faulthandler_timeout = 120
+# Keep tmp_path folders only for failed tests; parallel runs otherwise pile them up in /tmp.
+tmp_path_retention_policy = "failed"
 
 [dependency-groups]
 dev = [

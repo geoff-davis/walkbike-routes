@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import os
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import geopandas as gpd
@@ -94,13 +96,19 @@ def _dump(copy: Path, size: tuple[int, int] | None = None) -> list[str]:
     """Open the exercised copy headless and read its result; the copy is then removed,
     so a check run on a real output folder leaves nothing behind."""
     assert CHROME is not None
+    # Chrome gets a profile and temp folder of its own, removed when it exits, and no
+    # session bus: otherwise every launch leaves files in /tmp and a request in the
+    # desktop portal, which grows without bound over many test runs.
     try:
-        dom = subprocess.run(
-            [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
-             *([f"--window-size={size[0]},{size[1]}"] if size else []),
-             "--virtual-time-budget=20000", "--dump-dom", copy.resolve().as_uri()],
-            capture_output=True, text=True, timeout=180, check=False,
-        ).stdout  # fmt: skip
+        with tempfile.TemporaryDirectory(prefix="chrome-", ignore_cleanup_errors=True) as home:
+            env = {**os.environ, "TMPDIR": home, "DBUS_SESSION_BUS_ADDRESS": "disabled:"}
+            dom = subprocess.run(
+                [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox",
+                 f"--user-data-dir={home}/profile",
+                 *([f"--window-size={size[0]},{size[1]}"] if size else []),
+                 "--virtual-time-budget=20000", "--dump-dom", copy.resolve().as_uri()],
+                capture_output=True, text=True, timeout=180, check=False, env=env,
+            ).stdout  # fmt: skip
     finally:
         copy.unlink(missing_ok=True)
     return re.findall(r'data-(?:ok|err)="[^"]*"', dom)
