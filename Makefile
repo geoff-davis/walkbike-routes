@@ -31,11 +31,13 @@ typecheck:  ## Run mypy on the scope configured in pyproject.toml
 
 # Tests run in parallel. A fixed worker count, not "auto", so several checks on one
 # shared machine do not each take every core; CI, on a runner of its own, uses auto.
+# Worksteal lets an idle worker take tests queued for a busy one, so the slow
+# tests do not leave one worker running long after the rest (issue #159).
 TEST_WORKERS ?= 8
 PYTEST_ARGS ?=
 
 test:  ## Run the tests with coverage, in parallel (TEST_WORKERS=8)
-	uv run --locked pytest -q --cov -n $(TEST_WORKERS) $(PYTEST_ARGS)
+	uv run --locked pytest -q --cov -n $(TEST_WORKERS) --dist worksteal $(PYTEST_ARGS)
 
 # Recursive calls in one shell line keep this order under `make -j`: a failed
 # cheap check stops before the tests start. A pass records the tree of the files
