@@ -148,7 +148,8 @@ def test_streets_join_same_named_neighbours_and_skip_places_without_risk() -> No
     flow = pd.Series({"mw": 10.0, "me": 4.0, "on": 20.0})
     risk = exposure.street_risk(edges, "bike")
     streets = exposure.exposed_streets(edges, flow, risk, counted=30)
-    assert streets.label.tolist() == ["Main Street"]  # its two ends meet no other street
+    # Its two ends meet no street and none is within 80 m; Oak Street is further off.
+    assert streets.label.tolist() == ["Main Street near Oak Street"]
     row = streets.iloc[0]
     assert row.people == 10.0 and row.person_km == pytest.approx(1.4)
     assert row.exposure == pytest.approx(30.0) and row.tier == "priority"  # people × points

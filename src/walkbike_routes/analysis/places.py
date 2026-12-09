@@ -22,6 +22,8 @@ from shapely.ops import unary_union
 JUNCTION = "J:"  # the intervention key of a junction treatment: J:<node>
 
 
+NEAR_M = 80.0  # a street this close names a place near it
+FAR_M = 300.0  # how far a stretch with no street near either end looks (bsc#219)
 JUNCTION_JOIN_M = 60.0  # nodes of one junction (a divided road's two carriageways)
 
 
@@ -252,11 +254,15 @@ class Places:
     def length(self, ids: Iterable[str]) -> float:
         return float(sum(self.lines[p].length for p in ids))
 
-    def street_near(self, node: str, besides: set[str]) -> str:
+    def street_near(self, node: str, besides: set[str], within_m: float = NEAR_M) -> str:
         """The named street nearest ``node``, other than ``besides``; "" if none is close."""
-        return self._nearest(self.points[node], besides) if node in self.points else ""
+        return self._nearest(self.points[node], besides, within_m) if node in self.points else ""
 
-    def _nearest(self, point: Point, besides: set[str], within_m: float = 80.0) -> str:
+    def street_near_point(self, point: Point, besides: set[str], within_m: float = NEAR_M) -> str:
+        """The named street nearest ``point``, other than ``besides``; "" if none is close."""
+        return self._nearest(point, besides, within_m)
+
+    def _nearest(self, point: Point, besides: set[str], within_m: float = NEAR_M) -> str:
         others = self.streets[~self.streets.name.isin(besides)]
         if others.empty:
             return ""
@@ -281,7 +287,34 @@ def _ordinal(n: int) -> str:
     return f"{n}{suffix}"
 
 
-def tell_apart(rows: list[dict[str, Any]]) -> None:
+def tell_apart_lists(*frames: gpd.GeoDataFrame) -> None:
+    """Give places that share a ``label`` across ``frames`` a side, as :func:`tell_apart`.
+
+    One mode's streets and crossings are listed together on a site, so a street
+    and a crossing must not read alike either (bsc#219). Each list has already
+    told its own places apart; this changes only labels shared between lists.
+    """
+    rows = [
+        {"label": label, "geometry": shape, "at": (n, i)}
+        for n, frame in enumerate(frames)
+        if "label" in frame and len(frame)
+        for i, label, shape in zip(frame.index, frame["label"], frame.geometry, strict=True)
+    ]
+    seen: defaultdict[str, set[int]] = defaultdict(set)
+    for row in rows:
+        seen[str(row["label"])].add(row["at"][0])
+    shared = [row for row in rows if len(seen[str(row["label"])]) > 1]
+    if not shared:
+        return
+    before = [row["label"] for row in shared]
+    tell_apart(shared, taken={str(row["label"]) for row in rows})
+    for row, old in zip(shared, before, strict=True):
+        if row["label"] != old:
+            n, i = row["at"]
+            frames[n].loc[i, "label"] = row["label"]
+
+
+def tell_apart(rows: list[dict[str, Any]], taken: set[str] | None = None) -> None:
     """Give places of one list that share a ``label`` a side, so no two read alike (bsc#219).
 
     The side is along the direction they are most spread out: "(west)" and
@@ -291,7 +324,7 @@ def tell_apart(rows: list[dict[str, Any]]) -> None:
     alike: defaultdict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in rows:
         alike[str(row["label"])].append(row)
-    taken = set(alike)
+    taken = set(alike) | (taken or set())
     for label, same in alike.items():
         if len(same) < 2:
             continue
