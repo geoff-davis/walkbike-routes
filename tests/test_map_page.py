@@ -1430,6 +1430,7 @@ if (!help.hidden || btn.getAttribute("aria-expanded") !== "false") fail("the hel
 if (link.hidden || !link.closest("header") || link.textContent !== "How to use this map" || link.href !== D.docs.guide)
   fail("no guide link by the controls");
 const before = boxes();
+$("laybtn").click();  // Layer help is in the Layers panel, which starts closed
 btn.focus(); btn.click();
 if (help.hidden || btn.getAttribute("aria-expanded") !== "true") fail("the button did not open the help");
 if (boxes() !== before) fail("opening the help changed the layers");
@@ -1447,6 +1448,7 @@ for (const c of document.querySelectorAll("header label, header select, header b
   if (r.width && !help.contains(c) && r.bottom > at.top + 1 && r.top < at.bottom - 1) fail("the help covers " + (c.id || c.textContent)); }
 document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
 if (!help.hidden || btn.getAttribute("aria-expanded") !== "false" || document.activeElement !== btn) fail("Escape did not close the help");
+if (!$("layers").getClientRects().length) fail("Escape closed the Layers panel along with the help");
 btn.click(); $("helpclose").click();
 if (!help.hidden || document.activeElement !== btn) fail("Close did not close the help");
 // A tap shows no note over the controls; a mouse after it does.
@@ -1937,10 +1939,21 @@ if (box($("map")).height < 0.85 * innerHeight) fail("the map is " + Math.round(b
 const other = [...$("modesw").children].find(b => b.getAttribute("aria-pressed") !== "true");
 other.click();
 if ($("mode").value !== other.dataset.mode || other.getAttribute("aria-pressed") !== "true" || run().mode !== other.dataset.mode) fail("the switch did not pick " + other.dataset.mode);
-// The Layers panel is on the map, top right, and lists the layers this page has and no other.
-const layers = $("layers"), r = run();
+// The Layers panel starts closed behind its button, as does the choice of background, so
+// they cover little of the map (bsc#223); the button opens the panel and Escape closes it.
+const layers = $("layers"), r = run(), lb = $("laybtn"), bg = document.querySelector(".leaflet-control-layers");
+if (seen(layers) || !seen(lb) || lb.getAttribute("aria-expanded") !== "false") fail("the layers start open");
+if (bg && bg.classList.contains("leaflet-control-layers-expanded")) fail("the choice of background starts open");
+if (box($("map")).right - box(lb).right > 20 || box(lb).top - box($("map")).top > 120) fail("the Layers button's place");
+lb.click();
+if (!seen(layers) || lb.getAttribute("aria-expanded") !== "true") fail("the Layers button did not open the panel");
+if (Math.abs(box(lb).right - box(layers).right) > 1 || box(layers).top < box(lb).bottom) fail("the panel is not under its button");
+document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape"}));
+if (seen(layers) || document.activeElement !== lb) fail("Escape left the panel open or focus off its button");
+lb.click();
+// The panel is on the map, top right, and lists the layers this page has and no other.
 if (!$("map").contains(layers) || !layers.classList.contains("onmap")) fail("the layers are not on the map");
-if (Math.abs(box(layers).width - 280) > 1 || box($("map")).right - box(layers).right > 20 || box(layers).top - box($("map")).top > 120) fail("the panel's place");
+if (Math.abs(box(layers).width - 280) > 1 || box($("map")).right - box(layers).right > 20 || box(layers).top - box($("map")).top > 180) fail("the panel's place");
 const has = {showflow: true, showcells: !ALL, showexposure: r.exposure.length > 0, showoutline: D.outlines.length > 0, showscreen: r.screen.length > 0,
   showcrashes: (D.crashes || []).length > 0, showunusual: (D.unusual || []).length > 0, showcrash: (D.crash || []).length > 0};
 const want = Object.keys(has).filter(k => has[k]).join(), shown = [...layers.querySelectorAll("label")].filter(seen).map(w => w.querySelector("input").id).join();
@@ -1991,11 +2004,13 @@ def test_a_laptop_gets_one_row_of_controls_and_the_layers_and_key_on_the_map(
         tiled.unlink(missing_ok=True)
 
 
-# A small window: the key, opened, still clears the background switch and the Layers panel.
+# A small window: the key, opened, still clears the background switch and the open Layers panel.
 SMALL_WINDOW = """
 const fail = why => { throw new Error(why); };
 const box = e => e.getBoundingClientRect(), q = s => document.querySelector(s);
 const apart = (a, b) => { const p = box(a), q = box(b); return p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top; };
+$("laybtn").click();
+if (!$("layers").getClientRects().length) fail("the Layers button did not open the panel");
 for (const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")) b.checked = true;
 draw();
 const key = q(".legend"), fold = key.querySelector("details");
@@ -2150,8 +2165,7 @@ RESIZE = r"""<script>window.addEventListener("load", () => setTimeout(async () =
   const box = e => e.getBoundingClientRect();
   const zoomAt = () => { const z = box(document.querySelector(".leaflet-control-zoom")), m = box($("map")); return z.left - m.left < 20 ? "left" : "right"; };
   const wide = where => {
-    if (!$("map").contains($("layers")) || !$("layers").classList.contains("onmap") || !$("layers").getClientRects().length) throw new Error(where + ": the layers are not shown on the map");
-    if ($("laybtn").getClientRects().length) throw new Error(where + ": a Layers button on a wide screen");
+    if (!$("map").contains($("laybtn")) || !$("laybtn").getClientRects().length || $("layers").getClientRects().length || !$("layers").classList.contains("onmap")) throw new Error(where + ": no Layers button, or the layers open");
     if (box(document.querySelector(".legend")).left - box($("map")).left > 20) throw new Error(where + ": the key is not at the left");
     if (!document.querySelector(".legend details").open) throw new Error(where + ": the key is closed");
     if ($("more").contains($("print")) || $("more").contains($("copy")) || $("morebtn").textContent !== "More options") throw new Error(where + ": Copy link or Print under More options");
