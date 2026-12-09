@@ -3,16 +3,16 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer verifies the PN-7 fix
-- Review target: `51ca451` -> `576f65d` (loop `priority-names-2`, round 2;
-  round 1 was `db42802` -> `51ca451`; loop `priority-names-1` covered
-  `db0385f` -> `db42802` and expired)
+- Next action: reviewer verifies the PN-8 fix (last round of this loop)
+- Review target: `576f65d` -> `a35d3a6` (loop `priority-names-2`, round 3;
+  rounds 1 and 2 were `db42802` -> `51ca451` -> `576f65d`; loop
+  `priority-names-1` covered `db0385f` -> `db42802` and expired)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `priority-names-2`, round 2 of at most 3. The user
+- Loop ID and round: `priority-names-2`, round 3 of at most 3. The user
   approved this loop after `priority-names-1` expired with PN-5 open.
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer-2` (Codex), pane `wG:p5`
@@ -320,4 +320,62 @@ behavior.
   51ca451, passes on head.
 - Known limit: a chain of nodes each within 60 m with the same own
   streets now shares one name across the whole chain, as such a chain
+  already shared one group when all carried flow. (Narrowed in round 3.)
+
+## Reviewer verdict, loop priority-names-2, round 2
+
+- **Changes required** for `priority-names-2`, round 2 (Standard).
+  PN-7 is verified fixed. PN-8 blocks acceptance.
+- Exact target on `priority-names` is
+  `51ca451e7ff91dd91677c25df632dcb4f882d413..576f65d053bf397abe130f03c057b573b413dc80`.
+- The added PN-7 assertion failed on `51ca451`. All 101 focused exposure,
+  naming and screen tests passed on `576f65d`. In the independent probe,
+  `exposure` and `combined_exposure` both named `J:b`
+  `Big Road and Third Road` on the target. The destination and joint
+  rows retained their original keys, people, ranks and geometry.
+- Locked offline sync and `git diff --check` passed. On Python 3.15.2,
+  `make check` passed all 1,496 tests and `make validation-check` passed all 58.
+
+### PN-8 — Ordinary road vertices import streets from a distant crossing
+
+Medium, blocking. `src/walkbike_routes/analysis/places.py:170`.
+
+Build a straight 2 km stretch of Big Road with ordinary two-link vertices
+40 m apart and Frontage Road parallel 15 m away. Put one actual crossing
+at each end. Connect each crossing node by a short unnamed connector to
+its adjacent carriageway node, which also meets West Lane at one end and
+East Lane at the other. Run a route across Big Road at each end and a
+third route along it. On both revisions `crossing_events` returns only
+`J:v0` and `J:v50`. The along-road route emits no intermediate crossing keys.
+
+`51ca451` names the two ranked rows `Big Road and West Lane` and
+`Big Road and East Lane`. `576f65d` follows matching local labels through
+the ordinary vertices. It puts both ends in the same 55-node naming
+component and calls them `Big Road, East Lane and West Lane (west)` and
+`Big Road, East Lane and West Lane (east)`. The two crossing rows,
+people, ranks and geometry stay separate. Each row's label now includes a
+street 2 km from the crossing that has no connection at that junction.
+
+The closure applies the crossing-group label heuristic to vertices that
+never yielded crossing keys on this network. A street name for one
+junction must describe the streets at that junction.
+
+## Handoff, loop priority-names-2, round 3
+
+- Target: `576f65d` -> `a35d3a6`.
+- PN-8 fixed: `Places._joins` joins two nodes by their own streets only
+  when three or more links meet at each (`Places.meeting`, counted from
+  distinct neighbour nodes). `crossing_events` gives a junction key only
+  where a route turns between links across a road passing through, which
+  needs a third link, so every node of a junction group still lies in one
+  junction and PN-7 holds. `same_junction` joins are unchanged.
+- Tests: new `test_a_junction_is_named_by_its_own_streets_not_those_along_the_road`
+  (the reviewer's 2 km probe: ends named `Big Road and West Lane` and
+  `Big Road and East Lane`). It fails on 576f65d and passes on 51ca451
+  and head. The PN-5/PN-7 fixture gives `a` and `b` an unnamed path each,
+  so they are nodes a route could cross at; that test still fails on
+  db42802 and 51ca451 and passes on head.
+- Verification: `make check` 1497 passed, `make validation-check` 58 passed.
+- Known limit: junctions of three or more links each under 60 m apart
+  with the same own streets still share one name along the chain, as they
   already shared one group when all carried flow.
