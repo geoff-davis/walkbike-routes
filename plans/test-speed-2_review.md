@@ -1,0 +1,93 @@
+# Review: test-speed-2
+
+Copy of `plans/review-handoff.md`. The implementer and reviewer take turns
+appending; neither rewrites the other's text.
+
+## Current state
+
+- Status: ready for reviewer
+- Next action: review round 1
+- Review target: `5674fa5` -> `ee523af`
+- Open findings: none
+- Decisions needed from the user: none
+
+## Loop
+
+- Loop ID and round: `test-speed-2-1`, round 1 of at most 3 (the cap is per
+  loop; a further loop, `test-speed-2-2`, starts only when the user says so)
+- Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
+- Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
+- Authorized scope: review requests and replies only
+- Expires (UTC): `2026-12-09 01:55`
+
+## Handoff, round 1
+
+- Tier: Standard (tests only: a new shared test helper and two merged tests;
+  nothing under `src/` changes)
+- Intended behavior and acceptance criteria (issue #140, the two items
+  #145 left):
+  - The demo-town run is built once per test process where a test does not
+    need a fresh one, and each test gets its own copy.
+  - The "one job and N jobs write the same files" comparisons that check the
+    same property are merged.
+  - The same tests pass, coverage does not drop, and `--durations` before and
+    after go in the PR.
+- Changed areas:
+  - `tests/runs.py` (new): `built(folder, raw)` builds the study `raw` once
+    per process under a folder in pytest's own temporary folder, keyed on the
+    study's YAML, and copies `study.yaml` and `out/` into `folder`.
+  - `tests/conftest.py`: a session fixture sets that folder.
+  - `tests/test_render_from_run.py` `_build`, `tests/test_render_cache.py`
+    `_build_both` and `tests/test_parallel_rebuild.py` `_demo_run` use it.
+    Every caller builds before patching anything (checked call by call), so
+    no patch could reach a shared build.
+  - `tests/test_parallel_rebuild.py`: the two comparisons (demo town, 1 job
+    against 2; six made-up schools with the `shortest` presets, 1 job against
+    4) become one: the demo town's own two destinations (the school with its
+    gates and ages, downtown's area, the demo presets) plus a third, made-up
+    school, 1 job against 2. Three destinations over two workers still queue.
+    Each of the four rebuilds is still compared byte for byte, the saved
+    lists included.
+  - `tests/test_render_cache.py`: the cold-rebuild progress test (CK-8) and
+    the relative run path test (CK-11) each started a cold `report`
+    subprocess on the same run; one relative-path run now checks both sets of
+    assertions.
+  - `tests/test_runs_helper.py` (new): one build per study, copies not shared
+    with each other or with the kept build, another study is another build.
+- Pattern inventory: every `cli.build` of an unpatched demo study in the
+  three files above goes through `runs.built`. Not converted: builds made
+  under a patch (`_three_run` patches `demo.build`), builds that are the
+  thing tested (`test_keep_routes.py`, `test_crash_forecast.py`,
+  `test_local_routes.py`, `test_shorter_limits.py`), and module-scoped
+  fixtures that already build once per module.
+- Verification:
+
+  | Command | Revision | Result | Run by |
+  | --- | --- | --- | --- |
+  | `make test TEST_WORKERS=4 PYTEST_ARGS="--durations=0"` | `5674fa5` | 1,432 passed in 161 s; summed test time 551 s; 347 lines missed | implementer |
+  | the same | `ee523af` (same tree) | 1,431 passed in 150 s; summed test time 560 s; 347 lines missed | implementer |
+  | `pytest tests/test_parallel_rebuild.py -k write_the_same` (alone) | `5674fa5` | old pair 24.5 s + 15.9 s | implementer |
+  | `pytest tests/test_parallel_rebuild.py` (alone) | `ee523af` (same tree) | merged test 20.4 s; 17 passed | implementer |
+  | `make check` | `ee523af` | passed; 1,431 passed; coverage 95.63% | implementer |
+
+  Slowest at 4 workers, before: the six-school comparison 25.3 s, the
+  demo-town one 17.7 s, then render-cache subprocess tests at 7-11 s. After:
+  the merged comparison 35.9 s, then render-cache tests at 7-13 s. One local
+  run each is noisy: the wall time fell by 11 s and the summed time did not
+  fall. CI's `--durations=15` on the PR is the comparison that counts
+  (main: 521 s, the two comparisons at 102 s and 81 s). Test count: -2 +1
+  (parallel rebuild), -2 +1 (render cache), +1 (helper) = 1,431.
+
+- Settled decisions (do not re-report):
+  - Two jobs, not four, in the merged comparison: the property is that the
+    files do not depend on which process works out a destination; three
+    destinations over two workers queue one. A four-worker pool on CI's
+    4-core runner, beside four xdist workers, was much of the old test's
+    102 s.
+  - The cache is per test process (xdist worker), not shared across
+    workers: no locking, and each worker builds a study at most once.
+- Known limitations and out of scope:
+  - The slowest tests left are browser checks in `tests/test_map_page.py`
+    (5-13 s each) and the render-cache tests that start a scoring subprocess;
+    neither is in #140's plan.
+  - `make validation-test` is unchanged.
