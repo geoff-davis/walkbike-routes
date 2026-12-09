@@ -8,8 +8,10 @@ it waits for CI and prints one line per change of state. ``--head`` is the accep
 of a reviewed slice (``--review`` names its review record), or the pushed head of an
 exempt one (``--exempt``). It:
 
+- works only on a pull request into main, and stops if it targets anything else;
 - stops unless the pull request's head is that commit or follows it only by allowed
-  commits, found by walking first parents from the head back to it:
+  commits, found by walking first parents from the head back to it, checked when a
+  head is first seen and again, against a fresh fetch of main, right before a merge:
   - a commit that changes nothing but the review record (reviewed slices only);
   - a merge whose first parent is on that line and whose second is on origin/main,
     where ``git merge-tree --write-tree`` of the two exits 0 and gives the merge's own
@@ -21,12 +23,15 @@ exempt one (``--exempt``). It:
   meantime is never merged unchecked;
 - stops on a failed, cancelled or skipped check, a conflict, a closed or retargeted
   pull request or the timeout, and says which;
-- tries a gh or git call that fails while looking again at the next look, up to five
-  in a row, and says which call failed; a merge GitHub refuses is reported and tried
-  again, up to five refusals in a row;
-- after the merge, checks the pull request reads MERGED, then deletes the remote branch
-  only while it still points at the merged head, and prints the commands for the local
-  worktree and branch, which it never removes.
+- tries a gh or git call that fails (or gives no answer within two minutes) again at
+  the next look, up to five in a row, and says which call failed; a merge GitHub
+  refuses is reported and tried again, up to five refusals in a row; the timeout
+  holds throughout, until a merge is sent;
+- after its own merge, checks the pull request reads MERGED at the head it merged,
+  into main, then deletes the remote branch only while it still points at that head,
+  and prints the commands for the local worktree and branch, which it never removes.
+  A pull request merged any other way (by someone else, or before this run) is a
+  stop, and its branch is left alone.
 
 Exit status: 0 merged, 1 stopped, 2 bad arguments, 3 timed out.
 """
@@ -48,6 +53,8 @@ FIELDS = "state,mergeable,mergeStateStatus,baseRefName,headRefName,headRefOid,is
 REQUIRED = ("quality", "test")  # main's required checks
 LOOKS = 5  # failed gh or git calls (or refused merges) in a row before giving up
 MAX_STEPS = 500  # commits walked from the head before giving up on finding the accepted one
+CALL_TIMEOUT_S = 120  # a gh or git call taking longer is a failed call
+BASE = "main"  # the only target: AGENTS.md's rule is about merges of origin/main
 REVIEW_RECORD = re.compile(r"plans/[^/]+_review\.md")
 # Agent instructions are reviewed although they are Markdown (AGENTS.md, Review: When).
 NOT_EXEMPT = ("AGENTS.md", "CLAUDE.md")
@@ -56,7 +63,15 @@ Runner = Callable[[list[str]], str]
 
 
 def run(args: list[str]) -> str:
-    return subprocess.run(args, check=True, capture_output=True, text=True).stdout
+    """Run a command and return its output; a call that hangs fails like any other."""
+    try:
+        return subprocess.run(
+            args, check=True, capture_output=True, text=True, timeout=CALL_TIMEOUT_S
+        ).stdout
+    except subprocess.TimeoutExpired as e:
+        raise subprocess.CalledProcessError(
+            124, args, "", f"error: no answer after {CALL_TIMEOUT_S} s"
+        ) from e
 
 
 class LookFailed(Exception):
@@ -142,6 +157,11 @@ def decide(view: dict[str, Any]) -> tuple[str, str]:
     return "wait", f"checks passed, GitHub says {merge_state.lower()}"  # UNKNOWN, BLOCKED
 
 
+def _paths(out: str) -> list[str]:
+    """The paths git printed with -z: NUL-separated, never quoted or escaped."""
+    return [p for p in out.split("\0") if p]
+
+
 def exempt_problem(paths: list[str]) -> str:
     """Why a slice changing these paths is not exempt from review by path, or ""."""
     if not paths:
@@ -162,9 +182,7 @@ def exempt_problem(paths: list[str]) -> str:
     return ""
 
 
-def head_problem(
-    pr: int, head: str, accepted: str, review: str | None, base: str, sh: Runner
-) -> str:
+def head_problem(pr: int, head: str, accepted: str, review: str | None, sh: Runner) -> str:
     """Why ``head`` may not be merged as ``accepted`` plus allowed commits, or "" if it may.
 
     ``review`` is the slice's review record, the one file a commit after the accepted
@@ -174,18 +192,18 @@ def head_problem(
     """
     _git(
         sh,
-        f"fetch {base} and the pull request",
+        f"fetch {BASE} and the pull request",
         "fetch",
         "--quiet",
         "origin",
-        base,
+        BASE,
         f"refs/pull/{pr}/head",
     )
     try:
         sh(["git", "cat-file", "-e", f"{head}^{{commit}}"])
     except subprocess.CalledProcessError as e:  # pushed again since GitHub's answer, say
         raise LookFailed(f"the fetch did not bring {head[:7]}: {_failure(e)}") from e
-    main = f"refs/remotes/origin/{base}"
+    main = f"refs/remotes/origin/{BASE}"
     if not _is_ancestor(sh, accepted, head):
         return f"{accepted[:7]} is not in its history"
     at = head
@@ -197,17 +215,19 @@ def head_problem(
         line = _git(sh, f"read commit {at[:7]}", "rev-list", "--parents", "-n", "1", at).split()
         parents = line[1:]
         if len(parents) == 1:
-            changed = _git(
-                sh,
-                f"list the files {at[:7]} changes",
-                "diff-tree",
-                "--no-commit-id",
-                "--name-only",
-                "-r",
-                "--no-renames",
-                at,
-            ).split("\n")
-            changed = [p for p in changed if p]
+            changed = _paths(
+                _git(
+                    sh,
+                    f"list the files {at[:7]} changes",
+                    "diff-tree",
+                    "-z",
+                    "--no-commit-id",
+                    "--name-only",
+                    "-r",
+                    "--no-renames",
+                    at,
+                )
+            )
             if review is None or changed != [review]:
                 allowed = "only merges of origin/main" if review is None else f"only {review}"
                 what = ", ".join(changed[:5]) or "nothing"
@@ -215,7 +235,7 @@ def head_problem(
         elif len(parents) == 2:
             first, second = parents
             if not _is_ancestor(sh, second, main):
-                return f"merge {at[:7]}: its second parent {second[:7]} is not on origin/{base}"
+                return f"merge {at[:7]}: its second parent {second[:7]} is not on origin/{BASE}"
             try:
                 clean = sh(["git", "merge-tree", "--write-tree", first, second]).split()
             except subprocess.CalledProcessError as e:
@@ -233,11 +253,11 @@ def head_problem(
     else:
         return f"{accepted[:7]} is more than {MAX_STEPS} commits back"
     if review is None:
-        start = _git(sh, f"find where {head[:7]} left {base}", "merge-base", main, head).strip()
+        start = _git(sh, f"find where {head[:7]} left {BASE}", "merge-base", main, head).strip()
         paths = _git(
-            sh, "list the slice's files", "diff", "--name-only", "--no-renames", start, head
+            sh, "list the slice's files", "diff", "-z", "--name-only", "--no-renames", start, head
         )
-        return exempt_problem([p for p in paths.split("\n") if p])
+        return exempt_problem(_paths(paths))
     return ""
 
 
@@ -308,39 +328,56 @@ def main(
         p.error("--head must be a full 40-character commit SHA")
 
     deadline, last, merge_sent, grace = now() + 60 * a.timeout_min, None, "", 0
-    base = ""  # the target branch first seen: a retargeted pull request stops the script
-    allowed: set[str] = set()  # heads already checked and found allowed
+    checked: set[str] = set()  # heads found allowed, to stop early on one that is not
     failures = 0  # failed git calls in a row while checking a head
     view_failures = 0  # failed reads of the pull request in a row
     refused = 0  # merges GitHub refused (or that failed) in a row
+
+    def pause(seconds: float) -> None:
+        """Sleep, but not past the deadline while no merge has been sent."""
+        sleep(seconds if merge_sent else max(0.0, min(seconds, deadline - now())))
+
     while True:
+        if not merge_sent and now() > deadline:
+            print(f"timed out after {a.timeout_min:g} minutes, last: {last or 'no answer'}")
+            return 3
         try:
             view = json.loads(gh(["gh", "pr", "view", str(a.pr), "--json", FIELDS]))
         except subprocess.CalledProcessError as e:
             view_failures += 1
             print(
-                f"{datetime.now():%H:%M:%S} #{a.pr} could not read the pull request: {_failure(e)} ({view_failures} of {LOOKS} tries)",
+                f"{datetime.now():%H:%M:%S} #{a.pr} could not read the pull request:"
+                f" {_failure(e)} ({view_failures} of {LOOKS} tries)",
                 flush=True,
             )
             if view_failures >= LOOKS:
                 return 1
             last = None
-            sleep(a.interval)
+            pause(a.interval)
             continue
         view_failures = 0
         action, reason = decide(view)
-        base = base or view["baseRefName"]
         sha = view["headRefOid"]
-        if action != "done" and view["baseRefName"] != base:
+        if action != "stop" and view["baseRefName"] != BASE:
+            action, reason = "stop", f"the pull request targets {view['baseRefName']}, not {BASE}"
+        if action == "done" and merge_sent != sha:
+            # Merged by someone else, or by an earlier run: nothing here checked that head
+            # at that merge, so its branch is not this run's to delete.
+            by = f"this run's merge of {merge_sent[:7]}" if merge_sent else "this run"
             action, reason = (
                 "stop",
-                f"the pull request now targets {view['baseRefName']}, not {base}",
+                f"merged at {sha[:7]}, but not by {by}: the branch is left alone",
             )
-        elif action not in ("done", "stop") and sha not in allowed:
-            # A stop from decide (a failed check, a conflict, closed) stands as it is.
+        if (
+            action in ("merge", "wait")
+            and not merge_sent
+            and (action == "merge" or sha not in checked)
+        ):
+            # Checked again right before every merge, as main may have moved since the
+            # last look (an exempt slice's paths depend on where it left main).
             why: str | None
             try:
-                why = head_problem(a.pr, sha, a.head, a.review, base, sh)
+                why = head_problem(a.pr, sha, a.head, a.review, sh)
                 failures = 0
             except LookFailed as e:
                 failures += 1
@@ -351,7 +388,7 @@ def main(
             if why:
                 action, reason = "stop", f"head may not be merged under {a.head[:7]}: {why}"
             elif why == "":
-                allowed.add(sha)
+                checked.add(sha)
         line = f"#{a.pr} {sha[:7]} {action}: {reason}"
         if line != last:
             print(f"{datetime.now():%H:%M:%S} {line}", flush=True)
@@ -366,7 +403,7 @@ def main(
             if merge_sent != sha or grace > 20:
                 print(f"merge sent for {merge_sent[:7]} but not reported: look at the pull request")
                 return 1
-            sleep(5)
+            pause(5)
             continue
         if now() > deadline:
             print(f"timed out after {a.timeout_min:g} minutes, last: {reason}")
@@ -379,13 +416,14 @@ def main(
                 # Most often a push or a check changed since the look: look again rather than stop.
                 refused += 1
                 print(
-                    f"{datetime.now():%H:%M:%S} #{a.pr} merge refused ({refused} of {LOOKS}): {_failure(e)}",
+                    f"{datetime.now():%H:%M:%S} #{a.pr} merge refused ({refused} of {LOOKS}):"
+                    f" {_failure(e)}",
                     flush=True,
                 )
                 if refused >= LOOKS:
                     return 1
                 last = None  # print the next look even if it reads as before
-        sleep(a.interval if action == "wait" else 5)
+        pause(a.interval if action == "wait" else 5)
 
 
 if __name__ == "__main__":
