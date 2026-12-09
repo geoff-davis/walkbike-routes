@@ -1,15 +1,9 @@
 # Downtown Mountain View, California, from public data only (OpenStreetMap,
-# Census, Overture, USGS). Two destinations:
-#
-#   - Downtown: the Castro Street commercial stretch, entered at each of its
-#     cross streets from W Evelyn Avenue to High School Way. OpenStreetMap
-#     maps Castro as a pedestrian street from W Evelyn Avenue to California
-#     Street.
-#   - The Downtown Mountain View Transit Center: Caltrain, VTA light rail and
-#     the bus bays, entered at each service's station point. Travellers are
-#     residents 16 and over. There is no distance-decay curve for trips to a
-#     train yet; the walk and bike curves for trips to work stand in, as in
-#     sf_stations.yaml.
+# Census, Overture, USGS). The destination is the Castro Street commercial
+# stretch, entered at each of its cross streets from W Evelyn Avenue to High
+# School Way. OpenStreetMap maps Castro as a pedestrian street from W Evelyn
+# Avenue to California Street. The Transit Center is its own study,
+# mountain_view_transit.yaml.
 #
 # Every point is an OpenStreetMap node, read in December 2026; the node id is
 # in each comment. Where Castro or the cross street is split in two at an
@@ -36,17 +30,6 @@ destinations:
       - [-122.082335, 37.388337]  # Castro Street and Church Street, 343270779
       - [-122.083143, 37.387046]  # Castro Street and Yosemite Avenue, 65498531
       - [-122.083308, 37.386796]  # Castro Street and High School Way, 65658310
-  - id: transit-center
-    name: Mountain View Transit Center
-    kind: point
-    category: station
-    purpose: work
-    min_age: 16
-    location: [-122.077106, 37.394612]
-    access_points:
-      - [-122.075877, 37.394340]  # Caltrain station, 30236612
-      - [-122.077198, 37.395109]  # VTA light rail station, 6644366979
-      - [-122.077106, 37.394612]  # Bus bays, 761885172
 modes: [walk, bike]
 presets:
   # broach-2016-sidewalks first: the plain walking model has no sidewalk
