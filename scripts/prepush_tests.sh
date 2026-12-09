@@ -13,7 +13,7 @@ set -u
 here=$(cd "$(dirname "$0")" && pwd)
 
 run_tests() {
-    exec uv run --locked pytest -q -n 8
+    exec uv run --locked pytest -q -n 8 --dist worksteal
 }
 
 # Print the NUL-separated argv of the nearest `git ... push` ancestor.
