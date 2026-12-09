@@ -7,9 +7,11 @@ streets it meets.
 
 from __future__ import annotations
 
+import itertools
 import re
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
+from typing import Any
 
 import geopandas as gpd
 import networkx as nx
@@ -136,13 +138,47 @@ class Places:
             geometry=edges.geometry.to_numpy()[keep],
             crs=edges.crs,
         )
+        self._cells: dict[tuple[int, int], list[str]] | None = None
+        self._junctions: dict[str, frozenset[str]] = {}
+
+    def junction_nodes(self, node: str) -> frozenset[str]:
+        """Every node of the junction at ``node``, whatever carries flow.
+
+        Nodes join when :func:`same_junction` says so, followed from node to
+        node, so a junction is the same place, with the same name, in every
+        list it is in (bsc#222).
+        """
+        if node in self._junctions:
+            return self._junctions[node]
+        if self._cells is None:
+            self._cells = defaultdict(list)
+            for n, point in self.points.items():
+                self._cells[_cell(point)].append(n)
+        seen, todo = {node}, [node]
+        while todo:
+            here = todo.pop()
+            if here not in self.points:
+                continue
+            i, j = _cell(self.points[here])
+            for di, dj in itertools.product((-1, 0, 1), repeat=2):
+                for other in self._cells.get((i + di, j + dj), ()):
+                    if other not in seen and same_junction(self, here, other):
+                        seen.add(other)
+                        todo.append(other)
+        found = frozenset(seen)
+        for n in found:
+            self._junctions[n] = found
+        return found
 
     def junction(self, node: str) -> str:
         return junction_label(*self.junction_names(node))
 
     def junction_names(self, node: str) -> tuple[list[str], str]:
-        """The streets meeting at ``node``, and the street nearest it when that says more."""
-        found = sorted(self.streets_at.get(node, set()))
+        """The streets meeting at the junction of ``node`` (:meth:`junction_nodes`),
+        and the street nearest it when that says more."""
+        found = sorted(
+            set().union(*(self.streets_at.get(n, set()) for n in self.junction_nodes(node)))
+        )
         if len(found) > 1:
             return found, ""
         # No street, or one meeting itself here: say which cross street is near.
@@ -163,6 +199,10 @@ class Places:
     def length(self, ids: Iterable[str]) -> float:
         return float(sum(self.lines[p].length for p in ids))
 
+    def street_near(self, node: str, besides: set[str]) -> str:
+        """The named street nearest ``node``, other than ``besides``; "" if none is close."""
+        return self._nearest(self.points[node], besides) if node in self.points else ""
+
     def _nearest(self, point: Point, besides: set[str], within_m: float = 80.0) -> str:
         others = self.streets[~self.streets.name.isin(besides)]
         if others.empty:
@@ -173,6 +213,42 @@ class Places:
 
     def point(self, key: str) -> Point:
         return self.points[key[len(JUNCTION) :]]
+
+
+def _cell(point: Point) -> tuple[int, int]:
+    """The grid square of ``point``, JUNCTION_JOIN_M on a side, for finding near nodes."""
+    return int(point.x // JUNCTION_JOIN_M), int(point.y // JUNCTION_JOIN_M)
+
+
+SIDES = (("west", "east"), ("south", "north"))  # along x, along y
+
+
+def _ordinal(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def tell_apart(rows: list[dict[str, Any]]) -> None:
+    """Give places of one list that share a ``label`` a side, so no two read alike (bsc#219).
+
+    The side is along the direction they are most spread out: "(west)" and
+    "(east)" for two, "(1st from the west)" and so on for more.  Each row's
+    ``geometry`` gives where it is.
+    """
+    alike: defaultdict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        alike[str(row["label"])].append(row)
+    for label, same in alike.items():
+        if len(same) < 2:
+            continue
+        centres = [row["geometry"].centroid for row in same]
+        xs, ys = [c.x for c in centres], [c.y for c in centres]
+        axis = 0 if max(xs) - min(xs) >= max(ys) - min(ys) else 1
+        low, high = SIDES[axis]
+        order = sorted(range(len(same)), key=lambda k: ((xs, ys)[axis][k], k))
+        for place, k in enumerate(order):
+            side = (low, high)[place] if len(same) == 2 else f"{_ordinal(place + 1)} from the {low}"
+            same[k]["label"] = f"{label} ({side})"
 
 
 class UnionFind:

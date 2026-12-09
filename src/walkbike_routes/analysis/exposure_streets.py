@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 import geopandas as gpd
 import pandas as pd
@@ -36,10 +36,12 @@ from walkbike_routes.analysis.exposure_rules import (
     busiest_edge,
 )
 from walkbike_routes.analysis.places import (
+    Places,
     UnionFind,
     crossing_ways,
     edge_names,
     section_label,
+    tell_apart,
 )
 from walkbike_routes.network.broach import traffic_band
 
@@ -159,25 +161,16 @@ def exposed_streets(
                     zip(edges.u.astype(str), edges.v.astype(str), strict=True), strict=True))  # fmt: skip
     flows = {str(k): float(v) for k, v in flow.items() if float(v) > 0}
     used = [p for p in flows if p in risk.index and float(risk.risk_points[p]) > 0]
-    by_node: defaultdict[str, list[str]] = defaultdict(list)
-    for pid in used:
-        for node in set(ends[pid]):
-            by_node[node].append(pid)
-    union = UnionFind()
-    for pid in used:
-        union.add(pid)
     # Joined links read as one place, so they must say the same thing.
     # The key is the name and the factors as data, not their words, so rewording a
     # factor cannot change which links join.
-    key = {p: (names[p], float(risk.risk_points[p]), tuple(risk.factors[p])) for p in used}
-    for pids in by_node.values():
-        for i, a in enumerate(pids):
-            for b in pids[i + 1 :]:
-                if key[a] == key[b]:
-                    union.union(a, b)
-    groups: defaultdict[str, list[str]] = defaultdict(list)
-    for pid in used:
-        groups[union.find(pid)].append(pid)
+    risky = [p for p in ends if p in risk.index and float(risk.risk_points[p]) > 0]
+    key = {p: (names[p], float(risk.risk_points[p]), tuple(risk.factors[p])) for p in risky}
+    groups = _joined(used, ends, key)
+    # A place is named by the ends of its whole run, the links it joins with
+    # whether or not they carry flow, so every list names it alike (bsc#222).
+    run_of = {p: tuple(run) for run in _joined(risky, ends, key).values() for p in run}
+    places = Places(edges)
     named_at: defaultdict[str, set[str]] = defaultdict(set)
     for pid, (u, v) in ends.items():
         if names[pid] and not names[pid].startswith("unnamed"):
@@ -187,14 +180,16 @@ def exposed_streets(
     for root, pids in groups.items():
         name, points, factors = key[pids[0]]
         degree: defaultdict[str, int] = defaultdict(int)
-        for pid in pids:
+        for pid in run_of[pids[0]]:
             for node in set(ends[pid]):
                 degree[node] += 1
         cross: list[str] = []
         for node in sorted(n for n, d in degree.items() if d == 1):
+            # An end with no street meeting it is named by the street nearest it.
             other = sorted(named_at[node] - {name})
-            if other and other[0] not in cross:
-                cross.append(other[0])
+            end = other[0] if other else places.street_near(node, {name})
+            if end and end not in cross:
+                cross.append(end)
         person_km = sum(flows[p] * lengths[p] for p in pids) / 1000.0
         busiest = max(sorted(pids), key=lambda p: flows[p])
         people = flows[busiest]
@@ -211,5 +206,29 @@ def exposed_streets(
                 "geometry": unary_union([lines[p] for p in pids]),
             }
         )  # fmt: skip
+    tell_apart(rows)
     return ranked(pd.DataFrame(rows, columns=STREET_COLUMNS[1:]), STREET_COLUMNS, edges.crs,
                    counted, rule or FixFirst(), flow_noun)  # fmt: skip
+
+
+def _joined(
+    pids: Iterable[str], ends: Mapping[str, tuple[str, str]], key: Mapping[str, object]
+) -> dict[str, list[str]]:
+    """``pids`` in groups: links meeting at a node join when their ``key`` is equal."""
+    pids = list(pids)
+    by_node: defaultdict[str, list[str]] = defaultdict(list)
+    for pid in pids:
+        for node in set(ends[pid]):
+            by_node[node].append(pid)
+    union = UnionFind()
+    for pid in pids:
+        union.add(pid)
+    for at in by_node.values():
+        for i, a in enumerate(at):
+            for b in at[i + 1 :]:
+                if key[a] == key[b]:
+                    union.union(a, b)
+    groups: defaultdict[str, list[str]] = defaultdict(list)
+    for pid in pids:
+        groups[union.find(pid)].append(pid)
+    return dict(groups)

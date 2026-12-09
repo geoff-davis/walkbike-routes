@@ -45,6 +45,7 @@ from walkbike_routes.analysis.places import (
     crossing_ways,
     junction_groups,
     same_junction,
+    tell_apart,
 )
 from walkbike_routes.network.broach import traffic_band
 from walkbike_routes.network.broach_walk import signalised_crossing
@@ -551,6 +552,7 @@ def exposed_crossings(
                 "geometry": line.centroid,
             }
         )  # fmt: skip
+    tell_apart(rows)
     return ranked(pd.DataFrame(rows, columns=CROSSING_COLUMNS[1:]), CROSSING_COLUMNS, edges.crs,
                    counted, rules.fix_first, flow_noun)  # fmt: skip
 
