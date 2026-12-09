@@ -59,19 +59,47 @@ REVIEW_RECORD = re.compile(r"plans/[^/]+_review\.md")
 # Agent instructions are reviewed although they are Markdown (AGENTS.md, Review: When).
 NOT_EXEMPT = ("AGENTS.md", "CLAUDE.md")
 
-Runner = Callable[[list[str]], str]
+Runner = Callable[..., str]  # (args, timeout=None) -> what it printed
 
 
-def run(args: list[str]) -> str:
-    """Run a command and return its output; a call that hangs fails like any other."""
+def _text(b: bytes | None) -> str:
+    """Bytes as text that keeps them exactly: no newline translation, and any byte that
+    is not UTF-8 kept as a surrogate, as Python does for file names and arguments."""
+    return (b or b"").decode("utf-8", "surrogateescape")
+
+
+def _show(s: str) -> str:
+    """Text safe to print: a path with control characters or undecodable bytes escaped."""
+    return s if s.isprintable() else ascii(s)
+
+
+def _call(args: list[str], timeout: float | None) -> subprocess.CompletedProcess[bytes]:
+    """Run a command; a call that fails, or gives no answer within ``timeout`` seconds
+    (at most CALL_TIMEOUT_S), raises CalledProcessError."""
+    limit = CALL_TIMEOUT_S if timeout is None else max(0.1, min(timeout, CALL_TIMEOUT_S))
     try:
-        return subprocess.run(
-            args, check=True, capture_output=True, text=True, timeout=CALL_TIMEOUT_S
-        ).stdout
+        done = subprocess.run(args, capture_output=True, timeout=limit)
     except subprocess.TimeoutExpired as e:
         raise subprocess.CalledProcessError(
-            124, args, "", f"error: no answer after {CALL_TIMEOUT_S} s"
+            124, args, "", f"error: no answer after {limit:g} s"
         ) from e
+    if done.returncode:
+        raise subprocess.CalledProcessError(
+            done.returncode, args, _text(done.stdout), _text(done.stderr)
+        )
+    return done
+
+
+def run(args: list[str], timeout: float | None = None) -> str:
+    """A command's output, its bytes kept exactly."""
+    return _text(_call(args, timeout).stdout)
+
+
+def run_merge(args: list[str], timeout: float | None = None) -> str:
+    """Everything ``gh pr merge`` printed: when someone else merged the pull request
+    first, gh exits 0 and says so only on stderr."""
+    done = _call(args, timeout)
+    return _text(done.stdout) + _text(done.stderr)
 
 
 class LookFailed(Exception):
@@ -176,7 +204,7 @@ def exempt_problem(paths: list[str]) -> str:
     if reviewed:
         return (
             "not exempt by path: "
-            + ", ".join(reviewed[:5])
+            + ", ".join(_show(r) for r in reviewed[:5])
             + (", ..." if len(reviewed) > 5 else "")
         )
     return ""
@@ -230,7 +258,7 @@ def head_problem(pr: int, head: str, accepted: str, review: str | None, sh: Runn
             )
             if review is None or changed != [review]:
                 allowed = "only merges of origin/main" if review is None else f"only {review}"
-                what = ", ".join(changed[:5]) or "nothing"
+                what = ", ".join(_show(c) for c in changed[:5]) or "nothing"
                 return f"commit {at[:7]} changes {what}, and after it {allowed} may change"
         elif len(parents) == 2:
             first, second = parents
@@ -308,6 +336,7 @@ def main(
     sh: Runner = run,
     sleep: Callable[[float], None] = time.sleep,
     now: Callable[[], float] = time.monotonic,
+    merge: Runner = run_merge,
 ) -> int:
     p = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     p.add_argument("pr", type=int)
@@ -337,12 +366,21 @@ def main(
         """Sleep, but not past the deadline while no merge has been sent."""
         sleep(seconds if merge_sent else max(0.0, min(seconds, deadline - now())))
 
+    def timed_out(last_reason: str) -> int:
+        print(f"timed out after {a.timeout_min:g} minutes, last: {last_reason}")
+        return 3
+
+    def bounded(runner: Runner) -> Runner:
+        """The runner, each call given no more than the time left before the deadline;
+        after a merge is sent, only the per-call limit."""
+        return lambda args: runner(args, None if merge_sent else deadline - now())
+
+    gh_, sh_ = bounded(gh), bounded(sh)
     while True:
-        if not merge_sent and now() > deadline:
-            print(f"timed out after {a.timeout_min:g} minutes, last: {last or 'no answer'}")
-            return 3
+        if not merge_sent and now() >= deadline:
+            return timed_out(last or "no answer")
         try:
-            view = json.loads(gh(["gh", "pr", "view", str(a.pr), "--json", FIELDS]))
+            view = json.loads(gh_(["gh", "pr", "view", str(a.pr), "--json", FIELDS]))
         except subprocess.CalledProcessError as e:
             view_failures += 1
             print(
@@ -350,6 +388,8 @@ def main(
                 f" {_failure(e)} ({view_failures} of {LOOKS} tries)",
                 flush=True,
             )
+            if not merge_sent and now() >= deadline:
+                return timed_out("could not read the pull request")
             if view_failures >= LOOKS:
                 return 1
             last = None
@@ -377,11 +417,13 @@ def main(
             # last look (an exempt slice's paths depend on where it left main).
             why: str | None
             try:
-                why = head_problem(a.pr, sha, a.head, a.review, sh)
+                why = head_problem(a.pr, sha, a.head, a.review, sh_)
                 failures = 0
             except LookFailed as e:
                 failures += 1
                 tried = f"{e} ({failures} of {LOOKS} tries)"
+                if failures >= LOOKS and now() >= deadline:
+                    return timed_out(f"could not check the head: {tried}")
                 why = tried if failures >= LOOKS else None
                 if why is None:
                     action, reason = "wait", f"could not check the head: {tried}"
@@ -405,12 +447,22 @@ def main(
                 return 1
             pause(5)
             continue
-        if now() > deadline:
-            print(f"timed out after {a.timeout_min:g} minutes, last: {reason}")
-            return 3
+        if now() >= deadline:
+            return timed_out(reason)
         if action == "merge":
             try:
-                gh(["gh", "pr", "merge", str(a.pr), "--merge", "--match-head-commit", sha])
+                said = merge(
+                    ["gh", "pr", "merge", str(a.pr), "--merge", "--match-head-commit", sha]
+                )
+                if "already merged" in said.lower():
+                    # gh read the pull request as merged before sending anything, and exits
+                    # 0: someone else's merge, so the branch is not this run's to delete.
+                    print(
+                        f"{datetime.now():%H:%M:%S} #{a.pr} {sha[:7]} stop: merged by someone"
+                        " else just before this run's merge: the branch is left alone",
+                        flush=True,
+                    )
+                    return 1
                 merge_sent, refused = sha, 0
             except subprocess.CalledProcessError as e:
                 # Most often a push or a check changed since the look: look again rather than stop.

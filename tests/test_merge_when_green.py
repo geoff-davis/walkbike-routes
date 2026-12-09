@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -130,26 +131,43 @@ def failing(name: str) -> subprocess.CalledProcessError:
     return subprocess.CalledProcessError(128, [name], "", "warning: x\nfatal: network down")
 
 
+class Clock:
+    """Time that passes only when the script sleeps, or a fake call says it took time."""
+
+    def __init__(self) -> None:
+        self.t = 0.0
+
+    def sleep(self, seconds: float) -> None:
+        self.t += seconds
+
+
 class GH:
     """gh: answers pr view from a script of views (the last repeats) and records every call."""
 
     def __init__(self, views: list[dict]) -> None:
         self.views = views
+        self.clock = Clock()
         self.calls: list[list[str]] = []
+        self.limits: list[float | None] = []  # each call's time limit
+        self.merge_says = ""  # what gh pr merge prints
+        self.slow = 0.0  # seconds each failing call takes
         self.fails: dict[str, int] = {}  # "view" or "merge": failures before it works
         self.after_merge: Callable[[], object] = lambda: None  # what happens once merged
 
-    def __call__(self, args: list[str]) -> str:
+    def __call__(self, args: list[str], timeout: float | None = None) -> str:
         call = args[1:]
         self.calls.append(call)
+        self.limits.append(timeout)
         kind = call[1]
         if self.fails.get(kind, 0) > 0:
             self.fails[kind] -= 1
+            self.clock.t += self.slow
             raise failing("gh")
         if kind == "view":
             return json.dumps(self.views.pop(0) if len(self.views) > 1 else self.views[0])
         if kind == "merge":
             self.after_merge()
+            return self.merge_says
         return ""
 
     def merges(self) -> list[list[str]]:
@@ -159,24 +177,28 @@ class GH:
 def flaky(fails: dict[str, int]) -> Callable[[list[str]], str]:
     """Real git, but the named git subcommands fail with a network error that many times."""
 
-    def sh(args: list[str]) -> str:
+    def sh(args: list[str], timeout: float | None = None) -> str:
         if fails.get(args[1], 0) > 0:
             fails[args[1]] -= 1
             raise failing("git")
-        return mwg.run(args)
+        return mwg.run(args, timeout)
 
     return sh
 
 
 def go(gh: GH, head: str, *extra: str, sh: Callable[[list[str]], str] = mwg.run) -> int:
-    clock = iter(range(0, 10**6, 30))
     kind = (
         list(extra)
         if any(x in ("--review", "--exempt") for x in extra)
         else ["--review", REVIEW, *extra]
     )
     return mwg.main(
-        ["7", "--head", head, *kind], gh=gh, sh=sh, sleep=lambda s: None, now=lambda: next(clock)
+        ["7", "--head", head, *kind],
+        gh=gh,
+        sh=sh,
+        sleep=gh.clock.sleep,
+        now=lambda: gh.clock.t,
+        merge=gh,
     )
 
 
@@ -526,7 +548,8 @@ def test_no_merge_after_the_deadline(repo: Repo) -> None:
 def test_a_sent_merge_is_waited_for_not_timed_out_or_resent(repo: Repo) -> None:
     head = repo.publish(repo.branch())
     gh = GH([view(head)] * 3 + [view(head, state="MERGED")])
-    # The fake clock reads 60 s, the deadline, as the merge is sent: no deadline applies after.
+    # The merge is sent with time to spare; GitHub reports it after the deadline.
+    gh.after_merge = lambda: gh.clock.sleep(120)
     assert go(gh, head, "--timeout-min", "1") == 0
     assert gh.merges() == [merge_call(head)]
 
@@ -634,10 +657,10 @@ def test_an_exempt_slice_is_checked_again_after_main_moves(
     waiting = view(p2, "BLOCKED", checks=[])
 
     class MainMoves(GH):
-        def __call__(self, args: list[str]) -> str:
+        def __call__(self, args: list[str], timeout: float | None = None) -> str:
             if len(self.calls) == 1:  # after the first look: main takes P1
                 git("push", "--quiet", "origin", f"{p1}:refs/heads/main")
-            return super().__call__(args)
+            return super().__call__(args, timeout)
 
     gh = MainMoves([waiting, view(p2)])
     assert go(gh, p2, "--exempt") == 1
@@ -688,9 +711,9 @@ def test_paths_git_would_quote_are_read_as_they_are(repo: Repo) -> None:  # MS-0
 def test_failed_reads_do_not_outlast_the_timeout(repo: Repo) -> None:  # MS-05
     head = repo.publish(repo.branch())
     gh = GH([view(head, "BLOCKED", checks=[])])
-    gh.fails["view"] = 2
+    gh.fails["view"] = 99
     assert go(gh, head, "--timeout-min", "1") == 3
-    assert sum(c[:2] == ["pr", "view"] for c in gh.calls) == 1
+    assert sum(c[:2] == ["pr", "view"] for c in gh.calls) == 2
 
 
 def test_a_call_that_hangs_is_a_failed_call(monkeypatch: pytest.MonkeyPatch) -> None:  # MS-05
@@ -698,3 +721,74 @@ def test_a_call_that_hangs_is_a_failed_call(monkeypatch: pytest.MonkeyPatch) -> 
     with pytest.raises(subprocess.CalledProcessError) as e:
         mwg.run(["sleep", "5"])
     assert mwg._failure(e.value) == "error: no answer after 0.2 s"
+
+
+# ---- round 2 findings
+
+
+def test_a_merge_gh_finds_already_made_keeps_the_branch(
+    repo: Repo, capsys: pytest.CaptureFixture[str]
+) -> None:  # MS-03
+    head = repo.publish(repo.branch())
+    gh = GH([view(head), view(head, state="MERGED")])
+    gh.merge_says = "! Pull request OWNER/REPO#7 (the slice) was already merged\n"
+    assert go(gh, head) == 1
+    assert gh.merges() == [merge_call(head)]
+    assert repo.remote_branch() != ""
+    assert "merged by someone else just before this run's merge" in capsys.readouterr().out
+
+
+def test_paths_that_differ_only_in_line_endings_are_told_apart(repo: Repo) -> None:  # MS-04
+    record = "plans/task\n_review.md"
+    accepted = repo.branch()
+    head = repo.publish(repo.commit({"plans/task\r_review.md": "r\n"}, "another file"))
+    gh = GH([view(head)])
+    assert go(gh, accepted, "--review", record) == 1
+    assert gh.merges() == []
+
+
+def test_a_record_with_a_line_feed_in_its_name_is_matched_exactly(repo: Repo) -> None:  # MS-04
+    record = "plans/task\n_review.md"
+    accepted = repo.branch()
+    head = repo.publish(repo.commit({record: "r\n"}, "the record"))
+    gh = GH([view(head), view(head, state="MERGED")])
+    assert go(gh, accepted, "--review", record) == 0
+
+
+@pytest.mark.parametrize(("name", "merged"), [(b"docs/\xff.md", True), (b"src/\xff.py", False)])
+def test_a_name_that_is_not_utf8_is_checked_not_crashed_on(
+    repo: Repo, name: bytes, merged: bool, capsys: pytest.CaptureFixture[str]
+) -> None:  # MS-04
+    head = repo.publish(repo.branch({os.fsdecode(name): "x\n"}))
+    gh = GH([view(head), view(head, state="MERGED")])
+    assert go(gh, head, "--exempt") == (0 if merged else 1)
+    if not merged:
+        assert "not exempt by path: 'src/\\udcff.py'" in capsys.readouterr().out
+
+
+def test_no_call_before_a_merge_may_outlast_the_deadline(repo: Repo) -> None:  # MS-05
+    head = repo.publish(repo.branch())
+    limits: list[float | None] = []
+
+    def sh(args: list[str], timeout: float | None = None) -> str:
+        limits.append(timeout)
+        return mwg.run(args, timeout)
+
+    gh = GH([view(head, "BLOCKED", checks=[])])
+    assert go(gh, head, "--timeout-min", "0.5", sh=sh) == 3
+    assert limits and gh.limits
+    assert all(t is not None and 0 < t <= 30 for t in [*limits, *gh.limits])
+
+
+def test_a_last_failed_read_that_ends_past_the_deadline_is_a_timeout(repo: Repo) -> None:  # MS-05
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)])
+    gh.fails["view"] = 99
+    gh.slow = 25  # each failed read takes 25 s, so the fifth starts in time and ends late
+    assert go(gh, head, "--timeout-min", "2", "--interval", "1") == 3
+    assert sum(c[:2] == ["pr", "view"] for c in gh.calls) == mwg.LOOKS
+
+
+def test_a_run_keeps_the_bytes_git_prints() -> None:  # MS-04
+    out = mwg.run(["printf", "a\\r\\nb\\377"])
+    assert out.encode("utf-8", "surrogateescape") == b"a\r\nb\xff"
