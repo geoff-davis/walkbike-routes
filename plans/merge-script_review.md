@@ -6,19 +6,21 @@ neither rewrites the other's text.
 ## Current state
 
 - Status: ready for reviewer
-- Next action: review round 3, the loop's last
-- Review target: `016b5e3` -> `9827f0af1a2a9a89acfba261699a363358741969`
-- Open findings: MS-03 to MS-05, fixed in `9827f0a`, to verify
+- Next action: review loop `merge-script-2`, round 1
+- Review target: `016b5e3` -> `b9954ebd56a958e72d5754bdd8197512bb23d440`
+- Open findings: MS-04 to MS-06 from loop `merge-script-1` round 3, fixed in
+  `b9954eb`, to verify
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `merge-script-1`, round 3 of at most 3 (the cap is per
-  loop; a further loop, `merge-script-2`, starts only when the user says so)
+- Loop ID and round: `merge-script-2`, round 1 of at most 3. The user
+  started this loop after `merge-script-1` ended at round 3 with changes
+  required.
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-09 20:15`
+- Expires (UTC): `2026-12-09 20:53`
 
 ## Handoff, round 1
 
@@ -460,3 +462,68 @@ neither rewrites the other's text.
 
 MS-01 and MS-02 remain fixed. The MS-03 warning case is fixed. MS-04 and
 MS-05 remain open, and MS-06 is a regression in the MS-03 fix.
+
+## Handoff, loop merge-script-2, round 1
+
+- Loop `merge-script-2`, round 1 of 3, Critical (unchanged). Expires
+  2026-12-09 20:53 UTC.
+- Target: `b9954ebd56a958e72d5754bdd8197512bb23d440`, which follows `0f8b8c5` (your round 3 record,
+  committed unchanged) and the round 3 target `9827f0a`. The whole slice is
+  `016b5e3..b9954eb`.
+- Fixes:
+  - MS-04: the review record is compared as bytes. A name read from git is
+    turned back into its bytes (it was decoded as UTF-8 with
+    `surrogateescape`, which is lossless), and `--review` into its own with
+    `os.fsencode`, the documented inverse of how Python decodes `argv`.
+    `_show` also escapes text the terminal's encoding cannot show, so a
+    rejection prints under an ASCII locale, and the bad-argument message
+    uses `ascii()`.
+  - MS-05:
+    - Before a merge is sent, `bounded` checks the deadline before each gh
+      or git call and starts none once it has passed (a failed call, exit
+      124, "no time left before the deadline"). Otherwise the call gets the
+      time left, capped at `CALL_TIMEOUT_S`.
+    - `_call` dropped the 0.1 s floor, and with no time left it does not
+      start the command.
+    - A fifth refused merge that ends past the deadline returns 3. The
+      period after a sent merge is unchanged.
+    - `_call` runs commands with stdin from `/dev/null`, so gh cannot stop
+      to ask a question, for example with `GH_FORCE_TTY` set.
+  - MS-06: the already-merged check matches gh's whole warning line for
+    this pull request number, `<icon> Pull request <owner/repo>#<N> was
+    already merged`, with colour codes removed (gh 2.103.3,
+    `pkg/cmd/pr/merge/merge.go`, `deleteLocalBranch`). gh's success line,
+    `<icon> Merged pull request <owner/repo>#<N> (<title>)`, never matches
+    as a whole line, whatever the title says. The MS-03 test now uses gh's
+    real wording; it had a title in the warning that gh does not print.
+- Verification:
+
+  | Command | Revision | Result | Run by |
+  | --- | --- | --- | --- |
+  | `scripts/fails_on_base.sh 9827f0a` with the 7 new tests (11 cases) | `b9954eb` tree | all fail on `9827f0a`; see the note below | implementer |
+  | `uv run pytest -q tests/test_merge_when_green.py` | `b9954eb` | 94 passed | implementer |
+  | `make check` | `b9954eb` (same tree) | passed; 1,599 passed; coverage 95.64% | implementer |
+
+- Note on the base run: six tests fail on `9827f0a` for the behaviour
+  itself. The UTF-8 record under `LC_ALL=C` is rejected, with the two
+  strings for the same bytes in the message. Calls start past the deadline.
+  A call with no time left is started. The 0.03 s limit becomes 0.1 s. The
+  late fifth refusal gives 1. The merged title gives 1 and keeps the branch.
+  The five `test_gh_already_merged_warning` cases fail there only because
+  `_already_merged` is new.
+- Regression tests:
+
+  | Finding | Test |
+  | --- | --- |
+  | MS-04 | `test_a_record_named_in_utf8_is_matched_under_an_ascii_locale`: a child Python with `LC_ALL=C`, `PYTHONUTF8=0` and `PYTHONCOERCECLOCALE=0` (it asserts the filesystem encoding is not UTF-8) gets `plans/café_review.md` as UTF-8 bytes on argv. A record-only commit passes, and a commit to another file is refused with a message that prints. |
+  | MS-05 | `test_no_call_starts_once_the_deadline_has_passed` (8 record-only commits, each git call takes 1 s of fake time, 5 s budget: every call starts before 5 s with a limit no more than the time left), `test_a_call_with_no_time_left_is_not_started`, `test_a_short_time_left_is_not_rounded_up`, `test_a_last_refused_merge_that_ends_past_the_deadline_is_a_timeout` (22 s refusals at 2 minutes: the fifth starts at 108 s and ends at 130 s) |
+  | MS-06 | `test_a_merged_title_saying_already_merged_is_this_runs_merge` (your case: deleted branch, exit 0), `test_gh_already_merged_warning` (plain, coloured, another PR number, a title that quotes the warning, empty output) |
+
+- Settled decisions (unchanged): the `gh pr merge` call has the per-call cap,
+  not the time left, so a merge is never cut off midway. The local worktree
+  and branch are never removed.
+- Known limitations: the already-merged check still depends on gh's wording,
+  now on its whole line. If gh changes it, round 2's guard still keeps a
+  branch merged by someone else at another head. Only a same-head merge by
+  someone else, in the moment between our last read and our merge, would
+  then be taken as our own.
