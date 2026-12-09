@@ -467,7 +467,13 @@ def test_config_that_can_add_refs_runs_the_tests(
 def test_the_hook_runs_the_tests_outside_git_push(repo: Path, tmp_path: Path) -> None:
     check_passes(repo)
     env, log = fake_uv(tmp_path)
-    subprocess.run([str(PREPUSH)], cwd=repo, env=clean_env(**env), check=True, capture_output=True)
+    # The suite itself may run inside a real `git push` (the pre-push hook),
+    # which the script would find among its ancestors. `setsid -f` re-parents
+    # it away from them; the captured stdout still makes run() wait for it.
+    detach = ["setsid", "-f"] if shutil.which("setsid") else []
+    subprocess.run(
+        [*detach, str(PREPUSH)], cwd=repo, env=clean_env(**env), check=True, capture_output=True
+    )
     assert ran_tests(log)
 
 
