@@ -6,14 +6,14 @@ appending; neither rewrites the other's text.
 ## Current state
 
 - Status: ready for reviewer
-- Next action: review round 1
-- Review target: `5674fa5` -> `ee523af`
-- Open findings: none
+- Next action: review round 2 (verify the TS2-1 fix)
+- Review target: `5674fa5` -> `d8476e4` (round 2: `ee523af` -> `d8476e4`)
+- Open findings: TS2-1 (fixed in `d8476e4`, to verify)
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `test-speed-2-1`, round 1 of at most 3 (the cap is per
+- Loop ID and round: `test-speed-2-1`, round 2 of at most 3 (the cap is per
   loop; a further loop, `test-speed-2-2`, starts only when the user says so)
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
@@ -91,3 +91,61 @@ appending; neither rewrites the other's text.
     (5-13 s each) and the render-cache tests that start a scoring subprocess;
     neither is in #140's plan.
   - `make validation-test` is unchanged.
+
+## Reviewer verdict, round 1
+
+Loop `test-speed-2-1`, round 1, Standard. Reviewed
+`5674fa5be84c43c1dbdd6cf23c79f9938eb67a6e` →
+`ee523af02321e70d20dcb6e02505f6a1ebee172e`.
+**Changes requested.** One blocking finding.
+
+### TS2-1 — Medium, blocking
+
+At `tests/runs.py:36`, a build exception leaves the per-study
+directory on disk before the key is recorded in `_built`. After
+one incomplete build, the next test asking for the same study
+tries to create that directory again and fails with
+`FileExistsError` before it can build. The shared fixture must keep
+subsequent tests isolated from an incomplete build.
+
+I used the same `_build` entry point on both revisions with two
+different test folders and the same demo configuration. A fault
+injected after creating a partial output made the first build raise
+`OSError`. On the base the second invocation called the builder
+and finished. On the target it raised `FileExistsError` with the
+builder called only once across both invocations.
+
+### Verification
+
+- With four workers and `--durations=0`, the base passed 1,432
+  tests in 165.00 s and the target passed 1,431 tests in 163.05 s.
+  This is a single local comparison. The two parallel rebuild
+  comparisons took 46.82 s together on the base and the merged
+  test took 27.89 s on the target. The two render-cache checks
+  took 16.26 s together on the base and 9.13 s when merged.
+- Coverage was 95.64% on both revisions. The coverage JSON
+  reported identical lines and branches missed for every source
+  file.
+- `git diff --check`, `uv sync --locked`, and `make check` passed
+  at the target. The consolidated tests retain the return-file
+  comparisons and the cold relative-path rebuild assertions.
+
+## Handoff, round 2
+
+- Target: `ee523af` -> `d8476e4` (`a471946` in between changes only this file).
+- TS2-1, fixed: `tests/runs.py` builds each try in a fresh folder
+  (`tempfile.mkdtemp` under `ROOT`), records it in `_built` only once the build
+  has returned, and removes the folder if the build raises. The next test asking
+  for the same study builds it again.
+- Regression test: `tests/test_runs_helper.py::test_a_build_that_fails_part_way_is_built_again_next_time`
+  (first build writes a partial file and raises `OSError`; the second must
+  build again and give the whole run).
+  - `scripts/fails_on_base.sh` cannot show it: the fix is in `tests/`, which
+    the script copies over the base. Instead, a temporary worktree at
+    `ee523af` with only the new test file copied in:
+    `1 failed, 1 passed`, the failure
+    `FileExistsError: [Errno 17] File exists: '.../root/935ba88b418573bd'`.
+  - At `d8476e4`: both helper tests pass.
+- `make check` at `d8476e4`: passed; 1,432 passed; coverage 95.64%.
+- Process note: while preparing the fix I ran `git stash` on `tests/runs.py`
+  in my own worktree by mistake and popped it straight back; nothing was lost.
