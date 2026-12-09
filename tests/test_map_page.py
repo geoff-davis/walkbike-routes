@@ -222,6 +222,14 @@ const looks = () => { const o = [];
     o.push([k, l.setOpacity ? +(l._icon.style.opacity || 1) : l.options.opacity, l.setOpacity ? null : l.options.fillOpacity]); });
   return o; };
 const before = JSON.stringify(looks());
+// The order lines and circles are painted in, which decides which one a click lands on.
+const order = () => { const of = new Map(); exposureLayer.eachLayer(l => { if (l._path) of.set(l._path, l.options.key); });
+  return JSON.stringify([...map.getPane("exposure").querySelectorAll("path")].map(p => of.get(p))); };
+const drawnOrder = order();
+if (JSON.parse(drawnOrder).length < 2) fail("no lines drawn in the exposure pane");
+// The chosen place's tag is above every other tag; with none chosen, none is raised.
+const raised = want => badgeLayer.eachLayer(l => { const up = l.options.zIndexOffset || 0;
+  if (up !== (want && l.options.key === want ? 1000 : 0)) fail("tag " + l.options.key + " raised by " + up); });
 const faded = when => { const now = looks();
   if (!now.some(([k]) => k !== one)) fail(when + ": nothing else drawn");
   for (const [k, op, fill] of now) {
@@ -229,6 +237,8 @@ const faded = when => { const now = looks();
     if (op > .3 || (fill !== null && fill > .3)) fail(when + ": " + k + " not faded: " + op + "/" + fill); } };
 PLACE[one].layer.openPopup(PLACE[one].at);
 faded("open");
+raised(one);
+if (JSON.parse(order()).slice(-1)[0] !== one) fail("the chosen place is not drawn on top");
 if (!badgeLayer.getLayers().some(l => l.options.key !== one)) fail("no other tag drawn");
 await new Promise(ok => { map.once("zoomend", ok); map.setZoom(map.getZoom() + 1, {animate: false}); });
 faded("after a zoom");
@@ -240,10 +250,20 @@ await new Promise(ok => { map.once("zoomend", ok); map.setZoom(map.getZoom() - 1
 if (!map._popup || !map.hasLayer(map._popup) || map._popup._source.options.key !== one) fail("the tag's pop-up closed on a zoom");
 faded("after a zoom from a tag");
 map.closePopup();
+raised("");
+if (order() !== drawnOrder) fail("the paint order did not come back: " + order());
 // Lines and circles get back exactly the style they had; tags, redrawn at the new zoom, are whole.
 const paths = o => JSON.stringify(o.filter(([, , f]) => f !== null));
 if (paths(looks()) !== paths(JSON.parse(before))) fail("lines and circles not restored exactly");
 if (looks().some(([, op, f]) => f === null && op < 1)) fail("a tag still faded after closing");
+// A barrier's marker comes above the others while its pop-up is open, and goes back after.
+$("showscreen").checked = true; draw();
+const marks = []; screenLayer.eachLayer(l => { if (l.setZIndexOffset) marks.push(l); });
+if (marks.length < 2) fail("fewer than two barrier markers");
+marks[0].openPopup();
+for (const m of marks) if ((m.options.zIndexOffset || 0) !== (m === marks[0] ? 1000 : 0)) fail("barrier marker order while open");
+map.closePopup();
+if (marks.some(m => m.options.zIndexOffset)) fail("a barrier marker stays raised");
 """
 
 

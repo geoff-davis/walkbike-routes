@@ -691,11 +691,15 @@ map.on("zoomend",()=>{const pop=map._popup,src=pop&&map.hasLayer(pop)&&pop._sour
 // While a place's pop-up is open, the other places on its layer and their name tags fade to
 // a quarter, so the chosen street or crossing stands alone; closing the pop-up restores them.
 let FOCUS="";const FADE=.25;
-function fade(k){const dimOf=key=>!!FOCUS&&key!==FOCUS;
+// The chosen place is drawn on top: its markers by a z-index offset, its lines and circles moved
+// last.  With none chosen, every line and circle goes back to the order it was drawn in (a
+// group lists its layers in that order), so the next click lands where it did before.
+function fade(k){const on=!!FOCUS,dimOf=key=>on&&key!==FOCUS;
   for(const g of k.startsWith("b:")?[screenLayer]:[exposureLayer,badgeLayer])g.eachLayer(l=>{const key=l.options.key;if(!key)return;
-    if(l.setOpacity){l.setOpacity(dimOf(key)?FADE:1);return;}
+    if(l.setOpacity){l.setOpacity(dimOf(key)?FADE:1);l.setZIndexOffset(on&&key===FOCUS?1000:0);return;}
     if(dimOf(key)){if(!l._full)l._full={opacity:l.options.opacity,fillOpacity:l.options.fillOpacity};l.setStyle({opacity:l._full.opacity*FADE,fillOpacity:l._full.fillOpacity*FADE});}
-    else{if(l._full){l.setStyle(l._full);delete l._full;}if(FOCUS)l.bringToFront();}});}
+    else if(l._full){l.setStyle(l._full);delete l._full;}
+    if(!on||key===FOCUS)l.bringToFront();});}
 function focusOn(k){if(FOCUS){const was=FOCUS;FOCUS="";fade(was);}if(k&&PLACE[k]){FOCUS=k;fade(k);}}
 map.on("popupopen",e=>{const s=e.popup._source;focusOn(s&&s.options.key);});
 map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===FOCUS)focusOn("");});
