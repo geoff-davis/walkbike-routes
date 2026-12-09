@@ -225,6 +225,16 @@ session reads the issue, the branch's handoff file under `plans/` and
   core had dropped). CI now runs its type check and tests.
 - Review records in `plans/` are committed to a public repository: they
   follow the same rules as any other commit.
+- The pre-push hook skips the tests when `make check` passed on the same
+  files (only review records in `plans/` may differ since); run `make check`
+  on the tree you are about to push. A run with `PYTEST_ARGS`, `make -n`,
+  `-t`, `-q` or `-i`, or files changed mid-run records nothing. The skip needs
+  a push of one ref (prek passes the hook only the first), shown from the
+  `git push` command line, so it works on Linux only; elsewhere the tests run.
+- A push whose hooks run for minutes can lose an idle SSH connection. Push
+  with keepalives: `ServerAliveInterval 30` under `Host github.com` in
+  `~/.ssh/config`, or
+  `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=30" git push`.
 - The hook revs for `pre-commit-hooks` and `markdownlint-cli2` are not
   updated by Dependabot; run `uv run prek autoupdate` now and then.
 - Tests run in parallel (`pytest-xdist`), so a test can run alone on a

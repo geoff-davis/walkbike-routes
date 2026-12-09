@@ -37,12 +37,20 @@ PYTEST_ARGS ?=
 test:  ## Run the tests with coverage, in parallel (TEST_WORKERS=8)
 	uv run --locked pytest -q --cov -n $(TEST_WORKERS) $(PYTEST_ARGS)
 
-# Separate recursive calls keep this order under `make -j`: a failed cheap
-# check stops before the tests start.
+# Recursive calls in one shell line keep this order under `make -j`: a failed
+# cheap check stops before the tests start. A pass records the tree of the files
+# on disk, so the pre-push hook can skip the tests on it (scripts/checked_tree.sh).
+# The record is optional: a failed snapshot leaves the checks to run as before.
+# No record under -n, -t or -q, which run no tests (make still runs lines that
+# call $(MAKE) under them), or -i, which hides failures.
+NO_RECORD = $(strip $(foreach f,n t q i,$(findstring $(f),$(firstword -$(MAKEFLAGS)))))
+
 check:  ## Definition of done: lint, types, tests
-	$(MAKE) lint
-	$(MAKE) typecheck
-	$(MAKE) test
+	tree=$$(scripts/checked_tree.sh snapshot 2>/dev/null) || tree=; \
+	$(MAKE) lint && \
+	$(MAKE) typecheck && \
+	$(MAKE) test && \
+	$(if $(NO_RECORD),true,{ [ -z "$$tree" ] || PYTEST_ARGS='$(if $(strip $(PYTEST_ARGS)),set)' scripts/checked_tree.sh record "$$tree"; })
 
 audit:  ## Check every locked dependency for known vulnerabilities
 	@req=$$(mktemp) && trap 'rm -f "$$req"' EXIT && \
