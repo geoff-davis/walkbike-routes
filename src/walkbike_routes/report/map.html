@@ -110,7 +110,11 @@ body.printing #banner{display:block}
 #more{position:absolute;z-index:1500;top:100%;margin-top:-4px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px 14px;max-width:min(30rem,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--card)}
 #more label{color:var(--fg)}
 /* The side panel and the parts only a phone shows: on a wide screen the panel stands beside the map. */
-#sheet{display:contents}#grip,#laybtn,.ph{display:none}
+#sheet{display:contents}#grip,.ph{display:none}
+/* Layers is a button on the map that opens its panel, closed at first on every screen so the map shows (bsc#223).
+   It shares one row with the choice of background (on a phone, with the zoom buttons); the open panel hangs under the row. */
+.leaflet-top.leaflet-right{display:flex;align-items:flex-start}#map .lbox{position:static}#layers.onmap{position:absolute;top:64px;right:10px}
+.lbox:not(.open) #layers{display:none}#laybtn{display:block;min-height:44px;padding:0 14px;font-weight:600;font-size:14px;box-shadow:var(--card)}
 @media (min-width:761px){.legend details[open] .kb{width:220px}}
 /* A phone (spec section 14): the controls in one row, or two where they do not fit (never a row
    that scrolls out of sight), the map filling the rest,
@@ -153,9 +157,7 @@ body.printing #banner{display:block}
   .leaflet-bottom{bottom:var(--peek,170px)}.leaflet-control-attribution{display:block;white-space:normal}
   #map .leaflet-control-zoom a{width:44px;height:44px;line-height:44px;font-size:22px}
   /* Layers and zoom share one row, so a short screen keeps both above the sheet; the open panel hangs under the row. */
-  .leaflet-top.leaflet-right{display:flex;align-items:flex-start}.leaflet-control-zoom{display:flex}
-  #map .lbox{position:static}.lbox:not(.open) #layers{display:none}#layers.onmap{position:absolute;top:64px;right:10px}
-  #laybtn{display:block;min-height:44px;padding:0 14px;font-weight:600;font-size:14px;box-shadow:var(--card)}
+  .leaflet-control-zoom{display:flex}
   .legend{padding:0;border-radius:22px}.legend summary{display:flex;align-items:center;min-height:44px;padding:0 16px;font-size:14px;list-style:none}.legend summary::-webkit-details-marker{display:none}
   /* The key opens as a sheet across the foot of the screen, over the panel's peek. */
   .legend:has(details[open]){position:fixed;left:0;right:0;bottom:0;margin:0;max-width:none;border-radius:14px 14px 0 0;padding:4px 16px 12px}
@@ -327,7 +329,8 @@ else if(D.start&&D.start.mode&&[...modeSel.options].some(o=>o.value===D.start.mo
 modeSel.addEventListener("change",()=>{fillLimits();fillRuns();draw();});
 limitSel.addEventListener("change",()=>{fillRuns();draw();});
 const map=L_.map("map");
-// A phone: the key, the choice of background and the settings fewer readers need start closed.
+// A phone: the key and the settings fewer readers need start closed. On every screen the
+// Layers panel and the choice of background start closed, so the map shows (bsc#223).
 const NARROWQ=matchMedia("(max-width:760px)");let NARROW=NARROWQ.matches;
 // The height of a phone's panel at its peek, which the map keeps clear when it fits or pans.
 // It is sized to its contents once the panel is drawn (sizePeek); until then, a guess.
@@ -376,14 +379,14 @@ arrange();
 function showMore(on){$("more").hidden=!on;$("morebtn").setAttribute("aria-expanded",String(on));$("more").style.left=on&&!NARROW?$("morebtn").offsetLeft+"px":"";}
 $("morebtn").addEventListener("click",()=>showMore($("more").hidden));showMore(false);
 // Leaflet's own controls stop a click from bubbling, so the press is caught on its way down too.
-// A phone's Layers panel closes the same way.
+// The Layers panel closes the same way.
 const outside=e=>{if(!$("more").hidden&&!e.target.closest("#more,#morebtn"))showMore(false);
-  if(NARROW&&LBOX.classList.contains("open")&&!e.target.closest(".lbox"))showLayersBox(false);};
+  if(LBOX.classList.contains("open")&&!e.target.closest(".lbox"))showLayersBox(false);};
 // A keyboard reaches the map's buttons without a press: moving focus onto the map closes it too.
 document.addEventListener("click",outside);document.addEventListener("pointerdown",outside,true);
 document.addEventListener("focusin",e=>{if(e.target.closest("#map"))outside(e);});
 document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("more").hidden){showMore(false);$("morebtn").focus();}
-  else if(NARROW&&LBOX.classList.contains("open")){showLayersBox(false);$("laybtn").focus();}});
+  else if(LBOX.classList.contains("open")&&$("help").hidden){showLayersBox(false);$("laybtn").focus();}});  // the help, open over it, closes first
 // The controls take more or less room as they open, close and wrap: size the map again.
 if(window.ResizeObserver)new ResizeObserver(()=>{map.invalidateSize({animate:false});fit();}).observe($("map"));
 // A bar the site puts above the page takes room from the map: size the map again
@@ -407,11 +410,11 @@ map.attributionControl.addAttribution(`${CREDIT_LINE?`<span class="srcs" title="
 map.attributionControl.getContainer().addEventListener("click",e=>{if(!e.target.closest("a.allsrc"))return;e.preventDefault();
   SOURCES_OPEN=true;const d=$("sources");if(!d)return;if(NARROW)sheet(true);d.open=true;d.scrollIntoView({block:"start"});d.querySelector("summary").focus({preventScroll:true});});
 const osm=TILES?L_.tileLayer(TILES,{maxZoom:19,attribution:""}):null;
-if(osm){const bm=L_.control.layers({"Built-in streets":builtin,"OpenStreetMap":osm},null,{position:"topright",collapsed:NARROW}).addTo(map),t=bm.getContainer().querySelector(".leaflet-control-layers-toggle");
+if(osm){const bm=L_.control.layers({"Built-in streets":builtin,"OpenStreetMap":osm},null,{position:"topright",collapsed:true}).addTo(map),t=bm.getContainer().querySelector(".leaflet-control-layers-toggle");
   if(t){t.textContent="Base map";t.title="Base map: built-in streets or OpenStreetMap";t.setAttribute("aria-label","Base map");}}
 // The layers' panel, on the map under the choice of background.
 // Held by reference: once Leaflet takes the panel off the page, looking it up by id finds nothing.
-// A phone shows it from a Layers button above the zoom buttons.
+// It opens from a Layers button: on a phone, beside the zoom buttons.
 const LAYERS=$("layers"),LBOX=L_.DomUtil.create("div","lbox"),lc=L_.control({position:"topright"});
 LBOX.innerHTML='<button type="button" id="laybtn" aria-controls="layers" aria-expanded="false">Layers</button>';LBOX.append(LAYERS);
 lc.onAdd=()=>{LAYERS.classList.add("onmap");return LBOX;};
@@ -584,9 +587,11 @@ function fit(){const m=$("map"),h=m.clientHeight,w=m.clientWidth,tall=s=>{const 
   const lay=$("layers").classList.contains("onmap")?$("layers"):null,tight=w<590&&!!m.querySelector(".legend details[open]");
   // Side by side, the panel may take the map's height; stacked over the key, it shares it.
   // A phone's opens over the sheet, down to the map's foot, and closes at a press elsewhere.
-  const top=lay?(NARROW?lay.offsetTop:LBOX.offsetTop+lay.offsetTop):0;
+  const top=lay?lay.offsetTop:0;
   if(lay)m.style.setProperty("--layers-max",(NARROW?Math.max(44,h-top-10):Math.max(tight?64:110,(tight?(h-110)/2:h-70)-top))+"px");
-  m.style.setProperty("--key-max",Math.max(40,h-(tight?Math.max(tall(".leaflet-top.leaflet-left"),tall(".leaflet-top.leaflet-right")):tall(".leaflet-top.leaflet-left"))-110)+"px");}
+  // The open panel hangs below its row, outside the corner's own height.
+  const right=Math.max(tall(".leaflet-top.leaflet-right"),lay&&LBOX.classList.contains("open")?top+lay.offsetHeight:0);
+  m.style.setProperty("--key-max",Math.max(40,h-(tight?Math.max(tall(".leaflet-top.leaflet-left"),right):tall(".leaflet-top.leaflet-left"))-110)+"px");}
 function draw(){
   const r=run(),col=modeColour(r.mode),cap=capOf(r),bands=shownBands(bandsOf(r.summary),cap);
   for(const k in PLACE)delete PLACE[k];BADGES.length=0;DLINES.length=0;DSPOTS.length=0;
@@ -845,7 +850,7 @@ GRIP.addEventListener("click",e=>{const after=e.detail>0&&performance.now()-drag
 // The key: bottom left, above the scale bar; a phone's is a Key button that opens as a sheet.
 const lg=L_.control({position:"bottomleft"});
 function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h="";
-  if($("showflow").checked)h+=`<b>Trips: modelled potential trips, not counts</b><div><span class="sw" style="background:${tripColour(0)};height:2px"></span>Few</div><div><span class="sw" style="background:${tripColour(.5)};height:5px"></span></div><div><span class="sw" style="background:${tripColour(1)};height:9px"></span>Many</div>`;
+  if($("showflow").checked)h+=`<b>Trips: modelled potential trips, not counts</b><div><span class="sw" style="background:${tripColour(0)};height:2px"></span>Few</div><div><span class="sw" style="background:${tripColour(1)};height:9px"></span>Many</div>`;
   if(!ALL&&$("showcells").checked){h+="<b>Median travel time from homes</b>";let lo=0;bands.forEach((b,i)=>{h+=`<div><span class="sq" style="background:${SEQ[Math.min(i,SEQ.length-1)]}"></span>${lo?dec(lo)+"–":"up to "}${dec(b)} min</div>`;lo=b;});
     const cap=capOf(r);if(cap!==null&&cap>(bands[bands.length-1]||0))h+=`<div><span class="sq" style="background:${SEQ[Math.min(bands.length,SEQ.length-1)]}"></span>${dec(lo)}–${dec(cap)} min</div>`;
     if(cap!==null)h+=`<div class="note" style="color:#5d646c">Not shaded: areas over ${dec(cap)} min, and where no homes are counted.</div>`;
@@ -986,7 +991,7 @@ function outlineNote(){const served=D.outlines.filter(o=>o.served).length,w=$("o
 // The pickers and layers a reader can see, and every setting under More options that this map has.
 const helped=()=>[...document.querySelectorAll("#pick label,#layers label,#more label")].filter(w=>noteOf(w)&&(w.closest("#more,#layers")?w.style.display!=="none":w.offsetParent!==null));
 // Where focus goes when the help closes: Layer help, or on a phone with the layers closed, Layers.
-const helpOpener=()=>NARROW&&!LBOX.classList.contains("open")?$("laybtn"):$("helpbtn");
+const helpOpener=()=>!LBOX.classList.contains("open")?$("laybtn"):$("helpbtn");
 // Rebuilt whenever the controls change or move; focus inside it comes back to the same place.
 function helpBox(){const box=$("help");if(box.hidden)return;const had=box.contains(document.activeElement)?(document.activeElement.matches("a")?"a":"#helpclose"):null;
   const rows=helped().map(w=>`<dt>${esc(nameOf(w))}${w.closest("#more")?` <span class="where">(under ${esc($("morebtn").textContent)})</span>`:""}</dt><dd>${esc(noteOf(w))}</dd>`).join("");
