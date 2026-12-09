@@ -142,13 +142,16 @@ class Places:
         )
         self._cells: dict[tuple[int, int], list[str]] | None = None
         self._junctions: dict[str, frozenset[str]] = {}
+        self._node_names: dict[str, tuple[list[str], str]] = {}
 
     def junction_nodes(self, node: str) -> frozenset[str]:
         """Every node of the junction at ``node``, whatever carries flow.
 
-        Nodes join when :func:`same_junction` says so, followed from node to
-        node, so a junction is the same place, with the same name, in every
-        list it is in (bsc#222).
+        Nodes join as :func:`junction_groups` joins them, by :func:`same_junction`
+        or by the same streets of their own within JUNCTION_JOIN_M, followed from
+        node to node over the whole network. So a junction is the same place,
+        with the same name, in every list it is in, whichever of its nodes carry
+        flow there (bsc#222, review PN-7).
         """
         if node in self._junctions:
             return self._junctions[node]
@@ -164,13 +167,23 @@ class Places:
             i, j = _cell(self.points[here])
             for di, dj in itertools.product((-1, 0, 1), repeat=2):
                 for other in self._cells.get((i + di, j + dj), ()):
-                    if other not in seen and same_junction(self, here, other):
+                    if other not in seen and self._joins(here, other):
                         seen.add(other)
                         todo.append(other)
         found = frozenset(seen)
         for n in found:
             self._junctions[n] = found
         return found
+
+    def _joins(self, a: str, b: str) -> bool:
+        if same_junction(self, a, b):
+            return True
+        pa, pb = self.points[a], self.points.get(b)
+        return (
+            pb is not None
+            and pa.distance(pb) <= JUNCTION_JOIN_M
+            and junction_label(*self.node_names(a)) == junction_label(*self.node_names(b))
+        )
 
     def junction(self, *nodes: str) -> str:
         return junction_label(*self.junction_names(*nodes))
@@ -198,6 +211,12 @@ class Places:
 
     def node_names(self, node: str) -> tuple[list[str], str]:
         """The streets meeting at ``node`` alone, and the street nearest it when that says more."""
+        if node in self._node_names:
+            return self._node_names[node]
+        self._node_names[node] = self._own_names(node)
+        return self._node_names[node]
+
+    def _own_names(self, node: str) -> tuple[list[str], str]:
         found = sorted(self.streets_at.get(node, set()))
         if len(found) > 1:
             return found, ""

@@ -160,6 +160,12 @@ def test_a_junction_group_keeps_its_name_whichever_node_is_busiest() -> None:
         [sorted(keys) for _, keys in one] == [sorted(keys) for _, keys in other] == [["J:a", "J:b"]]
     )
     assert one[0][0] == other[0][0]
+    # The same crossing keeps its name when another destination's flow adds a
+    # member node: one list with only b, the joint list with a too (review PN-7).
+    alone = places.junction_groups(found, {"J:b": 10.0})
+    joint = places.junction_groups(found, {"J:b": 10.0, "J:a": 7.0})
+    assert alone[0][1][0] == joint[0][1][0] == "J:b"
+    assert alone[0][0] == joint[0][0] == one[0][0]
 
 
 def test_places_on_one_run_share_its_end_names_without_working_them_out_again() -> None:
