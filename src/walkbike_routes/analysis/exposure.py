@@ -38,6 +38,7 @@ from walkbike_routes.analysis.exposure_rules import (
     ExposureRules,
 )
 from walkbike_routes.analysis.exposure_streets import exposed_streets, street_risk
+from walkbike_routes.analysis.places import tell_apart_lists
 
 
 def exposure(
@@ -66,6 +67,7 @@ def exposure(
     events = crossing_events(shares, edges, nodes)
     crossings = exposed_crossings(events, edges, nodes, mode, counted, signal_legs, signal_nodes,
                                   rules, flow_noun)  # fmt: skip
+    tell_apart_lists(streets, crossings)
     return streets, crossings
 
 
@@ -116,6 +118,7 @@ def combined_exposure(
     events["source"] = shares.source.to_numpy()[events.route.to_numpy(dtype=int)]
     crossings = exposed_crossings(events, edges, nodes, mode, counted, signal_legs, signal_nodes,
                                   rules, flow_noun)  # fmt: skip
+    tell_apart_lists(streets, crossings)
     return streets, crossings
 
 

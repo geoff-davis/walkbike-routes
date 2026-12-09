@@ -36,6 +36,7 @@ from walkbike_routes.analysis.exposure_rules import (
     busiest_edge,
 )
 from walkbike_routes.analysis.places import (
+    FAR_M,
     Places,
     UnionFind,
     crossing_ways,
@@ -193,6 +194,15 @@ def exposed_streets(
                 end = other[0] if other else places.street_near(node, {name})
                 if end and end not in cross:
                     cross.append(end)
+            if not cross:
+                # No street near either end: the nearest one further off, to an end
+                # or, for a run with none (a loop), to its middle (bsc#219).
+                far = [places.street_near(n, {name}, FAR_M)
+                       for n in sorted(n for n, d in degree.items() if d == 1)]  # fmt: skip
+                if not far:
+                    middle = unary_union([places.lines[p] for p in runs[run]]).centroid
+                    far = [places.street_near_point(middle, {name}, FAR_M)]
+                cross = list(dict.fromkeys(f for f in far if f))
             ends_of[run] = cross
         return ends_of[run]
 

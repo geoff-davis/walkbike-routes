@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import tracemalloc
 
+import geopandas as gpd
 import pandas as pd
-from shapely.geometry import Point
+from shapely.geometry import LineString, Point
 
 from tests.test_exposure_review import _net
 from walkbike_routes.analysis import exposure, places
@@ -240,6 +241,33 @@ def test_both_carriageways_of_one_junction_give_it_one_name() -> None:
     assert one[0][0] == other[0][0]
 
 
+def test_a_street_and_a_crossing_of_one_mode_never_read_alike() -> None:
+    # Both lists of a mode are shown together, so a name one shares with the
+    # other gets a side across the two; names in one list only stay (bsc#219).
+    streets = gpd.GeoDataFrame(
+        {"label": ["Big Road", "Oak Lane"]},
+        geometry=[LineString([(0, 0), (100, 0)]), LineString([(0, 50), (0, 150)])],
+    )
+    crossings = gpd.GeoDataFrame(
+        {"label": ["Big Road", "Big Road (west)"]}, geometry=[Point(900, 0), Point(-500, 0)]
+    )
+    places.tell_apart_lists(streets, crossings)
+    assert streets.label.tolist() == ["Big Road (west, 2)", "Oak Lane"]
+    assert crossings.label.tolist() == ["Big Road (east)", "Big Road (west)"]
+
+
+def test_a_stretch_with_no_street_near_its_ends_names_one_further_off() -> None:
+    # Long Road's risky stretch ends 150 m from West Lane at one end and far
+    # from anything at the other: it is near West Lane, not a bare name.
+    edges = _net(
+        {"a": (0, 0), "b": (500, 0), "w1": (-150, -50), "w2": (-150, 50)},
+        [("ab", "a", "b", LONG), ("west", "w1", "w2", {"name": "West Lane"})],
+    )[0]
+    risk = exposure.street_risk(edges, "bike")
+    found = exposure.exposed_streets(edges, pd.Series({"ab": 10.0}), risk, counted=30)
+    assert found.label.tolist() == ["Long Road near West Lane"]
+
+
 def test_places_on_one_run_share_its_end_names_without_working_them_out_again() -> None:
     n = 400  # flow on every other link of one road: 200 places, one run (review PN-6)
     pts = {f"n{i}": (i * 10, 0) for i in range(n + 1)}
@@ -249,13 +277,17 @@ def test_places_on_one_run_share_its_end_names_without_working_them_out_again() 
     calls = []
     near = places.Places.street_near
 
-    def counted(self: places.Places, node: str, besides: set[str]) -> str:
+    def counted(
+        self: places.Places, node: str, besides: set[str], within_m: float = places.NEAR_M
+    ) -> str:
         calls.append(node)
-        return near(self, node, besides)
+        return near(self, node, besides, within_m)
 
     places.Places.street_near = counted  # type: ignore[method-assign]
     try:
         found = exposure.exposed_streets(edges, flow, risk, counted=30)
     finally:
         places.Places.street_near = near  # type: ignore[method-assign]
-    assert len(found) == n // 2 and len(calls) == 2  # the run's two ends, once
+    assert (
+        len(found) == n // 2 and len(calls) == 4
+    )  # the run's two ends, near then further off, once
