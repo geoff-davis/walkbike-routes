@@ -209,6 +209,43 @@ def test_fix_first_starts_off_unless_a_link_names_one_of_its_places(
     assert _linked(page, f"0,0,3,walk-broach-2016,{tag[1]}", on) == ['data-ok="ok"']
 
 
+# While one place's pop-up is open, every other place and name tag on its layer fades;
+# a zoom, which redraws the tags, keeps them faded, and closing the pop-up restores each style.
+FOCUS_ONE = """
+const fail = why => { throw new Error(why); };
+$("showexposure").checked = true; draw();
+const tags = Object.keys(PLACE).filter(k => !k.startsWith("b:"));
+if (tags.length < 2) fail("fewer than two places to tell apart: " + tags.length);
+const one = tags[0];
+const looks = () => { const o = [];
+  for (const g of [exposureLayer, badgeLayer]) g.eachLayer(l => { const k = l.options.key; if (!k) return;
+    o.push([k, l.setOpacity ? +(l._icon.style.opacity || 1) : l.options.opacity, l.setOpacity ? null : l.options.fillOpacity]); });
+  return o; };
+const before = JSON.stringify(looks());
+const faded = when => { const now = looks();
+  if (!now.some(([k]) => k !== one)) fail(when + ": nothing else drawn");
+  for (const [k, op, fill] of now) {
+    if (k === one) { if (op < .9) fail(when + ": the chosen place faded"); continue; }
+    if (op > .3 || (fill !== null && fill > .3)) fail(when + ": " + k + " not faded: " + op + "/" + fill); } };
+PLACE[one].layer.openPopup(PLACE[one].at);
+faded("open");
+if (!badgeLayer.getLayers().some(l => l.options.key !== one)) fail("no other tag drawn");
+await new Promise(ok => { map.once("zoomend", ok); map.setZoom(map.getZoom() + 1, {animate: false}); });
+faded("after a zoom");
+map.closePopup();
+// Lines and circles get back exactly the style they had; tags, redrawn at the new zoom, are whole.
+const paths = o => JSON.stringify(o.filter(([, , f]) => f !== null));
+if (paths(looks()) !== paths(JSON.parse(before))) fail("lines and circles not restored exactly");
+if (looks().some(([, op, f]) => f === null && op < 1)) fail("a tag still faded after closing");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_an_open_place_fades_the_other_places_until_it_closes(pages: list[Path]) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    assert _result(school, FOCUS_ONE, RUN_WAITING) == ['data-ok="ok"']
+
+
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
 def test_the_check_notices_a_script_error(pages: list[Path], tmp_path: Path) -> None:
     broken = tmp_path / "map.html"

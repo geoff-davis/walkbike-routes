@@ -600,7 +600,7 @@ function draw(){
     pop=`<div class="pop"><h3>${esc(e.tag)}. ${esc(e.label)}</h3><div>${e.kind==="street"?"Along the street":"Crossing"}: ${esc(e.people)} ${esc(r.flow_words)}${e.kind==="street"?` at the busiest point, over ${esc(e.length)}`:""}</div><div><b>${gl(e.reason||e.tier)}</b></div><div>${gl(`Why ${e.points} traffic danger points: ${e.factors}`)}</div>${e.from?`<div>From each destination: ${esc(e.from)}</div>`:""}</div>`;
     const drawn=[];
     // A white casing, in its own pane under every line, keeps the lines apart from the trips beneath.
-    for(const ln of e.lines){L_.polyline(ln,{pane:"dcase",color:"#fff",weight:12,opacity:1,lineCap:"round",interactive:false}).addTo(exposureLayer);
+    for(const ln of e.lines){L_.polyline(ln,{pane:"dcase",key:e.tag,color:"#fff",weight:12,opacity:1,lineCap:"round",interactive:false}).addTo(exposureLayer);
       drawn.push(L_.polyline(ln,{pane:"exposure",key:e.tag,color:c,weight:6,opacity:1,lineCap:"round"}).bindPopup(pop).addTo(exposureLayer));DLINES.push(ln);}
     for(const pt of e.spots){drawn.push(L_.circleMarker(pt,{pane:"exposure",key:e.tag,radius:8,color:"#fff",weight:2,fillColor:c,fillOpacity:.95}).bindPopup(pop).addTo(exposureLayer));DSPOTS.push(pt);}
     const at=e.spots.length?e.spots[0]:e.lines.length?e.lines[0][Math.floor(e.lines[0].length/2)]:null;
@@ -683,8 +683,20 @@ function badges(){badgeLayer.clearLayers();const near=map.getZoom()>=BADGE_ZOOM;
   list.forEach(([e,at,pop],i)=>{const s=spots[i],ink=TIER_COL.priority;
     L_.marker(at,{pane:"dlabels",key:e.tag,keyboard:false,icon:L_.divIcon({className:"dk",iconSize:[0,0],iconAnchor:[0,0],
       html:`<svg width="1" height="1"><line x1="0" y1="0" x2="${s.lx}" y2="${s.ly}" stroke="${ink}" stroke-width="1"/><circle r="3" fill="#fff" stroke="${ink}" stroke-width="1.5"/></svg>`+
-        tierMark(e).replace('<span class="tm','<span data-bad="'+s.bad+'" style="left:'+s.x+'px;top:'+s.y+'px;width:'+s.w+'px" class="tm')})}).bindPopup(pop).addTo(badgeLayer);});}
+        tierMark(e).replace('<span class="tm','<span data-bad="'+s.bad+'" style="left:'+s.x+'px;top:'+s.y+'px;width:'+s.w+'px" class="tm')})}).bindPopup(pop).addTo(badgeLayer);});
+  if(FOCUS)fade(FOCUS);}
 map.on("zoomend",badges);
+// While a place's pop-up is open, the other places on its layer and their name tags fade to
+// a quarter, so the chosen street or crossing stands alone; closing the pop-up restores them.
+let FOCUS="";const FADE=.25;
+function fade(k){const dimOf=key=>!!FOCUS&&key!==FOCUS;
+  for(const g of k.startsWith("b:")?[screenLayer]:[exposureLayer,badgeLayer])g.eachLayer(l=>{const key=l.options.key;if(!key)return;
+    if(l.setOpacity){l.setOpacity(dimOf(key)?FADE:1);return;}
+    if(dimOf(key)){if(!l._full)l._full={opacity:l.options.opacity,fillOpacity:l.options.fillOpacity};l.setStyle({opacity:l._full.opacity*FADE,fillOpacity:l._full.fillOpacity*FADE});}
+    else{if(l._full){l.setStyle(l._full);delete l._full;}if(FOCUS)l.bringToFront();}});}
+function focusOn(k){if(FOCUS){const was=FOCUS;FOCUS="";fade(was);}if(k&&PLACE[k]){FOCUS=k;fade(k);}}
+map.on("popupopen",e=>{const s=e.popup._source;focusOn(s&&s.options.key);});
+map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===FOCUS)focusOn("");});
 // Each treatment in the screen has its own colour; the list is ranked within each.
 // Keyed by the treatment's key, so new words for it keep its colour.
 const TREAT={"bike_lane":"#111","sidewalk":"#111","crosswalk":"#6a3d9a","signal":"#b2182b"};
