@@ -73,13 +73,15 @@ def junction_groups(places: Places, flow: Mapping[str, float]) -> list[tuple[str
 
     Groups are connected components, so the order nodes come in does not matter.
     Each group is listed with its keys busiest first, the busiest groups first,
-    and is labelled by its busiest node.
+    and is named as the whole junction of its busiest node (:meth:`Places.junction`).
     """
     keys = sorted(
         (k for k, value in flow.items() if k.startswith(JUNCTION) and value > 0),
         key=lambda k: (-flow[k], k),
     )
-    label = {k: places.junction(k[len(JUNCTION) :]) for k in keys}
+    # Joined by each node's own streets, as before the whole junction named
+    # them (review PN-1): that name would join nodes same_junction keeps apart.
+    label = {k: junction_label(*places.node_names(k[len(JUNCTION) :])) for k in keys}
     point = {k: places.points.get(k[len(JUNCTION) :]) for k in keys}
     joined: nx.Graph[str] = nx.Graph()
     joined.add_nodes_from(keys)
@@ -95,7 +97,7 @@ def junction_groups(places: Places, flow: Mapping[str, float]) -> list[tuple[str
     rank = {k: n for n, k in enumerate(keys)}
     groups = [sorted(c, key=rank.__getitem__) for c in nx.connected_components(joined)]
     groups.sort(key=lambda g: rank[g[0]])
-    return [(label[g[0]], g) for g in groups]
+    return [(places.junction(g[0][len(JUNCTION) :]), g) for g in groups]
 
 
 class Places:
@@ -176,14 +178,26 @@ class Places:
     def junction_names(self, node: str) -> tuple[list[str], str]:
         """The streets meeting at the junction of ``node`` (:meth:`junction_nodes`),
         and the street nearest it when that says more."""
-        found = sorted(
-            set().union(*(self.streets_at.get(n, set()) for n in self.junction_nodes(node)))
-        )
+        nodes = self.junction_nodes(node)
+        found = sorted(set().union(*(self.streets_at.get(n, set()) for n in nodes)))
         if len(found) > 1:
             return found, ""
-        # No street, or one meeting itself here: say which cross street is near.
-        near = self._nearest(self.points[node], set(found)) if node in self.points else ""
-        return found, near
+        # No street, or one meeting itself here: say which cross street is near the
+        # junction's middle, the same whichever of its nodes a list uses (review PN-2).
+        points = [self.points[n] for n in sorted(nodes) if n in self.points]
+        if not points:
+            return found, ""
+        middle = Point(
+            sum(q.x for q in points) / len(points), sum(q.y for q in points) / len(points)
+        )
+        return found, self._nearest(middle, set(found))
+
+    def node_names(self, node: str) -> tuple[list[str], str]:
+        """The streets meeting at ``node`` alone, and the street nearest it when that says more."""
+        found = sorted(self.streets_at.get(node, set()))
+        if len(found) > 1:
+            return found, ""
+        return found, self._nearest(self.points[node], set(found)) if node in self.points else ""
 
     def crossing(self, ids: Iterable[str]) -> str:
         return crossing_label(*self.crossing_names(ids))
@@ -238,6 +252,7 @@ def tell_apart(rows: list[dict[str, Any]]) -> None:
     alike: defaultdict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in rows:
         alike[str(row["label"])].append(row)
+    taken = set(alike)
     for label, same in alike.items():
         if len(same) < 2:
             continue
@@ -248,7 +263,12 @@ def tell_apart(rows: list[dict[str, Any]]) -> None:
         order = sorted(range(len(same)), key=lambda k: ((xs, ys)[axis][k], k))
         for place, k in enumerate(order):
             side = (low, high)[place] if len(same) == 2 else f"{_ordinal(place + 1)} from the {low}"
-            same[k]["label"] = f"{label} ({side})"
+            named, extra = f"{label} ({side})", 1
+            while named in taken:  # a mapped name can look like a side (review PN-3)
+                extra += 1
+                named = f"{label} ({side}, {extra})"
+            taken.add(named)
+            same[k]["label"] = named
 
 
 class UnionFind:

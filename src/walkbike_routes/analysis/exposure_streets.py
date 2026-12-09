@@ -169,7 +169,8 @@ def exposed_streets(
     groups = _joined(used, ends, key)
     # A place is named by the ends of its whole run, the links it joins with
     # whether or not they carry flow, so every list names it alike (bsc#222).
-    run_of = {p: tuple(run) for run in _joined(risky, ends, key).values() for p in run}
+    runs = _joined(risky, ends, key)
+    run_of = {p: root for root, run in runs.items() for p in run}  # not a copy each (PN-4)
     places = Places(edges)
     named_at: defaultdict[str, set[str]] = defaultdict(set)
     for pid, (u, v) in ends.items():
@@ -180,7 +181,7 @@ def exposed_streets(
     for root, pids in groups.items():
         name, points, factors = key[pids[0]]
         degree: defaultdict[str, int] = defaultdict(int)
-        for pid in run_of[pids[0]]:
+        for pid in runs[run_of[pids[0]]]:
             for node in set(ends[pid]):
                 degree[node] += 1
         cross: list[str] = []

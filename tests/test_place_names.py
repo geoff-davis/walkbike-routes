@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import tracemalloc
+
 import pandas as pd
 from shapely.geometry import Point
 
@@ -83,3 +85,57 @@ def test_a_junction_has_one_name_whichever_of_its_nodes_is_busiest() -> None:
     name = "Big Road, Cross Street and Side Lane"
     assert found.junction("n1") == found.junction("n2") == name
     assert places.junction_groups(found, {"J:n1": 9.0})[0][0] == name
+
+
+def test_a_junction_name_does_not_join_nodes_that_are_apart() -> None:
+    # a-b and b-c are each one junction; a and c share only Big Road, so they stay
+    # apart, as before the whole junction gave them one name (review PN-1).
+    big, one, two = {"name": "Big Road"}, {"name": "Lane One"}, {"name": "Lane Two"}
+    pts = {"a": (0, 0), "b": (25, 0), "c": (50, 0)}
+    rows = [("l1", "a", "b", one), ("l2", "b", "c", two)]
+    for n, (x, _) in list(pts.items()):
+        pts[n + "n"], pts[n + "s"] = (x, 100), (x, -100)
+        rows += [(n + "1", n, n + "n", big), (n + "2", n + "s", n, big)]
+    found = places.Places(_net(pts, rows)[0])
+    groups = places.junction_groups(found, {"J:a": 10.0, "J:c": 7.0})
+    assert [keys for _, keys in groups] == [["J:a"], ["J:c"]]
+
+
+def test_a_divided_junction_takes_the_street_near_its_middle_whichever_node_is_used() -> None:
+    # Big Road's carriageways meet an unnamed link 40 m apart; West Lane is nearer
+    # the western node, East Lane nearer the middle (review PN-2).
+    big = {"name": "Big Road"}
+    edges, _ = _net(
+        {"p": (0, 0), "q": (40, 0), "pn": (0, 100), "ps": (0, -100), "qn": (40, 100),
+         "qs": (40, -100), "w1": (-30, -50), "w2": (-30, 50), "e1": (65, -50), "e2": (65, 50)},
+        [("gap", "p", "q", {"name": ""}), ("p1", "p", "pn", big), ("p2", "ps", "p", big),
+         ("q1", "q", "qn", big), ("q2", "qs", "q", big),
+         ("w", "w1", "w2", {"name": "West Lane"}), ("e", "e1", "e2", {"name": "East Lane"})],
+    )  # fmt: skip
+    found = places.Places(edges)
+    assert found.junction("p") == found.junction("q") == "Big Road near East Lane"
+
+
+def test_a_side_never_repeats_a_name_already_in_the_list() -> None:
+    rows = [
+        {"label": label, "geometry": Point(x, 0)}
+        for label, x in (("Long Road", 0), ("Long Road", 100), ("Long Road (east)", 500))
+    ]
+    places.tell_apart(rows)  # review PN-3
+    assert [r["label"] for r in rows] == [
+        "Long Road (west)",
+        "Long Road (east, 2)",
+        "Long Road (east)",
+    ]
+
+
+def test_a_long_run_is_named_without_a_copy_of_it_for_each_link() -> None:
+    n = 2000  # one straight road of n risky links, flow on the first only (review PN-4)
+    pts = {f"n{i}": (i * 10, 0) for i in range(n + 1)}
+    edges = _net(pts, [(f"r{i}", f"n{i}", f"n{i + 1}", LONG) for i in range(n)])[0]
+    risk = exposure.street_risk(edges, "bike")
+    tracemalloc.start()
+    found = exposure.exposed_streets(edges, pd.Series({"r0": 10.0}), risk, counted=30)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert len(found) == 1 and peak < 15 * 2**20  # a copy per link took 35 MiB
