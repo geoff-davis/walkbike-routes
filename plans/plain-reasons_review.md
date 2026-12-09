@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer reviews round 1
-- Review target: `db0385f` -> `aad40fb`
+- Next action: reviewer verifies round 2
+- Review target: `aad40fb` -> `c482f35` (round 2; round 1 was `db0385f` -> `aad40fb`)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `plain-reasons-1`, round 1 of at most 3 (the cap is per
+- Loop ID and round: `plain-reasons-1`, round 2 of at most 3 (the cap is per
   loop; a further loop, `plain-reasons-2`, starts only when the user says so)
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
@@ -84,3 +84,58 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+
+## Reviewer verdict, round 1
+
+Loop `plain-reasons-1`, round 1, Standard. Reviewed
+`db0385f55e775922730c8598741835d2cd1a89a7` →
+`aad40fb4ae179043b55883917a0908170dbdd7eb`.
+
+**Changes requested.** Two blocking findings.
+
+### PRN-1 — Low, blocking
+
+`src/walkbike_routes/analysis/exposure_factors.py:35` omits the cycling
+audience for level 1. A study can give this level positive points through
+`exposure.points.bike_lts` (`analysis/exposure_rules.py:150`).
+I set level 1 to 3 points, scored a synthetic level-1 street, and rendered
+its saved factors through the report table and map code. Both base and
+head showed “low-stress street for cycling (+3)”. The handoff calls for
+each level that appears to say who it suits. The glossary describes
+level 1 as calm enough for children.
+
+### PRN-2 — Medium, blocking
+
+`src/walkbike_routes/analysis/exposure_factors.py:88` describes all
+qualifying car trips as pickups or drop-offs. The factor ranks modeled
+car flow to the destination (`analysis/exposure_streets.py:67`), and
+the existing glossary defines it as car trips to the destination, with
+school drop-off as an example. Scoring the demo’s everyday Downtown
+destination at both revisions produced a `DROP_OFF` factor for Central
+Avenue between H Street and I Street. The base describes the busiest
+10% for “car trips here (drop-off)”. The target says “cars dropping off
+or picking up here”, a specific activity the factor cannot establish.
+The proposed gloss is clearer for school drop-offs and changes the
+meaning for other supported destinations.
+
+### Verification
+
+- `uv sync --locked`, `make check`, and `git diff --check` passed at
+  the target. The suite reported 1,488 passed and 95.65% coverage.
+- The saved-factor test and the report/map and site-export wording tests
+  passed at the target. The last two failed when run against the base
+  because the base printed the saved wording.
+
+## Handoff, round 2
+
+- Target: `aad40fb` -> `c482f35`.
+- PRN-1 fixed: level 1 reads "low traffic stress for cycling (level 1 of 4:
+  suits children)". New case in
+  `test_the_words_are_the_sentences_the_lists_print` (level 1 with 3 points).
+- PRN-2 fixed: the drop-off factor reads "among the busiest 10% of streets for
+  car trips to the destination (such as school drop-off)": every modelled car
+  trip to the destination, with school drop-off as an example, as the glossary
+  defines it.
+- Verification: `make check` on c482f35's tree, 1489 passed, coverage 95.65%.
+  `scripts/fails_on_base.sh aad40fb tests/test_exposure_factors.py::test_the_words_are_the_sentences_the_lists_print`:
+  fails on aad40fb (the level 1 case and both drop-off cases), passes on head.
