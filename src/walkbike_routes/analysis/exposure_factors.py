@@ -32,7 +32,7 @@ SIGNAL = "signal"  # factor: what a signal multiplies the points by; no points o
 TRAFFIC_WORDS = BAND_WORDS
 # Each level says who it suits, so a reader need not know the scale (bsc#227).
 STRESS_WORDS = {
-    1: "low-stress street for cycling",
+    1: "low traffic stress for cycling (level 1 of 4: suits children)",
     2: "some traffic stress for cycling (level 2 of 4: suits most adults)",
     3: "high traffic stress for cycling (level 3 of 4: suits confident adults)",
     4: "very high traffic stress for cycling (level 4 of 4: suits only the most confident adults)",
@@ -85,7 +85,10 @@ def factor_words(item: Factor) -> str:
         return f"{item.get('mph'):.12g} mph or faster"
     if code == DROP_OFF:
         share = percent(item.get("share"))
-        return f"among the busiest {share} of streets for cars dropping off or picking up here"
+        return (
+            f"among the busiest {share} of streets for car trips to the destination "
+            "(such as school drop-off)"
+        )
     if code == CROSSING_BAND:
         return traffic_words(item.get("band"), item.get("counted"))
     if code == WIDE:
