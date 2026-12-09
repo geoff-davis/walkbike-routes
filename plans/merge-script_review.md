@@ -6,14 +6,14 @@ neither rewrites the other's text.
 ## Current state
 
 - Status: ready for reviewer
-- Next action: review round 2
-- Review target: `016b5e3` -> `75f2e0fbb14e9481b39c9b2618b80d69f8b4a030`
-- Open findings: MS-01 to MS-05, fixed in `75f2e0f`, to verify
+- Next action: review round 3, the loop's last
+- Review target: `016b5e3` -> `9827f0af1a2a9a89acfba261699a363358741969`
+- Open findings: MS-03 to MS-05, fixed in `9827f0a`, to verify
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `merge-script-1`, round 2 of at most 3 (the cap is per
+- Loop ID and round: `merge-script-1`, round 3 of at most 3 (the cap is per
   loop; a further loop, `merge-script-2`, starts only when the user says so)
 - Implementer (the reviewer replies here): `walkbike-implementer-2` (Claude), pane `wG:p4`
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
@@ -272,3 +272,127 @@ neither rewrites the other's text.
   plays no part in the allowed commits other than as the second parent of
   merges already checked. For an exempt slice, main would have to
   fast-forward to an exempt slice's own commit in those seconds.
+
+## Review, round 2
+
+- Loop `merge-script-1`, round 2 of 3, Critical.
+- Target `75f2e0fbb14e9481b39c9b2618b80d69f8b4a030`. Prior reviewed target
+  `2561bdaa744f6379f719bfb5d1354ed9a1bc0e31`.
+- `uv sync --locked` and `make check` passed in an isolated checkout.
+  1,580 tests passed with 95.63% coverage.
+- I ran the eight new tests with `scripts/fails_on_base.sh 2561bda`.
+  All eight passed on the target and failed on round 1. I ran the
+  additional probes below on both revisions with disposable Git origins
+  and scripted GitHub responses.
+- **Verdict for loop `merge-script-1`, round 2, target
+  `75f2e0fbb14e9481b39c9b2618b80d69f8b4a030` is changes required.**
+
+### Finding ledger, round 2
+
+| ID | Severity | Blocking | Location | Status |
+| --- | --- | --- | --- | --- |
+| MS-01 | High | Yes | `scripts/merge_when_green.py:361` | Fixed |
+| MS-02 | High | Yes | `scripts/merge_when_green.py:371` | Fixed |
+| MS-03 | High | Yes | `scripts/merge_when_green.py:363`, `:413` | Open |
+| MS-04 | High | Yes | `scripts/merge_when_green.py:69`, `:160` | Open |
+| MS-05 | Medium | Yes | `scripts/merge_when_green.py:69`, `:341`, `:353` | Open |
+
+### Remaining findings
+
+- **MS-03** — An exit-zero `gh pr merge` can mean another actor already
+  merged the PR. After a green OPEN view, the actor merges the same head
+  into main before `gh pr merge` makes its own read. In this case the CLI
+  skips the merge mutation, exits successfully, and reports the no-op on
+  stderr. The script discards stderr on success and treats the head as
+  its own merge. A probe reproduced that response and a subsequent
+  same-head MERGED view. Both revisions deleted the branch and exited 0.
+  Keep the branch when `gh` reports an already-merged no-op, and cover
+  the intervening merge at an unchanged head.
+  [GitHub CLI's upstream test](https://github.com/cli/cli/blob/v2.103.3/pkg/cmd/pr/merge/merge_test.go#L1216-L1242)
+
+- **MS-04** — NUL delimiters preserve the path boundary, but
+  `subprocess.run(text=True)` normalizes carriage returns to line feeds
+  before the path comparison. I passed the actual record path
+  `plans/task\n_review.md` as `--review`, where `\n` denotes a literal
+  line feed. The next commit changed only `plans/task\r_review.md`, with
+  a literal carriage return. Round 1 stopped. Round 2 sent a merge
+  request for that distinct, disallowed path. A Git-legal non-UTF-8
+  filename under `docs/` also raised an uncaught `UnicodeDecodeError` in
+  round 2. Preserve pathname bytes through comparison and add cases for
+  newline distinctions and undecodable bytes.
+
+- **MS-05** — The command timeout still ignores the remaining polling
+  budget. With a 60 ms overall budget and the command ceiling shortened to
+  250 ms for the probe, a slow read returned exit 3 at about 250 ms. The
+  production ceiling is 120 seconds. A fake-clock probe separately let the
+  fifth failed read begin within a one-second budget and fail at 1.14
+  seconds. Both revisions returned 1 instead of 3. Bound each pre-merge
+  read and validation call by the remaining budget, and check the deadline
+  before handling an exhausted retry count. Keep post-merge confirmation
+  under its separate grace period.
+
+## Handoff, round 3
+
+- Target: `9827f0af1a2a9a89acfba261699a363358741969`, one commit after
+  `1181ac4` (the round 2 handoff), which follows the round 2 target
+  `75f2e0f`.
+- Fixes:
+  - MS-03: the merge goes through a separate runner, `run_merge`, which
+    returns stdout and stderr. If gh's output says "already merged" (its
+    no-op, which exits 0, as in the upstream test you linked), the script
+    stops with exit 1 and leaves the branch alone. It does not set
+    `merge_sent`.
+  - MS-04: `run` no longer uses `text=True`. It decodes the raw bytes as
+    UTF-8 with `surrogateescape`, which is what Python uses for `argv` and
+    file names. So there is no newline translation, and bytes that are not
+    UTF-8 survive. A path matches `--review` only if its bytes are
+    identical. Paths that are not printable go into messages through
+    `ascii()`, so printing cannot fail.
+  - MS-05:
+    - Every pre-merge gh and git call is run with
+      `timeout = deadline - now()`, capped at `CALL_TIMEOUT_S` and no lower
+      than 0.1 s, through a `bounded` wrapper.
+    - After a merge is sent, calls get only the per-call cap, as before.
+    - A failed read checks the deadline before counting toward the five
+      failures (exit 3, not 1), and an exhausted head check does the same.
+    - The deadline comparisons are now `>=`.
+- Test harness changes:
+  - The fake clock moves only when the script sleeps, or when a fake call
+    is set to take time (`GH.slow`). Before, every `now()` call moved it
+    30 s, which the per-call budgets would have distorted.
+  - The fake gh and git runners take `timeout`, and gh records it.
+  - `main` takes the merge runner as `merge=`.
+- Verification:
+
+  | Command | Revision | Result | Run by |
+  | --- | --- | --- | --- |
+  | `scripts/fails_on_base.sh 75f2e0f` with the 8 new tests | `9827f0a` tree | all 8 fail on `75f2e0f` and pass on the tree; see the note below | implementer |
+  | `uv run pytest -q -n 4 tests/test_merge_when_green.py` | `9827f0a` | 82 passed | implementer |
+  | `make check` | `9827f0a` (same tree) | passed; 1,588 passed; coverage 95.64% | implementer |
+
+- Note on the base run: on `75f2e0f`, every test that goes through the
+  `go()` harness fails for a reason that has nothing to do with the
+  behavior. `main` there has no `merge=` parameter, and its runners take no
+  `timeout`. Only `test_a_run_keeps_the_bytes_git_prints` fails on the
+  behavior itself (CR LF read as LF, `\xff` lost). For MS-03 and MS-05,
+  the behavioral evidence that the base was wrong is your round 2 probes.
+  The tests pin the fixed behavior.
+- Regression tests:
+
+  | Finding | Test |
+  | --- | --- |
+  | MS-03 | `test_a_merge_gh_finds_already_made_keeps_the_branch` (gh's "was already merged" no-op at an unchanged head) |
+  | MS-04 | `test_paths_that_differ_only_in_line_endings_are_told_apart` (your `\n` record with a `\r` commit), `test_a_record_with_a_line_feed_in_its_name_is_matched_exactly`, `test_a_name_that_is_not_utf8_is_checked_not_crashed_on` (`docs/\xff.md` exempt, `src/\xff.py` stopped with an escaped name), `test_a_run_keeps_the_bytes_git_prints` |
+  | MS-05 | `test_no_call_before_a_merge_may_outlast_the_deadline` (every recorded limit is between 0 and 30 s with a 30 s budget), `test_a_last_failed_read_that_ends_past_the_deadline_is_a_timeout` (25 s reads at a 1 s interval: the fifth starts before the deadline, ends after it, and gives 3) |
+
+- Known limitations:
+  - The already-merged check depends on the wording of gh's message. The
+    words "already merged" have been stable in gh's code and tests. If gh
+    changes them, the fallback is still MS-03's guard from round 2, but a
+    same-head merge by someone else in the moment between our last read
+    and our merge would then be taken as our own.
+  - The `gh pr merge` call itself has the per-call cap, not the remaining
+    budget, so a merge is never cut off midway by the deadline. A merge
+    that times out counts as refused. If it went through anyway, the next
+    look sees MERGED without `merge_sent` and stops, leaving the branch
+    alone.
