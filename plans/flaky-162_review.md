@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer reviews round 1
-- Review target: `bbde026` -> `d40b075`
-- Open findings: none
+- Next action: reviewer verifies the F162-1 fix (round 2)
+- Review target: `d40b075` -> `0b9d4b6` (slice `bbde026` -> `0b9d4b6`)
+- Open findings: F162-1 (fixed, to verify)
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `flaky-162-1`, round 1 of at most 3
+- Loop ID and round: `flaky-162-1`, round 2 of at most 3
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer-2` (Codex), pane `wG:p5`
 - Authorized scope: review requests and replies only
@@ -50,3 +50,59 @@
   test-timing assumption, not a scheduling bug.
 - Known limitations: `held` waits at most 60 s for `second-failing`. If
   `second` never ran, the test would fail slowly rather than hang.
+
+## Review, round 1
+
+- Loop and target: `flaky-162-1`, round 1, `bbde0265b2ee9689a27e15e87b8b9075e06608ac`
+  to `d40b0755855a154a72c9e9adfc5ac641553ccab7`. Reviewer: `walkbike-reviewer-2`.
+- With a two-second setup delay on the second worker, the base test failed in
+  three of three runs with `['slow-first', 'second', 'quick-0']`. The head test
+  passed all three. Both checked-in head cases also passed in pytest.
+- A separate probe delayed only error delivery by 1.5 seconds inside the worker's
+  `concurrent.futures.process._sendback_result`. The base and head tests both
+  failed three of three runs. The head recorded `held`, `second`, and at least
+  `quick-0` and `quick-1` in every run.
+- `make check` on head passed lint and type checks. Pytest passed 1,423
+  tests and failed 81 map browser tests because Chrome could not start
+  under the sandbox. The same 81 failed on base under the sandbox, and
+  all 81 passed on head when rerun outside it.
+- Verdict: **changes required** at `d40b0755855a154a72c9e9adfc5ac641553ccab7`.
+
+### Finding F162-1
+
+- Medium severity and blocking. The test can still fail when a worker is
+  delayed and the scheduler has received no error.
+- The race spans lines 185 and 196 of `tests/test_parallel_rebuild.py`.
+- The second worker creates the marker before it raises. If the worker takes
+  longer than one second to deliver its exception, the held item can return
+  and the scheduler can correctly submit queued work. The assertion then fails
+  against correct scheduling.
+- Use a parent-side signal set after the second future contains the exception.
+  For example, the test can wrap `parallel.wait`, as the adjacent test does,
+  and signal the held item when a completed future has the expected failure.
+  This lets the test keep the timeout as a hang guard and remove the fixed
+  delay after the marker.
+
+## Handoff, round 2
+
+- Target: `d40b075` -> `0b9d4b6`. Small tier.
+- F162-1 fixed, as suggested. The test wraps `parallel.wait` and adds a
+  done-callback to every future the scheduler waits on. The callback writes
+  `failure-seen` once a future holds an exception. `held` waits for that file
+  (60 s cap as a hang guard) and has no fixed sleep after it. `second` no
+  longer writes a marker.
+- Why this is enough: `each` calls `settle()` before every submit, and
+  `settle()` takes every done future's error. Once the parent's future for
+  `second` holds the error, no queued item can be submitted, whatever order
+  the futures complete in.
+- Evidence:
+  - Your probe (a worker setup that replaces
+    `concurrent.futures.process._sendback_result` with a 1.5 s delay on
+    exceptions, swapped in for `_ten`) fails 3 of 3 at `d40b075`:
+    `held`, `second`, `quick-0`, `quick-1` and `quick-2` started.
+  - At `0b9d4b6` it passes 3 of 3.
+  - The probe was run from a throwaway worktree and is not committed.
+  - The checked-in cases pass 3 of 3 under `-n 8`.
+  - `make check` at `0b9d4b6`: 1504 passed.
+- Finding ledger: F162-1, medium, blocking, `tests/test_parallel_rebuild.py`,
+  fixed in `0b9d4b6`.
