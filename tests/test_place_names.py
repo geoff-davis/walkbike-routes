@@ -191,6 +191,26 @@ def test_a_junction_is_named_by_its_own_streets_not_those_along_the_road() -> No
     assert found.junction("v50") == "Big Road and East Lane"
 
 
+def test_a_junction_group_on_loop_roads_keeps_its_name_in_every_list() -> None:
+    # As above, but a and b each sit on a loop of Loop (a road leaving and
+    # coming back, two legs) with an unnamed spur: nodes a route can cross at,
+    # though each has only one other neighbour (review PN-9).
+    loop = {"name": "Loop", "highway": "secondary"}
+    edges, _ = _net(
+        {"c": (-45, 0), "a": (0, 0), "b": (50, 0), "t": (-45, 100), "w": (-145, 0),
+         "s1": (-100, 15), "s2": (200, 15), "as": (0, -30), "bs": (50, -30)},
+        [("la", "a", "a", loop), ("lb", "b", "b", loop), ("wc", "w", "c", loop),
+         ("gap", "c", "a", {"name": ""}), ("third", "c", "t", {"name": "Third Road"}),
+         ("side", "s1", "s2", {"name": "Side Lane"}),
+         ("a_spur", "as", "a", {"name": ""}), ("b_spur", "bs", "b", {"name": ""})],
+    )  # fmt: skip
+    found = places.Places(edges)
+    alone = places.junction_groups(found, {"J:b": 10.0})
+    joint = places.junction_groups(found, {"J:b": 10.0, "J:a": 7.0})
+    assert [keys for _, keys in joint] == [["J:b", "J:a"]]
+    assert alone[0][0] == joint[0][0]
+
+
 def test_places_on_one_run_share_its_end_names_without_working_them_out_again() -> None:
     n = 400  # flow on every other link of one road: 200 places, one run (review PN-6)
     pts = {f"n{i}": (i * 10, 0) for i in range(n + 1)}
