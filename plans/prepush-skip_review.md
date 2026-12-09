@@ -468,3 +468,33 @@ no record and runs pytest for the same sequence.
   revisions. A full rerun with `make check TEST_WORKERS=4` passed all
   1,483 tests on Python 3.15.2. `verified HEAD` matched the snapshot tree
   `f3ea84ac30a8791b53d19a961895d0649a6638e4`.
+
+## Loop prepush-skip-4, round 1 (Small)
+
+- Loop: `prepush-skip-4`, at most 3 submissions, expires 2026-12-09 01:09 UTC.
+  Implementer `walkbike-implementer-3` (pane `wG:p6`), reviewer
+  `walkbike-reviewer-2`.
+- Target on `prepush-skip`: `207c22d..55a32dd` (one commit, tests only).
+  Between `a683f40` and `207c22d` there is only a merge of `origin/main`
+  (`e54b340`, #152 and #153, which touch no file of this PR) and the loop 3
+  verdict.
+- Why: pushing `e54b340`, where the pre-push hook ran the whole suite,
+  failed `test_the_hook_runs_the_tests_outside_git_push`. The suite then has
+  the user's own `git push` among its ancestors; `prepush_tests.sh`
+  found it within its eight-level walk, judged it a single-ref push and
+  skipped the tests the test expects to run. CI never runs inside a push, so
+  only local pushes that run the suite hit it.
+- Fix: the test runs the script under `setsid -f` where `setsid` exists,
+  which re-parents it away from its ancestors; the captured stdout keeps
+  `subprocess.run` waiting for it. The scripts are unchanged.
+- Acceptance: the test passes with a `git push` ancestor and still proves
+  the script runs the tests outside a push.
+- Evidence (fake ancestor: `bash -c 'exec -a git bash -c "<pytest>; true" push'`,
+  whose command line reads `git -c ... push`):
+
+  | Command | Revision | Result |
+  | --- | --- | --- |
+  | `uv run pytest -q -p no:xdist tests/test_checked_tree.py -k outside_git_push` under the fake ancestor | `207c22d` | fails |
+  | the same | `55a32dd` | passes |
+  | `make check` (Python 3.15) | `55a32dd` | 1483 passed |
+  | the real push of `55a32dd` | `55a32dd` | pushed (tests skipped, review record only differs from the checked tree) |
