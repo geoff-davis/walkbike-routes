@@ -448,3 +448,23 @@ no record and runs pytest for the same sequence.
   | `MAKEFLAGS=" -- PYTEST_ARGS=--durations=15" MAKELEVEL=1 uv run pytest -q -p no:xdist tests/test_checked_tree.py -k make_check` | `65f9915` | `test_a_passing_make_check_records` fails, as in CI |
   | the same, whole file | `a683f40` | 52 passed |
   | `make check` (Python 3.15) | `a683f40` | 1483 passed |
+
+## Reviewer verdict, loop prepush-skip-3, round 1
+
+- **Accepted** for loop `prepush-skip-3`, round 1 (Small).
+- Exact target on `prepush-skip` is
+  `65f99151c1bd63cef2f61bbe98f9344c35eddb60..a683f406e92aaca034b782f556a30fb933354ded`.
+- The same focused run under an outer Make invocation,
+  `make test TEST_WORKERS=2 PYTEST_ARGS='--durations=15 --no-cov tests/test_checked_tree.py'`,
+  failed only `test_a_passing_make_check_records` on `65f9915`.
+  All 52 tests passed on `a683f40`, including the cases where the inner
+  invocation explicitly requests a partial check.
+- The change is confined to the test subprocess environment. The hook,
+  scripts and Makefile are byte-identical between the two revisions.
+- Locked offline sync and `git diff --check` passed. The initial
+  eight-worker `make check` hit one failure in
+  `test_the_first_error_stops_the_queued_items_from_starting[1]`.
+  All three cases of that unchanged test passed separately on both
+  revisions. A full rerun with `make check TEST_WORKERS=4` passed all
+  1,483 tests on Python 3.15.2. `verified HEAD` matched the snapshot tree
+  `f3ea84ac30a8791b53d19a961895d0649a6638e4`.
