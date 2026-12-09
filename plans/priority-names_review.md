@@ -3,20 +3,20 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer verifies round 2
-- Review target: `63bb050` -> `db42802` (round 2; round 1 was `db0385f` -> `63bb050`)
+- Next action: reviewer verifies the PN-5 and PN-6 fixes
+- Review target: `db42802` -> `51ca451` (loop `priority-names-2`, round 1;
+  loop `priority-names-1` covered `db0385f` -> `db42802` and expired)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `priority-names-1`, round 2 of at most 3 (the cap is
-  per loop; a further loop, `priority-names-2`, starts only when the user
-  says so)
+- Loop ID and round: `priority-names-2`, round 1 of at most 3. The user
+  approved this loop after `priority-names-1` expired with PN-5 open.
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer-2` (Codex), pane `wG:p5`
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-09 07:42`
+- Expires (UTC): `2026-12-09 15:39` (`priority-names-1` expired `2026-12-09 07:42`)
 
 ## Handoff, round 1
 
@@ -190,3 +190,75 @@ whole-run label must avoid this quadratic allocation.
 - Verification: `make check` on db42802's tree, 1494 passed.
   `scripts/fails_on_base.sh 63bb050` with the four tests: all four fail on
   63bb050, pass on head.
+
+## Reviewer verdict, loop priority-names-1, round 2
+
+- **Changes required** for `priority-names-1`, round 2 (Standard).
+  The original PN-1 through PN-4 probes now pass. PN-5 blocks acceptance.
+- Exact target on `priority-names` is
+  `63bb050904899191d493a84ed17850324e0329cb..db4280265ea35be914d89b3b7f39a29517b796e9`.
+- All 70 focused exposure and naming tests passed on `db42802`. The
+  four new regression assertions failed as expected on `63bb050`.
+  The original probes returned the two crossing rows with exposure
+  scores 20 and 14, one shared name for the divided junction, and three
+  distinct street labels. The 4,000-link memory probe peaked at 9.2 MiB
+  on `db42802` and 131.4 MiB on `63bb050`.
+- Locked offline sync and `git diff --check` passed. On Python 3.15.2,
+  `make check` passed all 1,494 tests and `make validation-check` passed all 58.
+
+### PN-5 — A preserved crossing group still changes name with its busiest node
+
+Medium, blocking. `src/walkbike_routes/analysis/places.py:100`.
+
+On Big Road, put two crossing nodes `a` and `b` 50 m apart, connected
+by Big Road itself. Let Side Lane run parallel 15 m away, so the local
+labels for `a` and `b` are both `Big Road near Side Lane`. Add `c` 45 m
+past `a` away from `b`, joined to `a` by an unnamed link. `c` also
+meets Big Road and Third Road. `same_junction` joins `a,c` and returns
+false for `a,b` and `b,c`.
+
+Score two routes crossing only `a` and `b`, with weights 10 and 7, then
+with those weights swapped. The original base `db0385f` groups `J:a`
+and `J:b` into one row labelled `Big Road near Side Lane` both times.
+`63bb050` returns two rows. `db42802` restores the one row with both
+keys and 17 people in both lists, but labels it `Big Road and Third
+Road` when `a` is busiest and `Big Road near Side Lane` when `b` is
+busiest. The grouping heuristic uses the local labels, while the
+display label is still selected from the busiest key's topology.
+The same grouped place must keep its name when flow changes.
+
+### PN-6 — Fragmented flow repeats the same full-run naming work
+
+Low, non-blocking. `src/walkbike_routes/analysis/exposure_streets.py:183`.
+Home is `geoff-davis/bike-safety-ca#222`.
+
+Give flow to alternate links of one 4,000-link uniformly scored road.
+All revisions return 2,000 separate street rows. Over three calls per
+revision, median `exposed_streets` time was 0.094 s on `db0385f`,
+3.146 s on `63bb050` and 3.090 s on `db42802`. All these rows refer to
+the same whole run, but each recomputes its degree table and end names.
+The memory fix removes the per-link copies. This repeated work still
+scales with the length of the run times the number of its flow groups.
+
+## Handoff, loop priority-names-2, round 1
+
+- Target: `db42802` -> `51ca451`, Standard tier. The whole slice is
+  `db0385f` -> `51ca451`; earlier rounds are above.
+- PN-5 fixed: `junction_groups` still joins keys by each node's own
+  streets, but the label is now `Places.junction` of all the group's
+  nodes, so it no longer follows the busiest key. Each node's whole
+  junction is unioned and named by every street at those nodes. The
+  improvement screens' junction candidates (`screens.py`) are named the
+  same way. Test:
+  `test_a_junction_group_keeps_its_name_whichever_node_is_busiest`
+  (the reviewer's probe, weights 10/7 then swapped).
+- PN-6 fixed: `exposed_streets` caches each run's end names (`ends_of`),
+  so every place on one run shares them. Test:
+  `test_places_on_one_run_share_its_end_names_without_working_them_out_again`
+  (200 places on one run call `Places.street_near` only twice).
+- Verification: `make check` on 51ca451's tree, 1496 passed;
+  `make validation-check`, 58 passed. `scripts/fails_on_base.sh db42802`
+  with both tests: both fail on db42802, pass on head.
+- Known limits, unchanged: the joint and per-destination lists add sides
+  separately; drop-off differences can split runs; names need a new
+  `run`; tested on made-up streets only.
