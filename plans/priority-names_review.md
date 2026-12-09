@@ -3,17 +3,17 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer verifies the PN-10 change of design
-- Review target: `c1beb7c` -> `7b79e39` (loop `priority-names-3`, round 2;
-  round 1 was `a35d3a6` -> `c1beb7c`; loop `priority-names-2` covered
-  `db42802` -> `a35d3a6`; loop `priority-names-1` covered `db0385f` ->
-  `db42802` and expired)
+- Next action: reviewer verifies the PN-11 fix
+- Review target: `7b79e39` -> `734fe88` (loop `priority-names-3`, round 3;
+  rounds 1 and 2 were `a35d3a6` -> `c1beb7c` -> `7b79e39`; loop
+  `priority-names-2` covered `db42802` -> `a35d3a6`; loop
+  `priority-names-1` covered `db0385f` -> `db42802` and expired)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `priority-names-3`, round 2 of at most 3. The user
+- Loop ID and round: `priority-names-3`, round 3 of at most 3. The user
   allowed further loops as needed after `priority-names-2`.
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer-2` (Codex), pane `wG:p5`
@@ -502,4 +502,66 @@ from PN-9.
 - Verification: `make check` 1498 passed, `make validation-check` 58 passed.
 - Known limit: when two lists list one group by different busiest nodes
   (different `place_id`s), their names can differ where those nodes'
-  surroundings differ. The row's ID and point differ there too.
+  surroundings differ. The row's ID and point differ there too. (Narrowed
+  in round 3 to nodes of different junctions.)
+
+## Reviewer verdict, loop priority-names-3, round 2
+
+- **Changes required** for `priority-names-3`, round 2 (Standard).
+  PN-10 is verified fixed. PN-11 blocks acceptance under the original
+  requirement that a physical junction has one name across lists.
+- Exact target on `priority-names` is
+  `c1beb7cba9e72942b0a65a179a883325e9122386..7b79e39e38bbbab1de2a69f14cfb9bc82f984a43`.
+- All 103 focused exposure, screen and naming tests passed on `7b79e39`.
+  The extended PN-10 regression test failed on `c1beb7c`. Independent
+  exposure probes kept the names local at the ends of the 2 km stretch
+  with plain vertices, parallel links and driveways. The PN-9 self-loop
+  crossing kept its name in both lists.
+- Locked offline sync and `git diff --check` passed. On Python 3.15.2,
+  `make check` passed all 1,498 tests and `make validation-check` passed all 58.
+
+### PN-11 — One divided junction gets two names from the new local lookup
+
+Medium, blocking. `src/walkbike_routes/analysis/places.py:191`.
+
+Put Big Road's two carriageway nodes `a` and `b` 40 m apart and join them
+with an unnamed connector. Put a second junction's Big Road node `d`
+45 m west of `a` and 85 m from `b`. Join `d` by an unnamed link to node
+`q`, another 40 m west, where Big Road meets Third Road. Side Lane passes
+15 m north of `a`, `b` and `d`, making all three local labels
+`Big Road near Side Lane`. `same_junction` groups `a,b` and `d,q`
+separately.
+
+Score routes that cross Big Road at `a` and `b` in separate destinations.
+Both revisions emit one ranked row in the joint list, with the same two
+keys and 17 people when weights 10 and 7 are swapped. `c1beb7c` gives
+both destination crossings and both joint cases the same label.
+`7b79e39` calls the crossing `Big Road and Third Road` when it is
+listed at `a` and `Big Road near Side Lane` when it is listed at `b`.
+The lookup includes `d,q` only when it starts at `a`.
+
+The handoff documents that the name can follow the displayed node ID.
+Here the two IDs are carriageways of the same physical junction under
+`same_junction`. The new rule reintroduces a dependence on which node is
+busiest for a place the original criteria name as one junction.
+
+## Handoff, loop priority-names-3, round 3
+
+- Target: `7b79e39` -> `734fe88`.
+- PN-11 fixed: `Places.place_nodes` takes the one step out from every
+  node of the listed node's junction (`junction_nodes`, the
+  `same_junction` component), each compared by its own label, and caches
+  the result per junction. So the place, and its name, is a function of
+  the junction alone: both carriageways of one junction give one name. It
+  is still one step: only nodes within JUNCTION_JOIN_M of the junction's
+  own nodes add their junctions, which add nothing further.
+- Test: new `test_both_carriageways_of_one_junction_give_it_one_name`
+  (the reviewer's PN-11 layout: `junction("a") == junction("b")`, and the
+  group's name is the same with weights 10/7 swapped). It fails on
+  7b79e39 and passes on head. The PN-5/PN-7, PN-8/PN-10 and PN-9 tests
+  pass.
+- Verification: `make check` 1499 passed, `make validation-check` 58 passed.
+- Known limit, narrowed: two lists that list one group by nodes of
+  different junctions (label-joined, not `same_junction`) can name it
+  differently where those junctions' surroundings differ; the row's ID
+  and point differ there too.
