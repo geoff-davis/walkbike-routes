@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: walkbike-reviewer-2 reviews round 2
+- Status: complete
+- Next action: push and open the pull request
 - Review target: `bbde026` -> `d9d5c7d` (round 2 adds `5857161`, `d9d5c7d`)
-- Open findings: FP-1, FP-2 (fixed in `d9d5c7d`, to verify)
+- Open findings: none (FP-1, FP-2 closed in round 2)
 - Decisions needed from the user: none
 
 ## Loop
@@ -117,3 +117,21 @@ place can be raised. A focused place's marker must also come to the front.
   | Chosen tag raised by 1000, others 0; all 0 after close | `raised()` | caught on 5857161 |
   | First barrier marker raised while open, none after close | end of the test | passes; not shown failing separately (same `setZIndexOffset` line as the tags) |
   | Tag pop-up survives a zoom and keeps the fade | "the tag's pop-up closed on a zoom" | caught on b8e63a7 |
+
+## Reviewer verdict, loop focus-place-1, round 2
+
+- **Accepted** for `focus-place-1`, round 2 (Standard). FP-1 and FP-2 are closed.
+- Exact target on `focus-place` is
+  `bbde0265b2ee9689a27e15e87b8b9075e06608ac..d9d5c7df6cae4b6e82467c24914716967e30b3d7`.
+- The strengthened Chrome test failed on `f2f34e2` at the marker-raising
+  assertion. All six focused Chrome tests passed on `d9d5c7d`.
+- In the independent hit tests, `d9d5c7d` restored the initially top
+  path after close. On `f2f34e2`, the focused path still intercepted the
+  hit. The selected barrier marker on `d9d5c7d` received the hit during
+  focus and the original marker received it after close. On `f2f34e2`,
+  the faded marker received the hit throughout.
+- Repeated zooms at desktop and phone widths kept the same place popup,
+  link key and quarter-opacity fade on `d9d5c7d`. The first zoom cleared
+  them on `f2f34e2`. Closing the popup restored the ordinary state.
+- Locked offline sync and `git diff --check` passed. On Python 3.15.2,
+  `make check` with Chrome passed all 1,506 tests.
