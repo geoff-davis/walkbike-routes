@@ -133,7 +133,9 @@ provider, so this applies to the main checkout too, not just the snapshot.
   ```
 
   Run checks there (`uv sync --locked`, `make check`), and delete it after
-  the verdict. Never
+  the verdict, also when a review stops early, together with any uv cache
+  folder you made for it (`/tmp` is a 16 GB RAM disk shared by every agent on
+  the machine). Never
   stash, reset or edit the implementer's tree; the handoff file is the only
   thing you write to.
 - Run the same probe on base and head before calling something a regression.
