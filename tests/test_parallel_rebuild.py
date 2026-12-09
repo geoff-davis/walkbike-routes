@@ -182,6 +182,12 @@ def _probe(context: int, item: tuple[Path, str]) -> str:
         file.write(name + "\n")
     if name == "slow-first":
         time.sleep(1)
+    elif name == "held":
+        # Runs until the scheduler holds an item's error (the test marks it), however
+        # late either worker starts or the error arrives; 60 s only guards a hang.
+        seen, until = record.with_name("failure-seen"), time.monotonic() + 60
+        while not seen.exists() and time.monotonic() < until:
+            time.sleep(0.02)
     elif name == "first":
         pass
     elif name == "second":
@@ -193,6 +199,16 @@ def _probe(context: int, item: tuple[Path, str]) -> str:
     else:
         time.sleep(0.2)
     return name
+
+
+def _one_late_setup(claim: Path) -> int:
+    """A worker's setup: every worker but the first to claim ``claim`` starts 2 s late,
+    as on a busy machine."""
+    try:
+        os.close(os.open(claim, os.O_CREAT | os.O_EXCL))
+    except FileExistsError:
+        time.sleep(2)
+    return 10
 
 
 def _dies_in_one_setup(claim: Path) -> int:
@@ -220,15 +236,31 @@ def no_stray_errors(
 
 
 @pytest.mark.usefixtures("no_stray_errors")
-@pytest.mark.parametrize("attempt", range(3))
-def test_the_first_error_stops_the_queued_items_from_starting(tmp_path: Path, attempt: int) -> None:
+@pytest.mark.parametrize("late", [False, True], ids=["prompt", "one-worker-late"])
+def test_the_first_error_stops_the_queued_items_from_starting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, late: bool
+) -> None:
     record = tmp_path / "started.txt"
     quick = [f"quick-{i}" for i in range(15)]
-    items = [(n, (record, n)) for n in ["slow-first", "second", *quick]]
+    items = [(n, (record, n)) for n in ["held", "second", *quick]]
+    setup = partial(_one_late_setup, tmp_path / "claimed") if late else _ten
+    seen = record.with_name("failure-seen")
+    real_wait = wait
+
+    def mark(future: Future[Any]) -> None:
+        if not future.cancelled() and future.exception() is not None:
+            seen.touch()  # this future already holds the error: "held" may end
+
+    def watched(futures: Any, **kwargs: Any) -> Any:
+        for future in futures:
+            future.add_done_callback(mark)
+        return real_wait(futures, **kwargs)
+
+    monkeypatch.setattr(parallel, "wait", watched)
     with pytest.raises(ValueError, match="second failed") as raised:
-        parallel.each(_probe, items, jobs=2, setup=_ten, doing="scoring")
+        parallel.each(_probe, items, jobs=2, setup=setup, doing="scoring")
     assert "while scoring second," in " ".join(raised.value.__notes__)
-    assert "slow-first" in record.read_text().split()  # it ran to its end first
+    assert "held" in record.read_text().split()  # it ran to its end first
     time.sleep(1)  # nothing starts later, either
     begun = record.read_text().split()
     assert not set(begun) & set(quick), begun
