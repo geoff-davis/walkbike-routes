@@ -565,3 +565,25 @@ busiest for a place the original criteria name as one junction.
   different junctions (label-joined, not `same_junction`) can name it
   differently where those junctions' surroundings differ; the row's ID
   and point differ there too.
+
+## Reviewer verdict, loop priority-names-3, round 3
+
+- **Accepted** for `priority-names-3`, round 3 of 3 (Standard). PN-11 is closed.
+- Exact target on `priority-names` is
+  `7b79e39e38bbbab1de2a69f14cfb9bc82f984a43..734fe884fe50b3c151dcbb9bc98f18fd4231d149`.
+- All 104 focused exposure, screen and naming tests passed on `734fe88`.
+  The new PN-11 test failed on `7b79e39`, and the other three targeted
+  checks for PN-5/PN-7, PN-8/PN-10 and PN-9 passed on both revisions.
+- In the independent divided-junction probe, both destination lists and
+  both joint lists used `Big Road and Third Road` on `734fe88`, including
+  when the busiest carriageway changed. The screen candidate used the
+  same two streets. The compared keys, people, exposure scores, ranks
+  and geometry retained their previous values.
+- The self-loop still has one name across lists, and the ends of the 2 km
+  stretch retain their local names with plain vertices, parallel links
+  and driveways.
+- A legacy group spanning distinct physical junctions can still display
+  a different name when the listed junction and its map point change.
+  The same physical junction now uses one name across its carriageways.
+- Locked offline sync and `git diff --check` passed. On Python 3.15.2,
+  `make check` passed all 1,499 tests and `make validation-check` passed all 58.
