@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import shutil
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -34,10 +35,15 @@ def built(folder: Path, raw: dict[str, Any]) -> Path:
     text = yaml.safe_dump(raw)
     key = hashlib.sha256(text.encode()).hexdigest()[:16]
     if key not in _built:
-        source = ROOT / key
-        source.mkdir()
-        (source / "study.yaml").write_text(text)
-        cli.build(config.load(source / "study.yaml"), source / "out")
+        # A fresh folder each try, recorded only once the build has finished: a
+        # build that raised is removed, and the next test asking builds it again.
+        source = Path(tempfile.mkdtemp(prefix=f"{key}-", dir=ROOT))
+        try:
+            (source / "study.yaml").write_text(text)
+            cli.build(config.load(source / "study.yaml"), source / "out")
+        except BaseException:
+            shutil.rmtree(source, ignore_errors=True)
+            raise
         _built[key] = source
     shutil.copytree(_built[key], folder, dirs_exist_ok=True)
     return folder / "out"

@@ -38,3 +38,30 @@ def test_a_study_is_built_once_and_each_folder_gets_its_own_copy(
     assert (built[0] / "links.parquet").read_text() == "one"  # nor the kept build
     runs.built(tmp_path / "c", {"study": "two"})
     assert len(built) == 2  # another study is another build
+
+
+def test_a_build_that_fails_part_way_is_built_again_next_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A build that raised leaves nothing behind that the next test would trip on."""
+    calls: list[Path] = []
+
+    def build(study: Any, out: Path) -> Path:
+        calls.append(out)
+        out.mkdir()
+        (out / "links.parquet").write_text("partial")
+        if len(calls) == 1:
+            raise OSError("interrupted")
+        (out / "links.parquet").write_text("whole")
+        return out / "manifest.json"
+
+    monkeypatch.setattr(runs, "ROOT", tmp_path / "root")
+    monkeypatch.setattr(runs, "_built", {})
+    (tmp_path / "root").mkdir()
+    monkeypatch.setattr(cli, "build", build)
+    monkeypatch.setattr(config, "load", lambda path: type("Study", (), {"study": "one"}))
+    with pytest.raises(OSError, match="interrupted"):
+        runs.built(tmp_path / "a", {"study": "one"})
+    out = runs.built(tmp_path / "b", {"study": "one"})
+    assert len(calls) == 2
+    assert (out / "links.parquet").read_text() == "whole"
