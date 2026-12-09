@@ -89,8 +89,15 @@ class Repo:
         return git("ls-remote", "origin", "refs/heads/task")
 
 
-@pytest.fixture
-def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
+def _isolate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Git settings of our own, in an empty folder of the test's.
+
+    A git hook (pre-push runs this suite) exports GIT_DIR and the like. From a linked
+    worktree they name the real repository, so left in place they would send every git
+    call here, ``init --bare`` included, to it.
+    """
+    for k in [k for k in os.environ if k.startswith("GIT_")]:
+        monkeypatch.delenv(k)
     empty = tmp_path / "gitconfig"
     empty.write_text("")
     for k, v in {
@@ -105,7 +112,29 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
     work = tmp_path / "work"
     work.mkdir()
     monkeypatch.chdir(work)
+
+
+@pytest.fixture
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
+    _isolate(tmp_path, monkeypatch)
     return Repo(tmp_path)
+
+
+def test_a_hooks_git_settings_never_reach_the_repository_they_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = tmp_path / "real"
+    subprocess.run(["git", "init", "--quiet", str(real)], check=True)
+    monkeypatch.setenv("GIT_DIR", str(real / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(real))
+    test = tmp_path / "test"
+    test.mkdir()
+    _isolate(test, monkeypatch)
+    Repo(test)
+    cfg = (real / ".git" / "config").read_text()
+    assert "bare = false" in cfg
+    assert "origin" not in cfg
+    assert not (real / ".git" / "refs" / "heads" / "main").exists()
 
 
 def view(
