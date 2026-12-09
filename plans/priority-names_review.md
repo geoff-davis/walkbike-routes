@@ -3,21 +3,22 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer verifies the PN-8 fix (last round of this loop)
-- Review target: `576f65d` -> `a35d3a6` (loop `priority-names-2`, round 3;
-  rounds 1 and 2 were `db42802` -> `51ca451` -> `576f65d`; loop
-  `priority-names-1` covered `db0385f` -> `db42802` and expired)
+- Next action: reviewer verifies the PN-9 fix
+- Review target: `a35d3a6` -> `c1beb7c` (loop `priority-names-3`, round 1;
+  loop `priority-names-2` covered `db42802` -> `a35d3a6` and ended at its
+  third round with PN-9 open; loop `priority-names-1` covered `db0385f` ->
+  `db42802` and expired)
 - Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `priority-names-2`, round 3 of at most 3. The user
-  approved this loop after `priority-names-1` expired with PN-5 open.
+- Loop ID and round: `priority-names-3`, round 1 of at most 3. The user
+  allowed further loops as needed after `priority-names-2`.
 - Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
 - Reviewer: `walkbike-reviewer-2` (Codex), pane `wG:p5`
 - Authorized scope: review requests and replies only
-- Expires (UTC): `2026-12-09 15:39` (`priority-names-1` expired `2026-12-09 07:42`)
+- Expires (UTC): `2026-12-09 15:57` (`priority-names-2` ran to `2026-12-09 15:39`; `priority-names-1` expired `2026-12-09 07:42`)
 
 ## Handoff, round 1
 
@@ -379,3 +380,59 @@ junction must describe the streets at that junction.
 - Known limit: junctions of three or more links each under 60 m apart
   with the same own streets still share one name along the chain, as they
   already shared one group when all carried flow.
+
+## Reviewer verdict, loop priority-names-2, round 3
+
+- **Changes required** for `priority-names-2`, round 3 of 3 (Standard).
+  PN-8 is verified fixed. PN-9 blocks acceptance at the end of this loop.
+- Exact target on `priority-names` is
+  `576f65d053bf397abe130f03c057b573b413dc80..a35d3a679f3ed050ab0639e05f56b3c82da6a860`.
+- The new PN-8 assertion failed on `576f65d`. All 102 focused tests
+  passed on `a35d3a6`. In the independent 2 km probe, the naming component
+  shrank from 55 nodes to two at each end. The target returned
+  `Big Road and West Lane` and `Big Road and East Lane`, preserving
+  the crossing keys, counts, ranks and geometry. The original PN-7
+  comparison still produced the same label in both lists.
+- Locked offline sync and `git diff --check` passed. On Python 3.15.2,
+  `make check` passed all 1,497 tests and `make validation-check` passed all 58.
+
+### PN-9 — Loop crossings can lose their shared name
+
+Medium, blocking. `src/walkbike_routes/analysis/places.py:146` and `:192`.
+
+The crossing scorer counts a loop edge as two motor legs, as covered by
+`test_a_loop_is_two_legs_of_its_own_road` in `tests/test_exposure_review.py`.
+The new `Places.meeting` counter instead counts distinct neighbors and
+excludes loop edges entirely. It can therefore rule out a node that
+`crossing_events` already recognizes as a crossing.
+
+Put nodes `a` and `b` 50 m apart with separate `Loop` self-loop secondary
+roads, and give each an unnamed northbound motor spur. Use the existing
+loop fixture shape, leaving east and returning from the south. Place Side
+Lane parallel 15 m north of the nodes. Join `a` to a node `c` by an
+unnamed 45 m connector west of `a`. At `c`, connect a road also named
+`Loop` and Third Road. The local labels at `a` and `b` are both
+`Loop near Side Lane`. `same_junction` joins `a,c` and keeps `a,b` apart.
+
+Run the east destination from the spur into the loop at `b` with weight
+10, and the west destination likewise at `a` with weight 7. Both revisions
+emit crossing keys `J:a` and `J:b`. The east-only and joint rows keep ID
+`J:b`, rank 1 and geometry `POINT (50 0)`, with counts 10 and 17.
+`576f65d` calls both rows `Loop and Third Road`. `a35d3a6` calls the
+east-only row `Loop near Side Lane` and the joint row `Loop and Third
+Road`. Stable naming must cover crossing nodes with loop legs as well as
+the distinct-neighbor topology in the original PN-7 fixture.
+
+## Handoff, loop priority-names-3, round 1
+
+- Target: `a35d3a6` -> `c1beb7c`, Standard tier.
+- PN-9 fixed: `Places.meeting` counts link ends at each node (every
+  edge's `u` and `v`, so a loop counts twice and parallel links each
+  count), as `_Network.motor_legs` counts legs. A straight crossing needs
+  a road's two legs plus the links in and out, and a turn needs three motor
+  legs, so every node that can give a junction key has three or more ends.
+- Test: new `test_a_junction_group_on_loop_roads_keeps_its_name_in_every_list`
+  (the reviewer's loop probe at `junction_groups`: `{J:b: 10}` and
+  `{J:b: 10, J:a: 7}` give one name). It fails on a35d3a6 and passes on
+  576f65d and head. The PN-8 and PN-5/PN-7 tests still pass.
+- Verification: `make check` 1498 passed, `make validation-check` 58 passed.
