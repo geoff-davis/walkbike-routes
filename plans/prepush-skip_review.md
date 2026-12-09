@@ -498,3 +498,21 @@ no record and runs pytest for the same sequence.
   | the same | `55a32dd` | passes |
   | `make check` (Python 3.15) | `55a32dd` | 1483 passed |
   | the real push of `55a32dd` | `55a32dd` | pushed (tests skipped, review record only differs from the checked tree) |
+
+## Reviewer verdict, loop prepush-skip-4, round 1
+
+- **Accepted** for loop `prepush-skip-4`, round 1 (Small).
+- Exact target on `prepush-skip` is
+  `207c22d7d63f86f9e4831824b0a447365dad015f..55a32ddc2b8c89e207baac2043474a6a1343b0d8`.
+- In a real single-ref push to a temporary local bare repository, the
+  pre-push hook ran all 52 `test_checked_tree.py` cases. The same probe
+  failed only `test_the_hook_runs_the_tests_outside_git_push` on `207c22d`.
+  On `55a32dd` all 52 passed and the push succeeded. This held with
+  both a single pytest process and two xdist workers.
+- The change is confined to the test. The production hook, scripts and
+  Makefile are byte-identical. The nested-push fix relies on `setsid -f`.
+  The test verifies the invocation through the fake pytest log and
+  receives the launcher's exit status.
+- Locked offline sync and `git diff --check` passed. On Python 3.15.2,
+  `make check TEST_WORKERS=4` passed all 1,483 tests, and `verified HEAD`
+  matched the snapshot tree `9a69c996b0c6844c040647e5969b998303c8b98f`.
