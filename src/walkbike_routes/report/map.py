@@ -37,7 +37,7 @@ from shapely.geometry import Point, box
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import polylabel, unary_union
 
-from walkbike_routes.analysis import screens
+from walkbike_routes.analysis import exposure_factors, screens
 from walkbike_routes.analysis.exposure import ALL_DESTINATIONS
 from walkbike_routes.analysis.overlap import mode_tiers
 from walkbike_routes.analysis.screens import priorities
@@ -1350,7 +1350,7 @@ def _exposure(
                     "people": text.people(_finite(row["people"], 12)),
                     "points": text.points(_significant(row["risk_points"])),
                     "length": text.length(float(geometry.length)) if kind == "street" else "",
-                    "factors": str(row["risk_factors"]),
+                    "factors": exposure_factors.reasons(row),
                     "tier": str(row["tier"]),
                     "reason": str(row["tier_reason"]),
                     "from": from_each(row.get("people_by_destination"), labels or {}),

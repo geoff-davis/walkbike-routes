@@ -88,7 +88,7 @@ def test_drop_off_traffic_adds_a_point_only_on_the_busiest_car_streets() -> None
     edges = _edges()
     cars = pd.Series({"mw": 100.0, "me": 1.0, "on": 1.0, "os": 1.0})
     risk = exposure.street_risk(edges, "bike", cars)
-    assert risk.risk_points["mw"] == 4 and "drop-off" in risk.risk_factors["mw"]
+    assert risk.risk_points["mw"] == 4 and "car trips to the destination" in risk.risk_factors["mw"]
     assert risk.risk_points["me"] == 3
     assert risk.risk_points["on"] == 0  # no risk of its own, so no drop-off point either
 
@@ -526,8 +526,8 @@ def test_drop_off_traffic_together_is_every_destinations_car_trips() -> None:
     b = exposure.RunFlows(*bikes, pd.Series({"mw": 9.0, **quiet}))
     alone = exposure.exposure(_edges(), _nodes(), *bikes, "bike", a.car_flow)[0]
     together = exposure.combined_exposure(_edges(), _nodes(), {"a": a, "b": b}, "bike")[0]
-    assert "drop-off" not in alone.risk_factors.iloc[0]
-    assert "drop-off" in together.risk_factors.iloc[0]
+    assert "car trips to the destination" not in alone.risk_factors.iloc[0]
+    assert "car trips to the destination" in together.risk_factors.iloc[0]
 
 
 def test_together_edge_ids_as_numbers_or_text_add_up() -> None:

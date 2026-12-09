@@ -81,7 +81,7 @@ def test_drop_off_share_sets_which_streets_and_says_so() -> None:
     half = exposure.street_risk(_edges(), "bike", cars, RiskPoints(drop_off_share=0.5))
     assert "busiest 50% of streets" in half.risk_factors["me"]
     none = exposure.street_risk(_edges(), "bike", cars, RiskPoints(drop_off_share=0))
-    assert not none.risk_factors.str.contains("drop-off").any()
+    assert not none.risk_factors.str.contains("car trips to the destination").any()
 
 
 def test_the_busiest_share_makes_a_busy_place_fix_first_whatever_its_points() -> None:
@@ -209,7 +209,7 @@ def test_the_busiest_share_of_car_streets_is_that_share() -> None:
         pid: {"lts_best": 3, "name": pid} for pid in ("mw", "me", "on", "os")
     }
     risk = exposure.street_risk(_edges(**lts3), "bike", cars, RiskPoints(drop_off_share=0.5))
-    busy = risk.risk_factors.str.contains("drop-off")
+    busy = risk.risk_factors.str.contains("car trips to the destination")
     assert sorted(busy[busy].index) == ["me", "mw"]  # half of four streets
 
 
@@ -219,7 +219,7 @@ def test_streets_tied_at_the_edge_of_the_busiest_share_all_count() -> None:
         pid: {"lts_best": 3, "name": pid} for pid in ("mw", "me", "on", "os")
     }
     risk = exposure.street_risk(_edges(**lts3), "bike", cars, RiskPoints(drop_off_share=0.1))
-    busy = risk.risk_factors.str.contains("drop-off")
+    busy = risk.risk_factors.str.contains("car trips to the destination")
     assert sorted(busy[busy].index) == ["me", "mw"]
 
 

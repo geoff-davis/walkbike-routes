@@ -24,7 +24,7 @@ from urllib.parse import quote
 import geopandas as gpd
 import pandas as pd
 
-from walkbike_routes.analysis import screens
+from walkbike_routes.analysis import exposure_factors, screens
 from walkbike_routes.analysis.exposure import ALL_DESTINATIONS
 from walkbike_routes.analysis.exposure_rules import ExposureRules, points_rows
 from walkbike_routes.analysis.screens import (
@@ -601,7 +601,7 @@ def exposure_table(
             row.append(text.length(float(shape.length)) if shape is not None else "–")
         row.append(text.points(float(r["risk_points"])))
         if factors:
-            row.append(_lines(str(r["risk_factors"])))
+            row.append(_lines(exposure_factors.reasons(r)))
         if reasons:
             row.append(_reason(r))
         if labels is not None:

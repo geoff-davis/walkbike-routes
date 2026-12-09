@@ -19,6 +19,7 @@ from typing import Any
 
 import pandas as pd
 
+from walkbike_routes.analysis import exposure_factors
 from walkbike_routes.analysis.exposure_lists import ALL_DESTINATIONS
 from walkbike_routes.report import text
 from walkbike_routes.report.cache import RenderCache
@@ -266,7 +267,7 @@ def priority(out: Path, summary: pd.DataFrame, scored: Scored) -> list[dict[str,
                             "mode": mode,
                             "tag": text.tag(kind, int(row["rank"])),
                             "where": str(row["label"]),
-                            "why": str(row["risk_factors"]),
+                            "why": exposure_factors.reasons(row),
                             "people": round(float(row["people"])),
                             "at": None if spot is None else [round(spot[0], 5), round(spot[1], 5)],
                         },
