@@ -464,6 +464,25 @@ def test_config_that_can_add_refs_runs_the_tests(
     assert push(pushing)
 
 
+def test_the_hook_runs_pytest_as_make_test_does(
+    pushing: tuple[Path, Path, dict[str, str]],
+) -> None:
+    """The same workers and scheduler as `make test`, less coverage (TS3-1)."""
+    assert push(pushing, "origin", "work")
+    hook = pushing[1].read_text().split()
+    make = subprocess.run(
+        ["make", "-n", "--no-print-directory", "test", "TEST_WORKERS=8", "PYTEST_ARGS="],
+        cwd=ROOT,
+        env=clean_env(),
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+    assert make[0] == "uv" and "--cov" in make
+    assert hook == [word for word in make[1:] if word != "--cov"]
+    assert "worksteal" in hook
+
+
 def test_the_hook_runs_the_tests_outside_git_push(repo: Path, tmp_path: Path) -> None:
     check_passes(repo)
     env, log = fake_uv(tmp_path)
