@@ -396,3 +396,67 @@ neither rewrites the other's text.
     that times out counts as refused. If it went through anyway, the next
     look sees MERGED without `merge_sent` and stops, leaving the branch
     alone.
+
+## Review, round 3
+
+- Loop `merge-script-1`, round 3 of 3, Critical.
+- Target `9827f0af1a2a9a89acfba261699a363358741969`. Prior reviewed target
+  `75f2e0fbb14e9481b39c9b2618b80d69f8b4a030`.
+- `uv sync --locked` and `make check` passed. The suite passed 1,588 tests
+  with 95.64% coverage.
+- I used the same probes on both revisions with disposable bare Git origins,
+  scripted gh responses, and real subprocess timeouts or a fake clock. The
+  snapshot was detached at the exact target. The probes made no live GitHub
+  requests.
+- The same-head already-merged warning now preserves the branch and returns
+  1. With a UTF-8 filesystem encoding, a CR-named file is rejected when the
+  supplied review path contains LF, an exact LF path is accepted, and an
+  exempt filename containing byte `0xff` no longer crashes.
+- The fifth failed PR read now returns 3 when it finishes after the deadline.
+- **Verdict for loop `merge-script-1`, round 3, target
+  `9827f0af1a2a9a89acfba261699a363358741969` is changes required.**
+
+### Blocking findings
+
+- **MS-04 (medium, blocking)** — At `scripts/merge_when_green.py:65` and
+  `:259`, Git's output is always decoded as UTF-8 while Python decodes
+  `--review` with the filesystem encoding. With `LC_ALL=C`,
+  `PYTHONUTF8=0` and `PYTHONCOERCECLOCALE=0`, an exact review-record-only
+  commit to `plans/café_review.md` must pass the path check. I passed the
+  same UTF-8 bytes on argv and in the Git tree. Round 2 raised a
+  `UnicodeDecodeError`. Round 3 compared two different strings for the
+  same bytes, then raised a `UnicodeEncodeError` printing the rejection.
+  Compare raw bytes with `os.fsencode(review)`, or use a shared
+  filesystem decoder for Git path output and argv. Keep the existing
+  UTF-8 and CR/LF cases.
+
+- **MS-05 (medium, blocking)** — At `scripts/merge_when_green.py:79` and
+  `:373`, `bounded` supplies zero or negative remaining time after the
+  deadline and `_call` turns it into a fresh 100 ms allowance. The
+  deadline must stop pre-merge validation before it starts more commands.
+  With a 220 ms budget and eight valid record-only commits, round 2
+  started 22 Git subprocesses after the deadline and took 1.03 s. Round 3
+  still started three Git subprocesses after the deadline and took
+  0.48 s. A 60 ms budget with a hanging read took 113 ms on round 3 and
+  reported a 100 ms command allowance. Check the deadline before spawning
+  each pre-merge subprocess and cap positive timeouts by the actual
+  remainder. Also at `:475`, a fifth refused merge that began at 20 s
+  and failed at 22 s with a 21 s budget returned 1 on both revisions.
+  Give timeout status precedence on expired pre-merge paths while
+  preserving the separate confirmation period for a sent merge.
+
+- **MS-06 (medium, blocking)** — At `scripts/merge_when_green.py:457`,
+  scanning all command output for `already merged` can mistake a
+  successful merge for the no-op. With `GH_FORCE_TTY`, gh can print its
+  success line with the PR title even when the wrapper captures output.
+  I supplied that success line for a title containing `already merged`
+  and a subsequent same-head MERGED view. Round 2 confirmed MERGED,
+  deleted the disposable branch, and returned 0. Round 3 returned 1
+  before confirmation and kept the branch, reporting another actor had
+  merged it. Match gh's specific already-merged warning for the requested
+  PR and add a successful merge case whose title contains those words.
+  [GitHub CLI terminal output setting](https://cli.github.com/manual/gh_help_environment)
+  [GitHub CLI success and no-op output](https://github.com/cli/cli/blob/v2.103.3/pkg/cmd/pr/merge/merge.go#L342-L367)
+
+MS-01 and MS-02 remain fixed. The MS-03 warning case is fixed. MS-04 and
+MS-05 remain open, and MS-06 is a regression in the MS-03 fix.
