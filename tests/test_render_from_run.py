@@ -13,8 +13,9 @@ import pandas as pd
 import pytest
 import yaml
 
+from tests import runs
 from walkbike_routes import __main__ as cli
-from walkbike_routes import config, study
+from walkbike_routes import study
 from walkbike_routes.analysis import exposure_factors, exposure_rules, screens
 from walkbike_routes.report import cache as render_cache
 from walkbike_routes.report import map as report
@@ -31,15 +32,12 @@ class _LooserRule(exposure_rules.FixFirst):
 
 
 def _build(folder: Path, **settings: object) -> Path:
-    """The demo run to the school, with no report yet."""
+    """The demo run to the school, with no report yet (built once, copied here)."""
     raw = yaml.safe_load(DEMO.read_text())
     raw["destinations"] = [d for d in raw["destinations"] if d["id"] == "school"]
     raw["site"] = {"publish": True}
     raw.update(settings)
-    path = folder / "study.yaml"
-    path.write_text(yaml.safe_dump(raw))
-    cli.build(config.load(path), folder / "out")
-    return folder / "out"
+    return runs.built(folder, raw)
 
 
 @pytest.fixture

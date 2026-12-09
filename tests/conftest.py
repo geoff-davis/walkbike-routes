@@ -4,8 +4,15 @@ from __future__ import annotations
 
 import pytest
 
+from tests import runs
 from walkbike_routes import __main__ as cli
 from walkbike_routes.report import parallel
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _demo_runs(tmp_path_factory: pytest.TempPathFactory) -> None:
+    """Where :mod:`tests.runs` keeps the demo runs it built, for this test process."""
+    runs.ROOT = tmp_path_factory.mktemp("demo-runs")
 
 
 @pytest.fixture(autouse=True)
