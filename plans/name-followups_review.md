@@ -71,3 +71,31 @@
   `priority-names`); 300 m as the further limit.
 - Known limitations: an unnamed street ("unnamed service") stays unnamed,
   but now says what it is near when something is within 300 m.
+
+## Reviewer verdict, loop name-followups-1, round 1
+
+- **Accepted** for `name-followups-1`, round 1 (Standard). NF-1 is non-blocking.
+- Exact target on `name-followups` is
+  `7336195d43d1f40fa456079dfd9f5d7bad95227e..5b1864728e2e35c02227ad1713371cc0f48b0c8e`.
+- All 106 focused exposure, screen and naming tests passed on `5b18647`.
+  Both new tests failed as expected on `7336195`. In the independent
+  fixture, both `exposure` and `combined_exposure` returned a street and
+  crossing called `Big Road` on the base. The target gave them west and
+  east suffixes. Keys, counts, risk scores, ranks and geometry matched.
+- The farther-street probe named a street at 150 m and at 300 m.
+  The 301 m probe retained a bare name. A closed run used its middle
+  to find a street 190 m away.
+- Locked offline sync and `git diff --check` passed. On Python 3.15.2,
+  `make check` passed all 1,505 tests and `make validation-check` passed all 58.
+
+### NF-1 — The methods page describes a fallback at each individual end
+
+Low, non-blocking. `docs/methods/risk.md:81` and its packaged copy at
+`src/walkbike_routes/report/methods/risk.md:81`. Home is
+`geoff-davis/bike-safety-ca#219`.
+
+Put West Lane 50 m from one end of a risky stretch of Long Road and
+East Lane 190 m from the other, with no incident streets. Both revisions
+return `Long Road near West Lane`. The target's new wording implies a
+separate 300 m fallback for the east end. The code applies the farther
+search only when neither end supplies a name, which matches the handoff.
