@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer verifies round 2
+- Status: complete (accepted at c482f35)
+- Next action: open the pull request
 - Review target: `aad40fb` -> `c482f35` (round 2; round 1 was `db0385f` -> `aad40fb`)
 - Open findings: none
 - Decisions needed from the user: none
@@ -139,3 +139,29 @@ meaning for other supported destinations.
 - Verification: `make check` on c482f35's tree, 1489 passed, coverage 95.65%.
   `scripts/fails_on_base.sh aad40fb tests/test_exposure_factors.py::test_the_words_are_the_sentences_the_lists_print`:
   fails on aad40fb (the level 1 case and both drop-off cases), passes on head.
+
+## Reviewer verdict, round 2
+
+Loop `plain-reasons-1`, round 2, Standard. Reviewed
+`aad40fb4ae179043b55883917a0908170dbdd7eb` →
+`c482f35d0d7cd2748bbb300e988c723c46cc42f5`.
+
+**Accepted at `c482f35d0d7cd2748bbb300e988c723c46cc42f5`.**
+Both blocking findings are resolved.
+
+- **PRN-1.** I repeated the probe with three points configured for a level-1
+  street. At the base, the report, map, and site export rendered the saved
+  factor as “low-stress street for cycling (+3)”. At the target, all three
+  rendered it as “low traffic stress for cycling (level 1 of 4: suits
+  children) (+3)”. The report and map also rendered the new wording for
+  watch rows.
+- **PRN-2.** I scored the demo’s everyday Downtown destination on both
+  revisions. The qualifying Central Avenue street now refers to car trips
+  to the destination, with school drop-off as an example. Across all demo
+  exposure and overlap tables, scores, ranks, tiers, and saved factors
+  matched between revisions. Only the reason text changed.
+
+`uv sync --locked`, `git diff --check` and `make check` passed in the
+review clone at the target. The suite reported 1,489 passed and 95.65%
+coverage. Three new or updated wording cases failed as expected on the
+base. All 14 targeted wording and saved-factor tests passed on the target.
