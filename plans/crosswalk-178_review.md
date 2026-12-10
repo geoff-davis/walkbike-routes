@@ -7,9 +7,9 @@ crosswalk is mapped a few metres along a leg.
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer verifies round 2
-- Review target: `6db13b5` -> `40a0cdb` (round 2 fixes: `0ba954b..40a0cdb`)
-- Open findings: CW-01, CW-02 fixed, awaiting verification
+- Next action: walkbike-reviewer verifies round 3 (last round of this loop)
+- Review target: `6db13b5` -> `8cdb97f` (round 3 fix: `40a0cdb..8cdb97f`)
+- Open findings: CW-03 fixed, awaiting verification
 - Decisions needed from the user: none
 
 ## Loop
@@ -197,3 +197,20 @@ crosswalk is mapped a few metres along a leg.
   independent marking only when an incident way qualifies for that
   road and carries the settled marking. Retain the shared-node
   conflict test from CW-02.
+
+## Handoff, round 3
+
+- Target: `6db13b5` -> `8cdb97f`; fix in `40a0cdb..8cdb97f`.
+- CW-03 fixed: no global suppression. `_find_crosswalk` keeps each nearby
+  node's own paint (and the junction node's) unless the node is an end of a
+  crossing way that counts for this road (meets one of its pieces within
+  20 m with that piece's class). Such a way carries the node's settled
+  marking; a way classed for another road leaves the node to speak for
+  itself.
+- Test: `test_a_crossing_ways_node_counts_where_the_way_is_classed_for_another_road`,
+  for marked and unmarked paint, with the node 8 m along Main and at the
+  junction centre, each on a way classed primary. The CW-02 shared-node test
+  is kept and passes.
+- `scripts/fails_on_base.sh 40a0cdb` on the new test: fails on `40a0cdb`
+  (both cases), passes on the tree. `make check` on the `8cdb97f` tree: 1612
+  passed, coverage 95.66%.
