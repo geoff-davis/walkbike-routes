@@ -160,11 +160,7 @@ class _Network:
         # Each leg's direction out of a node, as it is asked for again and again.
         self._bearings: dict[tuple[str, str, bool], float] = {}
         self._crosswalks: dict[tuple[str, tuple[str, ...]], str] = {}
-        self._marks: tuple[STRtree, list[Any], list[str], list[str]] | None = None
-        # The ends of crossing ways: their paint is already in the way's marking.
-        self._on_ways = {
-            end for pid in self.crosses for end in (self.edges[pid].u, self.edges[pid].v)
-        }
+        self._marks: tuple[STRtree, list[Any], list[str], list[str], list[str]] | None = None
         self._by_name: defaultdict[str, list[str]] | None = None
 
     def crosswalk(self, node: str, legs: list[str]) -> str:
@@ -188,40 +184,47 @@ class _Network:
             self._index()
         assert self._marks is not None and self._by_name is not None
         own = str(self.marking.get(node, ""))
-        # A node on a crossing way is settled into the way's marking (osm_streets).
-        found = {own} if own in {"marked", "unmarked"} and node not in self._on_ways else set()
         if here is None:
-            return _paint(found)
+            return _paint({own})
         names = {self.edges[p].name for p in legs}
         pids = set(legs) | {p for n in names for p in self._by_name[n]}
         road = [
             self.edges[p] for p in pids if self.edges[p].line.distance(here) <= CROSSWALK_NEAR_M
         ]
-        tree, shapes, marks, crossed = self._marks
-        for i in tree.query(here.buffer(CROSSWALK_NEAR_M)):
-            shape, road_class = shapes[int(i)], crossed[int(i)]
-            if any(_meets_near(shape, e, here) for e in road if road_class in {"", e.highway}):
-                found.add(marks[int(i)])
+        tree, shapes, marks, crossed, ids = self._marks
+        found: set[str] = set()
+        nodes = {node: own}  # each node's own paint, the junction's too
+        settled: set[str] = set()  # the ends of crossing ways that count for this road
+        for i in (int(i) for i in tree.query(here.buffer(CROSSWALK_NEAR_M))):
+            shape, road_class, ident = shapes[i], crossed[i], ids[i]
+            if not road_class:  # a node
+                if any(_meets_near(shape, e, here) for e in road):
+                    nodes[ident] = marks[i]
+            elif any(_meets_near(shape, e, here) for e in road if e.highway == road_class):
+                found.add(marks[i])
+                # Ingestion settled the way's nodes on its road into its marking
+                # (osm_streets.crossing_attributes), so they do not speak again.
+                settled |= {self.edges[ident].u, self.edges[ident].v}
+        found |= {mark for n, mark in nodes.items() if n not in settled}
         return _paint(found)
 
     def _index(self) -> None:
         shapes: list[Any] = []
         marks: list[str] = []
-        crossed: list[str] = []
+        crossed: list[str] = []  # a crossing way's road class; "" for a node
+        ids: list[str] = []
         for pid, road in self.crosses.items():
             shapes.append(self.edges[pid].line)
             marks.append(self.way_marking[pid])
             crossed.append(road)
+            ids.append(pid)
         for node, mark in self.marking.items():
-            if (
-                str(mark) in {"marked", "unmarked"}
-                and str(node) in self.points
-                and str(node) not in self._on_ways
-            ):
+            if str(mark) in {"marked", "unmarked"} and str(node) in self.points:
                 shapes.append(self.points[str(node)])
                 marks.append(str(mark))
                 crossed.append("")
-        self._marks = (STRtree(shapes), shapes, marks, crossed)
+                ids.append(str(node))
+        self._marks = (STRtree(shapes), shapes, marks, crossed, ids)
         self._by_name = defaultdict(list)
         for pid, edge in self.edges.items():
             if edge.motor and edge.name:

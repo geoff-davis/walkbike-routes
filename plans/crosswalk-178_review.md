@@ -153,3 +153,47 @@ crosswalk is mapped a few metres along a leg.
 - `scripts/fails_on_base.sh 0ba954b` on the three new tests: fail on
   `0ba954b`, pass on the tree. `make check` on the `40a0cdb` tree: 1610 passed,
   coverage 95.65%.
+
+## Review, round 2
+
+- Loop `crosswalk-178-1`, round 2, Standard.
+- Target `40a0cdbb79f0ab0be632f66a0f97abf3250bdad4`. Prior reviewed target
+  `0ba954b8e077e03b65f43fb85b601b04a2d23796`.
+- `uv sync --locked`, `make check`, and `make validation-check` passed
+  in the detached target snapshot. The main suite passed 1,610 tests
+  with 95.65% coverage, and the validation suite passed 58 tests.
+- All three added regression tests passed on the target and failed on
+  `0ba954b` with `scripts/fails_on_base.sh`. Independent probes ran
+  the same synthetic inputs through the exposure entry points on both
+  revisions.
+- CW-01 is fixed. Both the contact 35 m away and the incompatible
+  nearby leg now retain the point with unknown wording. The valid
+  crossing at 8 m still removes the point.
+- The CW-02 shared-node repro is fixed. The junction and the way now
+  both score 3 when the qualifying way has resolved unmarked paint.
+  The broader suppression introduced a separate regression below.
+- **Verdict for loop `crosswalk-178-1`, round 2, target
+  `40a0cdbb79f0ab0be632f66a0f97abf3250bdad4` is changes required.**
+
+### Finding
+
+- **CW-03 (medium, blocking).** At
+  `src/walkbike_routes/analysis/exposure_crossings.py:165`,
+  `:192` and `:219`, every crossing-way endpoint loses its node
+  marking before class and contact are checked for the road being
+  scored. A marked on-road node within 20 m must supply evidence if
+  no qualifying way supplies its marking. I passed synthetic Overpass
+  elements through `osm_streets.streets`, `prepare.physical_edges`,
+  and the exposure entry points. One footway crosses secondary Main
+  at a marked node 8 m from the junction, then crosses a primary
+  road. Ingestion gives all three pieces the higher road class
+  (`src/walkbike_routes/network/osm_streets.py:136` and `:228`).
+  Round 1 used the on-Main node and scored the junction 2. Round 2
+  rejects the primary-class ways for Main and also discards the
+  marked node, so the junction scores 3 with `crosswalk unknown`.
+  Placing the tagged node at the junction centre produces the same
+  score change. An explicit unmarked node at either position keeps
+  3 points but is also mislabeled unknown. Suppress a node's
+  independent marking only when an incident way qualifies for that
+  road and carries the settled marking. Retain the shared-node
+  conflict test from CW-02.

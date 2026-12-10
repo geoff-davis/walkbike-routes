@@ -584,15 +584,18 @@ def _junction_crossing(
     *extra: dict[str, object],
     marks: dict[str, str] | None = None,
     changes: dict[str, dict[str, object]] | None = None,
+    centre: str = "",
 ) -> str:
     """The factors of the junction crossing straight over Main Street at c.
 
-    ``marks`` adds nodes "m0", "m1", ... at "x,y" with that crossing paint."""
+    ``marks`` adds nodes "m0", "m1", ... at "x,y" with that crossing paint;
+    ``centre`` is the paint tagged on the junction node c itself."""
     edges = _edges(**(changes or {}))
     if extra:
         edges = gpd.GeoDataFrame([*edges.to_dict("records"), *extra], geometry="geometry",
                                  crs=edges.crs)  # fmt: skip
     nodes = _nodes()
+    nodes.loc[nodes.node_id.eq("c"), "crossing_marking"] = centre
     if marks:
         added = gpd.GeoDataFrame(
             {"node_id": [f"m{i}" for i in range(len(marks))], "control": ["none"] * len(marks),
@@ -662,3 +665,20 @@ def test_a_crossing_ways_own_node_does_not_overrule_its_settled_paint() -> None:
     assert "no marked crosswalk" in _junction_crossing(half, marks={"8,0": "marked"})
     other = _way(-11.0, crossing_marking="marked")  # another leg's marked crossing still counts
     assert "crosswalk" not in _junction_crossing(half, other, marks={"8,0": "marked"})
+
+
+@pytest.mark.parametrize(("paint", "words"), [("marked", ""), ("unmarked", "no marked crosswalk")])
+def test_a_crossing_ways_node_counts_where_the_way_is_classed_for_another_road(
+    paint: str, words: str
+) -> None:
+    # One footway crosses Main (secondary) and then a primary road: ingestion
+    # classes every piece primary, so the way does not count for Main, and its
+    # node on Main speaks for itself (review CW-03).
+    half = _way(8.0, crossed_road="primary", crossing_marking="", v="m0")
+    half["geometry"] = LineString([(8, -10), (8, 0)])
+    factors = _junction_crossing(half, marks={"8,0": paint})
+    assert (words in factors) if words else ("crosswalk" not in factors)
+    at_centre = _way(0.0, crossed_road="primary", crossing_marking="", v="c")
+    at_centre["geometry"] = LineString([(3, -10), (0, 0)])
+    factors = _junction_crossing(at_centre, centre=paint)
+    assert (words in factors) if words else ("crosswalk" not in factors)
