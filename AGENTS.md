@@ -171,8 +171,9 @@ pull request reads MERGED:
 
 - The branch contains the current `origin/main`, so the merge is the tree CI
   tested (#187). CI tests the pull request's head itself, and main's branch
-  protection must require a branch to be up to date before merging, so
-  GitHub refuses the merge if main moves after the check.
+  protection must require a branch to be up to date before merging, for
+  administrators too, so GitHub refuses the merge if main moves after the
+  check.
 - Its review was accepted, or the slice is exempt by path. For a reviewed
   slice, the pushed head is the accepted head or follows it only by allowed
   commits: ones that change nothing but the slice's own
