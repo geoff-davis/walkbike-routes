@@ -225,3 +225,54 @@ The implementer has asked the owner to accept this residual window.
   `{}` case passes there too: the older code read it as "changed" and
   looked again, which also ended in one update.
 - UB-03's residual window: still waiting on the owner.
+
+## Review, round 3
+
+- Loop `update-behind-190-1`, round 3 of 3, Critical.
+- Target `884ef21d69b3851b0710c9a0350921fa0b815994`. Prior target
+  `35135b18ece278e9040a95693548347f89ec5071`. Slice base
+  `6024c1b36ffd51faeab44a05c321d3d41978d150`.
+- **Verdict for loop `update-behind-190-1`, round 3, target
+  `884ef21d69b3851b0710c9a0350921fa0b815994` is changes required.**
+  UB-03 is the sole remaining blocker. The loop ends at round 3
+  with the owner decision pending.
+- `uv sync --locked`, `make check`, and `git diff --check`
+  passed in the detached snapshot. The suite passed 1,698 tests.
+  All six focused cases passed on the target. Five failed on
+  `35135b1`. The empty-object case passed on both.
+- **UB-05 fixed.** At `scripts/merge_when_green.py:643`–`:653`,
+  a failed subprocess or unreadable pre-update response raises
+  `LookFailed` and enters the bounded retry path at `:723`.
+  In a disposable fixture with two connection failures, the target
+  accepted the third read, sent one update and merged the new head.
+  With persistent failure it stopped on the fifth read with zero
+  updates or merges. The prior revision raised on the first read
+  in both scenarios.
+- **UB-03 (high, blocking, owner decision pending).** The recheck at
+  `scripts/merge_when_green.py:643`–`:657` confirms the base is
+  `main` before the request. GitHub's update endpoint uses the PR's
+  current base and accepts only an expected head SHA. A retarget
+  after the recheck can therefore update the branch from a different
+  base. This is the remaining gap in the main-only write scope.
+  The requested acceptance of that risk is still pending.
+  [GitHub update-branch contract](https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch)
+- UB-01, UB-02, and UB-04 remain closed. No new blocking findings.
+
+## Owner decision (2026-12-10)
+
+The owner accepts UB-03's residual retargeting window: the few seconds
+between the re-read and GitHub's update-branch call, which takes no
+expected base. If a retarget lands in that window, nothing is merged
+(the next head check stops on a second parent not on origin/main) and
+the branch is fixed by hand. The owner asked for a second loop.
+
+## Loop 2
+
+- Loop ID and round: `update-behind-190-2`, round 1 of at most 3
+- Implementer: `walkbike-implementer` (Claude), pane `wG:p1`
+- Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
+- Expires (UTC): `2026-12-10 21:52`
+- Target: `6024c1b..884ef21`, unchanged since loop 1 round 3, which
+  verified UB-01, UB-02, UB-04 and UB-05 and left UB-03 to the owner.
+  The ask: confirm that the owner decision above closes UB-03, and
+  that nothing else blocks.
