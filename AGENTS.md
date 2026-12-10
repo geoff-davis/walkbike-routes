@@ -198,8 +198,10 @@ uv run --locked python scripts/merge_when_green.py <PR> --head <accepted SHA> --
 uv run --locked python scripts/merge_when_green.py <PR> --head <pushed SHA> --exempt
 ```
 
-It checks the commits after the head and, for `--exempt`, the paths. It
-waits for every check, merges only the head it checked, and deletes the
+It checks the commits after the head and, for `--exempt`, the paths. When
+a branch is otherwise allowed but behind `origin/main`, it asks GitHub once
+per head to merge main into it, then checks the new head like any other
+(#190); it still stops on a conflict. It waits for every check, merges only the head it checked, and deletes the
 remote branch once the pull request reads MERGED. It prints the local
 cleanup without running it. A stop (exit 1) or timeout (exit 3) prints its
 reason: report it to the user, and don't merge by hand.

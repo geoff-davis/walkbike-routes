@@ -13,12 +13,14 @@ exempt one (``--exempt``). It:
 - before anything else, stops on a pull request whose head branch is in another
   repository (a fork) or whose author is not the owner, Dependabot excepted;
 - works only on a pull request into main, and stops if it targets anything else;
-- stops unless main is in the head's history ("branch behind main"), so the merge's
-  tree is the head's own, the tree CI tested (CI checks out the head itself, not
-  GitHub's merge with the base, and each required job passes ``HEAD_STEP`` to show
-  it), and, before a merge, unless main's branch protection makes GitHub refuse to
-  merge a branch behind main (strict status checks, enforced for administrators),
-  which closes the gap between that check and the merge;
+- merges only once main is in the head's history, so the merge's tree is the head's
+  own, the tree CI tested (CI checks out the head itself, not GitHub's merge with the
+  base, and each required job passes ``HEAD_STEP`` to show it); when that is all that
+  keeps an otherwise allowed head back, asks GitHub once per head to merge main into
+  the branch, then waits for the new head and its CI (#190);
+- stops before a merge unless main's branch protection makes GitHub refuse to merge a
+  branch behind main (strict status checks, enforced for administrators), which
+  closes the gap between the script's check and the merge;
 - stops unless the pull request's head is that commit or follows it only by allowed
   commits, found by walking first parents from the head back to it, checked when a
   head is first seen and again, against a fresh fetch of main, right before a merge:
@@ -87,6 +89,9 @@ LOOKS = 5  # failed gh or git calls (or refused merges) in a row before giving u
 MAX_STEPS = 500  # commits walked from the head before giving up on finding the accepted one
 CALL_TIMEOUT_S = 120  # a gh or git call taking longer is a failed call
 BASE = "main"  # the only target: AGENTS.md's rule is about merges of origin/main
+BEHIND = f"branch behind {BASE}"  # head_problem's answer when only that keeps a head back
+REFUSED = " (refused)"  # ends a behind() answer that should stop the run
+RECHECK = "state,baseRefName,headRefOid"  # read again right before updating the branch
 REVIEW_RECORD = re.compile(r"plans/[^/]+_review\.md")
 # Agent instructions are reviewed although they are Markdown (AGENTS.md, Review: When),
 # in any folder.
@@ -365,7 +370,11 @@ def ci_problem(sha: str, branch: str, gh: Runner) -> tuple[str, str]:
 
 
 def decide(view: dict[str, Any]) -> tuple[str, str]:
-    """The next step for a pull request: (action, reason). Actions: done, stop, merge, wait."""
+    """The next step for a pull request: (action, reason).
+
+    Actions: done, stop, merge, wait, and update: every check passed and GitHub's only
+    objection is that the branch is behind main (#190).
+    """
     if view["state"] == "MERGED":
         return "done", "merged"
     if view["state"] == "CLOSED":
@@ -380,6 +389,8 @@ def decide(view: dict[str, Any]) -> tuple[str, str]:
         return "wait", why
     if merge_state in ("CLEAN", "HAS_HOOKS"):
         return "merge", why
+    if merge_state == "BEHIND":
+        return "update", f"checks passed, {BEHIND}"
     return "wait", f"checks passed, GitHub says {merge_state.lower()}"  # UNKNOWN, BLOCKED
 
 
@@ -431,8 +442,6 @@ def head_problem(pr: int, head: str, accepted: str, review: str | None, sh: Runn
     except subprocess.CalledProcessError as e:  # pushed again since GitHub's answer, say
         raise LookFailed(f"the fetch did not bring {head[:7]}: {_failure(e)}") from e
     main = MAIN_REF
-    if not _is_ancestor(sh, main, head):
-        return f"branch behind {BASE}: merge origin/{BASE} into it, push, and run this again"
     if not _is_ancestor(sh, accepted, head):
         return f"{accepted[:7]} is not in its history"
     at = head
@@ -490,7 +499,41 @@ def head_problem(pr: int, head: str, accepted: str, review: str | None, sh: Runn
         paths = _git(
             sh, "list the slice's files", "diff", "-z", "--name-only", "--no-renames", start, head
         )
-        return exempt_problem(_paths(paths))
+        why = exempt_problem(_paths(paths))
+        if why:
+            return why
+    if not _is_ancestor(sh, main, head):
+        return BEHIND  # last: everything else about the head allows it
+    return ""
+
+
+def update_branch(pr: int, head: str, gh: Runner) -> str:
+    """Ask GitHub to merge main into the pull request's branch, if its head is still ``head``.
+
+    GitHub's update is a merge commit (the REST call has no rebase), which head_problem
+    then allows only as a clean merge of main that carries nothing of its own (#190).
+    Returns "" when GitHub took the request, else why not: a definite refusal (an HTTP
+    4xx answer) starts with "refused", anything else (no answer, a server error) with
+    "unknown", as GitHub may still be doing it. Send it at most once per head.
+    """
+    try:
+        gh(
+            [
+                "gh",
+                "api",
+                "--method",
+                "PUT",
+                f"repos/{REPO}/pulls/{pr}/update-branch",
+                "-f",
+                f"expected_head_sha={head}",
+                "--hostname",
+                HOST,
+            ]
+        )
+    except subprocess.CalledProcessError as e:
+        said = _failure(e)
+        kind = "refused" if re.search(r"\(HTTP 4\d\d\)", str(e.stderr or "")) else "unknown"
+        return f"{kind}: GitHub did not confirm the update: {said}"
     return ""
 
 
@@ -560,6 +603,7 @@ def main(
 
     deadline, last, merge_sent, grace = now() + 60 * a.timeout_min, None, "", 0
     checked: set[str] = set()  # heads found allowed, to stop early on one that is not
+    updated: set[str] = set()  # heads GitHub was asked to bring up to date with main, once each
     failures = 0  # failed git calls in a row while checking a head
     view_failures = 0  # failed reads of the pull request in a row
     refused = 0  # merges GitHub refused (or that failed) in a row
@@ -587,6 +631,36 @@ def main(
         return call
 
     gh_, sh_ = bounded(gh), bounded(sh)
+
+    def behind(pr: int, sha: str, action: str) -> str:
+        """For a head allowed but behind main: bring it up to date when nothing else keeps it
+        back (``action`` is update), at most once; say what is happening."""
+        if action != "update":  # a check still running, say: the update can wait for it
+            return "to be brought up to date once nothing else keeps it back"
+        if sha in updated:
+            return f"asked GitHub to merge {BASE} into it; waiting for the new head"
+        # Read again right before the write: the call pins the head, not the base (UB-03).
+        try:
+            now_ = json.loads(
+                gh_(["gh", "pr", "view", str(pr), "--repo", GH_REPO_ARG, "--json", RECHECK])
+            )
+            changed = (
+                now_["state"] != "OPEN" or now_["baseRefName"] != BASE or now_["headRefOid"] != sha
+            )
+        except subprocess.CalledProcessError as e:  # tried again at the next look (UB-05)
+            raise LookFailed(f"could not read the pull request again: {_failure(e)}") from e
+        except (ValueError, KeyError, TypeError) as e:
+            raise LookFailed(f"could not read the pull request again: {e!r}") from e
+        if changed:
+            return "the pull request changed; looking again before any update"
+        updated.add(sha)  # whatever the answer: once per head (UB-04)
+        said = update_branch(pr, sha, gh_)
+        if said.startswith("refused"):
+            return f"{said}{REFUSED}"
+        if said:
+            return f"{said}; not sent again, waiting for the new head"
+        return f"asked GitHub to merge {BASE} into it; waiting for the new head"
+
     while True:
         if not merge_sent and now() >= deadline:
             return timed_out(last or "no answer")
@@ -626,15 +700,21 @@ def main(
                 f"merged at {sha[:7]}, but not by {by}: the branch is left alone",
             )
         if (
-            action in ("merge", "wait")
+            action in ("merge", "wait", "update")
             and not merge_sent
-            and (action == "merge" or sha not in checked)
+            and (action in ("merge", "update") or sha not in checked)
         ):
             # Checked again right before every merge, as main may have moved since the
             # last look (an exempt slice's paths depend on where it left main).
             why: str | None
             try:
                 why = head_problem(a.pr, sha, a.head, a.review, sh_)
+                if why == BEHIND:
+                    why, action, reason = None, "wait", f"{BEHIND}: {behind(a.pr, sha, action)}"
+                    if reason.endswith(REFUSED):
+                        why = reason
+                elif why == "" and action == "update":  # GitHub has not seen main's commit yet
+                    action, reason = "wait", f"GitHub says {BEHIND}, but {BASE} is in its history"
                 if why == "" and action == "merge":
                     verdict, said = ci_problem(sha, view["headRefName"], gh_)
                     if verdict != "ok":  # the head is allowed; its CI run is not done or not green
