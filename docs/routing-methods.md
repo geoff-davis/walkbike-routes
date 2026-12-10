@@ -449,6 +449,8 @@ Added by the project:
   lines.
 - **Crossings.** A mapped crossing way counts as marked unless tagged
   unmarked, since "a crossing way is usually mapped because it is painted".
+  At a junction, a marked crossing of the road mapped within 20 m counts,
+  as OpenStreetMap seldom tags the junction node itself.
 - **Turns** are found from geometry; a sidewalk takes its street's name.
 - **Left out:** neighbourhood commercial frontage (−28% in the model), "which
   is not known here, so busy shopping streets are a little costlier than in

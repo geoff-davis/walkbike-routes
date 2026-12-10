@@ -657,7 +657,8 @@ Mapping to OpenStreetMap, all assumptions:
   `crossing=unmarked` or `crossing:markings=no`: a crossing way is usually
   mapped because it is painted. Elsewhere, at a node
   without a signal, walking on across a road of a third name crosses it,
-  unmarked unless the node is tagged as a marked crossing. A crossing way
+  unmarked unless a marked crossing of that road is mapped within 20 m of
+  the node, as for the ranked crossings (#180). A crossing way
   that crosses two separate roads charges one crossing of the busier. Turning onto a road is taken as walking along it, on the near
   side.
 - **Turns** are found from geometry at nodes where three or more ways meet.

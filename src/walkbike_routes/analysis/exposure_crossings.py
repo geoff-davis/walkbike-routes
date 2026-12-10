@@ -10,7 +10,6 @@ from typing import Any
 
 import geopandas as gpd
 import pandas as pd
-from shapely import STRtree
 from shapely.geometry import Point
 from shapely.ops import linemerge, unary_union
 
@@ -50,14 +49,11 @@ from walkbike_routes.analysis.places import (
 )
 from walkbike_routes.network.broach import traffic_band
 from walkbike_routes.network.broach_walk import signalised_crossing
+from walkbike_routes.network.crosswalks import NearbyCrosswalks, way_unmarked
 
 # Risk points and the priority rule are settings (analysis/exposure_rules.py),
 # hand-set by default and changeable under ``exposure`` in a study's config.
 NEAR_ROAD_M = 30.0  # a mapped crossing takes its road's details from within this
-# A junction's crosswalk is mapped beside it, not on its centre node: a crossing
-# of the road within this of the node marks the junction (issue #178).
-CROSSWALK_NEAR_M = 20.0
-ON_ROAD_M = 1.0  # a mapped crossing within this of a road's line crosses it
 
 
 LEFT_TURN_DEG = 30.0  # a signed turn over this is a left turn (right-hand traffic)
@@ -121,7 +117,6 @@ class _Network:
     def __init__(self, edges: gpd.GeoDataFrame, nodes: gpd.GeoDataFrame) -> None:
         self.edges: dict[str, _Edge] = {}
         self.crosses: dict[str, str] = {}  # crossing way -> road class it crosses
-        self.way_marking: dict[str, str] = {}  # crossing way -> "marked" or "unmarked"
         self.at: defaultdict[str, list[str]] = defaultdict(list)
         for record, line in zip(
             edges.drop(columns="geometry").to_dict("records"), edges.geometry, strict=True
@@ -146,7 +141,6 @@ class _Network:
                 or text_of(record.get("movement_type")) == "across"
             ):
                 self.crosses[pid] = road.lower()
-                self.way_marking[pid] = "unmarked" if way_unmarked(record) else "marked"
             self.at[edge.u].append(pid)
             if edge.v != edge.u:
                 self.at[edge.v].append(pid)
@@ -160,75 +154,24 @@ class _Network:
         # Each leg's direction out of a node, as it is asked for again and again.
         self._bearings: dict[tuple[str, str, bool], float] = {}
         self._crosswalks: dict[tuple[str, tuple[str, ...]], str] = {}
-        self._marks: tuple[STRtree, list[Any], list[str], list[str], list[str]] | None = None
-        self._by_name: defaultdict[str, list[str]] | None = None
-
-    def crosswalk(self, node: str, legs: list[str]) -> str:
-        """The paint where the road of ``legs`` is crossed at ``node``: "marked",
-        "unmarked", or "" when no crossing of it is mapped there.
-
-        OpenStreetMap puts a crosswalk on its own node or crossing way a few metres
-        along a leg, seldom on the junction's centre node.  Any crossing of the road
-        within CROSSWALK_NEAR_M of the node counts, so one marked leg marks the
-        junction.  A mapped crossing way is marked unless tagged unmarked, as where
-        a route uses the way itself.
-        """
-        key = (node, tuple(sorted(legs)))
-        if key not in self._crosswalks:
-            self._crosswalks[key] = self._find_crosswalk(node, legs)
-        return self._crosswalks[key]
-
-    def _find_crosswalk(self, node: str, legs: list[str]) -> str:
-        here = self.points.get(node)
-        if self._marks is None or self._by_name is None:
-            self._index()
-        assert self._marks is not None and self._by_name is not None
-        own = str(self.marking.get(node, ""))
-        if here is None:
-            return _paint({own})
-        names = {self.edges[p].name for p in legs}
-        pids = set(legs) | {p for n in names for p in self._by_name[n]}
-        road = [
-            self.edges[p] for p in pids if self.edges[p].line.distance(here) <= CROSSWALK_NEAR_M
-        ]
-        tree, shapes, marks, crossed, ids = self._marks
-        found: set[str] = set()
-        nodes = {node: own}  # each node's own paint, the junction's too
-        settled: set[str] = set()  # the ends of crossing ways that count for this road
-        for i in (int(i) for i in tree.query(here.buffer(CROSSWALK_NEAR_M))):
-            shape, road_class, ident = shapes[i], crossed[i], ids[i]
-            if not road_class:  # a node
-                if any(_meets_near(shape, e, here) for e in road):
-                    nodes[ident] = marks[i]
-            elif any(_meets_near(shape, e, here) for e in road if e.highway == road_class):
-                found.add(marks[i])
-                # Ingestion settled the way's nodes on its road into its marking
-                # (osm_streets.crossing_attributes), so they do not speak again.
-                settled |= {self.edges[ident].u, self.edges[ident].v}
-        found |= {mark for n, mark in nodes.items() if n not in settled}
-        return _paint(found)
-
-    def _index(self) -> None:
-        shapes: list[Any] = []
-        marks: list[str] = []
-        crossed: list[str] = []  # a crossing way's road class; "" for a node
-        ids: list[str] = []
-        for pid, road in self.crosses.items():
-            shapes.append(self.edges[pid].line)
-            marks.append(self.way_marking[pid])
-            crossed.append(road)
-            ids.append(pid)
-        for node, mark in self.marking.items():
-            if str(mark) in {"marked", "unmarked"} and str(node) in self.points:
-                shapes.append(self.points[str(node)])
-                marks.append(str(mark))
-                crossed.append("")
-                ids.append(str(node))
-        self._marks = (STRtree(shapes), shapes, marks, crossed, ids)
-        self._by_name = defaultdict(list)
+        self._by_name: defaultdict[str, list[str]] = defaultdict(list)
         for pid, edge in self.edges.items():
             if edge.motor and edge.name:
                 self._by_name[edge.name].append(pid)
+        self._nearby = NearbyCrosswalks(edges, nodes)
+
+    def crosswalk(self, node: str, legs: list[str]) -> str:
+        """The paint where the road of ``legs`` is crossed at ``node``: "marked",
+        "unmarked", or "" when no crossing of it is mapped there
+        (``network.crosswalks``).  The road is its legs and every piece of the
+        same name.
+        """
+        key = (node, tuple(sorted(legs)))
+        if key not in self._crosswalks:
+            names = {self.edges[p].name for p in legs}
+            pieces = set(legs) | {p for n in names for p in self._by_name[n]}
+            self._crosswalks[key] = self._nearby.paint(node, pieces)
+        return self._crosswalks[key]
 
     def roads_through(self, node: str) -> list[tuple[str, list[str]]]:
         """Named motor roads of band 1+ at ``node``, with their legs there.
@@ -299,30 +242,6 @@ class _Network:
         if key not in self._bearings:
             self._bearings[key] = _bearing_from(edge.line, self.points[node], from_end=from_end)
         return self._bearings[key]
-
-
-def way_unmarked(record: Mapping[Any, Any]) -> bool:
-    """Whether a mapped crossing way is tagged as having no marked crosswalk."""
-    return text_of(record.get("crossing_marking")).lower() == "unmarked" or text_of(
-        record.get("crossing")
-    ).lower() in {"unmarked", "no"}
-
-
-def _meets_near(shape: Any, road: _Edge, here: Point) -> bool:
-    """Whether a mapped crossing meets this piece of road within reach of the junction.
-
-    The contact itself must lie within CROSSWALK_NEAR_M of ``here``, not just some
-    part of the crossing, and the class check (by the caller) uses the same piece.
-    A crossing way of a side street can end beside the road: its class tells.
-    """
-    if shape.distance(road.line) > ON_ROAD_M:
-        return False
-    contact = shape.intersection(road.line.buffer(ON_ROAD_M))
-    return not contact.is_empty and contact.distance(here) <= CROSSWALK_NEAR_M
-
-
-def _paint(found: set[str]) -> str:
-    return "marked" if "marked" in found else "unmarked" if "unmarked" in found else ""
 
 
 def _crosses(net: _Network, a: str, b: str, node: str, road: str, legs: list[str]) -> bool:

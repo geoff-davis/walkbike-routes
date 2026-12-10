@@ -85,17 +85,18 @@ def _net(
     control_c: str = "none",
     shapes: dict[str, LineString] | None = None,
     main: str = "secondary",
+    more: dict[str, tuple[float, float]] | None = None,
+    drop: frozenset[str] = frozenset(),
 ) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
     """Elm, residential, runs a-b-c-d; Main, a secondary road, crosses it at c
     (n to s).  An alley leaves b to the south.  a-b climbs 15%."""
     points = {"a": (0, 0), "b": (200, 0), "c": (400, 0), "d": (600, 0), "n": (400, 200),
               "s": (400, -200), "y": (200, -100), "w1": (380, 30), "w2": (420, 30),
-              "q": (420, 230)}  # fmt: skip
+              "q": (420, 230), **(more or {})}  # fmt: skip
     nodes = gpd.GeoDataFrame(
         {"node_id": list(points),
-         "control": ["none", "none", control_c, "none", "none", "none", "none", "none", "none",
-                     "none"],
-         "elevation_m": [0.0] + [30.0] * 9},
+         "control": [control_c if n == "c" else "none" for n in points],
+         "elevation_m": [0.0] + [30.0] * (len(points) - 1)},
         geometry=[Point(p) for p in points.values()], crs=CRS,
     )  # fmt: skip
     rows: list[tuple[str, str, str, str, dict[str, Any]]] = [
@@ -107,6 +108,7 @@ def _net(
         ("by", "b", "y", "service", {"service": "alley"}),
         *(extra or []),
     ]
+    rows = [r for r in rows if r[0] not in drop]
     columns = ["name", "service", "surface", "footway", "crossed_road", "crossing_marking",
                "crossing", "movement_type", "osm_way_id"]  # fmt: skip
     links = gpd.GeoDataFrame(
@@ -585,7 +587,7 @@ def test_a_named_sidewalk_takes_its_streets_name() -> None:
     shape = LineString([(380, 30), (392, 40), (392, 190), (420, 230)])
     edges, nodes = _net(extra, shapes={"sw": shape})
     moves = _moves(edges, nodes)
-    assert moves.edges["sw"][0] == "main"
+    assert moves.edges["sw"][0] == "name main"
 
 
 def test_an_unmarked_road_node_beats_a_marked_way() -> None:
@@ -635,3 +637,145 @@ def test_a_zero_length_piece_costs_nothing_and_is_not_refused() -> None:
     links = build_walk_broach_links(edges, _profile(), nodes=nodes)
     assert _row(links, "by").generalized_cost_s == 0
     assert _row(links, "bc").generalized_cost_s > 0
+
+
+# Issue #180: a junction's crosswalk is mapped a few metres along a leg, not on its node.
+def _collector_crossing(*ways: tuple[str, float, dict[str, Any]], centre: str = "") -> float:
+    """The crossing cost walking along Elm across Main, a tertiary road, at c.
+
+    Each way is (id, metres north of c, tags), a crossing way across Main."""
+    extra = [(pid, "w1", "w2", "footway", {"crossed_road": "tertiary", **tags})
+             for pid, _, tags in ways]  # fmt: skip
+    shapes = {pid: LineString([(390, y), (410, y)]) for pid, y, _ in ways}
+    edges, nodes = _net(extra, shapes=shapes, main="tertiary")
+    nodes["crossing_marking"] = [centre if n == "c" else "" for n in nodes.node_id]
+    return _moves(edges, nodes)("b", "c", "d").crossing_cost_s
+
+
+def test_a_marked_crossing_beside_a_collector_junction_removes_its_crossing_cost() -> None:
+    unmarked = 0.419 / 0.015 / SPEED
+    assert _collector_crossing() == pytest.approx(unmarked)  # nothing mapped
+    assert _collector_crossing(("xm", 10.0, {"crossing_marking": "marked"})) == 0
+    assert _collector_crossing(("xm", 10.0, {})) == 0  # a mapped crossing way is marked
+    assert _collector_crossing(("xm", 10.0, {"crossing_marking": "unmarked"})) == pytest.approx(
+        unmarked
+    )
+    assert _collector_crossing(("xm", 30.0, {"crossing_marking": "marked"})) == pytest.approx(
+        unmarked
+    )  # too far from the junction
+    assert _collector_crossing(centre="marked") == 0  # tagged on the junction itself
+
+
+def test_a_side_streets_crossing_does_not_mark_the_collector() -> None:
+    # A residential crossing way 0.5 m beside Main: its class is not Main's.
+    side = ("xs", 0.5, {"crossed_road": "residential", "crossing_marking": "marked"})
+    assert _collector_crossing(side) == pytest.approx(0.419 / 0.015 / SPEED)
+
+
+def test_a_separate_unnamed_roads_crossing_does_not_mark_the_one_crossed() -> None:
+    # Main, unnamed, is crossed at c; another unnamed tertiary road starts 14 m
+    # east and 4 m north, sharing no node, and only it has a marked crossing
+    # within 20 m of c (review RC-01).
+    other = {"name": ""}
+    extra = [("ot", "w2", "q", "tertiary", other),
+             ("xo", "w1", "w2", "footway", {"crossed_road": "tertiary", "crossing_marking": "marked"})]  # fmt: skip
+    shapes = {"ot": LineString([(414, 4), (480, 4)]), "xo": LineString([(416, -6), (416, 14)])}
+    edges, nodes = _net(extra, shapes=shapes, main="tertiary")
+    edges.loc[edges.physical_edge_id.isin(["nc", "cs"]), "name"] = ""
+    assert _moves(edges, nodes)("b", "c", "d").crossing_cost_s == pytest.approx(
+        0.419 / 0.015 / SPEED
+    )
+    # The same crossing on Main itself, 10 m along its unnamed leg, does mark it.
+    shapes["xo"] = LineString([(390, 10), (410, 10)])
+    edges, nodes = _net(extra, shapes=shapes, main="tertiary")
+    edges.loc[edges.physical_edge_id.isin(["nc", "cs"]), "name"] = ""
+    assert _moves(edges, nodes)("b", "c", "d").crossing_cost_s == 0
+
+
+def test_a_side_branch_of_the_same_unnamed_class_does_not_mark_the_road_crossed() -> None:
+    # Main, unnamed, has a T 8 m north of c where another unnamed collector turns
+    # east; only that branch has a marked crossing, 10 m along it (review RC-01).
+    unnamed = {"name": ""}
+    cross = {"crossed_road": "tertiary", "crossing_marking": "marked"}
+    extra = [("nk", "n", "k", "tertiary", unnamed), ("kc", "k", "c", "tertiary", unnamed),
+             ("ke", "k", "e2", "tertiary", unnamed), ("xb", "x1", "x2", "footway", cross)]  # fmt: skip
+    more = {"k": (400.0, 8.0), "e2": (500.0, 8.0), "x1": (410.0, 3.0), "x2": (410.0, 13.0)}
+    edges, nodes = _net(extra, main="tertiary", more=more, drop=frozenset({"nc"}))
+    edges.loc[edges.physical_edge_id.eq("cs"), "name"] = ""
+    assert _moves(edges, nodes)("b", "c", "d").crossing_cost_s == pytest.approx(
+        0.419 / 0.015 / SPEED
+    )
+
+
+@pytest.mark.parametrize("name", ["Main", "Edge Road", "Unnamed Way", "Unnamed Tertiary"])
+def test_a_marked_crossing_of_a_divided_roads_other_carriageway_counts(name: str) -> None:
+    # Main's carriageways run 14 m apart, joined across the median by Elm; a
+    # marked crossing of the east one, 10 m north, is within 20 m of both
+    # junction nodes (review RC-02).
+    # A real name that starts like a fallback key is still a name (review RC-04).
+    main = {"name": name}
+    cross = {"crossed_road": "tertiary", "crossing_marking": "marked"}
+    extra = [("w_n", "n1", "c1", "tertiary", main), ("w_s", "c1", "s1", "tertiary", main),
+             ("e_n", "n2", "c2", "tertiary", main), ("e_s", "c2", "s2", "tertiary", main),
+             ("b1", "b", "c1", "residential", {"name": "Elm"}),
+             ("med", "c1", "c2", "residential", {"name": "Elm"}),
+             ("c2d", "c2", "d", "residential", {"name": "Elm"}),
+             ("xe", "x1", "x2", "footway", cross)]  # fmt: skip
+    more = {"c1": (393.0, 0.0), "c2": (407.0, 0.0), "n1": (393.0, 200.0), "s1": (393.0, -200.0),
+            "n2": (407.0, 200.0), "s2": (407.0, -200.0), "x1": (402.0, 10.0), "x2": (412.0, 10.0)}  # fmt: skip
+    drop = frozenset({"bc", "cd", "nc", "cs"})
+    edges, nodes = _net(extra, main="tertiary", more=more, drop=drop)
+    moves = _moves(edges, nodes)
+    assert moves("b", "c1", "c2").crossing_cost_s == 0
+    assert moves("c1", "c2", "d").crossing_cost_s == 0
+
+
+@pytest.mark.parametrize("named", [False, True])
+def test_a_marked_crossing_round_a_bend_of_the_same_road_counts(named: bool) -> None:
+    # Main bends east 8 m north of c, as one OSM way split at the bend; its marked
+    # crossing is 10 m along the bend (review RC-03).
+    road: dict[str, Any] = {"name": "Main" if named else "", "osm_way_id": 5}
+    cross = {"crossed_road": "tertiary", "crossing_marking": "marked"}
+    extra = [("kc", "k", "c", "tertiary", road), ("ke", "k", "e2", "tertiary", road),
+             ("xb", "x1", "x2", "footway", cross)]  # fmt: skip
+    more = {"k": (400.0, 8.0), "e2": (500.0, 8.0), "x1": (410.0, 3.0), "x2": (410.0, 13.0)}
+    edges, nodes = _net(extra, main="tertiary", more=more, drop=frozenset({"nc"}))
+    edges.loc[edges.physical_edge_id.eq("cs"), ["name", "source_network_id"]] = [road["name"], "5"]
+    assert _moves(edges, nodes)("b", "c", "d").crossing_cost_s == 0
+
+
+def test_a_connector_to_a_separate_unnamed_road_lends_no_crosswalk() -> None:
+    # A short residential link joins c to another unnamed collector 14 m east;
+    # only that road has a marked crossing, 10 m north (review RC-01).
+    unnamed = {"name": ""}
+    cross = {"crossed_road": "tertiary", "crossing_marking": "marked"}
+    extra = [("link", "c", "r1", "residential", {"name": "Link"}),
+             ("rn", "r_n", "r1", "tertiary", unnamed), ("rs", "r1", "r_s", "tertiary", unnamed),
+             ("xo", "x1", "x2", "footway", cross)]  # fmt: skip
+    more = {"r1": (414.0, 0.0), "r_n": (414.0, 100.0), "r_s": (414.0, -100.0),
+            "x1": (409.0, 10.0), "x2": (419.0, 10.0)}  # fmt: skip
+    edges, nodes = _net(extra, main="tertiary", more=more)
+    edges.loc[edges.physical_edge_id.isin(["nc", "cs"]), "name"] = ""
+    assert _moves(edges, nodes)("b", "c", "d").crossing_cost_s == pytest.approx(
+        0.419 / 0.015 / SPEED
+    )
+
+
+@pytest.mark.parametrize("east", [14.0, 600.0])
+def test_a_road_named_like_an_unnamed_class_stays_a_separate_road(east: float) -> None:
+    # Review RC-05: a road really called "Unnamed Tertiary" east of c neither lends
+    # its marked crossing to the nameless collector at c nor hides that one's own.
+    own = east > 100.0
+    cross = {"crossed_road": "tertiary", "crossing_marking": "marked"}
+    named = {"name": "Unnamed Tertiary"}
+    extra = [("rn", "r_n", "r1", "tertiary", named), ("rs", "r1", "r_s", "tertiary", named),
+             ("xo", "x1", "x2", "footway", cross)]  # fmt: skip
+    mark = (
+        (395.0, 10.0, 405.0, 10.0) if own else (east - 5.0 + 400.0, 10.0, east + 5.0 + 400.0, 10.0)
+    )
+    more = {"r1": (400.0 + east, 0.0), "r_n": (400.0 + east, 100.0), "r_s": (400.0 + east, -100.0),
+            "x1": mark[:2], "x2": mark[2:]}  # fmt: skip
+    edges, nodes = _net(extra, main="tertiary", more=more)
+    edges.loc[edges.physical_edge_id.isin(["nc", "cs"]), "name"] = ""
+    cost = _moves(edges, nodes)("b", "c", "d").crossing_cost_s
+    assert cost == (0 if own else pytest.approx(0.419 / 0.015 / SPEED))
