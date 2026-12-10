@@ -235,6 +235,7 @@ class GH:
         self.jobs: dict[int, list[dict]] = {}  # each run's jobs; unlisted: quality and test, green
         self.protection = protection()  # main's branch protection
         self.listings: list[object] = []  # jobs answers given before the usual one
+        self.on_update: Callable[[], object] = lambda: None  # GitHub updating the branch
         self.head = ""  # the head of the last view given
 
     def __call__(self, args: list[str], timeout: float | None = None) -> str:
@@ -255,6 +256,9 @@ class GH:
                 return json.dumps(self.protection)
             if call[3].endswith("/protection/required_status_checks"):  # read by older code
                 return json.dumps(self.protection.get("required_status_checks", {}))
+            if call[3].endswith("/update-branch"):
+                self.on_update()
+                return "{}"
             if call[3].endswith("/runs"):
                 runs = [ci_run(self.head)] if self.runs is None else self.runs
                 return json.dumps({"workflow_runs": runs})
@@ -822,25 +826,108 @@ def test_a_failed_read_of_the_ci_runs_is_tried_again(repo: Repo) -> None:
 # ---- #187: the merge is the tree CI tested
 
 
-def test_a_branch_behind_main_stops(repo: Repo, capsys: pytest.CaptureFixture[str]) -> None:
+def update_call(sha: str) -> list[str]:
+    return [
+        "api", "--method", "PUT", f"repos/{REPO}/pulls/7/update-branch",
+        "-f", f"expected_head_sha={sha}", "--hostname", "github.com",
+    ]  # fmt: skip
+
+
+def updates(gh: GH) -> list[list[str]]:
+    return [c for c in gh.calls if c[0] == "api" and c[3].endswith("/update-branch")]
+
+
+def github_updates(repo: Repo, gh: GH) -> list[str]:
+    """Make gh's update-branch do what GitHub does: merge main into the branch, a new head."""
+    new: list[str] = []
+
+    def update() -> None:
+        new.append(repo.publish(repo.merge_main()))
+        gh.views = [view(new[-1]), view(new[-1], state="MERGED")]
+
+    gh.on_update = update
+    return new
+
+
+@pytest.mark.parametrize("state", ["BEHIND", "BLOCKED", "CLEAN"])
+def test_a_branch_behind_main_is_brought_up_to_date(
+    repo: Repo, state: str, capsys: pytest.CaptureFixture[str]
+) -> None:
     head = repo.publish(repo.branch())
     repo.advance_main({"b.txt": "b\n"})
-    assert go(GH([view(head)]), head) == 1
-    assert "branch behind main" in capsys.readouterr().out
+    gh = GH([view(head, state)])
+    new = github_updates(repo, gh)
+    assert go(gh, head) == 0
+    assert updates(gh) == [update_call(head)]
+    assert gh.merges() == [merge_call(new[0])]  # the new head, never the one behind
+    assert "branch behind main: GitHub is merging main into it" in capsys.readouterr().out
 
 
-def test_main_moving_while_waiting_stops_before_the_merge(repo: Repo) -> None:
+def test_an_exempt_slice_behind_main_is_brought_up_to_date(repo: Repo) -> None:
+    head = repo.publish(repo.branch({"docs/x.md": "x\n"}))
+    repo.advance_main({"b.txt": "b\n"})
+    gh = GH([view(head, "BEHIND")])
+    new = github_updates(repo, gh)
+    assert go(gh, head, "--exempt") == 0
+    assert gh.merges() == [merge_call(new[0])]
+
+
+def test_the_update_is_asked_for_once_per_head(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    repo.advance_main({"b.txt": "b\n"})
+    gh = GH([view(head, "BEHIND")])  # GitHub never brings the new head
+    assert go(gh, head, "--timeout-min", "2") == 3
+    assert updates(gh) == [update_call(head)]
+    assert gh.merges() == []
+
+
+def test_a_refused_update_stops(repo: Repo, capsys: pytest.CaptureFixture[str]) -> None:
+    head = repo.publish(repo.branch())
+    repo.advance_main({"b.txt": "b\n"})
+    gh = GH([view(head, "BEHIND")])
+
+    def refuse() -> None:
+        raise failing("gh")
+
+    gh.on_update = refuse
+    assert go(gh, head) == 1
+    assert len(updates(gh)) == mwg.LOOKS  # a refusal is tried again, like any failed look
+    assert gh.merges() == []
+    assert "GitHub did not bring the branch up to date" in capsys.readouterr().out
+
+
+def test_a_head_behind_main_with_another_problem_is_not_updated(repo: Repo) -> None:
+    repo.branch()
+    head = repo.publish(repo.commit({"src/y.py": "y = 1\n"}, "after the review"))
+    repo.advance_main({"b.txt": "b\n"})
+    accepted = git("rev-parse", "HEAD~1")
+    gh = GH([view(head, "BEHIND")])
+    assert go(gh, accepted) == 1
+    assert updates(gh) == []
+
+
+def test_a_conflict_with_main_stops_without_an_update(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    repo.advance_main({"src/x.py": "x = 3\n"})
+    gh = GH([view(head, "DIRTY", mergeable="CONFLICTING")])
+    assert go(gh, head) == 1
+    assert updates(gh) == []
+
+
+def test_main_moving_while_waiting_brings_the_branch_up_to_date(repo: Repo) -> None:
     head = repo.publish(repo.branch())
     gh = GH([view(head, "BLOCKED"), view(head)])
-    gh.after_merge = lambda: pytest.fail("merged")
+    new = github_updates(repo, gh)
     real = mwg.run
 
     def sh(args: list[str], timeout: float | None = None) -> str:
-        if args[1] == "fetch" and gh.views[0]["mergeStateStatus"] == "CLEAN":
+        if args[1] == "fetch" and gh.views[0]["mergeStateStatus"] == "CLEAN" and not new:
             git("push", "--quiet", "origin", f"{repo.advance_main({'b.txt': 'b'})}:main")
         return real(args, timeout)
 
-    assert go(gh, head, sh=sh) == 1
+    assert go(gh, head, sh=sh) == 0
+    assert updates(gh) == [update_call(head)]
+    assert gh.merges() == [merge_call(new[0])]
 
 
 @pytest.mark.parametrize(

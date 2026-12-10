@@ -13,12 +13,14 @@ exempt one (``--exempt``). It:
 - before anything else, stops on a pull request whose head branch is in another
   repository (a fork) or whose author is not the owner, Dependabot excepted;
 - works only on a pull request into main, and stops if it targets anything else;
-- stops unless main is in the head's history ("branch behind main"), so the merge's
-  tree is the head's own, the tree CI tested (CI checks out the head itself, not
-  GitHub's merge with the base, and each required job passes ``HEAD_STEP`` to show
-  it), and, before a merge, unless main's branch protection makes GitHub refuse to
-  merge a branch behind main (strict status checks, enforced for administrators),
-  which closes the gap between that check and the merge;
+- merges only once main is in the head's history, so the merge's tree is the head's
+  own, the tree CI tested (CI checks out the head itself, not GitHub's merge with the
+  base, and each required job passes ``HEAD_STEP`` to show it); when that is all that
+  keeps an otherwise allowed head back, asks GitHub once per head to merge main into
+  the branch, then waits for the new head and its CI (#190);
+- stops before a merge unless main's branch protection makes GitHub refuse to merge a
+  branch behind main (strict status checks, enforced for administrators), which
+  closes the gap between the script's check and the merge;
 - stops unless the pull request's head is that commit or follows it only by allowed
   commits, found by walking first parents from the head back to it, checked when a
   head is first seen and again, against a fresh fetch of main, right before a merge:
@@ -87,6 +89,7 @@ LOOKS = 5  # failed gh or git calls (or refused merges) in a row before giving u
 MAX_STEPS = 500  # commits walked from the head before giving up on finding the accepted one
 CALL_TIMEOUT_S = 120  # a gh or git call taking longer is a failed call
 BASE = "main"  # the only target: AGENTS.md's rule is about merges of origin/main
+BEHIND = f"branch behind {BASE}"  # head_problem's answer when only that keeps a head back
 REVIEW_RECORD = re.compile(r"plans/[^/]+_review\.md")
 # Agent instructions are reviewed although they are Markdown (AGENTS.md, Review: When),
 # in any folder.
@@ -431,8 +434,6 @@ def head_problem(pr: int, head: str, accepted: str, review: str | None, sh: Runn
     except subprocess.CalledProcessError as e:  # pushed again since GitHub's answer, say
         raise LookFailed(f"the fetch did not bring {head[:7]}: {_failure(e)}") from e
     main = MAIN_REF
-    if not _is_ancestor(sh, main, head):
-        return f"branch behind {BASE}: merge origin/{BASE} into it, push, and run this again"
     if not _is_ancestor(sh, accepted, head):
         return f"{accepted[:7]} is not in its history"
     at = head
@@ -490,8 +491,37 @@ def head_problem(pr: int, head: str, accepted: str, review: str | None, sh: Runn
         paths = _git(
             sh, "list the slice's files", "diff", "-z", "--name-only", "--no-renames", start, head
         )
-        return exempt_problem(_paths(paths))
+        why = exempt_problem(_paths(paths))
+        if why:
+            return why
+    if not _is_ancestor(sh, main, head):
+        return BEHIND  # last: everything else about the head allows it
     return ""
+
+
+def update_branch(pr: int, head: str, gh: Runner) -> None:
+    """Ask GitHub to merge main into the pull request's branch, if its head is still ``head``.
+
+    GitHub's update is a merge commit (the REST call has no rebase), which head_problem
+    then allows only as a clean merge of main that carries nothing of its own (#190).
+    Raises LookFailed when GitHub refuses or cannot be reached.
+    """
+    try:
+        gh(
+            [
+                "gh",
+                "api",
+                "--method",
+                "PUT",
+                f"repos/{REPO}/pulls/{pr}/update-branch",
+                "-f",
+                f"expected_head_sha={head}",
+                "--hostname",
+                HOST,
+            ]
+        )
+    except subprocess.CalledProcessError as e:
+        raise LookFailed(f"GitHub did not bring the branch up to date: {_failure(e)}") from e
 
 
 def remove_branch(view: dict[str, Any], sh: Runner) -> bool:
@@ -560,6 +590,7 @@ def main(
 
     deadline, last, merge_sent, grace = now() + 60 * a.timeout_min, None, "", 0
     checked: set[str] = set()  # heads found allowed, to stop early on one that is not
+    updated: set[str] = set()  # heads GitHub was asked to bring up to date with main, once each
     failures = 0  # failed git calls in a row while checking a head
     view_failures = 0  # failed reads of the pull request in a row
     refused = 0  # merges GitHub refused (or that failed) in a row
@@ -635,6 +666,12 @@ def main(
             why: str | None
             try:
                 why = head_problem(a.pr, sha, a.head, a.review, sh_)
+                if why == BEHIND:
+                    if sha not in updated:
+                        update_branch(a.pr, sha, gh_)
+                        updated.add(sha)
+                    action, why = "wait", None
+                    reason = f"{BEHIND}: GitHub is merging {BASE} into it; waiting for the new head"
                 if why == "" and action == "merge":
                     verdict, said = ci_problem(sha, view["headRefName"], gh_)
                     if verdict != "ok":  # the head is allowed; its CI run is not done or not green
