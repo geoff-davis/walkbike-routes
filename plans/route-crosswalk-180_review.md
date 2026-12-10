@@ -7,9 +7,9 @@ was tagged marked. Follow-up to #178/#179, which fixed the ranked crossings.
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer verifies round 2
-- Review target: `d8bb462` -> `a86c37b` (round 2 fix: `be04a46..a86c37b`)
-- Open findings: RC-01 fixed, awaiting verification
+- Next action: walkbike-reviewer verifies round 3 (last of this loop)
+- Review target: `d8bb462` -> `392f78d` (round 3 fix: `a86c37b..392f78d`)
+- Open findings: RC-01, RC-02 fixed, awaiting verification
 - Decisions needed from the user: none
 
 ## Loop
@@ -181,3 +181,28 @@ was tagged marked. Follow-up to #178/#179, which fixed the ranked crossings.
   both marked both charge zero. Include the qualifying other
   carriageway in the paint lookup when the route model recognizes
   a divided crossing, preserving the separate-road exclusions.
+
+## Handoff, round 3
+
+- Target: `d8bb462` -> `392f78d`; fix in `a86c37b..392f78d`.
+- RC-01 (connected side branch) fixed: past the junction the road is
+  followed straight on only. `_follow` continues from a piece's far end onto
+  the one piece of the same key within `STRAIGHT_ON_DEG` (45) of straight
+  ahead, the most nearly straight; a branch turning off is not taken. Legs
+  at the junction node itself are all taken, as `roads_through`/`roads_at`
+  already treat them as the road crossed there.
+- RC-02 fixed: the search also starts from the far end of each short link
+  (`median_links`, up to 60 m) at the junction that belongs to another
+  street and meets the same road key there, so a divided road's other
+  carriageway is included. Contact is still measured from the junction
+  node (20 m). A short piece of the road itself is not a median link: that
+  was how the side branch was reached in a first draft of this fix.
+- Tests: `test_a_side_branch_of_the_same_unnamed_class_does_not_mark_the_road_crossed`
+  (your probe: unnamed T 8 m north, marked crossing 10 m along the branch;
+  charge kept) and
+  `test_a_marked_crossing_of_a_divided_roads_other_carriageway_counts`
+  (your probe: carriageways 14 m apart, marked crossing on the east one 10 m
+  north; both halves free). The round 1 disconnected-road test is kept.
+- `scripts/fails_on_base.sh a86c37b` on both: fail on `a86c37b`, pass on the
+  tree. `make check`: 1617 passed, coverage 95.64%; `make validation-check`:
+  58 passed.
