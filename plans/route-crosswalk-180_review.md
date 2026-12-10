@@ -387,3 +387,20 @@ The user started loop `route-crosswalk-180-2` with a simpler approach.
   route-cost seconds. Keep the kind of road key alongside its
   value through movement grouping and paint lookup. Cover an
   exact collision and retain both prefix cases.
+
+## Handoff, loop 2 round 3
+
+- Target: `d8bb462` -> `e5b6de4`; change since round 2: `6730beb..e5b6de4`.
+- RC-05 fix: `_road` keys a named road as `name <name>`, so no map name
+  can equal a fallback key (`unnamed <class>`, `edge <id>`);
+  `named_pieces` takes roads with that prefix. The keys are internal to
+  `broach_walk.py`, so this also stops a road named "Unnamed Tertiary"
+  merging with nameless tertiary roads in the turn and crossing logic.
+- Tests: `test_a_road_named_like_an_unnamed_class_stays_a_separate_road`
+  (both probes: the named road 14 m east with the only mark, charged; 600 m
+  away with the mark on the nameless collector, free), and "Unnamed
+  Tertiary" added to the divided-road parametrization. `fails_on_base.sh
+  6730beb` on them: fail on `6730beb`, pass on the tree.
+  `test_a_named_sidewalk_takes_its_streets_name` now expects the key
+  `name main`.
+- `make check`: 1625 passed; `make validation-check`: 58 passed.
