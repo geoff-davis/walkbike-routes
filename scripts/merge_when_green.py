@@ -90,6 +90,8 @@ MAX_STEPS = 500  # commits walked from the head before giving up on finding the 
 CALL_TIMEOUT_S = 120  # a gh or git call taking longer is a failed call
 BASE = "main"  # the only target: AGENTS.md's rule is about merges of origin/main
 BEHIND = f"branch behind {BASE}"  # head_problem's answer when only that keeps a head back
+REFUSED = " (refused)"  # ends a behind() answer that should stop the run
+RECHECK = "state,baseRefName,headRefOid"  # read again right before updating the branch
 REVIEW_RECORD = re.compile(r"plans/[^/]+_review\.md")
 # Agent instructions are reviewed although they are Markdown (AGENTS.md, Review: When),
 # in any folder.
@@ -368,7 +370,11 @@ def ci_problem(sha: str, branch: str, gh: Runner) -> tuple[str, str]:
 
 
 def decide(view: dict[str, Any]) -> tuple[str, str]:
-    """The next step for a pull request: (action, reason). Actions: done, stop, merge, wait."""
+    """The next step for a pull request: (action, reason).
+
+    Actions: done, stop, merge, wait, and update: every check passed and GitHub's only
+    objection is that the branch is behind main (#190).
+    """
     if view["state"] == "MERGED":
         return "done", "merged"
     if view["state"] == "CLOSED":
@@ -383,6 +389,8 @@ def decide(view: dict[str, Any]) -> tuple[str, str]:
         return "wait", why
     if merge_state in ("CLEAN", "HAS_HOOKS"):
         return "merge", why
+    if merge_state == "BEHIND":
+        return "update", f"checks passed, {BEHIND}"
     return "wait", f"checks passed, GitHub says {merge_state.lower()}"  # UNKNOWN, BLOCKED
 
 
@@ -499,12 +507,14 @@ def head_problem(pr: int, head: str, accepted: str, review: str | None, sh: Runn
     return ""
 
 
-def update_branch(pr: int, head: str, gh: Runner) -> None:
+def update_branch(pr: int, head: str, gh: Runner) -> str:
     """Ask GitHub to merge main into the pull request's branch, if its head is still ``head``.
 
     GitHub's update is a merge commit (the REST call has no rebase), which head_problem
     then allows only as a clean merge of main that carries nothing of its own (#190).
-    Raises LookFailed when GitHub refuses or cannot be reached.
+    Returns "" when GitHub took the request, else why not: a definite refusal (an HTTP
+    4xx answer) starts with "refused", anything else (no answer, a server error) with
+    "unknown", as GitHub may still be doing it. Send it at most once per head.
     """
     try:
         gh(
@@ -521,7 +531,10 @@ def update_branch(pr: int, head: str, gh: Runner) -> None:
             ]
         )
     except subprocess.CalledProcessError as e:
-        raise LookFailed(f"GitHub did not bring the branch up to date: {_failure(e)}") from e
+        said = _failure(e)
+        kind = "refused" if re.search(r"\(HTTP 4\d\d\)", str(e.stderr or "")) else "unknown"
+        return f"{kind}: GitHub did not confirm the update: {said}"
+    return ""
 
 
 def remove_branch(view: dict[str, Any], sh: Runner) -> bool:
@@ -618,6 +631,32 @@ def main(
         return call
 
     gh_, sh_ = bounded(gh), bounded(sh)
+
+    def behind(pr: int, sha: str, action: str) -> str:
+        """For a head allowed but behind main: bring it up to date when nothing else keeps it
+        back (``action`` is update), at most once; say what is happening."""
+        if action != "update":  # a check still running, say: the update can wait for it
+            return "to be brought up to date once nothing else keeps it back"
+        if sha in updated:
+            return f"asked GitHub to merge {BASE} into it; waiting for the new head"
+        # Read again right before the write: the call pins the head, not the base (UB-03).
+        now_ = json.loads(
+            gh_(["gh", "pr", "view", str(pr), "--repo", GH_REPO_ARG, "--json", RECHECK])
+        )
+        if (
+            now_.get("state") != "OPEN"
+            or now_.get("baseRefName") != BASE
+            or now_.get("headRefOid") != sha
+        ):
+            return "the pull request changed; looking again before any update"
+        updated.add(sha)  # whatever the answer: once per head (UB-04)
+        said = update_branch(pr, sha, gh_)
+        if said.startswith("refused"):
+            return f"{said}{REFUSED}"
+        if said:
+            return f"{said}; not sent again, waiting for the new head"
+        return f"asked GitHub to merge {BASE} into it; waiting for the new head"
+
     while True:
         if not merge_sent and now() >= deadline:
             return timed_out(last or "no answer")
@@ -657,9 +696,9 @@ def main(
                 f"merged at {sha[:7]}, but not by {by}: the branch is left alone",
             )
         if (
-            action in ("merge", "wait")
+            action in ("merge", "wait", "update")
             and not merge_sent
-            and (action == "merge" or sha not in checked)
+            and (action in ("merge", "update") or sha not in checked)
         ):
             # Checked again right before every merge, as main may have moved since the
             # last look (an exempt slice's paths depend on where it left main).
@@ -667,11 +706,11 @@ def main(
             try:
                 why = head_problem(a.pr, sha, a.head, a.review, sh_)
                 if why == BEHIND:
-                    if sha not in updated:
-                        update_branch(a.pr, sha, gh_)
-                        updated.add(sha)
-                    action, why = "wait", None
-                    reason = f"{BEHIND}: GitHub is merging {BASE} into it; waiting for the new head"
+                    why, action, reason = None, "wait", f"{BEHIND}: {behind(a.pr, sha, action)}"
+                    if reason.endswith(REFUSED):
+                        why = reason
+                elif why == "" and action == "update":  # GitHub has not seen main's commit yet
+                    action, reason = "wait", f"GitHub says {BEHIND}, but {BASE} is in its history"
                 if why == "" and action == "merge":
                     verdict, said = ci_problem(sha, view["headRefName"], gh_)
                     if verdict != "ok":  # the head is allowed; its CI run is not done or not green

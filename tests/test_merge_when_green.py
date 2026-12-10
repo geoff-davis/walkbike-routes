@@ -849,18 +849,27 @@ def github_updates(repo: Repo, gh: GH) -> list[str]:
     return new
 
 
-@pytest.mark.parametrize("state", ["BEHIND", "BLOCKED", "CLEAN"])
+RUNNING = [GREEN[0], {**GREEN[1], "status": "IN_PROGRESS", "conclusion": None}]
+
+
+def refusal(stderr: str) -> Callable[[], None]:
+    def refuse() -> None:
+        raise subprocess.CalledProcessError(1, ["gh"], "", stderr)
+
+    return refuse
+
+
 def test_a_branch_behind_main_is_brought_up_to_date(
-    repo: Repo, state: str, capsys: pytest.CaptureFixture[str]
+    repo: Repo, capsys: pytest.CaptureFixture[str]
 ) -> None:
     head = repo.publish(repo.branch())
     repo.advance_main({"b.txt": "b\n"})
-    gh = GH([view(head, state)])
+    gh = GH([view(head, "BEHIND")])
     new = github_updates(repo, gh)
     assert go(gh, head) == 0
     assert updates(gh) == [update_call(head)]
     assert gh.merges() == [merge_call(new[0])]  # the new head, never the one behind
-    assert "branch behind main: GitHub is merging main into it" in capsys.readouterr().out
+    assert "branch behind main: asked GitHub to merge main into it" in capsys.readouterr().out
 
 
 def test_an_exempt_slice_behind_main_is_brought_up_to_date(repo: Repo) -> None:
@@ -889,11 +898,77 @@ def test_a_refused_update_stops(repo: Repo, capsys: pytest.CaptureFixture[str]) 
     def refuse() -> None:
         raise failing("gh")
 
-    gh.on_update = refuse
+    gh.on_update = refusal("gh: Validation Failed (HTTP 422)")
     assert go(gh, head) == 1
-    assert len(updates(gh)) == mwg.LOOKS  # a refusal is tried again, like any failed look
+    assert updates(gh) == [update_call(head)]
     assert gh.merges() == []
-    assert "GitHub did not bring the branch up to date" in capsys.readouterr().out
+    assert "refused: GitHub did not confirm the update" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "stderr", ["error: no time left before the deadline", "gh: Server Error (HTTP 502)", ""]
+)
+def test_an_update_with_no_clear_answer_is_not_sent_again(repo: Repo, stderr: str) -> None:
+    # GitHub may still be doing it (UB-04): watch for the new head, never ask twice.
+    head = repo.publish(repo.branch())
+    repo.advance_main({"b.txt": "b\n"})
+    gh = GH([view(head, "BEHIND")])
+    gh.on_update = refusal(stderr)
+    assert go(gh, head, "--timeout-min", "2") == 3
+    assert updates(gh) == [update_call(head)]
+    assert gh.merges() == []
+
+
+def test_no_update_while_a_check_is_still_running(repo: Repo) -> None:
+    # UB-02: another blocker first; the update once nothing else keeps it back.
+    head = repo.publish(repo.branch())
+    repo.advance_main({"b.txt": "b\n"})
+    gh = GH(
+        [view(head, "BEHIND", checks=RUNNING), view(head, "BEHIND", checks=RUNNING)]
+        + [view(head, "BEHIND")]
+    )
+    seen: list[int] = []
+    new = github_updates(repo, gh)
+    real = gh.on_update
+
+    def update() -> None:
+        seen.append(len(gh.calls))
+        real()
+
+    gh.on_update = update
+    assert go(gh, head) == 0
+    views_before = [c for c in gh.calls[: seen[0]] if c[:2] == ["pr", "view"]]
+    assert len(views_before) >= 3  # not sent while test was running
+    assert gh.merges() == [merge_call(new[0])]
+
+
+def test_a_head_checked_before_main_moved_is_still_brought_up_to_date(repo: Repo) -> None:
+    # UB-01: checked (and cached) while CI ran; main moves; GitHub then says behind.
+    head = repo.publish(repo.branch())
+
+    class MainMoves(GH):
+        def __call__(self, args: list[str], timeout: float | None = None) -> str:
+            if (
+                args[1:3] == ["pr", "view"]
+                and sum(c[:2] == ["pr", "view"] for c in self.calls) == 1
+            ):
+                git("push", "--quiet", "origin", f"{repo.advance_main({'b.txt': 'b'})}:main")
+            return super().__call__(args, timeout)
+
+    gh = MainMoves([view(head, "BLOCKED", checks=RUNNING), view(head, "BEHIND")])
+    new = github_updates(repo, gh)
+    assert go(gh, head) == 0
+    assert updates(gh) == [update_call(head)]
+    assert gh.merges() == [merge_call(new[0])]
+
+
+def test_no_update_when_the_pull_request_was_retargeted(repo: Repo) -> None:
+    # UB-03: the call pins the head, not the base, so the base is read again first.
+    head = repo.publish(repo.branch())
+    repo.advance_main({"b.txt": "b\n"})
+    gh = GH([view(head, "BEHIND"), view(head, "BEHIND", baseRefName="release")])
+    assert go(gh, head) == 1
+    assert updates(gh) == []
 
 
 def test_a_head_behind_main_with_another_problem_is_not_updated(repo: Repo) -> None:
@@ -916,7 +991,7 @@ def test_a_conflict_with_main_stops_without_an_update(repo: Repo) -> None:
 
 def test_main_moving_while_waiting_brings_the_branch_up_to_date(repo: Repo) -> None:
     head = repo.publish(repo.branch())
-    gh = GH([view(head, "BLOCKED"), view(head)])
+    gh = GH([view(head, "BLOCKED"), view(head), view(head, "BEHIND")])
     new = github_updates(repo, gh)
     real = mwg.run
 
