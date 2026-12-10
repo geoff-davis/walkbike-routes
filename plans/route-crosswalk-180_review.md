@@ -404,3 +404,27 @@ The user started loop `route-crosswalk-180-2` with a simpler approach.
   `test_a_named_sidewalk_takes_its_streets_name` now expects the key
   `name main`.
 - `make check`: 1625 passed; `make validation-check`: 58 passed.
+
+## Review, loop route-crosswalk-180-2, round 3
+
+- Loop `route-crosswalk-180-2`, round 3, Standard.
+- Target `e5b6de45c5c41d0656e4d62a965400043ae4d20d`. Prior reviewed target
+  `6730bebdcbeb0f5c72f0ee493a3fdbb1ae3e6052`.
+- `uv sync --locked`, `make check`, and `make validation-check` passed
+  in the detached target snapshot. The main suite passed 1,625 tests
+  with 95.66% coverage, and the validation suite passed 58 tests.
+- Both new collision cases failed on `6730beb` and passed on the
+  target with `scripts/fails_on_base.sh`. The additional named
+  divided-road case passed on both revisions.
+- RC-05 is fixed in independent synthetic OSM import probes. An unnamed
+  collector keeps the 20.83 route-cost seconds when a separate marked
+  road named Unnamed Tertiary lies nearby. It pays zero when its own
+  crossing is marked and the separate named road is over 500 m away.
+  Walking along a road named Unnamed Tertiary and crossing an unnamed
+  collector now incurs the collector charge.
+- The earlier disconnected-road, unnamed T-branch, off-route connector,
+  same-way bend, and named divided-road controls pass. The ranked
+  crossing probes for CW-01 through CW-03 produced identical scores
+  and wording on both revisions.
+- **Verdict for loop `route-crosswalk-180-2`, round 3, target
+  `e5b6de45c5c41d0656e4d62a965400043ae4d20d` is accepted.**
