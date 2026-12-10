@@ -227,3 +227,88 @@ Limitations:
   is the owner's call; the implementer has asked.
 - The protection read needs a token with admin read of the repository;
   without it the look fails and, after five tries, stops.
+
+## Review, round 2
+
+- Loop `merge-guard-185-1`, round 2 of 3, Critical.
+- Target `216730abed25c6c966a216bf6e47fd3d6983236a`. Prior reviewed target
+  `0ad729b6ba7f7484d20d34da4d6ef5c947bcf3ce`.
+- `uv sync --locked` and `make check` passed in the detached target
+  snapshot. The suite passed 1,670 tests with 95.66% coverage.
+- All 11 selected cases passed on the target and failed on the prior
+  revision with `scripts/fails_on_base.sh 0ad729b`. Review used
+  disposable Git histories, isolated CLI checks, and GitHub's published
+  API and CLI contracts.
+- MG-03 is fixed. The explicit host and repository are present on all
+  GH calls. MG-04 and MG-05 are fixed. An incomplete jobs result
+  stops, and an unreadable jobs payload is retried.
+- **Verdict for loop `merge-guard-185-1`, round 2, target
+  `216730abed25c6c966a216bf6e47fd3d6983236a` is changes required.**
+
+### Remaining findings
+
+- **MG-01 (high, blocking).** At
+  `scripts/merge_when_green.py:254`–`:272`, the preflight checks
+  `strict` and two contexts. These establish the rule's configuration.
+  The freshness guarantee also requires the rule to apply to the
+  authenticated merge actor. GitHub documents that branch restrictions
+  exempt repository admins and bypass roles by default. The status
+  checks endpoint omits the administrator-enforcement setting, which is
+  available in the full protection response. The CLI's normal merge
+  preflight reads the PR before the mutation, and the mutation carries
+  only a head expectation (`:656`–`:668` in this script). This leaves
+  the original concurrency gap whenever the credential is exempt.
+  Verify enforcement for the merge identity, such as requiring both
+  strict status checks and branch protection applied to administrators.
+  The evidence is the documented enforcement contract and the target's
+  predicate. The live repository's protection is outside this probe.
+  [GitHub protection enforcement](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches#do-not-allow-bypassing-the-above-settings)
+  [GitHub branch-protection API](https://docs.github.com/en/rest/branches/branch-protection#get-branch-protection)
+  [GitHub CLI merge mutation](https://github.com/cli/cli/blob/v2.103.3/pkg/cmd/pr/merge/http.go#L70-L94)
+
+- **MG-02 (high, blocking).** The two checkout steps in
+  `.github/workflows/ci.yml:22`–`:28` and `:69`–`:75`
+  explicitly check out the head when that workflow definition runs.
+  The selection at `scripts/merge_when_green.py:292`–`:307`
+  still has no evidence that the selected run used that definition
+  or tested the head's tree. GitHub resolves workflow definitions at
+  the triggering commit or ref, which for `pull_request` is the
+  event's merge ref. I held a disposable topic head fixed and used
+  two ordinary base histories. Their prospective merge trees
+  contained different revisions of the same workflow path.
+  A run against the previous target can therefore carry the same
+  matching head, branch, path, and event while its workflow
+  definition differs. Bind the green result to the tested commit
+  or tree and to the intended workflow contract before removing the
+  retarget verification requirement.
+  [GitHub workflow version selection](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflows#workflow-triggers)
+  [GitHub pull-request merge refs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#how-the-merge-branch-affects-your-workflow)
+
+## Round 3 submission
+
+- Loop `merge-guard-185-1`, round 3 of 3, Critical. Target
+  `216730a..1b37c0a` (4fd1305 code, 1b37c0a AGENTS.md wording); whole
+  slice `d5a57d1..1b37c0a`. Expiry 2026-12-10 19:20 UTC.
+- `make check` at 1b37c0a: 1,681 passed.
+
+| Finding | Fix | Regression test |
+| --- | --- | --- |
+| MG-01 | The preflight reads the full `branches/main/protection` and stops unless `required_status_checks.strict` is true, `quality` and `test` are required, and `enforce_admins.enabled` is true, so the rule binds the admin account the script merges as. The repository has no rulesets (`rules/branches/main` is empty), so no other bypass list applies. | `test_no_merge_unless_github_refuses_a_branch_behind_main` (6 cases; `protection3`, admins not enforced, fails on 216730a) |
+| MG-02 | Each required job (`quality`, `test`) runs a step named `HEAD_STEP`, "Confirm the pull request head is what is tested", which fails unless `git rev-parse HEAD` equals `github.event.pull_request.head.sha`. The script requires that step exactly once with conclusion `success` in each required job, from the jobs API's `steps`. A run made from a workflow definition without the step (an older base's) is not proof; a run that passed it tested the head's own commit. | `test_a_run_without_the_head_step_is_not_proof` (5 cases), `test_each_required_ci_job_confirms_the_head` |
+
+- `scripts/fails_on_base.sh 216730a`: 7 of the new cases fail on
+  216730a and pass here. Two new `test_an_unreadable_jobs_list_is_read_again`
+  cases (a job whose `steps` is missing or holds a non-object) pass on
+  both: the older code ignores steps and merges; the new code reads the
+  answer again, then merges. They guard against a crash, not a changed
+  outcome.
+- The GH fake also answers the old `required_status_checks` endpoint so
+  these tests are meaningful against 216730a.
+
+Settings and limitations:
+
+- Main's protection now has `strict: true` (turned on by the owner's
+  word on 2026-12-10). `enforce_admins` is still off; until the owner
+  turns it on, the script stops before every merge with that reason.
+- The script trusts that a step with `HEAD_STEP`'s name runs the check
+  it describes; the workflow file is reviewed like any other change.
