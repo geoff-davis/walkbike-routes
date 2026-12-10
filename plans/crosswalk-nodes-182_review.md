@@ -110,3 +110,28 @@
   `scripts/fails_on_base.sh e706856` on it: fails on `e706856` (the
   forward order), passes on the tree.
 - `make check`: 1628 passed; `make validation-check`: 58 passed.
+
+## Review, round 2
+
+- Loop `crosswalk-nodes-182-1`, round 2, Standard.
+- Target `be183133da4d0416159f15499c48c8117a1a1485`. Prior reviewed target
+  `e706856e3d3010bc5a93e7f457cd805ce5521cde`.
+- `uv sync --locked`, `make check`, and `make validation-check` passed
+  in the detached target snapshot. The main suite passed 1,628 tests
+  with 95.66% coverage, and the validation suite passed 58 tests.
+- The forward loop regression failed on `e706856` and passed on the
+  target with `scripts/fails_on_base.sh`. The reverse case passed on
+  both revisions.
+- CN-01 is fixed. I reran the original synthetic Overpass input through
+  ingestion, preparation, and the walking graph. The prior revision
+  discarded the 53.83 m arc in the forward case. The target retains
+  every segment and the marked node in both OSM node orders. I also ran
+  54 cases on closed roads with three to eight vertices, varying the
+  crossing position and node order. Twelve lost an arc on the prior
+  revision, and all 54 retained every segment and the marked node on
+  the target.
+- The original collector probes still give the expected ranked
+  crossing score and walking cost for marked and unmarked nodes at
+  10 m and a marked node at 25 m.
+- **Verdict for loop `crosswalk-nodes-182-1`, round 2, target
+  `be183133da4d0416159f15499c48c8117a1a1485` is accepted.**
