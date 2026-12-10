@@ -635,3 +635,36 @@ def test_a_zero_length_piece_costs_nothing_and_is_not_refused() -> None:
     links = build_walk_broach_links(edges, _profile(), nodes=nodes)
     assert _row(links, "by").generalized_cost_s == 0
     assert _row(links, "bc").generalized_cost_s > 0
+
+
+# Issue #180: a junction's crosswalk is mapped a few metres along a leg, not on its node.
+def _collector_crossing(*ways: tuple[str, float, dict[str, Any]], centre: str = "") -> float:
+    """The crossing cost walking along Elm across Main, a tertiary road, at c.
+
+    Each way is (id, metres north of c, tags), a crossing way across Main."""
+    extra = [(pid, "w1", "w2", "footway", {"crossed_road": "tertiary", **tags})
+             for pid, _, tags in ways]  # fmt: skip
+    shapes = {pid: LineString([(390, y), (410, y)]) for pid, y, _ in ways}
+    edges, nodes = _net(extra, shapes=shapes, main="tertiary")
+    nodes["crossing_marking"] = [centre if n == "c" else "" for n in nodes.node_id]
+    return _moves(edges, nodes)("b", "c", "d").crossing_cost_s
+
+
+def test_a_marked_crossing_beside_a_collector_junction_removes_its_crossing_cost() -> None:
+    unmarked = 0.419 / 0.015 / SPEED
+    assert _collector_crossing() == pytest.approx(unmarked)  # nothing mapped
+    assert _collector_crossing(("xm", 10.0, {"crossing_marking": "marked"})) == 0
+    assert _collector_crossing(("xm", 10.0, {})) == 0  # a mapped crossing way is marked
+    assert _collector_crossing(("xm", 10.0, {"crossing_marking": "unmarked"})) == pytest.approx(
+        unmarked
+    )
+    assert _collector_crossing(("xm", 30.0, {"crossing_marking": "marked"})) == pytest.approx(
+        unmarked
+    )  # too far from the junction
+    assert _collector_crossing(centre="marked") == 0  # tagged on the junction itself
+
+
+def test_a_side_streets_crossing_does_not_mark_the_collector() -> None:
+    # A residential crossing way 0.5 m beside Main: its class is not Main's.
+    side = ("xs", 0.5, {"crossed_road": "residential", "crossing_marking": "marked"})
+    assert _collector_crossing(side) == pytest.approx(0.419 / 0.015 / SPEED)

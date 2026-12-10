@@ -35,8 +35,9 @@ The model's terms, mapped to this tool's network (all assumptions):
   charges its own crossing (pieces of one crossing share it by length), and
   counts as marked unless it or its node on the road is tagged unmarked.  Elsewhere, at a node without a signal,
   walking on from one street to another (or straight on) across a road of
-  a third name crosses it, unmarked unless the node is tagged as a marked
-  crossing;
+  a third name crosses it, unmarked unless a marked crossing of that road is
+  mapped within 20 m of the node (``network.crosswalks``; OpenStreetMap
+  seldom tags the junction node itself);
 - **neighborhood commercial** frontage is not known here and is left out;
 - **traveling together** applies only with ``together: true``.
 
@@ -60,7 +61,7 @@ from __future__ import annotations
 import dataclasses
 import functools
 import math
-from collections.abc import Mapping
+from collections.abc import Container, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -72,6 +73,7 @@ from walkbike_routes.defaults import PEDESTRIAN_SIGNAL_WAIT_S, WALK_SPEED_MPH
 from walkbike_routes.models import LinkDirection
 from walkbike_routes.network.base import costs_are_valid, routable_links_frame
 from walkbike_routes.network.broach import MEDIAN_LINK_M
+from walkbike_routes.network.crosswalks import NearbyCrosswalks
 from walkbike_routes.network.pedestrian import (
     COLLECTOR_HIGHWAYS,
     MAJOR_HIGHWAYS,
@@ -410,11 +412,13 @@ class WalkBroachMovements:
             self.signalised |= set(
                 nodes.node_id.astype(str)[nodes.control.astype(str).eq("signal")]
             )
-        # Nodes where a marked crosswalk is tagged on the road itself.
-        self.marked: set[str] = set()
-        if "crossing_marking" in nodes:
-            marked = nodes.crossing_marking.fillna("").astype(str).eq("marked")
-            self.marked = set(nodes.node_id.astype(str)[marked])
+        # A junction's crosswalk, read from the crossings mapped beside it (#180).
+        self.crosswalks = NearbyCrosswalks(physical_edges, nodes)
+        self._paint: dict[tuple[str, str], str] = {}
+        self.road_pieces: dict[str, list[str]] = {}
+        # Nodes taken as marked whatever the map says: the crosswalk screen
+        # (analysis.screens) sets it to every node.
+        self.marked: Container[str] = frozenset()
         # edge id -> (street, crossing way, signalised)
         self.edges: dict[str, tuple[str, bool, bool]] = {}
         self.median_links = set(
@@ -435,6 +439,7 @@ class WalkBroachMovements:
             if highway in BUSY_HIGHWAYS:
                 for node in (str(row["u"]), str(row["v"])):
                     self.roads_at.setdefault(node, []).append((highway, road))
+                self.road_pieces.setdefault(road, []).append(edge_id)
 
     def turns(self, u: str, v: str, w: str) -> bool:
         """Whether walking u-v then v-w is a turn, in the model's sense."""
@@ -457,9 +462,21 @@ class WalkBroachMovements:
         met = [highway for highway, road in self.roads_at.get(v, []) if road not in {here, onto}]
         if any(highway in ARTERIAL_HIGHWAYS for highway in met):
             return "arterial"
-        if any(highway in COLLECTOR_HIGHWAYS for highway in met) and v not in self.marked:
+        collectors = {
+            road
+            for highway, road in self.roads_at.get(v, [])
+            if highway in COLLECTOR_HIGHWAYS and road not in {here, onto}
+        }
+        if v not in self.marked and any(self.crosswalk(v, r) != "marked" for r in collectors):
             return "collector"
         return ""
+
+    def crosswalk(self, node: str, road: str) -> str:
+        """The paint where ``road`` is crossed at ``node`` (``network.crosswalks``)."""
+        key = (node, road)
+        if key not in self._paint:
+            self._paint[key] = self.crosswalks.paint(node, self.road_pieces.get(road, []))
+        return self._paint[key]
 
     def _one_carriageway(self, u: str, v: str, w: str, kind: str) -> bool:
         """Whether the road crossed at ``v`` is a divided road's one carriageway.
