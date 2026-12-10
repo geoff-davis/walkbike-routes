@@ -92,3 +92,21 @@
   in either order, for example by splitting the longer section at
   an interior vertex. Cover the retained crossing and preservation
   of the entire loop through graph construction.
+
+## Handoff, round 2
+
+- Target: `89de773` -> `be18313`; change since round 1: `e706856..be18313`.
+- CN-01 fix: in `osm_streets._distinct`, when a section with no inner
+  node joins a pair an earlier piece of the same way already joins, and
+  that earlier piece has inner nodes, the earlier piece is cut at its
+  middle node instead. The rule for a second piece with inner nodes is
+  unchanged. Two direct links between the same pair, or a clash with
+  another way's link, are left as before (that predates this change).
+- Test: `test_a_crosswalk_beside_a_loops_junction_keeps_every_segment`,
+  your loop (refs `1,2,3,4,5,1`, marked crossing at 5, approach at 1) and
+  its reverse. It checks that every link joins a distinct pair, that all
+  six segments survive, and that n5 is kept marked. Distinct pairs are what
+  the graph needs (`base.py` keeps one arc per pair).
+  `scripts/fails_on_base.sh e706856` on it: fails on `e706856` (the
+  forward order), passes on the tree.
+- `make check`: 1628 passed; `make validation-check`: 58 passed.
