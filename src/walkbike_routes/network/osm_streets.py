@@ -1,7 +1,9 @@
 """Turn an Overpass answer into the street table that ``network.prepare`` reads.
 
-Ways are split wherever they meet another way, and at signals and stop signs,
-so every intersection and controlled point is a node.  Tags are read the way
+Ways are split wherever they meet another way, at signals and stop signs, and
+where a crossing node (``highway=crossing``) sits on a road, so every
+intersection, controlled point and mapped crosswalk is a node; a crosswalk
+mapped only as a node on the road is then found near a junction (#182).  Tags are read the way
 OpenStreetMap documents them:
 
 - ``maxspeed`` without a unit is in km/h; ``"25 mph"`` is in mph.
@@ -128,6 +130,8 @@ def streets(answer: dict[str, Any]) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]
         if way["tags"]["highway"] in ROAD_RANK:
             for n in way["nodes"]:
                 roads.setdefault(int(n), set()).add(way["tags"]["highway"])
+    # A crosswalk mapped only as a node on a road keeps its node and paint (#182).
+    crosswalks = {n for n, t in node_tags.items() if t.get("highway") == "crossing" and n in roads}
     rows: list[dict[str, Any]] = []
     joined: set[frozenset[int]] = set()
     for way in sorted(ways, key=lambda w: int(w["id"])):
@@ -139,7 +143,8 @@ def streets(answer: dict[str, Any]) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]
         for index in range(1, len(refs)):
             node = refs[index]
             last = index == len(refs) - 1
-            if not (last or use[node] > 1 or controls.get(node, "none") != "none"):
+            cut = use[node] > 1 or controls.get(node, "none") != "none" or node in crosswalks
+            if not (last or cut):
                 continue
             sections.extend(_open_pieces(refs[start : index + 1]))
             start = index
