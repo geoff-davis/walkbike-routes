@@ -6,10 +6,10 @@ crosswalk is mapped a few metres along a leg.
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: walkbike-reviewer verifies round 3 (last round of this loop)
+- Status: complete
+- Next action: none; accepted at `8cdb97f` in round 3
 - Review target: `6db13b5` -> `8cdb97f` (round 3 fix: `40a0cdb..8cdb97f`)
-- Open findings: CW-03 fixed, awaiting verification
+- Open findings: none (CW-01, CW-02, CW-03 fixed and verified)
 - Decisions needed from the user: none
 
 ## Loop
@@ -214,3 +214,27 @@ crosswalk is mapped a few metres along a leg.
 - `scripts/fails_on_base.sh 40a0cdb` on the new test: fails on `40a0cdb`
   (both cases), passes on the tree. `make check` on the `8cdb97f` tree: 1612
   passed, coverage 95.66%.
+
+## Review, round 3
+
+- Loop `crosswalk-178-1`, round 3, Standard.
+- Target `8cdb97f2460264f75aedcc0be6700474148ca5b4`. Prior reviewed target
+  `40a0cdbb79f0ab0be632f66a0f97abf3250bdad4`.
+- `uv sync --locked`, `make check`, and `make validation-check` passed
+  in the detached target snapshot. The main suite passed 1,612 tests
+  with 95.66% coverage, and the validation suite passed 58 tests.
+- Both parameter cases of the new regression test passed on the target
+  and failed on `40a0cdb` with `scripts/fails_on_base.sh`.
+- CW-03 is fixed. I reran the synthetic Overpass data through OSM
+  ingestion, network preparation, and the exposure entry points on both
+  revisions. A marked node on Main now scores 2 at the centre or 8 m
+  away, even when the attached crossing way is classed for the other
+  road. The unmarked inputs score 3 and report `no marked crosswalk on
+  the map`. The prior revision reported unknown and scored 3 in all
+  four cases.
+- The CW-01 distance and class probes still keep the point with unknown
+  wording. The CW-02 shared-node probe still scores the junction and
+  qualifying unmarked way at 3 points each. A separate marked way 8 m
+  away still removes the junction penalty.
+- **Verdict for loop `crosswalk-178-1`, round 3, target
+  `8cdb97f2460264f75aedcc0be6700474148ca5b4` is accepted.**
