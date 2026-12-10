@@ -143,6 +143,60 @@ def test_ways_split_at_junctions_and_controlled_nodes() -> None:
     assert set(nodes.node_id) == {"n1", "n3", "n4", "n5", "n9"}
 
 
+def test_a_crosswalk_mapped_as_a_node_on_a_road_is_kept_with_its_paint() -> None:
+    # Issue #182: a zebra node on a road, with no crossing way, was lost inside the link.
+    answer: dict[str, Any] = {
+        "elements": [
+            *({"type": "node", "id": i, "lat": 40.0, "lon": -100 + i / 10000} for i in (1, 3)),
+            {"type": "node", "id": 2, "lat": 40.0, "lon": -100 + 2 / 10000,
+             "tags": {"highway": "crossing", "crossing": "uncontrolled",
+                      "crossing:markings": "zebra"}},
+            {"type": "node", "id": 5, "lat": 40.001, "lon": -100 + 5 / 10000},
+            {"type": "node", "id": 6, "lat": 40.001, "lon": -100 + 6 / 10000,
+             "tags": {"highway": "crossing", "crossing": "unmarked"}},
+            {"type": "node", "id": 7, "lat": 40.001, "lon": -100 + 7 / 10000},
+            {"type": "way", "id": 1, "nodes": [1, 2, 3], "tags": {"highway": "tertiary"}},
+            {"type": "way", "id": 2, "nodes": [5, 6, 7], "tags": {"highway": "footway"}},
+        ]
+    }  # fmt: skip
+    links, nodes = o.streets(answer)
+    # The road splits at its crosswalk node; a crossing node on a path alone does not.
+    assert list(zip(links.link_id, links.u, links.v, strict=True)) == [
+        ("w1-0", "n1", "n2"),
+        ("w1-1", "n2", "n3"),
+        ("w2-0", "n5", "n7"),
+    ]
+    marking = dict(zip(nodes.node_id, nodes.crossing_marking, strict=True))
+    assert marking["n2"] == "marked"
+    assert dict(zip(nodes.node_id, nodes.control, strict=True))["n2"] == "none"
+
+
+@pytest.mark.parametrize("refs", [[1, 2, 3, 4, 5, 1], [1, 5, 4, 3, 2, 1]])
+def test_a_crosswalk_beside_a_loops_junction_keeps_every_segment(refs: list[int]) -> None:
+    # Review CN-01: cutting a loop at a crosswalk next to its junction left two
+    # links between the same nodes, and the routing graph kept only one.
+    corners = {1: (0, 0), 2: (0, 3), 3: (3, 3), 4: (3, 0), 5: (1, 0), 9: (-1, 0)}
+    tags = {5: {"highway": "crossing", "crossing:markings": "zebra"}}
+    answer: dict[str, Any] = {
+        "elements": [
+            *({"type": "node", "id": i, "lat": 40 + y / 10000, "lon": -100 + x / 10000,
+               **({"tags": tags[i]} if i in tags else {})} for i, (x, y) in corners.items()),
+            {"type": "way", "id": 1, "nodes": refs, "tags": {"highway": "residential"}},
+            {"type": "way", "id": 2, "nodes": [9, 1], "tags": {"highway": "residential"}},
+        ]
+    }  # fmt: skip
+    links, nodes = o.streets(answer)
+    pairs = [frozenset((u, v)) for u, v in zip(links.u, links.v, strict=True)]
+    assert len(pairs) == len(set(pairs))
+    segments = {
+        frozenset(pair)
+        for line in links.geometry
+        for pair in zip(line.coords[:-1], line.coords[1:], strict=True)
+    }
+    assert len(segments) == 6  # the loop's five sides and the approach
+    assert dict(zip(nodes.node_id, nodes.crossing_marking, strict=True))["n5"] == "marked"
+
+
 def test_closed_loops_are_cut_into_distinct_pieces() -> None:
     # A cul-de-sac circle 1-2-3-4-1 meeting the street 0-1 only at node 1, and an
     # out-and-back spur 3-5-3 that encloses nothing.
