@@ -445,7 +445,8 @@ class WalkBroachMovements:
                     self.roads_at.setdefault(node, []).append((highway, road))
                 for node in {str(row["u"]), str(row["v"])}:
                     self.legs_at.setdefault(node, []).append((edge_id, road))
-                if not road.startswith(("unnamed ", "edge ")):
+                # Named by the map, not a fallback key ("unnamed <class>", "edge <id>").
+                if _text(row.get("beside_name")) or _text(row.get("name")):
                     self.named_pieces.setdefault(road, []).append(edge_id)
                 # The OpenStreetMap way the piece was cut from (adapters).
                 way = _text(row.get("source_network_id")) or _text(row.get("osm_way_id"))
@@ -493,8 +494,8 @@ class WalkBroachMovements:
         other pieces of their OpenStreetMap ways: a separate unnamed road, or one
         branching off, is not it.
         """
-        if not road.startswith(("unnamed ", "edge ")):
-            return self.named_pieces.get(road, [])
+        if road in self.named_pieces:
+            return self.named_pieces[road]
         legs = [e for e, r in self.legs_at.get(node, []) if r == road]
         ways = {self.way_of[e] for e in legs if e in self.way_of}
         return list(dict.fromkeys([*legs, *(e for w in sorted(ways) for e in self.way_pieces[w])]))

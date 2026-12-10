@@ -707,11 +707,13 @@ def test_a_side_branch_of_the_same_unnamed_class_does_not_mark_the_road_crossed(
     )
 
 
-def test_a_marked_crossing_of_a_divided_roads_other_carriageway_counts() -> None:
+@pytest.mark.parametrize("name", ["Main", "Edge Road", "Unnamed Way"])
+def test_a_marked_crossing_of_a_divided_roads_other_carriageway_counts(name: str) -> None:
     # Main's carriageways run 14 m apart, joined across the median by Elm; a
     # marked crossing of the east one, 10 m north, is within 20 m of both
     # junction nodes (review RC-02).
-    main = {"name": "Main"}
+    # A real name that starts like a fallback key is still a name (review RC-04).
+    main = {"name": name}
     cross = {"crossed_road": "tertiary", "crossing_marking": "marked"}
     extra = [("w_n", "n1", "c1", "tertiary", main), ("w_s", "c1", "s1", "tertiary", main),
              ("e_n", "n2", "c2", "tertiary", main), ("e_s", "c2", "s2", "tertiary", main),

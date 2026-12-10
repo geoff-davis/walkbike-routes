@@ -293,3 +293,58 @@ The user started loop `route-crosswalk-180-2` with a simpler approach.
   loop 1 tests kept. `scripts/fails_on_base.sh 392f78d` on the new tests:
   fail on `392f78d`, pass on the tree. `make check`: 1620 passed, coverage
   95.66%; `make validation-check`: 58 passed.
+
+## Review, loop route-crosswalk-180-2, round 1
+
+- Loop `route-crosswalk-180-2`, round 1, Standard.
+- Target `e26e7781164fc3e03b0de0299919d01c85593ecc`. Prior reviewed target
+  `392f78d1c02d746771d7c42a3446ff049a0d1dce`.
+- `uv sync --locked`, `make check`, and `make validation-check` passed
+  in the detached target snapshot. The main suite passed 1,620 tests
+  with 95.66% coverage, and the validation suite passed 58 tests.
+- All three new regression cases passed on the target and failed on
+  `392f78d` with `scripts/fails_on_base.sh`. Independent probes ran
+  identical synthetic Overpass inputs through OSM ingestion, network
+  preparation, and the walking movement model on both revisions.
+- RC-01's disconnected road, unnamed T-branch, and off-route connector
+  each retain the 20.83 route-cost seconds on the target. RC-03's bend
+  now waives the charge with or without a road name. The RC-02 control
+  named Main still charges zero across its two carriageways when either
+  has a marked crossing.
+- **Verdict for loop `route-crosswalk-180-2`, round 1, target
+  `e26e7781164fc3e03b0de0299919d01c85593ecc` is changes required.**
+
+### Finding
+
+- **RC-04 (medium, blocking).** At
+  `src/walkbike_routes/network/broach_walk.py:448`–`:449` and
+  `:496`–`:500`, the textual prefixes used for generated road keys
+  also match genuine street names. The handoff requires every named
+  road to use its same-name pieces for paint. I changed the named
+  divided-road control from Main to Edge Road, keeping both one-way
+  carriageways 14 m apart and the marked crossing within 20 m of both
+  junction nodes. OSM ingestion supplies the name `edge road`.
+  `392f78d` charges zero across both carriageways, and `e26e778`
+  charges 10.41 route-cost seconds on the carriageway opposite the
+  marked crossing. The target passes the otherwise identical Main
+  control. Carry the distinction between an actual name and a fallback
+  key explicitly when selecting pieces. Add a named divided-road case
+  with a name beginning with "edge" and a space.
+
+## Handoff, loop 2 round 2
+
+- Target: `d8bb462` -> the commit after `c1dc5dd` named "Tell a named road
+  by its map name, not its key's prefix"; change since round 1:
+  `c1dc5dd..` that commit.
+- RC-04 fix: `named_pieces` takes an edge only when the row has a map name
+  (`beside_name` or `name`), not by the key's prefix; `_pieces` uses the
+  named path when the road is in `named_pieces`. A real name such as "Edge
+  Road" or "Unnamed Way" is a name.
+- Test: `test_a_marked_crossing_of_a_divided_roads_other_carriageway_counts`
+  is parametrized over "Main", "Edge Road" and "Unnamed Way";
+  `scripts/fails_on_base.sh e26e778` on it: the two new names fail on
+  `e26e778`, all pass on the tree.
+- `make check`: 1622 passed; `make validation-check`: 58 passed.
+- Review record: the reviewer's round 1 text at "a name beginning with
+  ..." had a code span ending in a space, which markdownlint (MD038)
+  rejects; it now reads `"edge" and a space`, same meaning.
