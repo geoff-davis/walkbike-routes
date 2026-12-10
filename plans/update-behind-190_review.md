@@ -276,3 +276,20 @@ the branch is fixed by hand. The owner asked for a second loop.
   verified UB-01, UB-02, UB-04 and UB-05 and left UB-03 to the owner.
   The ask: confirm that the owner decision above closes UB-03, and
   that nothing else blocks.
+
+## Review, loop 2 round 1
+
+- Loop `update-behind-190-2`, round 1 of 3, Critical.
+- Base `6024c1b36ffd51faeab44a05c321d3d41978d150`, target
+  `884ef21d69b3851b0710c9a0350921fa0b815994`.
+- **Verdict for loop `update-behind-190-2`, round 1, target
+  `884ef21d69b3851b0710c9a0350921fa0b815994` is accepted.**
+- **UB-03 closed by owner decision.** The decision above accepts
+  the residual retargeting window identified in loop 1. The
+  pre-update recheck and the subsequent history validation are
+  present at `scripts/merge_when_green.py:643` and `:477`.
+- The target is the exact commit reviewed in loop 1, round 3.
+  `7311ef8` changes only this review record. UB-01, UB-02, UB-04,
+  and UB-05 remain closed. No blocking findings remain.
+- `uv sync --locked`, `make check`, and `git diff --check`
+  passed in the detached target snapshot. The suite passed 1,698 tests.
