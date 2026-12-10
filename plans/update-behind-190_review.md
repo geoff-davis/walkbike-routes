@@ -154,3 +154,74 @@ pull request is retargeted in that window, GitHub merges the new base
 into the branch. Nothing is merged: the next head check stops ("second
 parent is not on origin/main"), and the branch needs fixing by hand.
 The implementer has asked the owner to accept this residual window.
+
+## Review, round 2
+
+- Loop `update-behind-190-1`, round 2 of 3, Critical.
+- Target `35135b18ece278e9040a95693548347f89ec5071`. Prior target
+  `d114821c135e552189be12110513b905a0b138ea`. Slice base
+  `6024c1b36ffd51faeab44a05c321d3d41978d150`.
+- **Verdict for loop `update-behind-190-1`, round 2, target
+  `35135b18ece278e9040a95693548347f89ec5071` is changes required.**
+- `uv sync --locked`, `make check`, and `git diff --check`
+  passed in the detached snapshot. The suite passed 1,692 tests.
+  All seven selected round 2 cases passed on the target and failed
+  on `d114821`. Additional probes used disposable Git repositories
+  and scripted GitHub responses.
+
+### Round 1 findings
+
+- **UB-01 fixed.** The separate `update` action rechecks a cached
+  head when GitHub reports it behind. The test advances main after
+  the first CI poll and verifies that the new head is the one merged.
+- **UB-02 fixed.** Running checks keep the action at `wait`, and
+  the test verifies that an update is issued after the checks pass.
+  A scripted draft status also produced zero updates on the target,
+  compared with one on the prior revision.
+- **UB-03 mitigated, owner decision pending.** The fresh read catches
+  a PR that has already closed, changed head, or changed base. The
+  retarget test passed. The update operation still uses the current
+  PR base and can write from a different base if it changes after
+  the recheck. The owner decision on that residual risk is pending
+  in the submission.
+  [GitHub update-branch contract](https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch)
+- **UB-04 fixed.** The code records the attempted update before the
+  call. Definite refusals stop and unclear replies trigger polling
+  with no resend for that head. In a separate probe, the simulated
+  branch advanced while the reply timed out, and the target went
+  on to merge only the new head after one update request.
+
+### New finding
+
+- **UB-05 (medium, blocking).** The new pre-update read and JSON
+  parse at `scripts/merge_when_green.py:642`–`:651` can raise
+  directly out of the loop, whose retry handler catches
+  `LookFailed` at `:719`. In the same disposable behind-branch
+  scenario, a one-off subprocess failure or an empty response on
+  the recheck raised `CalledProcessError` or `JSONDecodeError`
+  on the target before any update request. The prior revision
+  completed the scenario with one update because it did not make
+  that extra read. A recoverable read failure now terminates the
+  run on the first failed recheck. Route failed or unreadable
+  rechecks through the bounded read retry path and require a valid
+  recheck before writing.
+
+## Round 3 submission
+
+- Loop `update-behind-190-1`, round 3 of 3, Critical. Target
+  `35135b1..884ef21`; whole slice `6024c1b..884ef21`. Expiry unchanged:
+  2026-12-10 21:33 UTC.
+- `make check` at 884ef21: 1,698 passed.
+- UB-05: the re-read right before the write sits in its own `try`: a
+  `CalledProcessError` or an unreadable answer (`ValueError`, `KeyError`,
+  `TypeError`: empty, a list, `{}`, a string) raises `LookFailed`, so it
+  takes the bounded retry path (up to `LOOKS`, then a stop). Fields are
+  read with `[]`, so a missing one is unreadable rather than "changed".
+  No update is sent without a valid re-read.
+- Tests: `test_a_failed_read_before_the_update_is_tried_again` (5 cases:
+  failure, empty, `[]`, `{}`, `"x"`; two bad answers, then one update
+  and the merge) and `test_a_read_before_the_update_failing_every_time_stops`.
+  `scripts/fails_on_base.sh 35135b1`: 5 of the 6 fail on 35135b1. The
+  `{}` case passes there too: the older code read it as "changed" and
+  looked again, which also ended in one update.
+- UB-03's residual window: still waiting on the owner.
