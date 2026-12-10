@@ -206,3 +206,54 @@ was tagged marked. Follow-up to #178/#179, which fixed the ranked crossings.
 - `scripts/fails_on_base.sh a86c37b` on both: fail on `a86c37b`, pass on the
   tree. `make check`: 1617 passed, coverage 95.64%; `make validation-check`:
   58 passed.
+
+## Review, round 3
+
+- Loop `route-crosswalk-180-1`, round 3, Standard.
+- Target `392f78d1c02d746771d7c42a3446ff049a0d1dce`. Prior reviewed target
+  `a86c37bc467297eeda19a50d9421348cc53eb4d1`.
+- `uv sync --locked`, `make check`, and `make validation-check` passed
+  in the detached target snapshot. The main suite passed 1,617 tests
+  with 95.63% coverage, and the validation suite passed 58 tests.
+- Both new tests passed on the target and failed on `a86c37b` with
+  `scripts/fails_on_base.sh`. Independent probes ran identical synthetic
+  Overpass inputs through ingestion, preparation, and the walking
+  movement model on both revisions.
+- The disconnected-collector controls still pass. The original unnamed
+  T-branch probe now retains the 20.83 route-cost seconds. RC-02's
+  divided-road probe now charges zero with a mark on either carriageway
+  and 20.83 route-cost seconds with neither marked.
+- **Verdict for loop `route-crosswalk-180-1`, round 3, target
+  `392f78d1c02d746771d7c42a3446ff049a0d1dce` is changes required.**
+
+### Findings
+
+- **RC-01 (medium, blocking, remains open).** At
+  `src/walkbike_routes/network/broach_walk.py:478`–`:480` and
+  `:525`–`:536`, any short link to the same unnamed-class key can
+  supply a median start, including an off-route connector to a separate
+  collector. In the probe, the route
+  walks straight along Elm across an unnamed two-way tertiary road.
+  A short residential connector goes from that junction to a separate
+  unnamed two-way tertiary road 14 m east. Only that separate road
+  has a marked crossing, 10 m north of Elm. The route stays on Elm.
+  The model's own
+  `_one_carriageway` returns false on both revisions. The prior
+  revision charges the full 20.83 route-cost seconds, and the target
+  charges zero. Giving the second road its own name or removing the
+  connector preserves the charge. Require evidence of a divided-road
+  relationship before taking paint from across a short link. Keep the
+  successful named divided-road case.
+
+- **RC-03 (medium, blocking).** At
+  `src/walkbike_routes/network/broach_walk.py:548`–`:557`, the 45°
+  cutoff also rejects a continuation identified by the same OSM way.
+  The acceptance criterion allows a marked crossing of the same road
+  within 20 m. In the probe, the collector bends 90° at a residential
+  junction 8 m north, with a marked crossing 10 m along the bend.
+  The importer splits the collector at the residential junction and
+  preserves the same `source_network_id` on each piece. A route across
+  the collector at the original junction pays zero on the prior
+  revision and 20.83 route-cost seconds on the target, for both a named
+  and an unnamed collector. Follow established way continuity at bends
+  and use the heading rule to resolve ambiguous continuations.

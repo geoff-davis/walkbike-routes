@@ -68,13 +68,12 @@ from typing import Any
 import geopandas as gpd
 import networkx as nx
 import pandas as pd
-from shapely.geometry import Point
 
 from walkbike_routes.defaults import PEDESTRIAN_SIGNAL_WAIT_S, WALK_SPEED_MPH
 from walkbike_routes.models import LinkDirection
 from walkbike_routes.network.base import costs_are_valid, routable_links_frame
 from walkbike_routes.network.broach import MEDIAN_LINK_M
-from walkbike_routes.network.crosswalks import CROSSWALK_NEAR_M, NearbyCrosswalks
+from walkbike_routes.network.crosswalks import NearbyCrosswalks
 from walkbike_routes.network.pedestrian import (
     COLLECTOR_HIGHWAYS,
     MAJOR_HIGHWAYS,
@@ -386,29 +385,6 @@ def _road(edge: Mapping[str, Any], edge_id: str) -> str:
     return f"unnamed {highway}" if highway in BUSY_HIGHWAYS else f"edge {edge_id}"
 
 
-STRAIGHT_ON_DEG = 45.0  # a road goes on along the piece this close to straight ahead
-
-
-def _leaving(line: Any, point: Point) -> float:
-    """The direction, in degrees, leaving ``point`` along ``line`` from its nearer end."""
-    parts = list(getattr(line, "geoms", [line]))  # a multi-line: its part ending nearest
-    first, last = parts[0].coords, parts[-1].coords
-    if Point(last[-1]).distance(point) < Point(first[0]).distance(point):
-        coords = list(reversed(list(last)))
-    else:
-        coords = list(first)
-    x0, y0 = coords[0][:2]
-    for x, y in (c[:2] for c in coords[1:]):
-        if (x, y) != (x0, y0):
-            return math.degrees(math.atan2(y - y0, x - x0))
-    return math.nan
-
-
-def _angle(a: float, b: float) -> float:
-    """The angle between two directions, 0 to 180 degrees (NaN if either is)."""
-    return abs((a - b + 180.0) % 360.0 - 180.0)
-
-
 class WalkBroachMovements:
     """The model's turn and crossing terms for each movement ``u-v-w`` at a node.
 
@@ -439,12 +415,11 @@ class WalkBroachMovements:
         # A junction's crosswalk, read from the crossings mapped beside it (#180).
         self.crosswalks = NearbyCrosswalks(physical_edges, nodes)
         self._paint: dict[tuple[str, str], str] = {}
-        # node -> (edge, road, far end, line) for busy roads: a road is followed
-        # piece by piece from a junction, as unnamed roads of one class share a key.
-        self.road_links: dict[str, list[tuple[str, str, str, Any]]] = {}
-        # node -> (far end, street) of each short link there that may join a
-        # divided road's carriageways
-        self.median_at: dict[str, list[tuple[str, str]]] = {}
+        # The pieces of each named busy road, and of each OSM way, for its crosswalks.
+        self.named_pieces: dict[str, list[str]] = {}
+        self.way_pieces: dict[str, list[str]] = {}
+        self.legs_at: dict[str, list[tuple[str, str]]] = {}  # node -> (edge, road)
+        self.way_of: dict[str, str] = {}
         # Nodes taken as marked whatever the map says: the crosswalk screen
         # (analysis.screens) sets it to every node.
         self.marked: Container[str] = frozenset()
@@ -456,11 +431,7 @@ class WalkBroachMovements:
             ]
         )
         self.roads_at: dict[str, list[tuple[str, str]]] = {}
-        for raw, line in zip(
-            physical_edges.drop(columns="geometry").to_dict("records"),
-            physical_edges.geometry,
-            strict=True,
-        ):
+        for raw in physical_edges.drop(columns="geometry").to_dict("records"):
             row = {str(k): v for k, v in raw.items()}
             edge_id = str(row["physical_edge_id"])
             road = _road(row, edge_id)
@@ -472,12 +443,15 @@ class WalkBroachMovements:
             if highway in BUSY_HIGHWAYS:
                 for node in (str(row["u"]), str(row["v"])):
                     self.roads_at.setdefault(node, []).append((highway, road))
-                ends = (str(row["u"]), str(row["v"]))
-                for near, far in (ends, ends[::-1]):
-                    self.road_links.setdefault(near, []).append((edge_id, road, far, line))
-            if edge_id in self.median_links and str(row["u"]) != str(row["v"]):
-                self.median_at.setdefault(str(row["u"]), []).append((str(row["v"]), road))
-                self.median_at.setdefault(str(row["v"]), []).append((str(row["u"]), road))
+                for node in {str(row["u"]), str(row["v"])}:
+                    self.legs_at.setdefault(node, []).append((edge_id, road))
+                if not road.startswith(("unnamed ", "edge ")):
+                    self.named_pieces.setdefault(road, []).append(edge_id)
+                # The OpenStreetMap way the piece was cut from (adapters).
+                way = _text(row.get("source_network_id")) or _text(row.get("osm_way_id"))
+                if way:
+                    self.way_of[edge_id] = way
+                    self.way_pieces.setdefault(way, []).append(edge_id)
 
     def turns(self, u: str, v: str, w: str) -> bool:
         """Whether walking u-v then v-w is a turn, in the model's sense."""
@@ -510,52 +484,20 @@ class WalkBroachMovements:
         return ""
 
     def _pieces(self, node: str, road: str) -> list[str]:
-        """``road``'s pieces reached from ``node`` along the road itself.
+        """``road``'s pieces for its crosswalk at ``node`` (``network.crosswalks``
+        keeps those within reach).
 
-        Its legs at ``node`` (and, for a divided road, at the other carriageway's
-        node across a median link) are followed outward while within
-        CROSSWALK_NEAR_M of ``node``, straight on only: at a fork the piece
-        within STRAIGHT_ON_DEG of straight ahead is the road, so a side branch, or
-        a separate road, under the same key (unnamed roads of one class) is not
-        taken.
+        A named road is every piece of that name, so both carriageways of a
+        divided road and the road round a bend count.  Unnamed roads of one class
+        share a key, so an unnamed road is only its legs at ``node`` and the
+        other pieces of their OpenStreetMap ways: a separate unnamed road, or one
+        branching off, is not it.
         """
-        here = self.crosswalks.points.get(node)
-        if here is None:
-            return []
-        # A median link is another street's (a short piece of the road itself is not).
-        starts = [node] + [
-            far
-            for far, street in self.median_at.get(node, [])
-            if street != road
-            and any(name == road for _, name, _, _ in self.road_links.get(far, []))
-        ]
-        found: list[str] = []
-        for start in starts:
-            for edge_id, name, far, line in self.road_links.get(start, []):
-                if name == road and edge_id not in found:
-                    self._follow(edge_id, far, line, road, here, found)
-        return found
-
-    def _follow(
-        self, edge_id: str, at: str, line: Any, road: str, here: Point, found: list[str]
-    ) -> None:
-        """Add a piece and the road's pieces straight on from its far end ``at``."""
-        while True:
-            found.append(edge_id)
-            point = self.crosswalks.points.get(at)
-            if point is None or line.distance(here) > CROSSWALK_NEAR_M:
-                return
-            arriving = _leaving(line, point)  # back along the piece just walked
-            best: tuple[float, str, str, Any] | None = None
-            for other, name, far, next_line in self.road_links.get(at, []):
-                if name != road or other in found or other == edge_id:
-                    continue
-                off = 180.0 - _angle(arriving, _leaving(next_line, point))
-                if off <= STRAIGHT_ON_DEG and (best is None or off < best[0]):
-                    best = (off, other, far, next_line)
-            if best is None:
-                return
-            _, edge_id, at, line = best
+        if not road.startswith(("unnamed ", "edge ")):
+            return self.named_pieces.get(road, [])
+        legs = [e for e, r in self.legs_at.get(node, []) if r == road]
+        ways = {self.way_of[e] for e in legs if e in self.way_of}
+        return list(dict.fromkeys([*legs, *(e for w in sorted(ways) for e in self.way_pieces[w])]))
 
     def crosswalk(self, node: str, road: str) -> str:
         """The paint where ``road`` is crossed at ``node`` (``network.crosswalks``)."""

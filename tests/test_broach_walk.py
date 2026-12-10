@@ -726,3 +726,34 @@ def test_a_marked_crossing_of_a_divided_roads_other_carriageway_counts() -> None
     moves = _moves(edges, nodes)
     assert moves("b", "c1", "c2").crossing_cost_s == 0
     assert moves("c1", "c2", "d").crossing_cost_s == 0
+
+
+@pytest.mark.parametrize("named", [False, True])
+def test_a_marked_crossing_round_a_bend_of_the_same_road_counts(named: bool) -> None:
+    # Main bends east 8 m north of c, as one OSM way split at the bend; its marked
+    # crossing is 10 m along the bend (review RC-03).
+    road: dict[str, Any] = {"name": "Main" if named else "", "osm_way_id": 5}
+    cross = {"crossed_road": "tertiary", "crossing_marking": "marked"}
+    extra = [("kc", "k", "c", "tertiary", road), ("ke", "k", "e2", "tertiary", road),
+             ("xb", "x1", "x2", "footway", cross)]  # fmt: skip
+    more = {"k": (400.0, 8.0), "e2": (500.0, 8.0), "x1": (410.0, 3.0), "x2": (410.0, 13.0)}
+    edges, nodes = _net(extra, main="tertiary", more=more, drop=frozenset({"nc"}))
+    edges.loc[edges.physical_edge_id.eq("cs"), ["name", "source_network_id"]] = [road["name"], "5"]
+    assert _moves(edges, nodes)("b", "c", "d").crossing_cost_s == 0
+
+
+def test_a_connector_to_a_separate_unnamed_road_lends_no_crosswalk() -> None:
+    # A short residential link joins c to another unnamed collector 14 m east;
+    # only that road has a marked crossing, 10 m north (review RC-01).
+    unnamed = {"name": ""}
+    cross = {"crossed_road": "tertiary", "crossing_marking": "marked"}
+    extra = [("link", "c", "r1", "residential", {"name": "Link"}),
+             ("rn", "r_n", "r1", "tertiary", unnamed), ("rs", "r1", "r_s", "tertiary", unnamed),
+             ("xo", "x1", "x2", "footway", cross)]  # fmt: skip
+    more = {"r1": (414.0, 0.0), "r_n": (414.0, 100.0), "r_s": (414.0, -100.0),
+            "x1": (409.0, 10.0), "x2": (419.0, 10.0)}  # fmt: skip
+    edges, nodes = _net(extra, main="tertiary", more=more)
+    edges.loc[edges.physical_edge_id.isin(["nc", "cs"]), "name"] = ""
+    assert _moves(edges, nodes)("b", "c", "d").crossing_cost_s == pytest.approx(
+        0.419 / 0.015 / SPEED
+    )
