@@ -83,3 +83,53 @@ crosswalk is mapped a few metres along a leg.
     and is a separate change.
   - Mapped crossing ways that a route walks are unchanged: untagged means
     marked there, as before.
+
+## Review, round 1
+
+- Loop `crosswalk-178-1`, round 1, Standard.
+- Target `0ba954b8e077e03b65f43fb85b601b04a2d23796`, base
+  `6db13b5c7e12723df780d841ef2df3824d98fa43`.
+- `uv sync --locked`, `make check`, and `make validation-check` passed
+  in the detached target snapshot. The main suite passed 1,607 tests
+  with 95.65% coverage, and the validation suite passed 58 tests.
+- All four added junction tests passed on the target and failed on the
+  base with `scripts/fails_on_base.sh`. Independent probes ran the same
+  synthetic inputs on both revisions through `crossing_events` and
+  `exposed_crossings`. The target correctly removes the penalty for a
+  marked crossing of the road 8 m away, retains the point with unknown
+  wording when nothing is mapped, and rejects a residential crossing
+  within 0.5 m of Main when every nearby Main leg is secondary.
+- **Verdict for loop `crosswalk-178-1`, round 1, target
+  `0ba954b8e077e03b65f43fb85b601b04a2d23796` is changes required.**
+
+### Findings
+
+- **CW-01 (medium, blocking).** At
+  `src/walkbike_routes/analysis/exposure_crossings.py:193` and
+  `:196`–`:205`, the junction distance, contact with the road, and
+  road class can come from different parts of the crossing or different
+  road segments. The acceptance criterion requires a crossing of the
+  road within 20 m. In the first probe, a marked way came within 11 m
+  of the junction but first touched Main 35 m away. The junction score
+  dropped from 3 on the base to 2 on the target. In the second probe,
+  a secondary side-street crossing came within 0.5 m of Main's primary
+  leg, while the secondary leg of Main stayed 4 m away. The target
+  accepted the class from the secondary leg and the distance from the
+  primary leg, dropping the junction score from 4 to 3. Check the
+  crossing's contact within 20 m and apply the 1 m and class checks to
+  the same road segment. Both probes should keep the unknown point.
+
+- **CW-02 (medium, blocking).** At
+  `src/walkbike_routes/analysis/exposure_crossings.py:213`–`:221`
+  and `:306`, a crossing way and its own on-road node supply paint
+  independently. Ingestion resolves conflicting tags on that one
+  crossing in favor of explicit unmarked paint
+  (`src/walkbike_routes/network/osm_streets.py:229`–`:234`).
+  I ran ingestion's `crossing_attributes` with an explicit unmarked
+  way sharing its on-road node with explicit marked paint, 8 m from
+  the junction. The base assigned both the mapped way and the
+  junction 3 points. The target still assigns 3 to the way and now
+  assigns 2 to the junction, because the same crossing's node overrides
+  the resolved unmarked paint. Use the resolved marking when a node
+  belongs to a qualifying crossing way. Preserve the marked result
+  when a separate crossing on another leg is marked.

@@ -580,9 +580,15 @@ def test_the_network_tables_are_built_once_for_the_same_edges_and_nodes() -> Non
 
 
 # Issue #178: a junction's crosswalk is mapped a few metres along a leg, not on its node.
-def _junction_crossing(*extra: dict[str, object], marks: dict[str, str] | None = None) -> str:
-    """The factors of the junction crossing straight over Main Street at c."""
-    edges = _edges()
+def _junction_crossing(
+    *extra: dict[str, object],
+    marks: dict[str, str] | None = None,
+    changes: dict[str, dict[str, object]] | None = None,
+) -> str:
+    """The factors of the junction crossing straight over Main Street at c.
+
+    ``marks`` adds nodes "m0", "m1", ... at "x,y" with that crossing paint."""
+    edges = _edges(**(changes or {}))
     if extra:
         edges = gpd.GeoDataFrame([*edges.to_dict("records"), *extra], geometry="geometry",
                                  crs=edges.crs)  # fmt: skip
@@ -632,3 +638,27 @@ def test_a_crossing_far_off_or_of_the_side_street_does_not_mark_the_junction() -
     assert "crosswalk unknown" in _junction_crossing(_way(25.0, crossing_marking="marked"))
     side = _way(8.0, across="oak", crossing_marking="marked")
     assert "crosswalk unknown" in _junction_crossing(side)
+
+
+def test_a_crossing_must_meet_the_road_within_reach_of_the_junction() -> None:
+    # Within 11 m of the junction, but it meets Main Street only 35 m away (review CW-01).
+    far = _way(0.0, crossing_marking="marked")
+    far["geometry"] = LineString([(0, 11), (35, 1), (35, -10)])
+    assert "crosswalk unknown" in _junction_crossing(far)
+
+
+def test_a_crossings_class_is_checked_against_the_road_piece_it_meets() -> None:
+    # A secondary road's crossing 0.5 m from Main's primary leg is not Main's crossing,
+    # though Main's other leg is secondary (review CW-01).
+    side = _way(0.0, crossing_marking="marked")
+    side["geometry"] = LineString([(-10, 0.5), (-10, 10)])
+    assert "crosswalk unknown" in _junction_crossing(side, changes={"mw": {"highway": "primary"}})
+
+
+def test_a_crossing_ways_own_node_does_not_overrule_its_settled_paint() -> None:
+    # Ingestion settles a way and its on-road node into one marking (review CW-02).
+    half = _way(8.0, crossing_marking="unmarked", v="m0")
+    half["geometry"] = LineString([(8, -10), (8, 0)])
+    assert "no marked crosswalk" in _junction_crossing(half, marks={"8,0": "marked"})
+    other = _way(-11.0, crossing_marking="marked")  # another leg's marked crossing still counts
+    assert "crosswalk" not in _junction_crossing(half, other, marks={"8,0": "marked"})
