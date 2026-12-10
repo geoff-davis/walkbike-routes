@@ -34,6 +34,7 @@ REPO = f"{OWNER}/{NAME}"
 GH_REPO_ARG = f"github.com/{REPO}"
 REPO_ID = 1467702648
 CI_WORKFLOW = ".github/workflows/ci.yml"
+HEAD_STEP = "Confirm the pull request head is what is tested"
 GREEN = [
     {"__typename": "CheckRun", "name": "quality", "status": "COMPLETED", "conclusion": "SUCCESS"},
     {"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "SUCCESS"},
@@ -186,8 +187,22 @@ def ci_run(head: str, run_id: int = 1, **more: Any) -> dict:
     }
 
 
-def job(name: str, conclusion: str = "success") -> dict:
+def step(name: str = HEAD_STEP, conclusion: str = "success") -> dict:
     return {"name": name, "status": "completed", "conclusion": conclusion}
+
+
+def job(name: str, conclusion: str = "success", steps: list[dict] | None = None) -> dict:
+    steps = [step("Set up job"), step()] if steps is None else steps
+    return {"name": name, "status": "completed", "conclusion": conclusion, "steps": steps}
+
+
+def protection(
+    strict: object = True, contexts: object = ("quality", "test"), admins: object = True
+) -> dict:
+    return {
+        "required_status_checks": {"strict": strict, "contexts": list(contexts)},  # type: ignore[call-overload]
+        "enforce_admins": {"enabled": admins},
+    }
 
 
 def failing(name: str) -> subprocess.CalledProcessError:
@@ -218,7 +233,7 @@ class GH:
         self.after_merge: Callable[[], object] = lambda: None  # what happens once merged
         self.runs: list[dict] | None = None  # CI runs listed; None: one green run of the head
         self.jobs: dict[int, list[dict]] = {}  # each run's jobs; unlisted: quality and test, green
-        self.protection = {"strict": True, "contexts": ["quality", "test"]}  # main's rules
+        self.protection = protection()  # main's branch protection
         self.listings: list[object] = []  # jobs answers given before the usual one
         self.head = ""  # the head of the last view given
 
@@ -236,8 +251,10 @@ class GH:
             self.head = v["headRefOid"]
             return json.dumps(v)
         if kind == "api":
-            if call[3].endswith("/protection/required_status_checks"):
+            if call[3].endswith("/branches/main/protection"):
                 return json.dumps(self.protection)
+            if call[3].endswith("/protection/required_status_checks"):  # read by older code
+                return json.dumps(self.protection.get("required_status_checks", {}))
             if call[3].endswith("/runs"):
                 runs = [ci_run(self.head)] if self.runs is None else self.runs
                 return json.dumps({"workflow_runs": runs})
@@ -777,7 +794,14 @@ def test_an_incomplete_jobs_list_stops(repo: Repo, listing: dict) -> None:
 
 @pytest.mark.parametrize(
     "listing",
-    [{"total_count": 1, "jobs": [None]}, {"total_count": 1, "jobs": [{}]}, {"jobs": None}, []],
+    [
+        {"total_count": 1, "jobs": [None]},
+        {"total_count": 1, "jobs": [{}]},
+        {"jobs": None},
+        [],
+        {"total_count": 2, "jobs": [job("quality"), {**job("test"), "steps": None}]},
+        {"total_count": 2, "jobs": [job("quality"), job("test", steps=[None])]},  # type: ignore[list-item]
+    ],
 )
 def test_an_unreadable_jobs_list_is_read_again(repo: Repo, listing: object) -> None:
     head = repo.publish(repo.branch())
@@ -822,9 +846,12 @@ def test_main_moving_while_waiting_stops_before_the_merge(repo: Repo) -> None:
 @pytest.mark.parametrize(
     "protection",
     [
-        {"strict": False, "contexts": ["quality", "test"]},
-        {"contexts": ["quality", "test"]},
-        {"strict": True, "contexts": ["quality"]},
+        protection(strict=False),
+        protection(strict=None),
+        protection(contexts=["quality"]),
+        protection(admins=False),
+        {"required_status_checks": {"strict": True, "contexts": ["quality", "test"]}},
+        {"enforce_admins": {"enabled": True}},
     ],
 )
 def test_no_merge_unless_github_refuses_a_branch_behind_main(repo: Repo, protection: dict) -> None:
@@ -834,6 +861,34 @@ def test_no_merge_unless_github_refuses_a_branch_behind_main(repo: Repo, protect
     gh.protection = protection
     assert go(gh, head) == 1
     assert gh.merges() == []
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        [step("Set up job")],
+        [step(), step()],
+        [step(conclusion="skipped")],
+        [step(conclusion="failure")],
+        [step(HEAD_STEP.lower())],
+    ],
+)
+def test_a_run_without_the_head_step_is_not_proof(repo: Repo, steps: list[dict]) -> None:
+    # A run whose workflow definition predates checking out the head, or whose check failed.
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)])
+    gh.jobs = {1: [job("quality"), job("test", steps=steps)]}
+    assert go(gh, head) == 1
+    assert gh.merges() == []
+
+
+def test_each_required_ci_job_confirms_the_head() -> None:
+    ci = (SCRIPT.parents[1] / CI_WORKFLOW).read_text(encoding="utf-8")
+    for name in ("quality", "test"):
+        body = ci.split(f"\n  {name}:\n", 1)[1].split("\n  # ", 1)[0]
+        assert f"- name: {HEAD_STEP}\n" in body
+    assert ci.count(f"- name: {HEAD_STEP}\n") == 2
+    assert 'run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"' in ci
 
 
 def test_ci_tests_the_pull_requests_own_head() -> None:

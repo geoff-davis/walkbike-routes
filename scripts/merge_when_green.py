@@ -15,9 +15,10 @@ exempt one (``--exempt``). It:
 - works only on a pull request into main, and stops if it targets anything else;
 - stops unless main is in the head's history ("branch behind main"), so the merge's
   tree is the head's own, the tree CI tested (CI checks out the head itself, not
-  GitHub's merge with the base), and, before a merge, unless main's branch protection
-  makes GitHub refuse to merge a branch behind main (strict status checks), which
-  closes the gap between that check and the merge;
+  GitHub's merge with the base, and each required job passes ``HEAD_STEP`` to show
+  it), and, before a merge, unless main's branch protection makes GitHub refuse to
+  merge a branch behind main (strict status checks, enforced for administrators),
+  which closes the gap between that check and the merge;
 - stops unless the pull request's head is that commit or follows it only by allowed
   commits, found by walking first parents from the head back to it, checked when a
   head is first seen and again, against a fresh fetch of main, right before a merge:
@@ -76,6 +77,9 @@ REMOTE = f"git@github.com:{REPO}.git"  # fetched from and pushed to, rather than
 AUTHORS = (OWNER, "app/dependabot")  # whose pull requests the standing approval covers
 CI_WORKFLOW = ".github/workflows/ci.yml"
 REQUIRED = ("quality", "test")  # main's required checks: jobs of CI_WORKFLOW
+# A step each required job must have run and passed: it confirms the job tested the pull
+# request's head, and its presence shows the run used a workflow definition that does so.
+HEAD_STEP = "Confirm the pull request head is what is tested"
 MAIN_REF = "refs/merge-when-green/main"  # where main and the pull request are fetched to
 PR_REF = "refs/merge-when-green/pr"
 GH_ENV_DROPPED = ("GH_REPO", "GH_HOST")  # would point gh at another repository
@@ -258,17 +262,22 @@ def ci_problem(sha: str, branch: str, gh: Runner) -> tuple[str, str]:
                     "api",
                     "--method",
                     "GET",
-                    f"repos/{REPO}/branches/main/protection/required_status_checks",
+                    f"repos/{REPO}/branches/main/protection",
                     "--hostname",
                     HOST,
                 ]
             )
         )
-        if rules.get("strict") is not True or not set(REQUIRED) <= set(rules.get("contexts")):
+        status = rules.get("required_status_checks") or {}
+        if (
+            status.get("strict") is not True
+            or not set(REQUIRED) <= set(status.get("contexts") or [])
+            or (rules.get("enforce_admins") or {}).get("enabled") is not True
+        ):
             return "stop", (
                 "main's branch protection must require quality and test and that a branch"
-                " is up to date before merging; without it GitHub may merge onto a main"
-                " CI did not test"
+                " is up to date before merging, for administrators too; without it GitHub"
+                " may merge onto a main CI did not test"
             )
         runs = json.loads(
             gh(
@@ -324,7 +333,11 @@ def ci_problem(sha: str, branch: str, gh: Runner) -> tuple[str, str]:
         )
         jobs = listed["jobs"]
         if not isinstance(jobs, list) or not all(
-            isinstance(j, dict) and isinstance(j.get("name"), str) for j in jobs
+            isinstance(j, dict)
+            and isinstance(j.get("name"), str)
+            and isinstance(j.get("steps"), list)
+            and all(isinstance(t, dict) for t in j["steps"])
+            for j in jobs
         ):
             raise ValueError(f"unreadable jobs list: {_show(repr(jobs))}")
         if listed.get("total_count") != len(jobs):
@@ -342,6 +355,12 @@ def ci_problem(sha: str, branch: str, gh: Runner) -> tuple[str, str]:
             return "stop", f"{CI_WORKFLOW} run {latest['id']} has {len(found)} jobs named {name}"
         if found[0].get("conclusion") != "success":
             return "stop", f"{CI_WORKFLOW} job {name} ended {found[0].get('conclusion')}"
+        steps = [t for t in found[0]["steps"] if t.get("name") == HEAD_STEP]
+        if len(steps) != 1 or steps[0].get("conclusion") != "success":
+            return "stop", (
+                f"{CI_WORKFLOW} job {name} did not pass the step {HEAD_STEP!r} once: the run"
+                " may predate the workflow that tests the pull request's own head"
+            )
     return "ok", "checks passed"
 
 

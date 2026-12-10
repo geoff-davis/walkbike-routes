@@ -31,6 +31,13 @@ jobs:
           GIT_HTTP_LOW_SPEED_LIMIT: "1"
           GIT_HTTP_LOW_SPEED_TIME: "60"
 
+      # scripts/merge_when_green.py requires this step, by name, in each required job.
+      - name: Confirm the pull request head is what is tested
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
         with:
@@ -76,6 +83,13 @@ jobs:
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: "1"
           GIT_HTTP_LOW_SPEED_TIME: "60"
+
+      # scripts/merge_when_green.py requires this step, by name, in each required job.
+      - name: Confirm the pull request head is what is tested
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
 
       - name: Install uv and Python
         uses: astral-sh/setup-uv@v10.4.2
