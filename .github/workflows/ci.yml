@@ -5,9 +5,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    # edited: a retargeted pull request is tested again against its new base
-    # (scripts/merge_when_green.py merges on the latest run).
-    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -25,6 +22,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
         timeout-minutes: 5
+        with:
+          # A pull request's own head, not GitHub's merge of it with the base: the tree
+          # scripts/merge_when_green.py merges once main is in the head's history.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
         env:
           # Abort stalled HTTP transfers so checkout's fetch retries can run.
           GIT_HTTP_LOW_SPEED_LIMIT: "1"
@@ -68,6 +69,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
         timeout-minutes: 5
+        with:
+          # A pull request's own head, not GitHub's merge of it with the base: the tree
+          # scripts/merge_when_green.py merges once main is in the head's history.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: "1"
           GIT_HTTP_LOW_SPEED_TIME: "60"

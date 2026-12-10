@@ -8,14 +8,16 @@ it waits for CI and prints one line per change of state. ``--head`` is the accep
 of a reviewed slice (``--review`` names its review record), or the pushed head of an
 exempt one (``--exempt``). It:
 
-- works only on this repository (``REPO``): every gh call names it and ignores GH_REPO
-  and GH_HOST, and git fetches and pushes by its URL, never by ``origin``;
+- works only on this repository (``REPO``): every gh call names it and github.com and
+  ignores GH_REPO, GH_HOST and gh's configured default host, and git fetches and pushes by its URL, never by ``origin``;
 - before anything else, stops on a pull request whose head branch is in another
   repository (a fork) or whose author is not the owner, Dependabot excepted;
 - works only on a pull request into main, and stops if it targets anything else;
 - stops unless main is in the head's history ("branch behind main"), so the merge's
-  tree is the head's own, the tree CI tested (CI runs again when a pull request is
-  retargeted);
+  tree is the head's own, the tree CI tested (CI checks out the head itself, not
+  GitHub's merge with the base), and, before a merge, unless main's branch protection
+  makes GitHub refuse to merge a branch behind main (strict status checks), which
+  closes the gap between that check and the merge;
 - stops unless the pull request's head is that commit or follows it only by allowed
   commits, found by walking first parents from the head back to it, checked when a
   head is first seen and again, against a fresh fetch of main, right before a merge:
@@ -67,6 +69,8 @@ FIELDS = (
 )
 OWNER, NAME = "geoff-davis", "walkbike-routes"
 REPO = f"{OWNER}/{NAME}"  # the only repository this script reads or merges in
+HOST = "github.com"  # named in every gh call: gh's configured default host is not used
+GH_REPO_ARG = f"{HOST}/{REPO}"  # --repo for gh pr: host, owner and name
 REPO_ID = 1467702648  # its numeric ID, as the Actions API gives it
 REMOTE = f"git@github.com:{REPO}.git"  # fetched from and pushed to, rather than origin
 AUTHORS = (OWNER, "app/dependabot")  # whose pull requests the standing approval covers
@@ -247,6 +251,25 @@ def ci_problem(sha: str, branch: str, gh: Runner) -> tuple[str, str]:
     Raises LookFailed when a gh call fails or gives an answer that cannot be read.
     """
     try:
+        rules = json.loads(
+            gh(
+                [
+                    "gh",
+                    "api",
+                    "--method",
+                    "GET",
+                    f"repos/{REPO}/branches/main/protection/required_status_checks",
+                    "--hostname",
+                    HOST,
+                ]
+            )
+        )
+        if rules.get("strict") is not True or not set(REQUIRED) <= set(rules.get("contexts")):
+            return "stop", (
+                "main's branch protection must require quality and test and that a branch"
+                " is up to date before merging; without it GitHub may merge onto a main"
+                " CI did not test"
+            )
         runs = json.loads(
             gh(
                 [
@@ -261,6 +284,8 @@ def ci_problem(sha: str, branch: str, gh: Runner) -> tuple[str, str]:
                     "event=pull_request",
                     "-f",
                     "per_page=100",
+                    "--hostname",
+                    HOST,
                 ]
             )
         ).get("workflow_runs", [])
@@ -280,7 +305,7 @@ def ci_problem(sha: str, branch: str, gh: Runner) -> tuple[str, str]:
             return "wait", f"{CI_WORKFLOW} run {latest['id']} is {latest.get('status')}"
         if latest.get("conclusion") != "success":
             return "stop", f"{CI_WORKFLOW} run {latest['id']} ended {latest.get('conclusion')}"
-        jobs = json.loads(
+        listed = json.loads(
             gh(
                 [
                     "gh",
@@ -292,9 +317,21 @@ def ci_problem(sha: str, branch: str, gh: Runner) -> tuple[str, str]:
                     "filter=latest",
                     "-f",
                     "per_page=100",
+                    "--hostname",
+                    HOST,
                 ]
             )
-        ).get("jobs", [])
+        )
+        jobs = listed["jobs"]
+        if not isinstance(jobs, list) or not all(
+            isinstance(j, dict) and isinstance(j.get("name"), str) for j in jobs
+        ):
+            raise ValueError(f"unreadable jobs list: {_show(repr(jobs))}")
+        if listed.get("total_count") != len(jobs):
+            return "stop", (
+                f"{CI_WORKFLOW} run {latest['id']} lists {len(jobs)} of"
+                f" {listed.get('total_count')} jobs; cannot tell each required job ran once"
+            )
     except subprocess.CalledProcessError as e:
         raise LookFailed(f"could not read the {CI_WORKFLOW} runs: {_failure(e)}") from e
     except (ValueError, AttributeError, KeyError, TypeError) as e:
@@ -536,7 +573,7 @@ def main(
             return timed_out(last or "no answer")
         try:
             view = json.loads(
-                gh_(["gh", "pr", "view", str(a.pr), "--repo", REPO, "--json", FIELDS])
+                gh_(["gh", "pr", "view", str(a.pr), "--repo", GH_REPO_ARG, "--json", FIELDS])
             )
         except subprocess.CalledProcessError as e:
             view_failures += 1
@@ -623,7 +660,7 @@ def main(
                         "merge",
                         str(a.pr),
                         "--repo",
-                        REPO,
+                        GH_REPO_ARG,
                         "--merge",
                         "--match-head-commit",
                         sha,

@@ -31,6 +31,7 @@ REVIEW = "plans/task_review.md"
 # against a base that predates the constants (scripts/fails_on_base.sh).
 OWNER, NAME = "geoff-davis", "walkbike-routes"
 REPO = f"{OWNER}/{NAME}"
+GH_REPO_ARG = f"github.com/{REPO}"
 REPO_ID = 1467702648
 CI_WORKFLOW = ".github/workflows/ci.yml"
 GREEN = [
@@ -217,6 +218,8 @@ class GH:
         self.after_merge: Callable[[], object] = lambda: None  # what happens once merged
         self.runs: list[dict] | None = None  # CI runs listed; None: one green run of the head
         self.jobs: dict[int, list[dict]] = {}  # each run's jobs; unlisted: quality and test, green
+        self.protection = {"strict": True, "contexts": ["quality", "test"]}  # main's rules
+        self.listings: list[object] = []  # jobs answers given before the usual one
         self.head = ""  # the head of the last view given
 
     def __call__(self, args: list[str], timeout: float | None = None) -> str:
@@ -233,11 +236,15 @@ class GH:
             self.head = v["headRefOid"]
             return json.dumps(v)
         if kind == "api":
+            if call[3].endswith("/protection/required_status_checks"):
+                return json.dumps(self.protection)
             if call[3].endswith("/runs"):
                 runs = [ci_run(self.head)] if self.runs is None else self.runs
                 return json.dumps({"workflow_runs": runs})
-            run_id = int(call[3].split("/")[-2])
-            return json.dumps({"jobs": self.jobs.get(run_id, [job("quality"), job("test")])})
+            if self.listings:
+                return json.dumps(self.listings.pop(0))
+            jobs = self.jobs.get(int(call[3].split("/")[-2]), [job("quality"), job("test")])
+            return json.dumps({"total_count": len(jobs), "jobs": jobs})
         if kind == "merge":
             self.after_merge()
             return self.merge_says
@@ -276,7 +283,7 @@ def go(gh: GH, head: str, *extra: str, sh: Callable[[list[str]], str] = mwg.run)
 
 
 def merge_call(sha: str) -> list[str]:
-    return ["pr", "merge", "7", "--repo", REPO, "--merge", "--match-head-commit", sha]
+    return ["pr", "merge", "7", "--repo", GH_REPO_ARG, "--merge", "--match-head-commit", sha]
 
 
 # ---- the whole run
@@ -673,7 +680,7 @@ def test_an_outside_pull_request_is_refused_before_any_other_check(
     head = repo.publish(repo.branch({"docs/x.md": "planted\n"}))
     gh = GH([view(head, **more)])
     assert go(gh, head, *kind, sh=lambda *_: pytest.fail("git ran")) == 1
-    assert gh.calls == [["pr", "view", "7", "--repo", REPO, "--json", mwg.FIELDS]]
+    assert gh.calls == [["pr", "view", "7", "--repo", GH_REPO_ARG, "--json", mwg.FIELDS]]
     assert "stop: not covered" in capsys.readouterr().out
 
 
@@ -753,6 +760,33 @@ def test_the_latest_ci_run_decides(repo: Repo) -> None:
     assert go(gh, head) == 0
 
 
+@pytest.mark.parametrize(
+    "listing",
+    [
+        {"total_count": 101, "jobs": [job("quality"), job("test")] + [job("x")] * 98},
+        {"jobs": [job("quality"), job("test")]},
+    ],
+)
+def test_an_incomplete_jobs_list_stops(repo: Repo, listing: dict) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)])
+    gh.listings = [listing]
+    assert go(gh, head) == 1
+    assert gh.merges() == []
+
+
+@pytest.mark.parametrize(
+    "listing",
+    [{"total_count": 1, "jobs": [None]}, {"total_count": 1, "jobs": [{}]}, {"jobs": None}, []],
+)
+def test_an_unreadable_jobs_list_is_read_again(repo: Repo, listing: object) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head), view(head), view(head), view(head, state="MERGED")])
+    gh.listings = [listing, listing]
+    assert go(gh, head) == 0
+    assert gh.merges() == [merge_call(head)]
+
+
 def test_a_failed_read_of_the_ci_runs_is_tried_again(repo: Repo) -> None:
     head = repo.publish(repo.branch())
     gh = GH([view(head), view(head), view(head), view(head, state="MERGED")])
@@ -785,6 +819,31 @@ def test_main_moving_while_waiting_stops_before_the_merge(repo: Repo) -> None:
     assert go(gh, head, sh=sh) == 1
 
 
+@pytest.mark.parametrize(
+    "protection",
+    [
+        {"strict": False, "contexts": ["quality", "test"]},
+        {"contexts": ["quality", "test"]},
+        {"strict": True, "contexts": ["quality"]},
+    ],
+)
+def test_no_merge_unless_github_refuses_a_branch_behind_main(repo: Repo, protection: dict) -> None:
+    # Main can move between the script's look and the merge; only GitHub can close that gap.
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)])
+    gh.protection = protection
+    assert go(gh, head) == 1
+    assert gh.merges() == []
+
+
+def test_ci_tests_the_pull_requests_own_head() -> None:
+    # Not GitHub's merge of the head with whatever base the pull request had then.
+    ci = (SCRIPT.parents[1] / CI_WORKFLOW).read_text(encoding="utf-8")
+    checkouts = ci.count("uses: actions/checkout@")
+    assert checkouts >= 2
+    assert ci.count("ref: ${{ github.event.pull_request.head.sha || github.sha }}") == checkouts
+
+
 # ---- #188: this repository only
 
 
@@ -807,8 +866,9 @@ def test_gh_is_told_the_repository_and_never_inherits_one(
     head = repo.publish(repo.branch())
     gh = GH([view(head), view(head, state="MERGED")])
     assert go(gh, head) == 0
-    assert all("--repo" in c for c in gh.calls if c[0] == "pr")
-    assert all(REPO in c[3] for c in gh.calls if c[0] == "api")
+    assert all(c[c.index("--repo") + 1] == GH_REPO_ARG for c in gh.calls if c[0] == "pr")
+    api = [c for c in gh.calls if c[0] == "api"]
+    assert api and all(REPO in c[3] and c[c.index("--hostname") + 1] == "github.com" for c in api)
 
 
 def test_git_never_uses_origin(repo: Repo) -> None:
