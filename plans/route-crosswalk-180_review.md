@@ -7,9 +7,9 @@ was tagged marked. Follow-up to #178/#179, which fixed the ranked crossings.
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer verifies round 3 (last of this loop)
-- Review target: `d8bb462` -> `392f78d` (round 3 fix: `a86c37b..392f78d`)
-- Open findings: RC-01, RC-02 fixed, awaiting verification
+- Next action: walkbike-reviewer reviews loop 2 round 1
+- Review target: `d8bb462` -> `e26e778` (loop 2 change: `392f78d..e26e778`)
+- Open findings: RC-01, RC-03 addressed by a new approach; loop 1 closed at round 3 without acceptance
 - Decisions needed from the user: none
 
 ## Loop
@@ -257,3 +257,39 @@ was tagged marked. Follow-up to #178/#179, which fixed the ranked crossings.
   revision and 20.83 route-cost seconds on the target, for both a named
   and an unnamed collector. Follow established way continuity at bends
   and use the heading rule to resolve ambiguous continuations.
+
+## Loop 2
+
+The user started loop `route-crosswalk-180-2` with a simpler approach.
+
+- Loop ID and round: `route-crosswalk-180-2`, round 1 of at most 3
+- Implementer (the reviewer replies here): `walkbike-implementer` (Claude), pane `wG:p1`
+- Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
+- Authorized scope: review requests and replies only
+- Expires (UTC): `2026-12-10 02:17`
+
+## Handoff, loop 2 round 1
+
+- Target: `d8bb462` -> `e26e778`; change since loop 1's last target: `392f78d..e26e778`.
+- Approach: `WalkBroachMovements._pieces(node, road)` no longer walks the
+  network. A **named** road is every piece with that name
+  (`named_pieces`); `NearbyCrosswalks` keeps those within 20 m, as the
+  ranked crossings already do by name. An **unnamed** road ("unnamed
+  <class>" key) is its legs at the junction plus every other piece of the
+  same OpenStreetMap way (`source_network_id`, falling back to
+  `osm_way_id`; `prepare.physical_edges` keeps only the former). The
+  median-link start and the 45 degree straight-on rule are removed.
+- Expected results on the loop 1 probes: RC-01 disconnected road, side
+  branch, and off-route connector: charge kept (unnamed, other ways). RC-02
+  named divided road: both halves free (same name). RC-03 bend of the same
+  way, named or unnamed: free.
+- Known limitation (accepted by the user): an **unnamed** divided road's
+  other carriageway is a separate way, so its crosswalk does not count;
+  such a crossing is charged, as on `main` today. Same-name separate roads
+  near one junction would share paint, as in the ranked crossings.
+- Tests added: `test_a_marked_crossing_round_a_bend_of_the_same_road_counts`
+  (named and unnamed) and
+  `test_a_connector_to_a_separate_unnamed_road_lends_no_crosswalk`; all
+  loop 1 tests kept. `scripts/fails_on_base.sh 392f78d` on the new tests:
+  fail on `392f78d`, pass on the tree. `make check`: 1620 passed, coverage
+  95.66%; `make validation-check`: 58 passed.
