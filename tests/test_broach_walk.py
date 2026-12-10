@@ -668,3 +668,23 @@ def test_a_side_streets_crossing_does_not_mark_the_collector() -> None:
     # A residential crossing way 0.5 m beside Main: its class is not Main's.
     side = ("xs", 0.5, {"crossed_road": "residential", "crossing_marking": "marked"})
     assert _collector_crossing(side) == pytest.approx(0.419 / 0.015 / SPEED)
+
+
+def test_a_separate_unnamed_roads_crossing_does_not_mark_the_one_crossed() -> None:
+    # Main, unnamed, is crossed at c; another unnamed tertiary road starts 14 m
+    # east and 4 m north, sharing no node, and only it has a marked crossing
+    # within 20 m of c (review RC-01).
+    other = {"name": ""}
+    extra = [("ot", "w2", "q", "tertiary", other),
+             ("xo", "w1", "w2", "footway", {"crossed_road": "tertiary", "crossing_marking": "marked"})]  # fmt: skip
+    shapes = {"ot": LineString([(414, 4), (480, 4)]), "xo": LineString([(416, -6), (416, 14)])}
+    edges, nodes = _net(extra, shapes=shapes, main="tertiary")
+    edges.loc[edges.physical_edge_id.isin(["nc", "cs"]), "name"] = ""
+    assert _moves(edges, nodes)("b", "c", "d").crossing_cost_s == pytest.approx(
+        0.419 / 0.015 / SPEED
+    )
+    # The same crossing on Main itself, 10 m along its unnamed leg, does mark it.
+    shapes["xo"] = LineString([(390, 10), (410, 10)])
+    edges, nodes = _net(extra, shapes=shapes, main="tertiary")
+    edges.loc[edges.physical_edge_id.isin(["nc", "cs"]), "name"] = ""
+    assert _moves(edges, nodes)("b", "c", "d").crossing_cost_s == 0

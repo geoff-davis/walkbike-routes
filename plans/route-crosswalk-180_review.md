@@ -75,3 +75,43 @@ was tagged marked. Follow-up to #178/#179, which fixed the ranked crossings.
   any of them is unmarked (as before, where one node flag covered all).
 - Known limitations: routes change only where a tertiary road is crossed at
   a junction; studies must be rerun to take it up.
+
+## Review, round 1
+
+- Loop `route-crosswalk-180-1`, round 1, Standard.
+- Target `be04a469c695467d465c58019de052b18e544903`, base
+  `d8bb4623b90f38119f34923d18faada7e20d3ab4`.
+- `uv sync --locked`, `make check`, and `make validation-check` passed
+  in the detached target snapshot. The main suite passed 1,614 tests
+  with 95.65% coverage, and the validation suite passed 58 tests.
+- The new collector-cost regression test passed on the target and failed
+  on the base with `scripts/fails_on_base.sh`. Independent probes ran the
+  same synthetic OSM inputs through ingestion, network preparation, and
+  the walking movement cost on both revisions. A mapped marked crossing
+  of the named collector 10 m away correctly removes 20.83 route-cost
+  seconds on the target. The ranked-crossing probes from CW-01 through
+  CW-03 produced the same scores and wording on both revisions.
+- **Verdict for loop `route-crosswalk-180-1`, round 1, target
+  `be04a469c695467d465c58019de052b18e544903` is changes required.**
+
+### Finding
+
+- **RC-01 (medium, blocking).** At
+  `src/walkbike_routes/network/broach_walk.py:376`–`:385`,
+  `:442`, and `:478`, the network-wide crossing lookup treats every
+  unnamed tertiary edge as part of one road. The movement-grouping key
+  is sufficient to compare legs at a node, but nearby distinct roads
+  can share that key. The acceptance criterion requires the paint to
+  belong to the collector the route crosses. In the probe, a second
+  unnamed collector starts 14 m east and 4 m north of the junction
+  and shares no nodes with the crossed collector. Its marked crossing
+  lies within 20 m of the junction and at least 8 m from the crossed
+  collector. With either a mapped way or a marked on-road node on
+  that separate road, the base charges 20.83 route-cost seconds and
+  the target charges zero. Giving the roads different names keeps the
+  charge on both revisions. The same global grouping also causes
+  2.88 million road-distance checks for 1,200 independent unnamed
+  collector junctions in a cold lookup with no mapped crossings. Use
+  the crossed unnamed road's local geometry and continuations for
+  paint attribution, and add coverage where a separate unnamed road
+  has the only marked crossing.

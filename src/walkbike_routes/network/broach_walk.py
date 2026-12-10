@@ -73,7 +73,7 @@ from walkbike_routes.defaults import PEDESTRIAN_SIGNAL_WAIT_S, WALK_SPEED_MPH
 from walkbike_routes.models import LinkDirection
 from walkbike_routes.network.base import costs_are_valid, routable_links_frame
 from walkbike_routes.network.broach import MEDIAN_LINK_M
-from walkbike_routes.network.crosswalks import NearbyCrosswalks
+from walkbike_routes.network.crosswalks import CROSSWALK_NEAR_M, NearbyCrosswalks
 from walkbike_routes.network.pedestrian import (
     COLLECTOR_HIGHWAYS,
     MAJOR_HIGHWAYS,
@@ -415,7 +415,9 @@ class WalkBroachMovements:
         # A junction's crosswalk, read from the crossings mapped beside it (#180).
         self.crosswalks = NearbyCrosswalks(physical_edges, nodes)
         self._paint: dict[tuple[str, str], str] = {}
-        self.road_pieces: dict[str, list[str]] = {}
+        # node -> (edge, road, far end, line) for busy roads: a road is followed
+        # piece by piece from a junction, as unnamed roads of one class share a key.
+        self.road_links: dict[str, list[tuple[str, str, str, Any]]] = {}
         # Nodes taken as marked whatever the map says: the crosswalk screen
         # (analysis.screens) sets it to every node.
         self.marked: Container[str] = frozenset()
@@ -427,7 +429,11 @@ class WalkBroachMovements:
             ]
         )
         self.roads_at: dict[str, list[tuple[str, str]]] = {}
-        for raw in physical_edges.drop(columns="geometry").to_dict("records"):
+        for raw, line in zip(
+            physical_edges.drop(columns="geometry").to_dict("records"),
+            physical_edges.geometry,
+            strict=True,
+        ):
             row = {str(k): v for k, v in raw.items()}
             edge_id = str(row["physical_edge_id"])
             road = _road(row, edge_id)
@@ -439,7 +445,9 @@ class WalkBroachMovements:
             if highway in BUSY_HIGHWAYS:
                 for node in (str(row["u"]), str(row["v"])):
                     self.roads_at.setdefault(node, []).append((highway, road))
-                self.road_pieces.setdefault(road, []).append(edge_id)
+                ends = (str(row["u"]), str(row["v"]))
+                for near, far in (ends, ends[::-1]):
+                    self.road_links.setdefault(near, []).append((edge_id, road, far, line))
 
     def turns(self, u: str, v: str, w: str) -> bool:
         """Whether walking u-v then v-w is a turn, in the model's sense."""
@@ -471,11 +479,29 @@ class WalkBroachMovements:
             return "collector"
         return ""
 
+    def _pieces(self, node: str, road: str) -> list[str]:
+        """``road``'s pieces reached from ``node`` along the road itself, within
+        CROSSWALK_NEAR_M of it: another road under the same key (unnamed roads of
+        one class) is not reached."""
+        here = self.crosswalks.points.get(node)
+        found: list[str] = []
+        seen, todo = {node}, [node]
+        while todo:
+            at = todo.pop()
+            for edge_id, name, far, line in self.road_links.get(at, []):
+                if name != road or edge_id in found:
+                    continue
+                found.append(edge_id)
+                if far not in seen and here is not None and line.distance(here) <= CROSSWALK_NEAR_M:
+                    seen.add(far)
+                    todo.append(far)
+        return found
+
     def crosswalk(self, node: str, road: str) -> str:
         """The paint where ``road`` is crossed at ``node`` (``network.crosswalks``)."""
         key = (node, road)
         if key not in self._paint:
-            self._paint[key] = self.crosswalks.paint(node, self.road_pieces.get(road, []))
+            self._paint[key] = self.crosswalks.paint(node, self._pieces(node, road))
         return self._paint[key]
 
     def _one_carriageway(self, u: str, v: str, w: str, kind: str) -> bool:
