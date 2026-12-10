@@ -977,7 +977,12 @@ Traffic bands are Broach's: under 5,000 vehicles a day, 5,000–10,000,
 10,000–20,000, 20,000–30,000 and more. They come from a count where there
 is one, else from road class. A mapped crossing takes its road's details
 from the nearest road of the class it crosses within 30 m, so on a divided
-road it sees one carriageway's lanes. At a junction of a divided road, the
+road it sees one carriageway's lanes. A junction crossing is marked when a crossing of
+that road, a crossing way or a crosswalk node on it, is mapped marked within
+20 m of the junction node: OpenStreetMap seldom tags the junction itself. A
+crossing way counts as marked unless tagged unmarked. With nothing mapped
+within 20 m, the crossing still takes the point, worded "crosswalk unknown
+(none on the map)" (issue #178). At a junction of a divided road, the
 lanes of the one-way carriageways crossed are added up. A junction is
 signalised when it lies within a signal's footprint, as the route models
 find it, so a signal mapped on the approaches counts. At a junction, a

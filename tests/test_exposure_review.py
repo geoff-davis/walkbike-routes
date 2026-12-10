@@ -128,7 +128,7 @@ def test_a_reason_names_both_shortfalls_and_which_bar_applied() -> None:
 def test_the_crosswalk_factor_says_it_is_what_the_map_shows() -> None:
     events = exposure.crossing_events(T._shares(("os;on", 5.0)), T._edges(), T._nodes())
     crossing = exposure.exposed_crossings(events, T._edges(), T._nodes(), "walk", 5).iloc[0]
-    assert "no marked crosswalk on the map (+1)" in crossing.risk_factors
+    assert "crosswalk unknown (none on the map) (+1)" in crossing.risk_factors  # none mapped
 
 
 def test_cycling_points_read_the_presets_stress_levels() -> None:

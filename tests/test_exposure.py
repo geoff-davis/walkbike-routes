@@ -577,3 +577,58 @@ def test_the_network_tables_are_built_once_for_the_same_edges_and_nodes() -> Non
     again = exposure_crossings._tables(edges, nodes)
     edges["extra"] = 1
     assert exposure_crossings._tables(edges, nodes) is not again
+
+
+# Issue #178: a junction's crosswalk is mapped a few metres along a leg, not on its node.
+def _junction_crossing(*extra: dict[str, object], marks: dict[str, str] | None = None) -> str:
+    """The factors of the junction crossing straight over Main Street at c."""
+    edges = _edges()
+    if extra:
+        edges = gpd.GeoDataFrame([*edges.to_dict("records"), *extra], geometry="geometry",
+                                 crs=edges.crs)  # fmt: skip
+    nodes = _nodes()
+    if marks:
+        added = gpd.GeoDataFrame(
+            {"node_id": [f"m{i}" for i in range(len(marks))], "control": ["none"] * len(marks),
+             "crossing_marking": list(marks.values())},
+            geometry=[Point(*map(float, xy.split(","))) for xy in marks], crs=nodes.crs,
+        )  # fmt: skip
+        nodes = gpd.GeoDataFrame(pd.concat([nodes, added], ignore_index=True), crs=nodes.crs)
+    events = exposure.crossing_events(_shares(("os;on", 1.0)), edges, nodes)
+    rows = exposure.exposed_crossings(events, edges, nodes, "walk", 1)
+    return str(rows.set_index("place_id").risk_factors["J:c"])
+
+
+def _way(x: float, *, across: str = "main", **attrs: object) -> dict[str, object]:
+    """A crossing way 'x' metres from c, across Main Street or across Oak Street."""
+    line = LineString([(x, -10), (x, 10)]) if across == "main" else LineString([(-8, x), (8, x)])
+    road = "secondary" if across == "main" else "residential"
+    row = _edge("w", "f1", "f2", highway="footway", car_allowed=False, crossed_road=road)
+    row.update(geometry=line, physical_edge_id=f"w{x}{across}", **attrs)
+    return row
+
+
+def test_a_junction_with_nothing_mapped_says_its_crosswalk_is_unknown() -> None:
+    assert "crosswalk unknown (none on the map) (+1)" in _junction_crossing()
+
+
+def test_a_marked_crossing_way_beside_a_junction_marks_it() -> None:
+    assert "crosswalk" not in _junction_crossing(_way(8.0, crossing_marking="marked"))
+    assert "crosswalk" not in _junction_crossing(_way(-11.0))  # a mapped way is marked
+    unmarked = _junction_crossing(_way(8.0, crossing_marking="unmarked"))
+    assert "no marked crosswalk on the map (+1)" in unmarked
+    # One marked leg marks the junction, as at a road marked on one side only.
+    both = _junction_crossing(_way(8.0, crossing_marking="unmarked"), _way(-11.0))
+    assert "crosswalk" not in both
+
+
+def test_a_marked_crosswalk_node_on_the_road_marks_the_junction() -> None:
+    assert "crosswalk" not in _junction_crossing(marks={"7,0": "marked"})
+    assert "no marked crosswalk on the map" in _junction_crossing(marks={"7,0": "unmarked"})
+    assert "crosswalk unknown" in _junction_crossing(marks={"7,5": "marked"})  # off the road
+
+
+def test_a_crossing_far_off_or_of_the_side_street_does_not_mark_the_junction() -> None:
+    assert "crosswalk unknown" in _junction_crossing(_way(25.0, crossing_marking="marked"))
+    side = _way(8.0, across="oak", crossing_marking="marked")
+    assert "crosswalk unknown" in _junction_crossing(side)
