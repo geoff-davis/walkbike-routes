@@ -376,11 +376,13 @@ def _road(edge: Mapping[str, Any], edge_id: str) -> str:
     """Which street an edge is part of: its name, its street's for a sidewalk, or itself.
 
     Unnamed busy roads of one class count as one road, so that turning onto
-    one does not also cross its other leg.
+    one does not also cross its other leg.  A name is kept apart from those
+    keys ("name main" against "unnamed tertiary"), so a street that is really
+    called "Unnamed Tertiary" or "Edge 4" is not taken for one.
     """
     named = _text(edge.get("beside_name")) or _text(edge.get("name"))
     if named:
-        return named
+        return f"name {named}"
     highway = _text(edge.get("beside_road")) or _text(edge.get("highway"))
     return f"unnamed {highway}" if highway in BUSY_HIGHWAYS else f"edge {edge_id}"
 
@@ -445,8 +447,7 @@ class WalkBroachMovements:
                     self.roads_at.setdefault(node, []).append((highway, road))
                 for node in {str(row["u"]), str(row["v"])}:
                     self.legs_at.setdefault(node, []).append((edge_id, road))
-                # Named by the map, not a fallback key ("unnamed <class>", "edge <id>").
-                if _text(row.get("beside_name")) or _text(row.get("name")):
+                if road.startswith("name "):
                     self.named_pieces.setdefault(road, []).append(edge_id)
                 # The OpenStreetMap way the piece was cut from (adapters).
                 way = _text(row.get("source_network_id")) or _text(row.get("osm_way_id"))

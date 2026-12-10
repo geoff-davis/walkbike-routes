@@ -333,9 +333,7 @@ The user started loop `route-crosswalk-180-2` with a simpler approach.
 
 ## Handoff, loop 2 round 2
 
-- Target: `d8bb462` -> the commit after `c1dc5dd` named "Tell a named road
-  by its map name, not its key's prefix"; change since round 1:
-  `c1dc5dd..` that commit.
+- Target: `d8bb462` -> `6730beb`; change since round 1: `c1dc5dd..6730beb`.
 - RC-04 fix: `named_pieces` takes an edge only when the row has a map name
   (`beside_name` or `name`), not by the key's prefix; `_pieces` uses the
   named path when the road is in `named_pieces`. A real name such as "Edge
@@ -348,3 +346,44 @@ The user started loop `route-crosswalk-180-2` with a simpler approach.
 - Review record: the reviewer's round 1 text at "a name beginning with
   ..." had a code span ending in a space, which markdownlint (MD038)
   rejects; it now reads `"edge" and a space`, same meaning.
+
+## Review, loop route-crosswalk-180-2, round 2
+
+- Loop `route-crosswalk-180-2`, round 2, Standard.
+- Target `6730bebdcbeb0f5c72f0ee493a3fdbb1ae3e6052`. Prior reviewed target
+  `e26e7781164fc3e03b0de0299919d01c85593ecc`.
+- `uv sync --locked`, `make check`, and `make validation-check` passed
+  in the detached target snapshot. The main suite passed 1,622 tests
+  with 95.66% coverage, and the validation suite passed 58 tests.
+- With `scripts/fails_on_base.sh e26e778`, the new Edge Road and
+  Unnamed Way cases failed on the prior revision and passed on the
+  target. The Main control passed on both. Independent probes ran
+  identical synthetic Overpass inputs through ingestion, preparation,
+  and the walking movement model on both revisions.
+- RC-04's prefix case is fixed. In the divided-road probes, Edge Road
+  and Unnamed Way now charge zero across both carriageways when either
+  one has a marked crossing. The disconnected-road, off-route
+  connector, and bend controls still pass.
+- **Verdict for loop `route-crosswalk-180-2`, round 2, target
+  `6730bebdcbeb0f5c72f0ee493a3fdbb1ae3e6052` is changes required.**
+
+### Finding
+
+- **RC-05 (medium, blocking).** At
+  `src/walkbike_routes/network/broach_walk.py:381`–`:385`,
+  `:449`–`:450`, and `:497`–`:501`, actual names and unnamed-road
+  keys share the same string. A separate road literally named
+  Unnamed Tertiary puts `unnamed tertiary` in `named_pieces`.
+  A nameless tertiary road elsewhere now takes that named lookup
+  and skips its own legs and OSM way. This defeats the agreed
+  lookup for unnamed collectors. In the first probe the separate
+  named road is 14 m east and carries the only marked crossing.
+  The prior revision charges 20.83 route-cost seconds, and the
+  target charges zero for the unnamed road. The same control with
+  the name Unnamed Way preserves the charge. In the second probe
+  I put the mark on the actual unnamed collector 10 m from the
+  junction and moved the separate named road over 500 m away. The
+  prior revision charges zero, and the target charges 20.83
+  route-cost seconds. Keep the kind of road key alongside its
+  value through movement grouping and paint lookup. Cover an
+  exact collision and retain both prefix cases.

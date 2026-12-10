@@ -587,7 +587,7 @@ def test_a_named_sidewalk_takes_its_streets_name() -> None:
     shape = LineString([(380, 30), (392, 40), (392, 190), (420, 230)])
     edges, nodes = _net(extra, shapes={"sw": shape})
     moves = _moves(edges, nodes)
-    assert moves.edges["sw"][0] == "main"
+    assert moves.edges["sw"][0] == "name main"
 
 
 def test_an_unmarked_road_node_beats_a_marked_way() -> None:
@@ -707,7 +707,7 @@ def test_a_side_branch_of_the_same_unnamed_class_does_not_mark_the_road_crossed(
     )
 
 
-@pytest.mark.parametrize("name", ["Main", "Edge Road", "Unnamed Way"])
+@pytest.mark.parametrize("name", ["Main", "Edge Road", "Unnamed Way", "Unnamed Tertiary"])
 def test_a_marked_crossing_of_a_divided_roads_other_carriageway_counts(name: str) -> None:
     # Main's carriageways run 14 m apart, joined across the median by Elm; a
     # marked crossing of the east one, 10 m north, is within 20 m of both
@@ -759,3 +759,23 @@ def test_a_connector_to_a_separate_unnamed_road_lends_no_crosswalk() -> None:
     assert _moves(edges, nodes)("b", "c", "d").crossing_cost_s == pytest.approx(
         0.419 / 0.015 / SPEED
     )
+
+
+@pytest.mark.parametrize("east", [14.0, 600.0])
+def test_a_road_named_like_an_unnamed_class_stays_a_separate_road(east: float) -> None:
+    # Review RC-05: a road really called "Unnamed Tertiary" east of c neither lends
+    # its marked crossing to the nameless collector at c nor hides that one's own.
+    own = east > 100.0
+    cross = {"crossed_road": "tertiary", "crossing_marking": "marked"}
+    named = {"name": "Unnamed Tertiary"}
+    extra = [("rn", "r_n", "r1", "tertiary", named), ("rs", "r1", "r_s", "tertiary", named),
+             ("xo", "x1", "x2", "footway", cross)]  # fmt: skip
+    mark = (
+        (395.0, 10.0, 405.0, 10.0) if own else (east - 5.0 + 400.0, 10.0, east + 5.0 + 400.0, 10.0)
+    )
+    more = {"r1": (400.0 + east, 0.0), "r_n": (400.0 + east, 100.0), "r_s": (400.0 + east, -100.0),
+            "x1": mark[:2], "x2": mark[2:]}  # fmt: skip
+    edges, nodes = _net(extra, main="tertiary", more=more)
+    edges.loc[edges.physical_edge_id.isin(["nc", "cs"]), "name"] = ""
+    cost = _moves(edges, nodes)("b", "c", "d").crossing_cost_s
+    assert cost == (0 if own else pytest.approx(0.419 / 0.015 / SPEED))
