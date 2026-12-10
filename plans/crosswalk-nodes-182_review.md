@@ -53,3 +53,42 @@
   and 32 m cases in #182 stay outside it.
 - Known limitations: the outputs change only after a full `run`, since
   the network is cut at import. Routes are worked out again.
+
+## Review, round 1
+
+- Loop `crosswalk-nodes-182-1`, round 1, Standard.
+- Target `e706856e3d3010bc5a93e7f457cd805ce5521cde`, base
+  `89de7730c5ed92e108cbd7cfa59114253664bbc5`.
+- `uv sync --locked`, `make check`, and `make validation-check` passed
+  in the detached target snapshot. The main suite passed 1,626 tests
+  with 95.66% coverage, and the validation suite passed 58 tests.
+- The added regression test passed on the target and failed on the base
+  with `scripts/fails_on_base.sh 89de773`. Independent synthetic Overpass
+  probes used the same inputs on both revisions. A marked node 10 m from
+  an unsignalised collector junction now removes the ranked-crossing
+  point and the 20.83 route-cost seconds. An explicitly unmarked node
+  keeps both penalties with the unmarked wording, and a marked node
+  25 m away keeps the unknown wording and penalties.
+- **Verdict for loop `crosswalk-nodes-182-1`, round 1, target
+  `e706856e3d3010bc5a93e7f457cd805ce5521cde` is changes required.**
+
+### Finding
+
+- **CN-01 (medium, blocking).** At
+  `src/walkbike_routes/network/osm_streets.py:143`–`:151`, a new
+  crossing cut can split a closed road into two sections with the
+  same endpoint pair. The shorter section can have only two OSM
+  nodes, so `_distinct` at `:200`–`:208` keeps the duplicate pair
+  and the routing graph keeps the cheaper arc
+  (`src/walkbike_routes/network/base.py:62`–`:66`). A crossing
+  node should become routable while preserving the loop's existing
+  arcs. I imported a two-way residential loop with refs
+  `1,2,3,4,5,1`, a marked crossing at 5, and an approach at 1.
+  The base's walking graph retains all five original segments.
+  The target retains the marked node and emits sections `1,2,3,4,5`
+  and `5,1`. The walking graph drops the 53.83 m longer arc in
+  both directions. Reversing the way's refs retains all segments
+  on both revisions. Ensure the new cut keeps distinct node pairs
+  in either order, for example by splitting the longer section at
+  an interior vertex. Cover the retained crossing and preservation
+  of the entire loop through graph construction.

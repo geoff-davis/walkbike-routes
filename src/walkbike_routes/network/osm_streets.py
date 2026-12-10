@@ -194,11 +194,25 @@ def _distinct(sections: list[list[int]], joined: set[frozenset[int]]) -> list[li
     The routing graph keeps one link per pair of nodes, so a second link
     between the same two junctions (the far half of a loop, or a parallel
     street) is cut at an inner node.  The inner node is not a junction, so
-    both new pairs are unused.  A link with no inner node is left as it is.
+    both new pairs are unused.  When the second has no inner node but an
+    earlier piece of the same way has, that one is cut instead (a loop cut
+    at a crosswalk next to its junction, #182).  Two links with no inner
+    node are left as they are.
     """
     result: list[list[int]] = []
     for section in sections:
         pair = frozenset((section[0], section[-1]))
+        if pair in joined and len(section) == 2:
+            earlier = next(
+                (k for k, part in enumerate(result)
+                 if frozenset((part[0], part[-1])) == pair and len(part) > 2),
+                None,
+            )  # fmt: skip
+            if earlier is not None:
+                part = result[earlier]
+                middle = len(part) // 2
+                result[earlier : earlier + 1] = [part[: middle + 1], part[middle:]]
+                joined.update(frozenset((x[0], x[-1])) for x in result[earlier : earlier + 2])
         if pair in joined and len(section) > 2:
             middle = len(section) // 2
             parts = [section[: middle + 1], section[middle:]]
