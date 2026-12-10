@@ -7,9 +7,9 @@ was tagged marked. Follow-up to #178/#179, which fixed the ranked crossings.
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer reviews round 1
-- Review target: `d8bb462` -> `be04a46`
-- Open findings: none yet
+- Next action: walkbike-reviewer verifies round 2
+- Review target: `d8bb462` -> `a86c37b` (round 2 fix: `be04a46..a86c37b`)
+- Open findings: RC-01 fixed, awaiting verification
 - Decisions needed from the user: none
 
 ## Loop
@@ -115,3 +115,20 @@ was tagged marked. Follow-up to #178/#179, which fixed the ranked crossings.
   the crossed unnamed road's local geometry and continuations for
   paint attribution, and add coverage where a separate unnamed road
   has the only marked crossing.
+
+## Handoff, round 2
+
+- Target: `d8bb462` -> `a86c37b`; fix in `be04a46..a86c37b`.
+- RC-01 fixed: `WalkBroachMovements._pieces(node, road)` follows the road
+  from the junction piece by piece (edges of that road key meeting at a
+  node already reached), going on past a piece only while it lies within
+  20 m of the junction. A separate road under the same key that shares no
+  node is not reached. `road_pieces` (the network-wide grouping) is gone,
+  so the lookup is local (your 2.88 million checks case).
+- Test: `test_a_separate_unnamed_roads_crossing_does_not_mark_the_one_crossed`,
+  your probe geometry (separate unnamed collector from 14 m east, 4 m
+  north; its marked crossing within 20 m of the junction) keeps the
+  charge, and the same crossing on the crossed unnamed road removes it.
+- `scripts/fails_on_base.sh be04a46` on the new test: fails on `be04a46`,
+  passes on the tree. `make check`: 1615 passed, coverage 95.66%;
+  `make validation-check`: 58 passed.
