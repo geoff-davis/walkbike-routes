@@ -22,10 +22,21 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
         timeout-minutes: 5
+        with:
+          # A pull request's own head, not GitHub's merge of it with the base: the tree
+          # scripts/merge_when_green.py merges once main is in the head's history.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
         env:
           # Abort stalled HTTP transfers so checkout's fetch retries can run.
           GIT_HTTP_LOW_SPEED_LIMIT: "1"
           GIT_HTTP_LOW_SPEED_TIME: "60"
+
+      # scripts/merge_when_green.py requires this step, by name, in each required job.
+      - name: Confirm the pull request head is what is tested
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
 
       - name: Install uv
         uses: astral-sh/setup-uv@v10.4.2
@@ -65,9 +76,20 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
         timeout-minutes: 5
+        with:
+          # A pull request's own head, not GitHub's merge of it with the base: the tree
+          # scripts/merge_when_green.py merges once main is in the head's history.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
         env:
           GIT_HTTP_LOW_SPEED_LIMIT: "1"
           GIT_HTTP_LOW_SPEED_TIME: "60"
+
+      # scripts/merge_when_green.py requires this step, by name, in each required job.
+      - name: Confirm the pull request head is what is tested
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"
 
       - name: Install uv and Python
         uses: astral-sh/setup-uv@v10.4.2

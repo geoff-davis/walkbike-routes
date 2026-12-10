@@ -27,6 +27,14 @@ mwg = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(mwg)
 
 REVIEW = "plans/task_review.md"
+# The repository the script is bound to, spelled out here so these tests also run
+# against a base that predates the constants (scripts/fails_on_base.sh).
+OWNER, NAME = "geoff-davis", "walkbike-routes"
+REPO = f"{OWNER}/{NAME}"
+GH_REPO_ARG = f"github.com/{REPO}"
+REPO_ID = 1467702648
+CI_WORKFLOW = ".github/workflows/ci.yml"
+HEAD_STEP = "Confirm the pull request head is what is tested"
 GREEN = [
     {"__typename": "CheckRun", "name": "quality", "status": "COMPLETED", "conclusion": "SUCCESS"},
     {"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "SUCCESS"},
@@ -117,7 +125,11 @@ def _isolate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
     _isolate(tmp_path, monkeypatch)
-    return Repo(tmp_path)
+    r = Repo(tmp_path)
+    monkeypatch.setattr(
+        mwg, "REMOTE", str(r.origin), raising=False
+    )  # the script never uses origin by name
+    return r
 
 
 def test_a_hooks_git_settings_never_reach_the_repository_they_name(
@@ -153,7 +165,43 @@ def view(
         "headRefOid": head,
         "isCrossRepository": False,
         "statusCheckRollup": GREEN if checks is None else checks,
+        "author": {"login": OWNER, "is_bot": False},
+        "headRepository": {"name": NAME},
+        "headRepositoryOwner": {"login": OWNER},
         **more,
+    }
+
+
+def ci_run(head: str, run_id: int = 1, **more: Any) -> dict:
+    """A run of CI_WORKFLOW, as the Actions API lists it, that allows a merge of head."""
+    return {
+        "id": run_id,
+        "path": CI_WORKFLOW,
+        "event": "pull_request",
+        "head_sha": head,
+        "head_branch": "task",
+        "head_repository": {"id": REPO_ID},
+        "status": "completed",
+        "conclusion": "success",
+        **more,
+    }
+
+
+def step(name: str = HEAD_STEP, conclusion: str = "success") -> dict:
+    return {"name": name, "status": "completed", "conclusion": conclusion}
+
+
+def job(name: str, conclusion: str = "success", steps: list[dict] | None = None) -> dict:
+    steps = [step("Set up job"), step()] if steps is None else steps
+    return {"name": name, "status": "completed", "conclusion": conclusion, "steps": steps}
+
+
+def protection(
+    strict: object = True, contexts: object = ("quality", "test"), admins: object = True
+) -> dict:
+    return {
+        "required_status_checks": {"strict": strict, "contexts": list(contexts)},  # type: ignore[call-overload]
+        "enforce_admins": {"enabled": admins},
     }
 
 
@@ -183,18 +231,37 @@ class GH:
         self.slow = 0.0  # seconds each failing call takes
         self.fails: dict[str, int] = {}  # "view" or "merge": failures before it works
         self.after_merge: Callable[[], object] = lambda: None  # what happens once merged
+        self.runs: list[dict] | None = None  # CI runs listed; None: one green run of the head
+        self.jobs: dict[int, list[dict]] = {}  # each run's jobs; unlisted: quality and test, green
+        self.protection = protection()  # main's branch protection
+        self.listings: list[object] = []  # jobs answers given before the usual one
+        self.head = ""  # the head of the last view given
 
     def __call__(self, args: list[str], timeout: float | None = None) -> str:
         call = args[1:]
         self.calls.append(call)
         self.limits.append(timeout)
-        kind = call[1]
+        kind = "api" if call[0] == "api" else call[1]
         if self.fails.get(kind, 0) > 0:
             self.fails[kind] -= 1
             self.clock.t += self.slow
             raise failing("gh")
         if kind == "view":
-            return json.dumps(self.views.pop(0) if len(self.views) > 1 else self.views[0])
+            v = self.views.pop(0) if len(self.views) > 1 else self.views[0]
+            self.head = v["headRefOid"]
+            return json.dumps(v)
+        if kind == "api":
+            if call[3].endswith("/branches/main/protection"):
+                return json.dumps(self.protection)
+            if call[3].endswith("/protection/required_status_checks"):  # read by older code
+                return json.dumps(self.protection.get("required_status_checks", {}))
+            if call[3].endswith("/runs"):
+                runs = [ci_run(self.head)] if self.runs is None else self.runs
+                return json.dumps({"workflow_runs": runs})
+            if self.listings:
+                return json.dumps(self.listings.pop(0))
+            jobs = self.jobs.get(int(call[3].split("/")[-2]), [job("quality"), job("test")])
+            return json.dumps({"total_count": len(jobs), "jobs": jobs})
         if kind == "merge":
             self.after_merge()
             return self.merge_says
@@ -233,7 +300,7 @@ def go(gh: GH, head: str, *extra: str, sh: Callable[[list[str]], str] = mwg.run)
 
 
 def merge_call(sha: str) -> list[str]:
-    return ["pr", "merge", "7", "--merge", "--match-head-commit", sha]
+    return ["pr", "merge", "7", "--repo", GH_REPO_ARG, "--merge", "--match-head-commit", sha]
 
 
 # ---- the whole run
@@ -609,13 +676,275 @@ def test_a_branch_deleted_by_someone_else_is_fine(
     assert "already gone" in capsys.readouterr().out
 
 
-def test_a_forks_branch_is_left_alone(repo: Repo) -> None:
+# ---- #185: only the owner's pull requests from this repository
+
+
+@pytest.mark.parametrize(
+    "more",
+    [
+        {"isCrossRepository": True},
+        {"isCrossRepository": None},
+        {"headRepositoryOwner": {"login": "stranger"}},
+        {"headRepository": {"name": "other"}},
+        {"author": {"login": "stranger", "is_bot": False}},
+        {"author": None},
+    ],
+)
+@pytest.mark.parametrize("kind", [["--review", REVIEW], ["--exempt"]])
+def test_an_outside_pull_request_is_refused_before_any_other_check(
+    repo: Repo, more: dict, kind: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    head = repo.publish(repo.branch({"docs/x.md": "planted\n"}))
+    gh = GH([view(head, **more)])
+    assert go(gh, head, *kind, sh=lambda *_: pytest.fail("git ran")) == 1
+    assert gh.calls == [["pr", "view", "7", "--repo", GH_REPO_ARG, "--json", mwg.FIELDS]]
+    assert "stop: not covered" in capsys.readouterr().out
+
+
+def test_an_outside_pull_request_merged_by_someone_keeps_its_branch(repo: Repo) -> None:
     head = repo.publish(repo.branch())
-    gh = GH(
-        [view(head, isCrossRepository=True), view(head, state="MERGED", isCrossRepository=True)]
-    )
-    assert go(gh, head) == 0
+    assert go(GH([view(head, state="MERGED", isCrossRepository=True)]), head) == 1
     assert repo.remote_branch() != ""
+
+
+def test_a_dependabot_pull_request_from_this_repository_is_covered(repo: Repo) -> None:
+    head = repo.publish(repo.branch({"uv.lock": "new\n"}))
+    bot: dict[str, Any] = {"author": {"login": "app/dependabot", "is_bot": True}}
+    gh = GH([view(head, **bot), view(head, state="MERGED", **bot)])
+    assert go(gh, head, "--exempt") == 0
+    assert gh.merges() == [merge_call(head)]
+
+
+# ---- #186: the required checks are CI's own jobs
+
+
+@pytest.mark.parametrize(
+    "runs",
+    [
+        [],
+        [{"path": ".github/workflows/other.yml"}],
+        [{"event": "push"}],
+        [{"head_branch": "elsewhere"}],
+        [{"head_repository": {"id": 1}}],
+        [{"head_sha": "0" * 40}],
+        [{"status": "in_progress", "conclusion": None}],
+    ],
+)
+def test_only_a_finished_ci_run_of_this_branch_counts(
+    repo: Repo, runs: list[dict], capsys: pytest.CaptureFixture[str]
+) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)])
+    gh.runs = [ci_run(head, **r) for r in runs]
+    assert go(gh, head, "--timeout-min", "2") == 3  # rollup green, but no CI run allows it
+    assert gh.merges() == []
+    assert "merge:" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "jobs",
+    [
+        [job("quality")],
+        [job("quality"), job("test"), job("test")],
+        [job("quality"), job("test", "skipped")],
+        [job("quality", "failure"), job("test")],
+    ],
+)
+def test_each_required_job_must_appear_once_and_succeed(repo: Repo, jobs: list[dict]) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)])
+    gh.jobs = {1: jobs}
+    assert go(gh, head) == 1
+    assert gh.merges() == []
+
+
+def test_a_rollup_check_named_like_a_required_job_is_not_enough(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    statuses = [{"context": "quality", "state": "SUCCESS"}, {"context": "test", "state": "SUCCESS"}]
+    gh = GH([view(head, checks=statuses)])
+    gh.runs = []
+    assert go(gh, head, "--timeout-min", "2") == 3
+    assert gh.merges() == []
+
+
+def test_the_latest_ci_run_decides(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)])
+    gh.runs = [ci_run(head, 1), ci_run(head, 2, conclusion="failure")]
+    assert go(gh, head) == 1
+    gh = GH([view(head), view(head, state="MERGED")])
+    gh.runs = [ci_run(head, 2), ci_run(head, 1, conclusion="failure")]
+    assert go(gh, head) == 0
+
+
+@pytest.mark.parametrize(
+    "listing",
+    [
+        {"total_count": 101, "jobs": [job("quality"), job("test")] + [job("x")] * 98},
+        {"jobs": [job("quality"), job("test")]},
+    ],
+)
+def test_an_incomplete_jobs_list_stops(repo: Repo, listing: dict) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)])
+    gh.listings = [listing]
+    assert go(gh, head) == 1
+    assert gh.merges() == []
+
+
+@pytest.mark.parametrize(
+    "listing",
+    [
+        {"total_count": 1, "jobs": [None]},
+        {"total_count": 1, "jobs": [{}]},
+        {"jobs": None},
+        [],
+        {"total_count": 2, "jobs": [job("quality"), {**job("test"), "steps": None}]},
+        {"total_count": 2, "jobs": [job("quality"), job("test", steps=[None])]},  # type: ignore[list-item]
+    ],
+)
+def test_an_unreadable_jobs_list_is_read_again(repo: Repo, listing: object) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head), view(head), view(head), view(head, state="MERGED")])
+    gh.listings = [listing, listing]
+    assert go(gh, head) == 0
+    assert gh.merges() == [merge_call(head)]
+
+
+def test_a_failed_read_of_the_ci_runs_is_tried_again(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head), view(head), view(head), view(head, state="MERGED")])
+    gh.fails = {"api": 2}
+    assert go(gh, head) == 0
+    assert gh.merges() == [merge_call(head)]
+
+
+# ---- #187: the merge is the tree CI tested
+
+
+def test_a_branch_behind_main_stops(repo: Repo, capsys: pytest.CaptureFixture[str]) -> None:
+    head = repo.publish(repo.branch())
+    repo.advance_main({"b.txt": "b\n"})
+    assert go(GH([view(head)]), head) == 1
+    assert "branch behind main" in capsys.readouterr().out
+
+
+def test_main_moving_while_waiting_stops_before_the_merge(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    gh = GH([view(head, "BLOCKED"), view(head)])
+    gh.after_merge = lambda: pytest.fail("merged")
+    real = mwg.run
+
+    def sh(args: list[str], timeout: float | None = None) -> str:
+        if args[1] == "fetch" and gh.views[0]["mergeStateStatus"] == "CLEAN":
+            git("push", "--quiet", "origin", f"{repo.advance_main({'b.txt': 'b'})}:main")
+        return real(args, timeout)
+
+    assert go(gh, head, sh=sh) == 1
+
+
+@pytest.mark.parametrize(
+    "protection",
+    [
+        protection(strict=False),
+        protection(strict=None),
+        protection(contexts=["quality"]),
+        protection(admins=False),
+        {"required_status_checks": {"strict": True, "contexts": ["quality", "test"]}},
+        {"enforce_admins": {"enabled": True}},
+    ],
+)
+def test_no_merge_unless_github_refuses_a_branch_behind_main(repo: Repo, protection: dict) -> None:
+    # Main can move between the script's look and the merge; only GitHub can close that gap.
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)])
+    gh.protection = protection
+    assert go(gh, head) == 1
+    assert gh.merges() == []
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        [step("Set up job")],
+        [step(), step()],
+        [step(conclusion="skipped")],
+        [step(conclusion="failure")],
+        [step(HEAD_STEP.lower())],
+    ],
+)
+def test_a_run_without_the_head_step_is_not_proof(repo: Repo, steps: list[dict]) -> None:
+    # A run whose workflow definition predates checking out the head, or whose check failed.
+    head = repo.publish(repo.branch())
+    gh = GH([view(head)])
+    gh.jobs = {1: [job("quality"), job("test", steps=steps)]}
+    assert go(gh, head) == 1
+    assert gh.merges() == []
+
+
+def test_each_required_ci_job_confirms_the_head() -> None:
+    ci = (SCRIPT.parents[1] / CI_WORKFLOW).read_text(encoding="utf-8")
+    for name in ("quality", "test"):
+        body = ci.split(f"\n  {name}:\n", 1)[1].split("\n  # ", 1)[0]
+        assert f"- name: {HEAD_STEP}\n" in body
+    assert ci.count(f"- name: {HEAD_STEP}\n") == 2
+    assert 'run: test "$(git rev-parse HEAD)" = "$HEAD_SHA"' in ci
+
+
+def test_ci_tests_the_pull_requests_own_head() -> None:
+    # Not GitHub's merge of the head with whatever base the pull request had then.
+    ci = (SCRIPT.parents[1] / CI_WORKFLOW).read_text(encoding="utf-8")
+    checkouts = ci.count("uses: actions/checkout@")
+    assert checkouts >= 2
+    assert ci.count("ref: ${{ github.event.pull_request.head.sha || github.sha }}") == checkouts
+
+
+# ---- #188: this repository only
+
+
+def test_gh_is_told_the_repository_and_never_inherits_one(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GH_REPO", "stranger/elsewhere")
+    monkeypatch.setenv("GH_HOST", "example.com")
+    seen = []
+    real = subprocess.run
+
+    def spy(args: list[str], **kw: Any) -> subprocess.CompletedProcess[bytes]:
+        seen.append(kw.get("env") or {})
+        return real(["true"], **kw)
+
+    monkeypatch.setattr(mwg.subprocess, "run", spy)
+    mwg.run(["gh", "pr", "view", "7"])
+    monkeypatch.setattr(mwg.subprocess, "run", real)
+    assert seen and not {"GH_REPO", "GH_HOST"} & set(seen[0])
+    head = repo.publish(repo.branch())
+    gh = GH([view(head), view(head, state="MERGED")])
+    assert go(gh, head) == 0
+    assert all(c[c.index("--repo") + 1] == GH_REPO_ARG for c in gh.calls if c[0] == "pr")
+    api = [c for c in gh.calls if c[0] == "api"]
+    assert api and all(REPO in c[3] and c[c.index("--hostname") + 1] == "github.com" for c in api)
+
+
+def test_git_never_uses_origin(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    git("remote", "set-url", "origin", "/nonexistent/elsewhere.git")
+    calls: list[list[str]] = []
+
+    def sh(args: list[str], timeout: float | None = None) -> str:
+        calls.append(args)
+        return mwg.run(args, timeout)
+
+    assert go(GH([view(head), view(head, state="MERGED")]), head, sh=sh) == 0
+    assert not any(a == "origin" or "refs/remotes/origin" in a for c in calls for a in c)
+    assert any(str(repo.origin) in c for c in calls if c[1] == "fetch")
+    assert git("ls-remote", str(repo.origin), "refs/heads/task") == ""
+
+
+def test_agent_instructions_in_any_folder_are_not_exempt() -> None:
+    assert mwg.exempt_problem(["docs/AGENTS.md"]) != ""
+    assert mwg.exempt_problem(["sub/CLAUDE.md"]) != ""
+    assert mwg.exempt_problem(["sub/README.md"]) == ""
 
 
 def test_the_printed_local_cleanup_quotes_the_branch(capsys: pytest.CaptureFixture[str]) -> None:
@@ -837,13 +1166,13 @@ def test_a_record_named_in_utf8_is_matched_under_an_ascii_locale(repo: Repo) -> 
         f"spec = importlib.util.spec_from_file_location('m', {str(SCRIPT)!r})\n"
         "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
         "assert sys.getfilesystemencoding() != 'utf-8', sys.getfilesystemencoding()\n"
-        "record, accepted = sys.argv[1:3]\n"
-        "for head in sys.argv[3:]:\n"
+        "record, accepted, m.REMOTE = sys.argv[1:4]\n"
+        "for head in sys.argv[4:]:\n"
         "    print(m._show(m.head_problem(7, head, accepted, record, m.run) or 'ok'))\n"
     )
     env = {**os.environ, "LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
     out = subprocess.run(
-        [sys.executable, "-c", child, record.encode(), accepted, head, other],
+        [sys.executable, "-c", child, record.encode(), accepted, str(repo.origin), head, other],
         capture_output=True,
         env=env,
     )
