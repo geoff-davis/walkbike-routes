@@ -640,14 +640,18 @@ def main(
         if sha in updated:
             return f"asked GitHub to merge {BASE} into it; waiting for the new head"
         # Read again right before the write: the call pins the head, not the base (UB-03).
-        now_ = json.loads(
-            gh_(["gh", "pr", "view", str(pr), "--repo", GH_REPO_ARG, "--json", RECHECK])
-        )
-        if (
-            now_.get("state") != "OPEN"
-            or now_.get("baseRefName") != BASE
-            or now_.get("headRefOid") != sha
-        ):
+        try:
+            now_ = json.loads(
+                gh_(["gh", "pr", "view", str(pr), "--repo", GH_REPO_ARG, "--json", RECHECK])
+            )
+            changed = (
+                now_["state"] != "OPEN" or now_["baseRefName"] != BASE or now_["headRefOid"] != sha
+            )
+        except subprocess.CalledProcessError as e:  # tried again at the next look (UB-05)
+            raise LookFailed(f"could not read the pull request again: {_failure(e)}") from e
+        except (ValueError, KeyError, TypeError) as e:
+            raise LookFailed(f"could not read the pull request again: {e!r}") from e
+        if changed:
             return "the pull request changed; looking again before any update"
         updated.add(sha)  # whatever the answer: once per head (UB-04)
         said = update_branch(pr, sha, gh_)

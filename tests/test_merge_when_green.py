@@ -962,6 +962,46 @@ def test_a_head_checked_before_main_moved_is_still_brought_up_to_date(repo: Repo
     assert gh.merges() == [merge_call(new[0])]
 
 
+@pytest.mark.parametrize("answer", ["fail", "", "[]", "{}", '"x"'])
+def test_a_failed_read_before_the_update_is_tried_again(repo: Repo, answer: str) -> None:
+    # UB-05: the read right before the write is a look like any other.
+    head = repo.publish(repo.branch())
+    repo.advance_main({"b.txt": "b\n"})
+
+    class Rechecks(GH):
+        bad = 2
+
+        def __call__(self, args: list[str], timeout: float | None = None) -> str:
+            if args[-1] == "state,baseRefName,headRefOid" and self.bad > 0:
+                self.bad -= 1
+                self.calls.append(args[1:])
+                if answer == "fail":
+                    raise failing("gh")
+                return answer
+            return super().__call__(args, timeout)
+
+    gh = Rechecks([view(head, "BEHIND")])
+    new = github_updates(repo, gh)
+    assert go(gh, head) == 0
+    assert updates(gh) == [update_call(head)]
+    assert gh.merges() == [merge_call(new[0])]
+
+
+def test_a_read_before_the_update_failing_every_time_stops(repo: Repo) -> None:
+    head = repo.publish(repo.branch())
+    repo.advance_main({"b.txt": "b\n"})
+
+    class Rechecks(GH):
+        def __call__(self, args: list[str], timeout: float | None = None) -> str:
+            if args[-1] == "state,baseRefName,headRefOid":
+                raise failing("gh")
+            return super().__call__(args, timeout)
+
+    gh = Rechecks([view(head, "BEHIND")])
+    assert go(gh, head) == 1
+    assert updates(gh) == []
+
+
 def test_no_update_when_the_pull_request_was_retargeted(repo: Repo) -> None:
     # UB-03: the call pins the head, not the base, so the base is read again first.
     head = repo.publish(repo.branch())
