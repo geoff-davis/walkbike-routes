@@ -85,17 +85,18 @@ def _net(
     control_c: str = "none",
     shapes: dict[str, LineString] | None = None,
     main: str = "secondary",
+    more: dict[str, tuple[float, float]] | None = None,
+    drop: frozenset[str] = frozenset(),
 ) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
     """Elm, residential, runs a-b-c-d; Main, a secondary road, crosses it at c
     (n to s).  An alley leaves b to the south.  a-b climbs 15%."""
     points = {"a": (0, 0), "b": (200, 0), "c": (400, 0), "d": (600, 0), "n": (400, 200),
               "s": (400, -200), "y": (200, -100), "w1": (380, 30), "w2": (420, 30),
-              "q": (420, 230)}  # fmt: skip
+              "q": (420, 230), **(more or {})}  # fmt: skip
     nodes = gpd.GeoDataFrame(
         {"node_id": list(points),
-         "control": ["none", "none", control_c, "none", "none", "none", "none", "none", "none",
-                     "none"],
-         "elevation_m": [0.0] + [30.0] * 9},
+         "control": [control_c if n == "c" else "none" for n in points],
+         "elevation_m": [0.0] + [30.0] * (len(points) - 1)},
         geometry=[Point(p) for p in points.values()], crs=CRS,
     )  # fmt: skip
     rows: list[tuple[str, str, str, str, dict[str, Any]]] = [
@@ -107,6 +108,7 @@ def _net(
         ("by", "b", "y", "service", {"service": "alley"}),
         *(extra or []),
     ]
+    rows = [r for r in rows if r[0] not in drop]
     columns = ["name", "service", "surface", "footway", "crossed_road", "crossing_marking",
                "crossing", "movement_type", "osm_way_id"]  # fmt: skip
     links = gpd.GeoDataFrame(
@@ -688,3 +690,39 @@ def test_a_separate_unnamed_roads_crossing_does_not_mark_the_one_crossed() -> No
     edges, nodes = _net(extra, shapes=shapes, main="tertiary")
     edges.loc[edges.physical_edge_id.isin(["nc", "cs"]), "name"] = ""
     assert _moves(edges, nodes)("b", "c", "d").crossing_cost_s == 0
+
+
+def test_a_side_branch_of_the_same_unnamed_class_does_not_mark_the_road_crossed() -> None:
+    # Main, unnamed, has a T 8 m north of c where another unnamed collector turns
+    # east; only that branch has a marked crossing, 10 m along it (review RC-01).
+    unnamed = {"name": ""}
+    cross = {"crossed_road": "tertiary", "crossing_marking": "marked"}
+    extra = [("nk", "n", "k", "tertiary", unnamed), ("kc", "k", "c", "tertiary", unnamed),
+             ("ke", "k", "e2", "tertiary", unnamed), ("xb", "x1", "x2", "footway", cross)]  # fmt: skip
+    more = {"k": (400.0, 8.0), "e2": (500.0, 8.0), "x1": (410.0, 3.0), "x2": (410.0, 13.0)}
+    edges, nodes = _net(extra, main="tertiary", more=more, drop=frozenset({"nc"}))
+    edges.loc[edges.physical_edge_id.eq("cs"), "name"] = ""
+    assert _moves(edges, nodes)("b", "c", "d").crossing_cost_s == pytest.approx(
+        0.419 / 0.015 / SPEED
+    )
+
+
+def test_a_marked_crossing_of_a_divided_roads_other_carriageway_counts() -> None:
+    # Main's carriageways run 14 m apart, joined across the median by Elm; a
+    # marked crossing of the east one, 10 m north, is within 20 m of both
+    # junction nodes (review RC-02).
+    main = {"name": "Main"}
+    cross = {"crossed_road": "tertiary", "crossing_marking": "marked"}
+    extra = [("w_n", "n1", "c1", "tertiary", main), ("w_s", "c1", "s1", "tertiary", main),
+             ("e_n", "n2", "c2", "tertiary", main), ("e_s", "c2", "s2", "tertiary", main),
+             ("b1", "b", "c1", "residential", {"name": "Elm"}),
+             ("med", "c1", "c2", "residential", {"name": "Elm"}),
+             ("c2d", "c2", "d", "residential", {"name": "Elm"}),
+             ("xe", "x1", "x2", "footway", cross)]  # fmt: skip
+    more = {"c1": (393.0, 0.0), "c2": (407.0, 0.0), "n1": (393.0, 200.0), "s1": (393.0, -200.0),
+            "n2": (407.0, 200.0), "s2": (407.0, -200.0), "x1": (402.0, 10.0), "x2": (412.0, 10.0)}  # fmt: skip
+    drop = frozenset({"bc", "cd", "nc", "cs"})
+    edges, nodes = _net(extra, main="tertiary", more=more, drop=drop)
+    moves = _moves(edges, nodes)
+    assert moves("b", "c1", "c2").crossing_cost_s == 0
+    assert moves("c1", "c2", "d").crossing_cost_s == 0

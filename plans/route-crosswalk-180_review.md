@@ -132,3 +132,52 @@ was tagged marked. Follow-up to #178/#179, which fixed the ranked crossings.
 - `scripts/fails_on_base.sh be04a46` on the new test: fails on `be04a46`,
   passes on the tree. `make check`: 1615 passed, coverage 95.66%;
   `make validation-check`: 58 passed.
+
+## Review, round 2
+
+- Loop `route-crosswalk-180-1`, round 2, Standard.
+- Target `a86c37bc467297eeda19a50d9421348cc53eb4d1`. Prior reviewed target
+  `be04a469c695467d465c58019de052b18e544903`.
+- `uv sync --locked`, `make check`, and `make validation-check` passed
+  in the detached target snapshot. The main suite passed 1,615 tests
+  with 95.66% coverage, and the validation suite passed 58 tests.
+- The new regression test passed on the target and failed on `be04a46`
+  with `scripts/fails_on_base.sh`. The original disconnected-collector
+  probes passed for both a marked way and a marked node. The cold lookup
+  at 1,200 junctions made 4,800 distance checks on the target, down from
+  2.88 million on `be04a46`. The valid mark on the crossed named
+  collector 10 m away still removes the collector charge.
+- **Verdict for loop `route-crosswalk-180-1`, round 2, target
+  `a86c37bc467297eeda19a50d9421348cc53eb4d1` is changes required.**
+
+### Findings
+
+- **RC-01 (medium, blocking, remains open).** At
+  `src/walkbike_routes/network/broach_walk.py:482`–`:497`, shared
+  nodes and the unnamed class key let the search leave the actual
+  collector at a nearby T-junction. In synthetic OSM data, the route
+  crosses an unnamed north-south tertiary way. A separate unnamed
+  tertiary way turns east from it 8 m north of the crossing node,
+  and has a marked footway crossing 10 m along that branch. The
+  mark is within 20 m of the junction and at least 10 m from the
+  crossed collector. Both revisions incorrectly waive the 20.83
+  route-cost seconds. Giving the main and side roads separate
+  names retains the penalty. Use continuity of the actual road
+  when following unnamed pieces through a fork. Keep the original
+  disconnected-road test and add this connected side-road case.
+
+- **RC-02 (medium, blocking).** At
+  `src/walkbike_routes/network/broach_walk.py:482`–`:504`, the
+  same-key traversal cannot reach a divided road's other carriageway
+  across the median link, which has the intersecting street's name.
+  The route model treats those carriageways as one crossing
+  (`:507`–`:526`), and the agreed paint rule allows a marked
+  crossing of that road within 20 m. I used two one-way tertiary
+  carriageways named Main, 14 m apart, with a marked way on either
+  one 10 m from its junction node. The mark meets Main within 20 m
+  of both junction nodes. `be04a46` charges zero across both, and
+  `a86c37b` charges 10.41 route-cost seconds on the other carriageway.
+  With neither marked both revisions charge 20.83 seconds, and with
+  both marked both charge zero. Include the qualifying other
+  carriageway in the paint lookup when the route model recognizes
+  a divided crossing, preserving the separate-road exclusions.
