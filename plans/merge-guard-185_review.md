@@ -312,3 +312,37 @@ Settings and limitations:
   turns it on, the script stops before every merge with that reason.
 - The script trusts that a step with `HEAD_STEP`'s name runs the check
   it describes; the workflow file is reviewed like any other change.
+
+## Review, round 3
+
+- Loop `merge-guard-185-1`, round 3 of 3, Critical.
+- Target `1b37c0a589fa2a44207f4aabcd88f14dd57312a5`. Prior round
+  `216730abed25c6c966a216bf6e47fd3d6983236a`. Slice base
+  `d5a57d1da37e7b9f749fd9e05bd5fb8c2aeb81bd`.
+- **Verdict for loop `merge-guard-185-1`, round 3, target
+  `1b37c0a589fa2a44207f4aabcd88f14dd57312a5` is accepted.**
+- `uv sync --locked`, `make check`, and the full slice's
+  `git diff --check` passed in the detached snapshot. The full suite
+  passed 1,681 tests with 95.65% coverage. All seven selected
+  regression cases passed on the target and failed on `216730a`.
+- **MG-01 fixed.** At `scripts/merge_when_green.py:256`–`:281`,
+  the guard requires strict checks and enforcement for administrators
+  from the same protection response. The check with strict settings and
+  administrator enforcement disabled now stops before merging. A read-only
+  GitHub query confirmed the full endpoint returns `strict: true` and
+  both required contexts. It also confirmed `enforce_admins.enabled` is
+  currently false, which blocks use of the script for merging until the
+  owner enables it.
+  [GitHub branch protection enforcement](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches#do-not-allow-bypassing-the-above-settings)
+- **MG-02 fixed.** Both required jobs verify the checked-out commit
+  against the event head SHA immediately after checkout
+  (`.github/workflows/ci.yml:35` and `:88`). The guard requires the
+  named step to appear once and succeed in each required job
+  (`scripts/merge_when_green.py:352`–`:364`). The focused cases
+  reject missing, duplicated, skipped, failed and differently named
+  steps. I ran the check from both workflow definitions in the snapshot
+  and verified that each accepts its checked-out SHA and rejects a
+  different SHA. The guard relies on the reviewed workflow retaining
+  the meaning of the named step.
+  [GitHub Actions jobs response fields](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run)
+- MG-03 through MG-05 remain closed. No blocking findings remain.
