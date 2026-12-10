@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
   pull_request:
+    # edited: a retargeted pull request is tested again against its new base
+    # (scripts/merge_when_green.py merges on the latest run).
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read

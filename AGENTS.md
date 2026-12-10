@@ -163,10 +163,14 @@ or ambiguous identity.
 
 ## Merging
 
-The user gives a standing approval to merge (issue #142). Merge a pull
-request when both hold, then delete its branch as a separate command after
-checking the pull request reads MERGED:
+The user gives a standing approval to merge (issue #142). It covers only pull
+requests opened by the owner, or by Dependabot, from a branch of this
+repository, never a fork's (#185). Merge such a pull request when all of
+these hold, then delete its branch as a separate command after checking the
+pull request reads MERGED:
 
+- The branch contains the current `origin/main`, so the merge is the tree CI
+  tested (#187).
 - Its review was accepted, or the slice is exempt by path. For a reviewed
   slice, the pushed head is the accepted head or follows it only by allowed
   commits: ones that change nothing but the slice's own
@@ -175,7 +179,8 @@ checking the pull request reads MERGED:
   `git merge-tree --write-tree M^1 M^2` exits 0 and prints the same tree
   as `git rev-parse M^{tree}`: git merged the two parents without
   conflicts, and the commit neither added to nor dropped from that result.
-- Every CI check on the pushed head is green.
+- Every CI check on the pushed head is green, and the latest `ci.yml` run on
+  it passed `quality` and `test` (#186).
 
 Stop and ask the user instead when anything deviates: any other commit after
 the accepted head, a failed, skipped or pending check, a conflict, or a pull
