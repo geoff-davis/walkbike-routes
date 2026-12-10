@@ -7,9 +7,9 @@ crosswalk is mapped a few metres along a leg.
 ## Current state
 
 - Status: ready for reviewer
-- Next action: walkbike-reviewer reviews round 1
-- Review target: `6db13b5` -> `0ba954b`
-- Open findings: none yet
+- Next action: walkbike-reviewer verifies round 2
+- Review target: `6db13b5` -> `40a0cdb` (round 2 fixes: `0ba954b..40a0cdb`)
+- Open findings: CW-01, CW-02 fixed, awaiting verification
 - Decisions needed from the user: none
 
 ## Loop
@@ -133,3 +133,23 @@ crosswalk is mapped a few metres along a leg.
   the resolved unmarked paint. Use the resolved marking when a node
   belongs to a qualifying crossing way. Preserve the marked result
   when a separate crossing on another leg is marked.
+
+## Handoff, round 2
+
+- Target: `6db13b5` -> `40a0cdb`; fixes in `0ba954b..40a0cdb`.
+- CW-01 fixed: `_meets_near` takes the crossing's contact with one road
+  piece (its intersection with the piece buffered by 1 m) and requires that
+  contact within 20 m of the junction; the crossing way's class is checked
+  against the same piece. Tests:
+  `test_a_crossing_must_meet_the_road_within_reach_of_the_junction` (your
+  first probe: within 11 m, meets Main 35 m away) and
+  `test_a_crossings_class_is_checked_against_the_road_piece_it_meets` (your
+  second probe: secondary crossing 0.5 m from Main's primary leg).
+- CW-02 fixed: a node at either end of a crossing way (`net.crosses`) is not
+  read on its own, neither as the junction's own tag nor as a nearby node;
+  the way's settled marking speaks for it. Test:
+  `test_a_crossing_ways_own_node_does_not_overrule_its_settled_paint`, which
+  also checks a marked crossing on another leg still marks the junction.
+- `scripts/fails_on_base.sh 0ba954b` on the three new tests: fail on
+  `0ba954b`, pass on the tree. `make check` on the `40a0cdb` tree: 1610 passed,
+  coverage 95.65%.
