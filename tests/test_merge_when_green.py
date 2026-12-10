@@ -27,6 +27,12 @@ mwg = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(mwg)
 
 REVIEW = "plans/task_review.md"
+# The repository the script is bound to, spelled out here so these tests also run
+# against a base that predates the constants (scripts/fails_on_base.sh).
+OWNER, NAME = "geoff-davis", "walkbike-routes"
+REPO = f"{OWNER}/{NAME}"
+REPO_ID = 1467702648
+CI_WORKFLOW = ".github/workflows/ci.yml"
 GREEN = [
     {"__typename": "CheckRun", "name": "quality", "status": "COMPLETED", "conclusion": "SUCCESS"},
     {"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "SUCCESS"},
@@ -118,7 +124,9 @@ def _isolate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
     _isolate(tmp_path, monkeypatch)
     r = Repo(tmp_path)
-    monkeypatch.setattr(mwg, "REMOTE", str(r.origin))  # the script never uses origin by name
+    monkeypatch.setattr(
+        mwg, "REMOTE", str(r.origin), raising=False
+    )  # the script never uses origin by name
     return r
 
 
@@ -155,9 +163,9 @@ def view(
         "headRefOid": head,
         "isCrossRepository": False,
         "statusCheckRollup": GREEN if checks is None else checks,
-        "author": {"login": mwg.OWNER, "is_bot": False},
-        "headRepository": {"name": mwg.NAME},
-        "headRepositoryOwner": {"login": mwg.OWNER},
+        "author": {"login": OWNER, "is_bot": False},
+        "headRepository": {"name": NAME},
+        "headRepositoryOwner": {"login": OWNER},
         **more,
     }
 
@@ -166,11 +174,11 @@ def ci_run(head: str, run_id: int = 1, **more: Any) -> dict:
     """A run of CI_WORKFLOW, as the Actions API lists it, that allows a merge of head."""
     return {
         "id": run_id,
-        "path": mwg.CI_WORKFLOW,
+        "path": CI_WORKFLOW,
         "event": "pull_request",
         "head_sha": head,
         "head_branch": "task",
-        "head_repository": {"id": mwg.REPO_ID},
+        "head_repository": {"id": REPO_ID},
         "status": "completed",
         "conclusion": "success",
         **more,
@@ -268,7 +276,7 @@ def go(gh: GH, head: str, *extra: str, sh: Callable[[list[str]], str] = mwg.run)
 
 
 def merge_call(sha: str) -> list[str]:
-    return ["pr", "merge", "7", "--repo", mwg.REPO, "--merge", "--match-head-commit", sha]
+    return ["pr", "merge", "7", "--repo", REPO, "--merge", "--match-head-commit", sha]
 
 
 # ---- the whole run
@@ -665,7 +673,7 @@ def test_an_outside_pull_request_is_refused_before_any_other_check(
     head = repo.publish(repo.branch({"docs/x.md": "planted\n"}))
     gh = GH([view(head, **more)])
     assert go(gh, head, *kind, sh=lambda *_: pytest.fail("git ran")) == 1
-    assert gh.calls == [["pr", "view", "7", "--repo", mwg.REPO, "--json", mwg.FIELDS]]
+    assert gh.calls == [["pr", "view", "7", "--repo", REPO, "--json", mwg.FIELDS]]
     assert "stop: not covered" in capsys.readouterr().out
 
 
@@ -800,7 +808,7 @@ def test_gh_is_told_the_repository_and_never_inherits_one(
     gh = GH([view(head), view(head, state="MERGED")])
     assert go(gh, head) == 0
     assert all("--repo" in c for c in gh.calls if c[0] == "pr")
-    assert all(mwg.REPO in c[3] for c in gh.calls if c[0] == "api")
+    assert all(REPO in c[3] for c in gh.calls if c[0] == "api")
 
 
 def test_git_never_uses_origin(repo: Repo) -> None:
@@ -814,7 +822,7 @@ def test_git_never_uses_origin(repo: Repo) -> None:
 
     assert go(GH([view(head), view(head, state="MERGED")]), head, sh=sh) == 0
     assert not any(a == "origin" or "refs/remotes/origin" in a for c in calls for a in c)
-    assert any(mwg.REMOTE in c for c in calls if c[1] == "fetch")
+    assert any(str(repo.origin) in c for c in calls if c[1] == "fetch")
     assert git("ls-remote", str(repo.origin), "refs/heads/task") == ""
 
 
