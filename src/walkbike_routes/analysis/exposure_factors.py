@@ -25,7 +25,7 @@ DROP_OFF = "drop_off"  # share: the busiest share of streets for car trips here
 CROSSING_ROAD = "crossing_road"  # road: the road's name, at a junction; no points
 CROSSING_BAND = "crossing_band"  # band, counted
 WIDE = "wide"  # lanes: the lanes at or over which a crossing is wide
-UNMARKED = "unmarked"
+UNMARKED = "unmarked"  # unknown: true when no crossing is mapped, so the paint is not known
 SIGNAL = "signal"  # factor: what a signal multiplies the points by; no points of its own
 
 # Plain words for each factor, so a reader can see why a place has its points.
@@ -94,6 +94,8 @@ def factor_words(item: Factor) -> str:
     if code == WIDE:
         return f"{item.get('lanes'):.12g} or more lanes to cross"
     if code == UNMARKED:
+        if dict(item.params).get("unknown"):
+            return "crosswalk unknown (none on the map)"
         return "no marked crosswalk on the map"
     if code == SIGNAL:
         return f"has a signal ({signal_words(item.get('factor'))})"

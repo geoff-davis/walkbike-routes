@@ -68,6 +68,10 @@ from walkbike_routes.analysis.exposure_rules import RiskPoints, signal_words, ti
             "has a signal (points cut to a quarter)",
         ),
         (
+            [factor(CROSSING_BAND, 1, band=1, counted=True), factor(UNMARKED, 1, unknown=True)],
+            "5,000 to 10,000 vehicles a day (+1); crosswalk unknown (none on the map) (+1)",
+        ),
+        (
             [factor(CROSSING_BAND, 2, band=2, counted=False), factor(FAST, 1, mph=30.0),
              factor(SIGNAL, factor=0.5)],
             "10,000 to 20,000 vehicles a day (estimated from the road type) (+2); "
