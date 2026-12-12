@@ -760,10 +760,11 @@ const GUIDE_AT={risk:"2-where-routes-meet-traffic-danger",barriers:"4-barriers"}
 function expectedTip(r){const s=r.summary,c=(D.curves||{})[s.decay_curve],u=r.unit||"people";
   const how=c?`the share of trips in the 2017 National Household Travel Survey (${c.title.toLowerCase()}) that are at least as long as the home's route. Half of those trips are under ${dec(c.median_miles)} miles, so a home that far away counts half its ${u}, nearer homes more and farther ones less`:"the national share of trips at least as long as the home's route (the named distance-decay curve)";
   return `Not a count of trips. Each home counts only in part, by how often people make a trip that long: ${how}. Added up, it is roughly how many trips there would be if people here travelled as far as people do nationally. The figures above count everyone who can get there in full; people here may go farther where streets are easy, or less far where they are not.`;}
-// A destination on the joint map, by its name: its page in the Destination menu, and a link to it
-// that opens on the same view (relink keeps it so); just the name where it has no page.
-const pageOf=name=>{const o=(D.places||[]).find(o=>o.name===name);return PAGES.findIndex(q=>q.href&&(o?q.id===o.id:q.name===name));};
-const destLink=name=>{const k=pageOf(name);return k<0?esc(name):`<a data-dest-page="${k}" href="${esc(pageLink(PAGES[k]))}">${esc(name)}</a>`;};
+// The joint map's i-th destination: its page in the Destination menu, found by its id (two
+// destinations may share a name), and a link to it that opens on the same view (relink keeps it
+// so); just the name where it has no page.
+const pageOf=i=>{const id=(D.combined_ids||[])[i];return id===undefined?-1:PAGES.findIndex(q=>q.href&&q.id===id);};
+const destLink=(name,i)=>{const k=pageOf(i);return k<0?esc(name):`<a data-dest-page="${k}" href="${esc(pageLink(PAGES[k]))}">${esc(name)}</a>`;};
 function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   let h=`<h2 class="pt">${esc(MODE[r.mode]||r.mode)} to ${esc(TO)}</h2>`+tiles(r)+"<!--peek-->"+figures(r)+`<p class="lead">${TRIPS_ARE}</p>`+counted(r),how="",lists="";
   const guideAt=k=>DOCS.guide?` · ${away(DOCS.guide+"#"+GUIDE_AT[k],"How to read this list")}`:"";
@@ -772,7 +773,7 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   let barHelp=`<div class="note">Each change is scored on its own by the route-cost minutes it would save: travel time plus the route model’s extra minutes for traffic stress, crossings and turns, added up over everyone helped. ${away(DOCS.barriers,"How are barrier improvements ranked?")}${guideAt("barriers")}</div>`;
   const full=limitKey(r)!==""&&D.runs.find(x=>x.mode===r.mode&&x.preset===r.preset&&limitKey(x)==="");
   if(full)h+=`<div class="note">Trips cut at ${dec(r.limit)} minutes: homes and routes past it are left out and the trips split again.${r.screened?" Barriers count only the homes within it.":full.screen.length?` This run did not work barriers out at this limit; choose ${dec(capOf(full))} minutes to see them.`:""}</div>`;
-  const places=ALL?`<details class="places"><summary>The ${D.combined.length} destination${D.combined.length===1?"":"s"}</summary><div class="note">${esc(allOf()[0].toUpperCase()+allOf().slice(1))}, added up. Each place's figure is the sum over them; its priority is judged on that sum, and each place says how many come from each.</div><div class="note">${D.combined.map(destLink).join(", ")}</div>${D.combined.some(n=>pageOf(n)>=0)?`<div class="note">Each name opens that destination’s own map, as the Destination menu does.</div>`:""}</details>`:"";
+  const places=ALL?`<details class="places"><summary>The ${D.combined.length} destination${D.combined.length===1?"":"s"}</summary><div class="note">${esc(allOf()[0].toUpperCase()+allOf().slice(1))}, added up. Each place's figure is the sum over them; its priority is judged on that sum, and each place says how many come from each.</div><div class="note">${D.combined.map(destLink).join(", ")}</div>${D.combined.some((n,i)=>pageOf(i)>=0)?`<div class="note">Each name opens that destination’s own map, as the Destination menu does.</div>`:""}</details>`:"";
   // Model details: the figures a reviewer checks a run by, below the results a reader came for.
   const ag=D.agreement[r.agree||r.mode],mode=esc(MODE[r.mode]||r.mode);
   let det=`<p class="note">Route model in use: <b>${esc(r.label||r.preset)}</b>${r.main?" (the study’s main choice)":""}${r.title?`: ${esc(r.title)}`:""}.${r.doc?` ${away(r.doc,"How this route model works")}`:""}</p>`;

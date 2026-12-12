@@ -2758,6 +2758,13 @@ const before = links()[0].getAttribute("href");
 $("showexposure").checked = !$("showexposure").checked; draw();
 if (links()[0].getAttribute("href") === before || links()[0].getAttribute("href") !== pageLink(PAGES[+links()[0].dataset.destPage])) fail("stale: " + links()[0].getAttribute("href"));
 if (!$("panel").querySelector("details.places").textContent.includes(D.combined.join(", "))) fail("the names read apart");
+// Two destinations may share a name: each link still goes by its own id (MN-01).
+if (D.combined_ids.length !== D.combined.length) fail("ids: " + D.combined_ids);
+const was = [...D.combined];
+D.combined = D.combined.map(() => "Central"); draw();
+if (links().length !== D.combined.length) fail("shared names: " + links().length + " links");
+links().forEach((a, i) => { if (PAGES[+a.dataset.destPage].id !== D.combined_ids[i]) fail("shared name " + i + " opens " + PAGES[+a.dataset.destPage].id); });
+D.combined = was; draw();
 const lab = $("destwrap").querySelector(".lab");
 if (lab.classList.contains("vh") || lab.getBoundingClientRect().width < 20 || lab.textContent !== "Destination") fail("the menu's name is hidden");
 const [b, l] = [$("dest").getBoundingClientRect(), lab.getBoundingClientRect()];
