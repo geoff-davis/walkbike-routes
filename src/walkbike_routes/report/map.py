@@ -721,6 +721,8 @@ def combined_page_data(
         "id": ALL_DESTINATIONS,
         "name": text.ALL_DESTINATIONS,
         "combined": [labels.get(d, d) for d in ids],
+        # Their ids, in the same order: names may be shared, ids are not.
+        "combined_ids": ids,
         "outline": _outline(shown.geometry.iloc[0], to_degrees),
         # Each shape with its own name, whatever order the two tables list them in.
         "places": [

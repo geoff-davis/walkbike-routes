@@ -72,6 +72,9 @@ def test_the_report_and_map_show_where_people_come_from(out: Path) -> None:
     assert found
     data: dict[str, Any] = json.loads(found.group(1))
     assert data["combined"] and len(data["places"]) == 2
+    # The names come with their ids, in the same order: a name may be shared.
+    assert len(data["combined_ids"]) == len(data["combined"])
+    assert sorted(data["combined_ids"]) == sorted(p["id"] for p in data["places"])
     # Each shape carries its own name: the school is a point, Downtown an area.
     kinds = {p["name"]: "point" in p for p in data["places"]}
     assert kinds == {"Demo Elementary": True, "Downtown": False}
