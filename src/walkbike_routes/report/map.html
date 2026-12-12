@@ -66,7 +66,7 @@ body.printing #banner{display:block}
 #panel th{font-weight:600;color:var(--muted);font-size:13px}#panel .n{text-align:right;font-variant-numeric:tabular-nums}
 .gl{border-bottom:1px dotted currentColor;cursor:help}#panel .note{color:var(--muted);font-size:13px}#panel tr.on td{background:var(--hi)}
 #tip{position:fixed;z-index:10000;max-width:20rem;background:var(--fg);color:#fff;padding:5px 8px;border-radius:4px;font-size:13px;line-height:1.35;pointer-events:none}
-#panel tr[data-go]{cursor:pointer}#panel tr[data-go]:hover td{background:var(--bg)}#panel tr[data-go]:focus-visible{outline:2px solid #111;outline-offset:-2px}.jump{margin:4px 0 8px}
+#panel tr[data-go]{cursor:pointer}#panel tr[data-go]:hover td{background:var(--bg)}#panel tr[data-go]:focus-visible{outline:2px solid #111;outline-offset:-2px}.jump{margin:4px 0 8px}#panel .hop{margin:0 0 6px}
 #panel details{margin-top:4px}#panel summary{cursor:pointer;color:var(--muted);padding:4px 0}#panel details[open]>summary{color:var(--fg);font-weight:600}
 #panel .lead{margin:10px 0;font-size:14px}#panel .top td{padding:8px 8px 8px 0;font-weight:600}
 /* Three figures a reader wants first: the priority places, and how many are streets and crossings. */
@@ -132,7 +132,7 @@ body.printing #banner{display:block}
      the ways of getting there across the screen. */
   #pick{display:contents}#bar>*{order:5}#bar #destwrap{order:1;flex:1 1 0;min-width:0}#dest{width:100%;max-width:none;text-overflow:ellipsis}
   #bar #limitwrap{order:2}#morebtn{order:3}#bar #modewrap{order:4;flex:1 1 100%}
-  #modesw{display:flex;width:100%}#bar .seg button{flex:1;padding:0 8px}#limitwrap .lab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #modesw{display:flex;width:100%}#bar .seg button{flex:1;padding:0 8px}#limitwrap .lab,#destwrap .lab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   #more{left:8px;right:8px;max-width:none}#more>button,#more>a{min-height:44px}#runnote{max-width:none}
   #help dl{display:block}#help dd{margin:0 0 5px}
   /* The page does not scroll on a phone: the help scrolls within its own box and leaves the map room. */
@@ -207,7 +207,7 @@ body.printing :is(.lbox,.leaflet-control-layers,.leaflet-control-zoom,.leaflet-c
 <div id="titlebar"><h1>/*TITLE*/</h1><span class="warn">/*WARN*/</span></div>
 <div id="bar">
 <div class="grp" id="pick">
-<label id="destwrap" title="Open another destination's map, or the map of all of them together. It opens on the same way of getting there, with the same layers on"><span class="lab vh">Destination</span> <select id="dest" autocomplete="off"></select></label>
+<label id="destwrap" title="Open another destination's map, or the map of all of them together. It opens on the same way of getting there, with the same layers on"><span class="lab">Destination</span> <select id="dest" autocomplete="off"></select></label>
 <label id="modewrap" title="Whose routes the map shows: people walking, cycling or, where the study has it, driving"><span class="lab vh">Getting there by</span> <select id="mode" aria-label="Getting there by"></select><span class="seg" id="modesw" role="group" aria-label="Getting there by"></span></label>
 <label id="limitwrap" title="The longest trip counted. A shorter one drops homes and routes past it and splits the trips again, and the barriers count only the homes left"><span class="lab">Longest trip</span> <select id="limit"></select></label>
 </div>
@@ -355,8 +355,9 @@ function remember(){const c=map.getCenter();history.replaceState(null,"","#"+c.l
 // A pop-up's link to another destination's map follows the view: it is rewritten whenever the view changes, and once
 // more when followed. Only the map's own links: the site bar around the map is the host's.
 function relinkOne(a){const p=PAGES[+a.dataset.destPage];if(p&&p.href)a.href=pageLink(p);}
-function relink(){for(const a of map.getContainer().querySelectorAll("a[data-dest-page]"))relinkOne(a);}
-map.getContainer().addEventListener("click",e=>{const a=e.target.closest("a[data-dest-page]");if(a)relinkOne(a);},true);
+// The side panel's names of the destinations are such links too.
+function relink(){for(const a of document.querySelectorAll("#map a[data-dest-page],#panel a[data-dest-page]"))relinkOne(a);}
+for(const el of [map.getContainer(),$("panel")])el.addEventListener("click",e=>{const a=e.target.closest("a[data-dest-page]");if(a)relinkOne(a);},true);
 map.on("moveend",remember);
 map.on("popupopen",e=>{const s=e.popup._source;OPEN=(s&&s.options.key)||"";remember();});
 map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===OPEN){OPEN="";remember();}if(NARROW)sizePeek(e.popup);});
@@ -378,6 +379,12 @@ arrange();
 // More options opens under its button (a phone's Filters across the screen); a click elsewhere or Escape closes it.
 function showMore(on){$("more").hidden=!on;$("morebtn").setAttribute("aria-expanded",String(on));$("more").style.left=on&&!NARROW?$("morebtn").offsetLeft+"px":"";}
 $("morebtn").addEventListener("click",()=>showMore($("more").hidden));showMore(false);
+// A map with one route model and nothing to compare (the all-destinations map) has nothing
+// under More options but the note naming its model, which the title says already: a wide
+// screen leaves the button out.  A phone's Filters also holds the guide, Copy link and Print,
+// so it stays.  Weighed again whenever the controls change and when the width crosses.
+function moreButton(){const any=["runwrap","agreewrap","overlapwrap"].some(id=>$(id).style.display!=="none");
+  $("morebtn").hidden=!NARROW&&!any;if($("morebtn").hidden&&!$("more").hidden)showMore(false);}
 // Leaflet's own controls stop a click from bubbling, so the press is caught on its way down too.
 // The Layers panel closes the same way.
 const outside=e=>{if(!$("more").hidden&&!e.target.closest("#more,#morebtn"))showMore(false);
@@ -643,6 +650,7 @@ function draw(){
   // A menu with one choice is not a choice.
   $("modewrap").style.display=modeSel.options.length>1?"":"none";$("runwrap").style.display=runSel.options.length>1?"":"none";
   $("agreewrap").style.display=ag?"":"none";$("screenwrap").style.display=screenOf(r).length?"":"none";$("exposurewrap").style.display=r.exposure.length?"":"none";$("overlapwrap").style.display=overlapOf(r).length?"":"none";
+  moreButton();
   for(const g of ["pick","layers"])$(g).style.display=[...$(g).children].some(c=>c.style.display!=="none")?"":"none";
   $("runnote").textContent=`Route model: the rules for choosing each route, such as how far people go to avoid busy streets, hills and crossings. In use: ${r.label||r.preset}${r.main&&runSel.options.length>1?", the study's main choice":""}.`;
   badges();heading(r,col);panel(r,bandsOf(r.summary));legend(r,bands);remember();outlineNote();describe();helpBox();fit();
@@ -752,6 +760,10 @@ const GUIDE_AT={risk:"2-where-routes-meet-traffic-danger",barriers:"4-barriers"}
 function expectedTip(r){const s=r.summary,c=(D.curves||{})[s.decay_curve],u=r.unit||"people";
   const how=c?`the share of trips in the 2017 National Household Travel Survey (${c.title.toLowerCase()}) that are at least as long as the home's route. Half of those trips are under ${dec(c.median_miles)} miles, so a home that far away counts half its ${u}, nearer homes more and farther ones less`:"the national share of trips at least as long as the home's route (the named distance-decay curve)";
   return `Not a count of trips. Each home counts only in part, by how often people make a trip that long: ${how}. Added up, it is roughly how many trips there would be if people here travelled as far as people do nationally. The figures above count everyone who can get there in full; people here may go farther where streets are easy, or less far where they are not.`;}
+// A destination on the joint map, by its name: its page in the Destination menu, and a link to it
+// that opens on the same view (relink keeps it so); just the name where it has no page.
+const pageOf=name=>{const o=(D.places||[]).find(o=>o.name===name);return PAGES.findIndex(q=>q.href&&(o?q.id===o.id:q.name===name));};
+const destLink=name=>{const k=pageOf(name);return k<0?esc(name):`<a data-dest-page="${k}" href="${esc(pageLink(PAGES[k]))}">${esc(name)}</a>`;};
 function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   let h=`<h2 class="pt">${esc(MODE[r.mode]||r.mode)} to ${esc(TO)}</h2>`+tiles(r)+"<!--peek-->"+figures(r)+`<p class="lead">${TRIPS_ARE}</p>`+counted(r),how="",lists="";
   const guideAt=k=>DOCS.guide?` · ${away(DOCS.guide+"#"+GUIDE_AT[k],"How to read this list")}`:"";
@@ -760,7 +772,7 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   let barHelp=`<div class="note">Each change is scored on its own by the route-cost minutes it would save: travel time plus the route model’s extra minutes for traffic stress, crossings and turns, added up over everyone helped. ${away(DOCS.barriers,"How are barrier improvements ranked?")}${guideAt("barriers")}</div>`;
   const full=limitKey(r)!==""&&D.runs.find(x=>x.mode===r.mode&&x.preset===r.preset&&limitKey(x)==="");
   if(full)h+=`<div class="note">Trips cut at ${dec(r.limit)} minutes: homes and routes past it are left out and the trips split again.${r.screened?" Barriers count only the homes within it.":full.screen.length?` This run did not work barriers out at this limit; choose ${dec(capOf(full))} minutes to see them.`:""}</div>`;
-  const places=ALL?`<details class="places"><summary>The ${D.combined.length} destination${D.combined.length===1?"":"s"}</summary><div class="note">${esc(allOf()[0].toUpperCase()+allOf().slice(1))}, added up. Each place's figure is the sum over them; its priority is judged on that sum, and each place says how many come from each.</div><div class="note">${esc(D.combined.join(", "))}</div></details>`:"";
+  const places=ALL?`<details class="places"><summary>The ${D.combined.length} destination${D.combined.length===1?"":"s"}</summary><div class="note">${esc(allOf()[0].toUpperCase()+allOf().slice(1))}, added up. Each place's figure is the sum over them; its priority is judged on that sum, and each place says how many come from each.</div><div class="note">${D.combined.map(destLink).join(", ")}</div>${D.combined.some(n=>pageOf(n)>=0)?`<div class="note">Each name opens that destination’s own map, as the Destination menu does.</div>`:""}</details>`:"";
   // Model details: the figures a reviewer checks a run by, below the results a reader came for.
   const ag=D.agreement[r.agree||r.mode],mode=esc(MODE[r.mode]||r.mode);
   let det=`<p class="note">Route model in use: <b>${esc(r.label||r.preset)}</b>${r.main?" (the study’s main choice)":""}${r.title?`: ${esc(r.title)}`:""}.${r.doc?` ${away(r.doc,"How this route model works")}`:""}</p>`;
@@ -777,9 +789,12 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   else det+=`<div class="note">This study ran one route model for ${mode.toLowerCase()}${limitKey(r)!==""?" with this longest trip counted":""}, so there is no other to compare it with.</div>`;}
   if(ag)det+=`<div class="note"><b>Model agreement</b>, under More options, shows on the map how consistent these route models are. ${AGREE_IS}</div>`;
   if(r.exposure.length&&$("showexposure").checked){
-    for(const [k,title] of [["street","Along streets"],["crossing","Crossings"]]){const rows=r.exposure.filter(x=>x.kind===k).sort((a,b)=>(b.tier==="priority")-(a.tier==="priority")||a.rank-b.rank);if(!rows.length)continue;
+    const kinds=[["street","Along streets"],["crossing","Crossings"]].map(([k,title])=>[k,title,r.exposure.filter(x=>x.kind===k).sort((a,b)=>(b.tier==="priority")-(a.tier==="priority")||a.rank-b.rank)]).filter(x=>x[2].length);
+    // With both lists, a long list of streets does not bury the crossings: a link under each heading goes to the other.
+    const nc=(r.fix_first||{}).crossing||0,hop=k=>kinds.length<2?"":`<p class="note hop"><button type="button" class="link" data-jump="${k==="street"?"lcrossing":"lstreet"}">${k==="street"?nc?`Jump to the ${num(nc)} priority crossing${nc===1?"":"s"}`:"Jump to the crossings":"Back to streets"}</button></p>`;
+    for(const [k,title,rows] of kinds){
       const nf=(r.fix_first||{})[k]||0,more=rows.length-rows.filter(x=>x.tier==="priority").length;
-      lists+=`<h2 data-short="${title}">${title}: ${num(nf)} priority${more?`, and the top ${more} to watch`:""}</h2>${[riskHelp,riskHelp=""][0]}<table><tr><th>#</th><th>Place</th><th class="n">${esc(r.flow_heading)}</th><th class="n">${tip("Points",GL["traffic danger points"]||"")}</th></tr>`+
+      lists+=`<h2 data-short="${title}" id="l${k}" tabindex="-1">${title}: ${num(nf)} priority${more?`, and the top ${more} to watch`:""}</h2>${hop(k)}${[riskHelp,riskHelp=""][0]}<table><tr><th>#</th><th>Place</th><th class="n">${esc(r.flow_heading)}</th><th class="n">${tip("Points",GL["traffic danger points"]||"")}</th></tr>`+
       rows.map(x=>`<tr data-go="${esc(x.tag)}" tabindex="0" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}<div class="note">${x.tier==="priority"&&D.plain_rule?"":`<b>${gl(x.reason||x.tier)}</b> `}${gl(x.factors)}${x.from?`<br>From each destination: ${esc(x.from)}`:""}</div></td><td class="n">${esc(x.people)}</td><td class="n">${esc(x.points)}</td></tr>`).join("")+"</table>";}
     how+=`<p>${esc(D.exposure_note||"")} ${away(DOCS.risk,"How traffic danger points and priority work")}</p>`;}
   // With that layer off, the first few priority places, and a way to the whole list.
@@ -805,9 +820,10 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   const first=/<h2[^>]*>(.*?)<\/h2>/.exec(lists),peek=(WARN?`<div class="pwarn ph">${esc(WARN)}</div>`:"")+(lists?`<button type="button" class="ph" id="tolists"><span>${first?first[1].replace(/<[^>]*>/g,""):"The lists"}</span></button>`:"");
   h=h.replace("<!--peek-->",peek);
   // Long lists open with a line that jumps to each one.
-  const heads=[...lists.matchAll(/<h2 data-short="([^"]*)">/g)].map(m=>m[1]);
-  if(heads.length>1&&(lists.match(/<tr data-go=/g)||[]).length>JUMP_ROWS){let k=0;lists=lists.replace(/<h2 data-short=/g,()=>`<h2 id="list${k++}" tabindex="-1" data-short=`);
-    lists=`<p class="note jump">Jump to: ${heads.map((t,j)=>`<button type="button" class="link" data-jump="list${j}">${t}</button>`).join(" · ")}</p>`+lists;}
+  // A heading with an id of its own (the danger lists') keeps it; the others are numbered.
+  const HEAD=/<h2 data-short="([^"]*)"([^>]*)>/g,heads=[...lists.matchAll(HEAD)].map((m,j)=>({t:m[1],id:(/ id="([^"]*)"/.exec(m[2])||[])[1]||"list"+j}));
+  if(heads.length>1&&(lists.match(/<tr data-go=/g)||[]).length>JUMP_ROWS){let k=0;lists=lists.replace(HEAD,(m,t,rest)=>{const j=k++;return / id="/.test(rest)?m:`<h2 id="list${j}" tabindex="-1" data-short="${t}"${rest}>`;});
+    lists=`<p class="note jump">Jump to: ${heads.map(h=>`<button type="button" class="link" data-jump="${h.id}">${h.t}</button>`).join(" · ")}</p>`+lists;}
   h+=`<div id="lists">${lists}</div><p class="note">${DOCS.guide?away(DOCS.guide,"How to use this map")+" · ":""}${D.repo?away(D.repo,"Route model code"):""}</p>`;
   $("panel").innerHTML=h;
   if($("tolists"))$("tolists").addEventListener("click",()=>{sheet(true);$("lists").scrollIntoView({block:"start"});});
@@ -935,7 +951,7 @@ function onWidth(){const pp=map._popup,open=pp&&map.hasLayer(pp);
   // A phone that turns stays a phone: the peek is sized again and an open pop-up moved clear of it.
   if(NARROWQ.matches===NARROW){if(NARROW){helpRoom();sizePeek();popupWidth();map.invalidateSize({animate:false});if(open)refit(pp);fit();}return;}
   NARROW=NARROWQ.matches;
-  showMore(false);showLayersBox(false);sheet(false);arrange();zoomAt();lg.getContainer().querySelector("details").open=!NARROW;sizePeek();popupWidth();
+  showMore(false);showLayersBox(false);sheet(false);arrange();moreButton();zoomAt();lg.getContainer().querySelector("details").open=!NARROW;sizePeek();popupWidth();
   // Nothing drawn depends on the width, so nothing is redrawn: an open pop-up stays open, and in the link.
   // The key is filled again; the help names where each control now is; an open pop-up is
   // laid out again at its new width.

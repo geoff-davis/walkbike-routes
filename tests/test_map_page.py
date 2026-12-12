@@ -2666,3 +2666,110 @@ def test_the_jump_line_counts_rows_not_label_text(pages: list[Path]) -> None:
         assert _result(copy, JUMP_LABEL) == ['data-ok="ok"']
     finally:
         copy.unlink()
+
+
+# More options holds the route model, the comparisons and the model's note.  A map with
+# none of those to show (the all-destinations map) has only the note, which the title
+# says already: a wide screen leaves the button out, and the box stays closed.  A
+# phone's Filters also holds the guide, Copy link and Print, so it stays there.
+MORE_BUTTON = """
+const fail = why => { throw new Error(why); };
+const shown = id => $(id).style.display !== "none";
+const any = ["runwrap", "agreewrap", "overlapwrap"].some(shown);
+const btn = $("morebtn"), wide = !NARROW;
+if (wide && btn.hidden === any) fail("button hidden " + btn.hidden + " with settings " + any);
+if (!wide && (btn.hidden || btn.textContent !== "Filters")) fail("a phone's Filters: " + btn.hidden + " " + btn.textContent);
+if (%s !== any) fail("settings under the button: " + any);
+showMore(true); draw();
+if (btn.hidden && !$("more").hidden) fail("the box stays open under a hidden button");
+showMore(false);
+$("helpbtn").click();
+if (wide && !any && $("help").textContent.includes("(under ")) fail("help names a hidden button: " + $("help").textContent);
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("size", [(1280, 800), (390, 800)])
+def test_more_options_shows_only_when_it_holds_a_setting(
+    pages: list[Path], size: tuple[int, int]
+) -> None:
+    by_folder = {p.parent.name: p for p in pages}
+    for folder, settings in (("all-destinations", "false"), ("school", "true")):
+        assert _result(by_folder[folder], MORE_BUTTON % settings, size=size) == ['data-ok="ok"'], (
+            folder,
+            size,
+        )
+
+
+# With both danger lists, a link under Along streets jumps past a long list to the
+# crossings, and one at the crossings goes back; each moves focus to the heading and
+# scrolls the panel (a phone's raised sheet too).  A single list has neither.
+HOP = """
+const fail = why => { throw new Error(why); };
+$("showexposure").checked = true; draw();
+if (NARROW) sheet(true);
+const r = run(), kinds = new Set(r.exposure.map(x => x.kind));
+if (!kinds.has("street") || !kinds.has("crossing")) fail("the demo needs both lists: " + [...kinds]);
+const hops = [...document.querySelectorAll("#lists .hop button[data-jump]")];
+if (hops.length !== 2) fail("links: " + hops.length);
+const [down, up] = hops, nc = (r.fix_first || {}).crossing || 0;
+const want = nc ? `Jump to the ${nc} priority crossing${nc === 1 ? "" : "s"}` : "Jump to the crossings";
+if (down.textContent !== want || up.textContent !== "Back to streets") fail("text: " + down.textContent + " / " + up.textContent);
+if (down.closest("h2,table") || $("lstreet").nextElementSibling !== down.parentElement) fail("the jump is not under Along streets");
+if ($("lcrossing").nextElementSibling !== up.parentElement) fail("the way back is not under Crossings");
+// Room to scroll: the panel is made short enough that the crossings start below it.
+$("panel").style.maxHeight = "200px"; $("panel").style.overflowY = "auto"; $("panel").scrollTop = 0;
+const top = el => el.getBoundingClientRect().top - $("panel").getBoundingClientRect().top;
+down.focus(); down.click();
+if (document.activeElement !== $("lcrossing")) fail("focus: " + document.activeElement.outerHTML.slice(0, 60));
+if (Math.abs(top($("lcrossing"))) > 2) fail("the crossings are not at the top of the panel: " + top($("lcrossing")));
+const press = new KeyboardEvent("keydown", {key: "Enter", bubbles: true}); up.dispatchEvent(press); up.click();
+if (document.activeElement !== $("lstreet")) fail("back: " + document.activeElement.outerHTML.slice(0, 60));
+$("panel").style.maxHeight = ""; $("panel").style.overflowY = "";
+toPrint();
+if (getComputedStyle($("sheet")).display !== "none") fail("the links print");
+fromPrint();
+r.exposure = r.exposure.filter(x => x.kind === "street"); draw();
+if (document.querySelector("#lists .hop")) fail("a link with one list");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("size", [(1280, 800), (390, 800)])
+def test_a_long_street_list_links_to_the_crossings(
+    pages: list[Path], size: tuple[int, int]
+) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    assert _result(school, HOP, size=size) == ['data-ok="ok"']
+
+
+# On the joint map each name under "The N destinations" opens that destination's map,
+# on the same view as the Destination menu, kept in step as the layers change; the
+# menu's name shows beside it on a wide screen.  A destination's own map has no list.
+NAME_LINKS = """
+const fail = why => { throw new Error(why); };
+const links = () => [...document.querySelectorAll("#panel details.places a[data-dest-page]")];
+const pages = PAGES.filter(p => p.href && p.id !== "all-destinations");
+if (links().length !== D.combined.length || links().length !== pages.length) fail("links: " + links().length);
+links().forEach((a, i) => { const p = PAGES[+a.dataset.destPage];
+  if (a.textContent !== D.combined[i] || p.name !== D.combined[i]) fail("name: " + a.textContent + " / " + p.name);
+  if (a.getAttribute("href") !== pageLink(p)) fail("href: " + a.getAttribute("href")); });
+const before = links()[0].getAttribute("href");
+$("showexposure").checked = !$("showexposure").checked; draw();
+if (links()[0].getAttribute("href") === before || links()[0].getAttribute("href") !== pageLink(PAGES[+links()[0].dataset.destPage])) fail("stale: " + links()[0].getAttribute("href"));
+if (!$("panel").querySelector("details.places").textContent.includes(D.combined.join(", "))) fail("the names read apart");
+const lab = $("destwrap").querySelector(".lab");
+if (lab.classList.contains("vh") || lab.getBoundingClientRect().width < 20 || lab.textContent !== "Destination") fail("the menu's name is hidden");
+const [b, l] = [$("dest").getBoundingClientRect(), lab.getBoundingClientRect()];
+if (Math.abs((b.top + b.bottom) / 2 - (l.top + l.bottom) / 2) > 4) fail("the name is not beside the menu");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_joint_map_names_each_destination_with_a_link_to_its_map(
+    pages: list[Path],
+) -> None:
+    by_folder = {p.parent.name: p for p in pages}
+    assert _result(by_folder["all-destinations"], NAME_LINKS, size=(1280, 800)) == ['data-ok="ok"']
+    own = 'if (document.querySelector("#panel a[data-dest-page]")) throw new Error("links on its own map");'
+    assert _result(by_folder["school"], own) == ['data-ok="ok"']

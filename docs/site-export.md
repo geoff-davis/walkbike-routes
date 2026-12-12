@@ -40,8 +40,9 @@ The maps link to each other by these names. Each has a **Destination** menu
 that opens the joint map or another destination's map, so publish a study's
 maps together in one folder under the names in `files`. A site that renames
 them must change the addresses to match: they are the `href` values of
-`pages` in each map's data block (the page's own entry has none). A study
-of one destination has no menu.
+`pages` in each map's data block (the page's own entry has none). The
+joint map's links to each destination, in its pop-ups and its side panel,
+are built from the same addresses. A study of one destination has no menu.
 
 The menu opens the next map on the same view, which it passes after the
 `#` of the address, and **Copy link** copies the page's own

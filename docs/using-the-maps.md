@@ -31,7 +31,8 @@ there, and comes back on a map that has it.
 
 On the all-destinations map, click a destination's mark, or its name in
 the key, for a pop-up with **Open this destination's map**. It opens that
-map the same way.
+map the same way. So does each name under **The N destinations** in the
+side panel.
 
 | Layer or menu | One destination's map | All destinations |
 | --- | --- | --- |
@@ -98,7 +99,9 @@ or ranked, and links to the method and to this guide's section on it.
 ![The More options button, and the settings it opens](images/guide/more-controls.png)
 
 **More options** opens the settings fewer readers need, in a box under the
-button. Click the button again, or anywhere else, to put them away.
+button. Click the button again, or anywhere else, to put them away. A map
+with nothing to choose there, such as the all-destinations map, leaves the
+button out.
 
 - **Route model** switches the rules used to choose each route, such as how
   far people go to avoid busy streets, hills and crossings, when a study ran
@@ -166,7 +169,8 @@ along or across traffic.
 - **Click a row in the list** to go to that place on the map. Its popup
   says why it is ranked. With a keyboard, Tab to a row and press Enter.
   When the lists are long, a **Jump to** line at their top goes straight
-  to each one.
+  to each one. With both lists, a link under **Along streets** jumps past
+  the streets to the priority crossings, and **Back to streets** returns.
 
 In the picture, S1 is Main Street from 11th Avenue to 13th Avenue. Its
 popup says it is priority because it has 5 traffic danger points and
