@@ -45,7 +45,7 @@ DETAILS = 'document.querySelector("#modeldetails").open=true;'
 BAR = """
 const b=$(%(box)r),inLayers=!!(b&&b.closest("#layers")),css=document.createElement("style");
 if(inLayers)document.body.prepend($("layers"));
-css.textContent=(inLayers?"body>*:not(#layers){display:none!important}#layers{margin:8px;box-shadow:none}"
+css.textContent=(inLayers?"body>*:not(#layers){display:none!important}#layers{position:static!important;max-height:none!important;margin:8px;box-shadow:none}"
   :"body>*:not(header),#help,#titlebar{display:none!important}header{border:0;align-self:flex-start}#bar{width:max-content;flex-wrap:nowrap}")+
   "#%(box)s{outline:3px solid #c8102e;outline-offset:3px;border-radius:4px}";
 document.head.append(css);
@@ -63,6 +63,13 @@ PHONE = (390, 700)
 FRAME = (
     "<!doctype html><body style='margin:0;background:#fff'><iframe src='%s' width='%d' "
     "height='%d' style='border:1px solid #999;display:block;margin:8px auto'></iframe></body>"
+)
+# A close-up's window is only as big as the controls, which would lay the page out for a
+# phone and leave the map no room; the page is drawn in a frame of a computer's screen
+# instead, and the window shows its top left corner, where the controls are.
+DESK = (
+    "<!doctype html><body style='margin:0;overflow:hidden'><iframe src='%s' width='%d' "
+    "height='%d' style='border:0;display:block'></iframe></body>"
 )
 
 
@@ -98,13 +105,16 @@ SHOTS = (
 )  # fmt: skip
 
 
-def _chrome(browser: str, page: Path, script: str, *args: str, phone: bool = False) -> str:
+def _chrome(
+    browser: str, page: Path, script: str, *args: str, phone: bool = False, desk: bool = False
+) -> str:
     """Open a copy of ``page`` that runs ``script`` after its own; return Chrome's output.
-    With ``phone``, the copy is shown in a frame the size of a phone's screen."""
+    With ``phone``, the copy is shown in a frame the size of a phone's screen; with ``desk``,
+    in a frame the size of a computer's, whatever the window's size."""
     copy, frame = page.with_name("_shot.html"), page.with_name("_frame.html")
     added = f"<script>try{{{script}}}catch(e){{document.body.setAttribute('data-err',String(e))}}</script></body>"
     copy.write_text(page.read_text().replace("</body>", added, 1))
-    frame.write_text(FRAME % (copy.name, *PHONE))
+    frame.write_text(FRAME % (copy.name, *PHONE) if phone else DESK % (copy.name, *SIZE))
     # Chrome gets a temp folder of its own, removed when it exits, and no session bus:
     # otherwise every launch can leave files in /tmp and leaves a request in the desktop
     # portal, which grows without bound. No --user-data-dir: any explicit profile shrinks
@@ -114,7 +124,7 @@ def _chrome(browser: str, page: Path, script: str, *args: str, phone: bool = Fal
             env = {**os.environ, "TMPDIR": home, "DBUS_SESSION_BUS_ADDRESS": "disabled:"}
             done = subprocess.run(
                 [browser, "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-                 "--virtual-time-budget=8000", *args, (frame if phone else copy).as_uri()],
+                 "--virtual-time-budget=8000", *args, (frame if phone or desk else copy).as_uri()],
                 check=True, capture_output=True, text=True, timeout=120, env=env,
             )  # fmt: skip
     finally:
@@ -163,7 +173,8 @@ def main() -> None:
                 raise SystemExit(f"{shot.name}: the controls were not measured")
             close = IMAGES / f"{shot.name}-controls.png"
             _chrome(browser, page, bar,
-                    f"--window-size={int(found[1]) + 12},{int(found[2]) + 8}", f"--screenshot={close}")  # fmt: skip
+                    f"--window-size={int(found[1]) + 12},{int(found[2]) + 8}", f"--screenshot={close}",
+                    desk=True)  # fmt: skip
             print(close.relative_to(ROOT))
 
 
