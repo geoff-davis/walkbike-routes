@@ -2815,10 +2815,11 @@ if (want === "none") {
     if (!a.textContent.includes(k === "street" ? "along this street" : "at this crossing")) fail("words: " + a.textContent);
   }
   // A street's zoom is the stretch's own, whatever the size of this map (CML-02).
-  if (want === "place") { const href = () => pop("street")[1].getAttribute("href"), was = href();
-    $("map").style.width = "320px"; map.invalidateSize({animate: false}); draw();
+  if (want === "place") { const c = map.getCenter(), long = {kind: "street", lines: [[[c.lat, c.lng], [c.lat + 0.002, c.lng + 0.004]]], spots: []};
+    const href = () => /href="([^"]*)"/.exec(crashLink(long))[1], was = href();
+    $("map").style.flex = "none"; $("map").style.width = "200px"; map.invalidateSize({animate: false}); if ($("map").clientWidth > 220) fail("map not narrowed"); draw();
     if (href() !== was) fail("the street's link follows the window: " + was + " / " + href());
-    $("map").style.width = ""; map.invalidateSize({animate: false}); draw(); pop("street"); }
+    $("map").style.flex = ""; $("map").style.width = ""; map.invalidateSize({animate: false}); draw(); pop("street"); }
   // Back comes to the same view: the address holds the open place.
   if (!location.hash.split(",")[4]) fail("the address does not hold the open place: " + location.hash);
 }
