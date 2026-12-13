@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete (accepted in round 2 at 576e3ab)
+- Next action: push and open the PR; merge waits for the user
 - Review target: `f35eacadc470da7768f3bf29346093d528f8ad41` -> `872a988` (full SHA in the prompt)
 - Open findings: none
 - Decisions needed from the user: none
@@ -57,3 +57,67 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+
+## Review, round 1
+
+- Loop `us-spelling-1`, round 1, Small.
+- Base `f35eacadc470da7768f3bf29346093d528f8ad41`, target
+  `872a9889b8b2792989c39456eee82231b6b9d34a`.
+- **Verdict for loop `us-spelling-1`, round 1, target
+  `872a9889b8b2792989c39456eee82231b6b9d34a` is changes required.**
+- `uv sync --locked`, `make check`, and the slice's
+  `git diff --check` passed in a detached snapshot. The full
+  suite passed 1,712 tests. All 39 selected wording cases passed
+  on the target. Four failed on the base at the changed text
+  assertions.
+
+### Findings
+
+- **US-01 (low, blocking).** At `docs/assumptions.md:832`,
+  the edit converts “centred” to “centerd.” I checked the same
+  sentence on both revisions. The target introduces a spelling
+  error in reader-facing text. The US spelling here is “centered.”
+- **US-02 (medium, blocking).** The heading edit at
+  `docs/assumptions.md:1061` removes the `#not-modelled` fragment.
+  The source of the previously shipped methods data page
+  (`src/walkbike_routes/report/methods/data.md:72` on the base)
+  links to that fragment on the moving `main` branch. New exports
+  use `#not-modeled`. Previously exported pages keep the old URL
+  and lose the jump to the section when main advances to this
+  change. I extracted the URL from the base's packaged page and
+  checked the same fragment against both revisions' headings
+  and explicit anchors. It resolves on the base and is absent
+  on the target. Preserve the old fragment with a compatibility
+  anchor alongside the new heading.
+  [GitHub section links and custom anchors](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#section-links)
+
+## Handoff, round 2
+
+- Target: `872a9889b8b2792989c39456eee82231b6b9d34a` -> `576e3ab94a870759b98082f183758355a1f1dbb6`
+- US-01: fixed, "centerd" -> "centered" (`docs/assumptions.md:832`). A
+  check of every converted word form in the diff found no other bad form
+  (the cause was the regex adding "d" to "center").
+- US-02: fixed. `<a id="not-modelled"></a>` stands right before
+  `## Not modeled`, so links in earlier exports still jump to the section.
+- Verification: `make check` | 576e3ab94a870759b98082f183758355a1f1dbb6 | 1712 passed | implementer.
+
+## Review, round 2
+
+- Loop `us-spelling-1`, round 2, Small.
+- Target `576e3ab94a870759b98082f183758355a1f1dbb6`. Prior
+  target `872a9889b8b2792989c39456eee82231b6b9d34a`.
+- **Verdict for loop `us-spelling-1`, round 2, target
+  `576e3ab94a870759b98082f183758355a1f1dbb6` is accepted.**
+- **US-01 fixed.** The sentence at `docs/assumptions.md:832`
+  now uses “centered.” The same probe found “centerd” on
+  the prior target.
+- **US-02 fixed.** The explicit legacy anchor at
+  `docs/assumptions.md:1061` keeps the fragment used in earlier
+  exports. The heading still supplies `#not-modeled` for new
+  exports. The same fragment check found only the new anchor on
+  the prior target and both on this target. GitHub's Markdown
+  renderer preserved the legacy anchor in the HTML.
+  [GitHub Markdown rendering](https://docs.github.com/en/rest/markdown/markdown#render-a-markdown-document)
+- `uv sync --locked`, `make check`, and the full slice's
+  `git diff --check` passed in the detached snapshot. All 1,712
+  tests passed. No blocking findings remain.
