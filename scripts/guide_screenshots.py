@@ -36,7 +36,9 @@ for(const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox
 draw();
 """
 # Then, for a picture of the map: show a list row's place, as a click on it does.
-ROW = 'const row=document.querySelector("#panel tr[data-go]");if(row)row.click();'
+# ``%s`` picks the row: the first of a kind, such as ``^="b:"`` for a barrier place, or the
+# first of all with "".
+ROW = "const row=document.querySelector('#panel tr[data-go%s]');if(row)row.click();"
 # Or open Model details, as a click on it does.
 DETAILS = 'document.querySelector("#modeldetails").open=true;'
 # Or, for a picture of the controls alone: nothing but the row of controls (with More
@@ -45,7 +47,7 @@ DETAILS = 'document.querySelector("#modeldetails").open=true;'
 BAR = """
 const b=$(%(box)r),inLayers=!!(b&&b.closest("#layers")),css=document.createElement("style");
 if(inLayers)document.body.prepend($("layers"));
-css.textContent=(inLayers?"body>*:not(#layers){display:none!important}#layers{margin:8px;box-shadow:none}"
+css.textContent=(inLayers?"body>*:not(#layers){display:none!important}#layers{position:static!important;max-height:none!important;margin:8px;box-shadow:none}"
   :"body>*:not(header),#help,#titlebar{display:none!important}header{border:0;align-self:flex-start}#bar{width:max-content;flex-wrap:nowrap}")+
   "#%(box)s{outline:3px solid #c8102e;outline-offset:3px;border-radius:4px}";
 document.head.append(css);
@@ -64,6 +66,13 @@ FRAME = (
     "<!doctype html><body style='margin:0;background:#fff'><iframe src='%s' width='%d' "
     "height='%d' style='border:1px solid #999;display:block;margin:8px auto'></iframe></body>"
 )
+# A close-up's window is only as big as the controls, which would lay the page out for a
+# phone and leave the map no room; the page is drawn in a frame of a computer's screen
+# instead, and the window shows its top left corner, where the controls are.
+DESK = (
+    "<!doctype html><body style='margin:0;overflow:hidden'><iframe src='%s' width='%d' "
+    "height='%d' style='border:0;display:block'></iframe></body>"
+)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -74,7 +83,7 @@ class Shot:
     box: str = ""  # the control to box in the close-up; "" for no close-up
     mode: str = "walk"
     limit: str = ""  # "" for the full limit
-    row: bool = False  # show the first listed place
+    row: str | None = None  # show the first listed place whose tag starts so ("" for any)
     details: bool = False  # open Model details in the list
     whole: bool = True  # take the picture of the map too
     phone: bool = False  # the map's picture is of a phone's screen
@@ -86,25 +95,28 @@ SHOTS = (
     Shot("more", "school", ("showflow", "showcells", "showoutline"), box="morebtn",
          whole=False),
     Shot("limit", "school", ("showflow", "showcells", "showoutline"), box="limitwrap", limit="10"),
-    Shot("risk", "school", ("showflow", "showexposure", "showoutline"), box="exposurewrap", row=True),
+    Shot("risk", "school", ("showflow", "showexposure", "showoutline"), box="exposurewrap", row=""),
     Shot("car-overlap", "school", ("showflow", "showoverlap", "showoutline"), box="overlapwrap"),
-    Shot("barriers", "school", ("showflow", "showscreen", "showoutline"), box="screenwrap", row=True),
+    Shot("barriers", "school", ("showflow", "showscreen", "showoutline"), box="screenwrap", row='^="b:"'),
     Shot("agreement", "school", ("showagree", "showoutline"), box="agreewrap",
          details=True),
-    Shot("all-destinations", "all-destinations", ("showflow", "showscreen"), row=True),
+    Shot("all-destinations", "all-destinations", ("showflow", "showscreen"), row='^="b:"'),
     Shot("share", "school", ("showflow", "showexposure", "showoutline"), box="copy",
          whole=False),
     Shot("phone", "school", ("showflow", "showexposure", "showoutline"), phone=True),
 )  # fmt: skip
 
 
-def _chrome(browser: str, page: Path, script: str, *args: str, phone: bool = False) -> str:
+def _chrome(
+    browser: str, page: Path, script: str, *args: str, phone: bool = False, desk: bool = False
+) -> str:
     """Open a copy of ``page`` that runs ``script`` after its own; return Chrome's output.
-    With ``phone``, the copy is shown in a frame the size of a phone's screen."""
+    With ``phone``, the copy is shown in a frame the size of a phone's screen; with ``desk``,
+    in a frame the size of a computer's, whatever the window's size."""
     copy, frame = page.with_name("_shot.html"), page.with_name("_frame.html")
     added = f"<script>try{{{script}}}catch(e){{document.body.setAttribute('data-err',String(e))}}</script></body>"
     copy.write_text(page.read_text().replace("</body>", added, 1))
-    frame.write_text(FRAME % (copy.name, *PHONE))
+    frame.write_text(FRAME % (copy.name, *PHONE) if phone else DESK % (copy.name, *SIZE))
     # Chrome gets a temp folder of its own, removed when it exits, and no session bus:
     # otherwise every launch can leave files in /tmp and leaves a request in the desktop
     # portal, which grows without bound. No --user-data-dir: any explicit profile shrinks
@@ -114,7 +126,7 @@ def _chrome(browser: str, page: Path, script: str, *args: str, phone: bool = Fal
             env = {**os.environ, "TMPDIR": home, "DBUS_SESSION_BUS_ADDRESS": "disabled:"}
             done = subprocess.run(
                 [browser, "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-                 "--virtual-time-budget=8000", *args, (frame if phone else copy).as_uri()],
+                 "--virtual-time-budget=8000", *args, (frame if phone or desk else copy).as_uri()],
                 check=True, capture_output=True, text=True, timeout=120, env=env,
             )  # fmt: skip
     finally:
@@ -147,7 +159,7 @@ def main() -> None:
             whole = IMAGES / f"{shot.name}.png"
             size = (PHONE[0] + 110, PHONE[1] + 18) if shot.phone else SIZE
             if shot.whole:
-                _chrome(browser, page, view + (ROW if shot.row else "") + (DETAILS if shot.details else ""),
+                _chrome(browser, page, view + (ROW % shot.row if shot.row is not None else "") + (DETAILS if shot.details else ""),
                         f"--window-size={size[0]},{size[1]}", f"--screenshot={whole}",
                         phone=shot.phone)  # fmt: skip
                 print(whole.relative_to(ROOT))
@@ -163,7 +175,8 @@ def main() -> None:
                 raise SystemExit(f"{shot.name}: the controls were not measured")
             close = IMAGES / f"{shot.name}-controls.png"
             _chrome(browser, page, bar,
-                    f"--window-size={int(found[1]) + 12},{int(found[2]) + 8}", f"--screenshot={close}")  # fmt: skip
+                    f"--window-size={int(found[1]) + 12},{int(found[2]) + 8}", f"--screenshot={close}",
+                    desk=True)  # fmt: skip
             print(close.relative_to(ROOT))
 
 
