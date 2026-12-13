@@ -171,6 +171,11 @@ along or across traffic.
   When the lists are long, a **Jump to** line at their top goes straight
   to each one. With both lists, a link under **Along streets** jumps past
   the streets to the priority crossings, and **Back to streets** returns.
+- **On a site with a map of recorded crashes**, each place's popup links to
+  that map at the same place, and the panel links to the whole map. The
+  crashes there are police records, not this map's potential trips; a place
+  with none on record is not shown to be safe. The browser's Back button
+  returns to this map as you left it.
 
 In the picture, S1 is Main Street from 11th Avenue to 13th Avenue. Its
 popup says it is priority because it has 5 traffic danger points and
