@@ -55,7 +55,7 @@ destination has a single map and no Destination menu.
 ![The demo school's map with trips and travel time on](images/guide/reading.png)
 
 - **Trips** (green lines): the wider and darker the line, the more people's routes
-  use that street. These are modelled potential trips, not counts: where
+  use that street. These are modeled potential trips, not counts: where
   people's routes would go if they made the trip this way.
 - **Travel time** (sand shading): the middle (median) trip time from the homes in
   each area, deepest where the trip is shortest. Local streets inside the
@@ -187,7 +187,7 @@ Two terms:
 
 - **Traffic danger points** come from what is on the map: traffic, speed, lanes to
   cross, a missing sidewalk or crosswalk, stressful cycling. They are
-  judgements, not crash rates.
+  judgments, not crash rates.
   [How traffic danger points and priority work](methods/risk.md).
 - **Weighted trips** count each person by how likely a trip of that length
   is to be made that way, so someone ten minutes away counts for less than
@@ -256,21 +256,21 @@ top places, so a destination that ranked a place lower adds nothing.
 
 ![The Model agreement checkbox](images/guide/agreement-controls.png)
 
-![Streets busy under every route model in grey, under only some in orange](images/guide/agreement.png)
+![Streets busy under every route model in gray, under only some in orange](images/guide/agreement.png)
 
 When a study ran more than one route model, tick **Model agreement**, under
 **More options**, to see where those models agree. It compares the route
 models the study tested for the way of getting there and the longest trip
 counted the map is showing.
 
-- **Grey:** among the busiest 10% of streets under every one of those
+- **Gray:** among the busiest 10% of streets under every one of those
   route models. The busiest 10% are taken from the streets that carry any
   trips, for each model on its own.
 - **Orange dashes:** among them under only some of the models.
 
-A grey street is busy whichever of the tested rules chooses the routes. An
+A gray street is busy whichever of the tested rules chooses the routes. An
 orange street is busy only under some of them, so its place on the map
-depends on which model is used. Neither colour says which model is right,
+depends on which model is used. Neither color says which model is right,
 and a model the study did not test might differ.
 
 ### Model details
@@ -297,7 +297,7 @@ Some studies add up to three more checkboxes, all for bicycle crashes:
 - **Recorded bike crashes:** crashes in police reports. It is with the first
   layers, beside **Barriers**. Where every destination has its own area,
   such as a school's attendance area, it shows the crashes in those areas
-  and up to 500 m outside them, not the whole map. Each dot is coloured by
+  and up to 500 m outside them, not the whole map. Each dot is colored by
   the worst crash at that spot, from deep teal for someone killed to pale
   for damage only, and is bigger with more crashes there.
 - **Stand-out corners:** more crashes than similar corners, that is, the

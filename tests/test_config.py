@@ -103,8 +103,8 @@ def test_a_good_config_is_read_into_its_parts(tmp_path: Path) -> None:
         ("area.buffer_m", None, "expected a number"),
         ("destinations.0.access_points", False, "expected a list"),
         ("destinations.0.access_points", 0, "expected a list"),
-        ("crs", "EPSG:4326", "not a projected system in metres"),
-        ("crs", "EPSG:2227", "not a projected system in metres"),
+        ("crs", "EPSG:4326", "not a projected system in meters"),
+        ("crs", "EPSG:2227", "not a projected system in meters"),
         ("crs", "nonsense", "not a known coordinate system"),
     ],
 )

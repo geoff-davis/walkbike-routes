@@ -43,7 +43,7 @@ and on what evidence.
 So the maps are a careful starting point, built from published models and
 open data, not a measured picture of how people travel in a given town.
 
-## What is not modelled
+## What is not modeled
 
 - Trips that stop on the way (dropping off a sibling, a stop at a shop).
 - School buses and transit.
@@ -69,5 +69,5 @@ open data, not a measured picture of how people travel in a given town.
 - [What has not been validated](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/routing-methods.md#what-has-not-been-validated)
 - [Street network rules](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md#street-network-openstreetmap)
 - [Local data and corrections](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md#local-data-and-corrections)
-- [Everything not modelled](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md#not-modelled)
+- [Everything not modeled](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md#not-modeled)
 - [Route model code](https://github.com/geoff-davis/walkbike-routes)

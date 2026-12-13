@@ -48,7 +48,7 @@ main{flex:1;display:flex;min-height:0}
 #banner{display:none;padding:6px 16px 7px 12px;border-bottom:1px solid var(--line);background:var(--panel);border-left:6px solid #444}#btitle{font-size:20px;font-weight:700;line-height:1.25}#bsub{font-size:13px;color:var(--muted)}
 body.printing #banner{display:block}
 #map{flex:1;min-height:300px;background:#fbfbf9}
-/* Street names: grey on a halo of the ground colour, drawn under every marker. */
+/* Street names: gray on a halo of the ground color, drawn under every marker. */
 .sl span{position:absolute;white-space:nowrap;font:600 11.5px/1 var(--font);color:#3c4852;
   text-shadow:-1.5px -1.5px 0 #fbfbf9,1.5px -1.5px 0 #fbfbf9,-1.5px 1.5px 0 #fbfbf9,1.5px 1.5px 0 #fbfbf9,0 -2px 0 #fbfbf9,0 2px 0 #fbfbf9,-2px 0 0 #fbfbf9,2px 0 0 #fbfbf9,0 0 3px #fbfbf9;pointer-events:none}
 .sl.far span{opacity:.35}.noareanames .ol{display:none}
@@ -213,7 +213,7 @@ body.printing :is(.lbox,.leaflet-control-layers,.leaflet-control-zoom,.leaflet-c
 </div>
 <div class="grp" id="layers">
 <b class="lh">Layers</b>
-<label id="flowwrap" title="Modelled potential trips, not counts. Line width: how many people's routes would use each street"><input type="checkbox" id="showflow" checked> Trips</label>
+<label id="flowwrap" title="Modeled potential trips, not counts. Line width: how many people's routes would use each street"><input type="checkbox" id="showflow" checked> Trips</label>
 <label id="cellswrap" title="Shading: the median trip time from the homes in each area"><input type="checkbox" id="showcells" checked> Travel time</label>
 <label id="exposurewrap" title="Priority places, and places to watch"><input type="checkbox" id="showexposure"> Where routes meet traffic danger</label>
 <label id="outlinewrap"><input type="checkbox" id="showoutline" checked> <span id="outlinelab">attendance area</span></label>
@@ -231,8 +231,8 @@ body.printing :is(.lbox,.leaflet-control-layers,.leaflet-control-zoom,.leaflet-c
 </div>
 <div class="grp" id="more" hidden>
 <label id="runwrap" title="The rules used to pick each route: how much extra each preset charges for busy streets, hills, crossings and turns">Route model <select id="run"></select></label>
-<label id="agreewrap" title="Compares the route models tested for this way of getting there and longest trip counted. Grey: streets among the busiest 10% of streets with trips under every model. Orange: among them under only some"><input type="checkbox" id="showagree"> Model agreement</label>
-<label id="overlapwrap" title="Streets with both car trips and this mode's trips. The car trips are modelled trips to this map's destination only, not all the traffic on the street"><input type="checkbox" id="showoverlap"> Car overlap</label>
+<label id="agreewrap" title="Compares the route models tested for this way of getting there and longest trip counted. Gray: streets among the busiest 10% of streets with trips under every model. Orange: among them under only some"><input type="checkbox" id="showagree"> Model agreement</label>
+<label id="overlapwrap" title="Streets with both car trips and this mode's trips. The car trips are modeled trips to this map's destination only, not all the traffic on the street"><input type="checkbox" id="showoverlap"> Car overlap</label>
 <div id="runnote"></div>
 </div>
 </div>
@@ -402,9 +402,9 @@ const bar=$("site-bar");
 if(bar&&window.ResizeObserver)new ResizeObserver(()=>{document.documentElement.style.setProperty("--site-bar",bar.offsetHeight+"px");map.invalidateSize({animate:false});}).observe(bar);
 // The study's own streets as a background.
 const STREETS=D.streets,LABELS=D.labels;
-// Grey streets on white: no yellow, which is kept for data.  Arterials (M) widest and darkest.
+// Gray streets on white: no yellow, which is kept for data.  Arterials (M) widest and darkest.
 const SW={P:[.8,"#c9ced1"],S:[1,"#dde1e3"],L:[2.6,"#dde1e3"],T:[3.6,"#c3cacf"],M:[5,"#a7b0b6"]},cv=L_.canvas({padding:.4,tolerance:4});
-// Streets beyond any modelled trip (their class's key in lower case) are faded, not hidden.
+// Streets beyond any modeled trip (their class's key in lower case) are faded, not hidden.
 let whites=[];
 const FADED=.35,fadedAny=Object.keys(SW).some(k=>(STREETS[k.toLowerCase()]||[]).length);
 const lines=Object.keys(SW).flatMap(k=>[[k,STREETS[k],1],[k,STREETS[k.toLowerCase()]||[],FADED]]).filter(x=>x[1].length)
@@ -491,10 +491,10 @@ const per10=x=>x==null?x:crashYearsN?10*x/crashYearsN:x;
 const EXPECTED=crashYearsN?"Expected bike crashes per 10 years":"Expected bike crashes over the years of crash data";
 const crashLayer=L_.layerGroup(),CRASH=(D.crash||[]).map(c=>[c[0],c[1],c[2],per10(c[3]),...c.slice(4)]);
 // The crash layers follow the crash map's convention: a circle's area follows its value
-// over the largest on this map, and its colour runs from pale to deep teal with it. Most
+// over the largest on this map, and its color runs from pale to deep teal with it. Most
 // corners then draw small and pale, so a city with thousands of them is not a wall of
 // alike circles: the few with the most stand out. Biggest first, so a small circle is
-// never hidden under a larger neighbour.
+// never hidden under a larger neighbor.
 const TEAL=[[204,236,233],[102,194,184],[0,131,143],[0,60,66]];
 const tealAt=(t,a=1)=>{t=Math.min(1,Math.max(0,t||0))*(TEAL.length-1);const i=Math.min(TEAL.length-2,Math.floor(t)),f=t-i;
   return `rgba(${TEAL[i].map((v,j)=>Math.round(v+(TEAL[i+1][j]-v)*f)).join(",")},${a})`;};
@@ -536,7 +536,7 @@ const usually=x=>x==null?"":x<.05?", where a corner like it would usually have f
 for(const [n,[lat,lon,recorded,usual,extra,streets]] of [...UNUSUAL.entries()].sort(([,a],[,b])=>(b[4]||0)-(a[4]||0))){const key=UNUSUAL_KEY[n];
   const pop=`<div class="pop"><h3>A stand-out corner</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>${recorded??"–"} bike ${recorded===1?"crash":"crashes"} recorded${crashSpan?` in ${crashSpan}`:""}${usually(usual)}.</div><div class="note">Listed by the crash model, from police reports. It may be something about the corner, or more people riding through it than its streets suggest: the records cannot tell the two apart. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these corners are picked")}</div></div>`;
   sized([lat,lon],{pane:"unusual",key,radius:unusualR(extra),...unusualStyle(extra),fillOpacity:1}).bindPopup(pop).addTo(unusualLayer);}
-// Police-recorded bike crashes, one dot per spot, coloured by the worst there: deep teal for
+// Police-recorded bike crashes, one dot per spot, colored by the worst there: deep teal for
 // someone killed down to pale for damage only, so the many minor crashes recede.  The worst
 // are drawn last, on top.  Drawn as given, used for nothing else.
 const crashesLayer=L_.layerGroup(),CRASHES=D.crashes||[],CRASHES_KEY=placeKeys("c",CRASHES);
@@ -568,12 +568,12 @@ function edgePopup(i){const rows=D.runs.map((r,k)=>limitKey(r)!==limitKey(run())
 // square-root scale as the line's width.
 const TRIP_FEW=[143,199,161],TRIP_MANY=[18,82,48];
 const tripColour=t=>{t=Math.min(1,Math.max(0,t||0));return `rgb(${TRIP_FEW.map((v,j)=>Math.round(v+(TRIP_MANY[j]-v)*t)).join(",")})`;};
-// Colours for the bands up to the trip limit; over it, its own colour.
+// Colors for the bands up to the trip limit; over it, its own color.
 const shownBands=(bands,cap)=>bands.filter(b=>cap===null||b<=cap);
 function band(min,bands,cap){if(min===null)return NEVER;if(cap!==null&&min>cap)return LATE;
   for(let i=0;i<bands.length;i++)if(min<=bands[i])return SEQ[Math.min(i,SEQ.length-1)];return SEQ[Math.min(bands.length,SEQ.length-1)];}
 // Local streets and paths inside a travel-time band are white on its sand, cut at the band's
-// edge; busier streets keep their grey, to find the way by.  Drawn over the grey streets and
+// edge; busier streets keep their gray, to find the way by.  Drawn over the gray streets and
 // under the trips, which share their canvas and are added after.
 function whiten(shaded){for(const [,l] of whites)l.remove();whites=[];if(!shaded.length||!map.hasLayer(builtin))return;
   // The shaded squares by a coarse grid of degrees, to find the one a point is in.
@@ -615,7 +615,7 @@ function draw(){
     if(drawn.length)PLACE[e.tag]={layer:drawn[0],at:at,box:L_.latLngBounds([...e.lines.flat(),...e.spots])};}
   // With a trip limit, only squares whose median home is within it are shaded, as
   // only those homes' trips are drawn.
-  // Over the built-in streets the bands are their own colours; over map tiles they let the tiles show through.
+  // Over the built-in streets the bands are their own colors; over map tiles they let the tiles show through.
   const shaded=[],solid=map.hasLayer(builtin);
   if($("showcells").checked)for(const [c,min,w] of r.cells){if(cap!==null&&(min===null||min>cap))continue;const s=D.cells[c];shaded.push(s);
     L_.rectangle([[s[0],s[1]],[s[2],s[3]]],{renderer:cellR,key:"h:"+c,stroke:false,fillColor:band(min,bands,cap),fillOpacity:solid?1:.6})
@@ -624,7 +624,7 @@ function draw(){
   for(const b of $("modesw").children)b.setAttribute("aria-pressed",String(b.dataset.mode===modeSel.value));
   let top=0;for(const [,f] of r.flow)top=Math.max(top,f);
   const flowShare=new Map(r.flow.map(([i,f])=>[i,Math.sqrt(f/(top||1))])),flowWidth=new Map([...flowShare].map(([i,t])=>[i,1+11*t]));
-  // Overlap is a band in the car colour around the trips line, wider than
+  // Overlap is a band in the car color around the trips line, wider than
   // it, so even the busiest walk or bike street cannot hide it.  Drawn first:
   // trips and overlap share a canvas, which paints in the order drawn.
   if($("showoverlap").checked)for(const [i,t] of overlapOf(r))L_.polyline(D.edges.g[i],{renderer:overR,key:"e:"+i,color:OVERLAP[t]||"#999",weight:($("showflow").checked?flowWidth.get(i)||1:1)+8,opacity:.9,lineCap:"butt"}).bindPopup(()=>edgePopup(i)).addTo(overlapLayer);
@@ -711,13 +711,13 @@ function fade(k){const on=!!FOCUS,dimOf=key=>on&&key!==FOCUS;
 function focusOn(k){if(FOCUS){const was=FOCUS;FOCUS="";fade(was);}if(k&&PLACE[k]){FOCUS=k;fade(k);}}
 map.on("popupopen",e=>{const s=e.popup._source;focusOn(s&&s.options.key);});
 map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===FOCUS)focusOn("");});
-// Each treatment in the screen has its own colour; the list is ranked within each.
-// Keyed by the treatment's key, so new words for it keep its colour.
+// Each treatment in the screen has its own color; the list is ranked within each.
+// Keyed by the treatment's key, so new words for it keep its color.
 const TREAT={"bike_lane":"#111","sidewalk":"#111","crosswalk":"#6a3d9a","signal":"#b2182b"};
 function treatColour(k){return TREAT[k]||"#444";}
-// Outside the modes' colours, so a place never reads as a flow: priority is black, watch amber.
+// Outside the modes' colors, so a place never reads as a flow: priority is black, watch amber.
 const TIER_COL={"priority":css("--first")||"#111111",watch:css("--watch")||"#f0a500"},PLACE={};
-// The tier is in the pill's colours: ink for priority, amber for watch.
+// The tier is in the pill's colors: ink for priority, amber for watch.
 const tierMark=e=>`<span class="tm ${e.tier==="priority"?"pri":"wat"}">${esc(e.tag)}</span>`;
 function treatments(rows){return [...new Set(rows.map(x=>x.treatment))];}
 // A shorter limit has no barriers of its own, so it shows the full limit's and says so.
@@ -730,10 +730,10 @@ function heading(r,col){const cap=capOf(r),m=MODE[r.mode]||r.mode;
   $("banner").style.borderLeftColor=col;
   $("btitle").textContent=`${m} to ${TO}`;
   if(ALL){$("bsub").textContent=`Route model: ${r.label||r.preset} · ${allOf()}, added up`;
-    $("flowwrap").title="Modelled potential trips to every destination, added up. Not counts";return;}
+    $("flowwrap").title="Modeled potential trips to every destination, added up. Not counts";return;}
   $("bsub").textContent=`Route model: ${r.label||r.preset} · `+(cap!==null?`trips from homes within ${dec(cap)} minutes`:"trips from every home, there and back");
   const decayed=r.summary.decay_curve&&r.summary.decay_curve!=="none";
-  $("flowwrap").title="Modelled potential trips, not counts: "+(decayed?`from homes within ${dec(cap)} min (nearer homes count more)`
+  $("flowwrap").title="Modeled potential trips, not counts: "+(decayed?`from homes within ${dec(cap)} min (nearer homes count more)`
     :cap!==null?`if everyone within ${dec(cap)} min ${VERB[r.mode]||"went"}`:`if everyone ${VERB[r.mode]||"went"}`)+". Line width: how many people's routes would use each street";
   $("cellswrap").title=cap!==null?`Time to get there, for areas within ${dec(cap)} min`:"Time to get there from each area";}
 // The three figures a reader wants first: the priority places, and how many are streets and crossings.
@@ -759,7 +759,7 @@ const GUIDE_AT={risk:"2-where-routes-meet-traffic-danger",barriers:"4-barriers"}
 // What the weighted-trips figure means, with the curve's own numbers when it is a shipped one.
 function expectedTip(r){const s=r.summary,c=(D.curves||{})[s.decay_curve],u=r.unit||"people";
   const how=c?`the share of trips in the 2017 National Household Travel Survey (${c.title.toLowerCase()}) that are at least as long as the home's route. Half of those trips are under ${dec(c.median_miles)} miles, so a home that far away counts half its ${u}, nearer homes more and farther ones less`:"the national share of trips at least as long as the home's route (the named distance-decay curve)";
-  return `Not a count of trips. Each home counts only in part, by how often people make a trip that long: ${how}. Added up, it is roughly how many trips there would be if people here travelled as far as people do nationally. The figures above count everyone who can get there in full; people here may go farther where streets are easy, or less far where they are not.`;}
+  return `Not a count of trips. Each home counts only in part, by how often people make a trip that long: ${how}. Added up, it is roughly how many trips there would be if people here traveled as far as people do nationally. The figures above count everyone who can get there in full; people here may go farther where streets are easy, or less far where they are not.`;}
 // A link a hosting site may give to its own map of recorded crashes (docs/site-export.md,
 // "Links to a crash map"): JSON in <script type="application/json" id="host-links"> inside the
 // site's slot.  Without one, or with one that does not read, the page shows no such link.
@@ -773,7 +773,7 @@ const CM=(()=>{try{const el=document.querySelector("#site-bar script#host-links"
   if(!c||!ok(c.area)||(c.place!==undefined&&c.place!==null&&!(typeof c.place==="string"&&[["-89.99999","-179.99999","13"],["89.99999","179.99999","18"]].every(v=>ok(fill(c.place,...v))))))return null;
   return {area:c.area,place:c.place||null,fill,ok,label:typeof c.label==="string"&&c.label?c.label:"the crash map",
     covers:Array.isArray(c.covers)&&c.covers.length===2&&c.covers.flat().length===4&&c.covers.flat().every(Number.isFinite)?L_.latLngBounds(c.covers):null};}catch(e){return null;}})();
-const CRASH_NOTE=()=>"Police-recorded crashes: a different source from this map’s modelled potential trips. No crash on record does not make a place safe.";
+const CRASH_NOTE=()=>"Police-recorded crashes: a different source from this map’s modeled potential trips. No crash on record does not make a place safe.";
 // The zoom that shows a street's stretch, padded, in this window, from 13 to 17: the crash map
 // opens in this tab, so in a window of this size.  Worked out when a link is shown or followed.
 function streetZoom(box){const a=L_.CRS.EPSG3857.latLngToPoint(box.getSouthWest(),0),b=L_.CRS.EPSG3857.latLngToPoint(box.getNorthEast(),0);
@@ -874,8 +874,8 @@ const TOP_PLACES=5;
 // What the routes average counts.  A starting point is whatever the study counts trips from.
 const ROUTES_ARE="How many routes the model gives a starting point, on average. It can give one starting point several likely routes and split its trips among them. A starting point is a home, or a group of residents counted at one place.";
 // What Model agreement compares, for the panel; the checkbox's note and the key say the same.
-const AGREE_IS="Grey: streets among the busiest 10% of streets with trips under every route model tested for this way of getting there and longest trip counted. Orange dashes: among them under only some. It says where the models agree, not which is right.";
-const TRIPS_ARE="Trips on this map are modelled potential trips: where people’s routes would go if they made the trip this way. They are not counts of who does.";
+const AGREE_IS="Gray: streets among the busiest 10% of streets with trips under every route model tested for this way of getting there and longest trip counted. Orange dashes: among them under only some. It says where the models agree, not which is right.";
+const TRIPS_ARE="Trips on this map are modeled potential trips: where people’s routes would go if they made the trip this way. They are not counts of who does.";
 // A list row, a key row: Enter or Space acts as a click, as on a button.
 function byKey(sel){return ev=>{const row=ev.target.closest(sel);if(!row||ev.target!==row||(ev.key!=="Enter"&&ev.key!==" "))return;ev.preventDefault();row.click();};}
 $("panel").addEventListener("keydown",byKey("tr[data-go]"));
@@ -921,13 +921,13 @@ GRIP.addEventListener("click",e=>{const after=e.detail>0&&performance.now()-drag
 // The key: bottom left, above the scale bar; a phone's is a Key button that opens as a sheet.
 const lg=L_.control({position:"bottomleft"});
 function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h="";
-  if($("showflow").checked)h+=`<b>Trips: modelled potential trips, not counts</b><div><span class="sw" style="background:${tripColour(0)};height:2px"></span>Few</div><div><span class="sw" style="background:${tripColour(1)};height:9px"></span>Many</div>`;
+  if($("showflow").checked)h+=`<b>Trips: modeled potential trips, not counts</b><div><span class="sw" style="background:${tripColour(0)};height:2px"></span>Few</div><div><span class="sw" style="background:${tripColour(1)};height:9px"></span>Many</div>`;
   if(!ALL&&$("showcells").checked){h+="<b>Median travel time from homes</b>";let lo=0;bands.forEach((b,i)=>{h+=`<div><span class="sq" style="background:${SEQ[Math.min(i,SEQ.length-1)]}"></span>${lo?dec(lo)+"–":"up to "}${dec(b)} min</div>`;lo=b;});
     const cap=capOf(r);if(cap!==null&&cap>(bands[bands.length-1]||0))h+=`<div><span class="sq" style="background:${SEQ[Math.min(bands.length,SEQ.length-1)]}"></span>${dec(lo)}–${dec(cap)} min</div>`;
     if(cap!==null)h+=`<div class="note" style="color:#5d646c">Not shaded: areas over ${dec(cap)} min, and where no homes are counted.</div>`;
     else{if(bands.length)h+=`<div><span class="sq" style="background:${SEQ[Math.min(bands.length,SEQ.length-1)]}"></span>over ${dec(lo)} min</div>`;h+=`<div><span class="sq" style="background:${NEVER}"></span>cannot get there</div><div class="note" style="color:#5d646c">Not shaded: where no homes are counted.</div>`;}}
   if(D.agreement[r.agree||r.mode]&&$("showagree").checked)h+=`<b>Model agreement: the busiest 10% of streets with trips</b><div><span class="sw" style="background:#111;opacity:.55;height:7px"></span>under every route model tested</div><div><span class="sw" style="background:#e08a1e;height:7px"></span>under only some of them</div><div class="note" style="color:#5d646c">Compares the ${D.runs.filter(x=>x.mode===r.mode&&limitKey(x)===limitKey(r)).length} route models tested for ${esc((MODE[r.mode]||r.mode).toLowerCase())}${limitKey(r)!==""?` within ${dec(r.limit)} minutes`:capOf(r)!==null?` within ${dec(capOf(r))} minutes, the longest trip counted`:""}.</div>`;
-  if(overlapOf(run()).length&&$("showoverlap").checked)h+=`<b>Car and ${OVERLAP_WITH[run().mode]||"walk/bike"} overlap</b>${Object.entries(OVERLAP).map(([t,c])=>`<div><span class="sw" style="background:${c};height:9px"></span>${t}</div>`).join("")}<div class="note" style="color:#5d646c">A blue band around the trips line. Car trips are modelled trips to ${ALL?"these destinations":"this destination"} only, not all traffic. Where to look, not a measure of traffic danger.</div>`;
+  if(overlapOf(run()).length&&$("showoverlap").checked)h+=`<b>Car and ${OVERLAP_WITH[run().mode]||"walk/bike"} overlap</b>${Object.entries(OVERLAP).map(([t,c])=>`<div><span class="sw" style="background:${c};height:9px"></span>${t}</div>`).join("")}<div class="note" style="color:#5d646c">A blue band around the trips line. Car trips are modeled trips to ${ALL?"these destinations":"this destination"} only, not all traffic. Where to look, not a measure of traffic danger.</div>`;
   if(r.exposure.length&&$("showexposure").checked){const one=t=>r.exposure.find(x=>(x.tier==="priority")===(t==="priority"))||{tag:t==="priority"?"S1":"C1",tier:t};
     h+=`<b>Where routes meet traffic danger</b><div>${tierMark(one("priority"))} Priority</div><div>${tierMark(one("watch"))} Watch</div><div class="note" style="color:#5d646c">S: along a street. C: a crossing. Numbered by rank; zoom in to see every number.</div>`;}
   const LS=screenOf(r);
@@ -942,7 +942,7 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
       h+=`<details class="names"><summary>Their names</summary>${esc(D.outlines.map(o=>o.name).join(", "))}</details>`;}
     if(D.outlines.length<=OUTLINES_BY_NAME&&D.outlines.some(o=>o.served))h+=`<div class="note" style="color:#5d646c">Solid: only homes inside count.</div>`;
     if(D.outlines.length<=OUTLINES_BY_NAME&&D.outlines.some(o=>!o.served))h+=`<div class="note" style="color:#5d646c">Dashed: shown only; homes outside still count.</div>`;}
-  // Each key draws a few round values at the size and colour the map gives them.
+  // Each key draws a few round values at the size and color the map gives them.
   if(CRASH.length&&$("showcrash").checked)h+=`<b>Risky intersections</b><div>${EXPECTED} at a corner like this${crashSpan?`, from crashes recorded in ${crashSpan}`:""}; bigger and deeper is more:</div>${keyRefs(CMAX,crashR,crashStyle)}<div class="note" style="color:#5d646c">From the crash model on bikesafetyca.org, a separate model made from police-recorded crashes; not used in this map's routes or lists. ${away(DOCS.forecast,"How the crash model works")}</div>`;
   if(CRASHES.length&&$("showcrashes").checked){const here=new Set(CRASHES.map(c=>worstOf(c[2])));
     h+=`<b>Recorded bike crashes${yearSpan?` (${yearSpan})`:""}</b><div>Police-reported crashes, by the worst at each spot; bigger: more at one spot</div>${[...here].sort((a,b)=>a-b).map(i=>{const [name,col,fill]=sevOf(i);return `<div class="sev">${swatch(spotR(i,1),{weight:1,color:"#fff",fillColor:col.replace("rgb","rgba").replace(")",`,${fill})`)})}${esc(name)}</div>`;}).join("")}<div class="note" style="color:#5d646c">Where crashes happened, not a crash rate: busier places see more. Not used in this map's routes or lists.</div>`;}
@@ -954,7 +954,7 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
   else h+=`<b>${drawnAs.length>1?"Destinations":"Destination"}</b>`;
   if(drawnAs.length<=OUTLINES_BY_NAME)drawnAs.forEach((o,i)=>{h+=`<div class="dest" data-dest="${i}" tabindex="0" role="button"><span class="${o.point?"sq":"sw"}" style="${o.point?"background:#fff;border:2px solid #111;border-radius:50%":"background:repeating-linear-gradient(90deg,#111 0 6px,transparent 6px 10px)"}"></span>${esc(o.name??D.name)}</div>`;});
   if(D.entrances.length)h+=`<div><span class="sq" style="background:#ffe066;border-radius:50%"></span>entrance</div>`;
-  if(fadedAny&&map.hasLayer(builtin))h+=`<div class="faded"><span class="sw" style="background:${SW.M[1]};opacity:${FADED};height:4px"></span>Faded: beyond any modelled trip</div>`;
+  if(fadedAny&&map.hasLayer(builtin))h+=`<div class="faded"><span class="sw" style="background:${SW.M[1]};opacity:${FADED};height:4px"></span>Faded: beyond any modeled trip</div>`;
   d.innerHTML=h;}
 lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");
   // Open on a wide screen, where fit() keeps it within the map; a phone's starts closed.
@@ -998,7 +998,7 @@ NARROWQ.addEventListener("change",onWidth);addEventListener("resize",onWidth);
 ["run","showflow","showcells","showagree","showexposure","showscreen","showoverlap","showoutline","showcrash","showcrashes","showunusual"].forEach(i=>$(i).addEventListener("change",draw));
 function filters(){const r=run(),t=[`${MODE[r.mode]||r.mode}, route model ${r.label||r.preset}: ${r.title}`];
   const cap=capOf(r);if(cap!==null)t.push(`longest trip ${dec(cap)} min`);
-  for(const [id,txt] of [["showflow","trips: modelled potential trips"],["showcells","time to get there"],["showexposure","where routes meet traffic danger: priority places and places to watch"],["showscreen","barriers: where a change would open new routes"],["showagree","model agreement: streets busy under every route model tested, or under only some"],["showoverlap","car overlap"],["showoutline","outlines"],["showcrash","risky intersections"],["showcrashes","recorded bike crashes"],["showunusual","stand-out corners"]])if($(id).checked&&$(id).parentElement.style.display!=="none")t.push(txt);
+  for(const [id,txt] of [["showflow","trips: modeled potential trips"],["showcells","time to get there"],["showexposure","where routes meet traffic danger: priority places and places to watch"],["showscreen","barriers: where a change would open new routes"],["showagree","model agreement: streets busy under every route model tested, or under only some"],["showoverlap","car overlap"],["showoutline","outlines"],["showcrash","risky intersections"],["showcrashes","recorded bike crashes"],["showunusual","stand-out corners"]])if($(id).checked&&$(id).parentElement.style.display!=="none")t.push(txt);
   return t.join(" · ")+` · zoom ${map.getZoom()} · background: ${osm&&map.hasLayer(osm)?"OpenStreetMap tiles":"built-in streets"}`;}
 // The print view's count: the panel's headline figures and its count of priority places.
 function printCount(){const pair=e=>[...e.children].map(c=>c.textContent.trim()).join(" "),t=[...$("panel").querySelectorAll(".tiles .tile")].map(pair);

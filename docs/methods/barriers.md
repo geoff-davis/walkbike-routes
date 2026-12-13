@@ -121,6 +121,6 @@ that road is the best way would.
 
 ## More detail
 
-- [The changes tried and how each is modelled](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md#improvement-screens-and-overlap)
+- [The changes tried and how each is modeled](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md#improvement-screens-and-overlap)
 - [Route-cost minutes](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/routing-methods.md#route-cost-minutes)
 - [Next: data, checks and limits](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/data.md)

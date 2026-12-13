@@ -314,5 +314,5 @@ def test_routes_start_from_the_cheaper_allowed_end_of_the_homes_street() -> None
 
 
 def test_street_attachments_without_costs_per_metre_are_refused() -> None:
-    with pytest.raises(AccessibilityError, match="cost per metre"):
+    with pytest.raises(AccessibilityError, match="cost per meter"):
         _street_routes(TravelDirection.TO_DESTINATION, 1.0, backward_cost_per_m=True)

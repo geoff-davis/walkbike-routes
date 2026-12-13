@@ -199,8 +199,8 @@ def test_the_routes_pages_feature_costs_for_a_child() -> None:
     child = _profile("broach-2016-child")
     busy = 1 + link_share(child, EDGES["a"], 0.0)
     bare = 1 + link_share(child, EDGES["c"], 0.0)
-    assert f"| A metre along a collector or busier road | {busy:.2f} m |" in page
-    assert f"| A metre along such a road with no known sidewalk | {bare:.2f} m |" in page
+    assert f"| A meter along a collector or busier road | {busy:.2f} m |" in page
+    assert f"| A meter along such a road with no known sidewalk | {bare:.2f} m |" in page
     assert f"| A turn | {child.metres('turns'):.0f} m more |" in page
     collector = child.metres("unmarked_collector_crossings")
     arterial = child.metres("unsignalised_arterial_crossings")

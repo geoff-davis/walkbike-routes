@@ -107,12 +107,12 @@ The time cap still applies, as the farthest distance counted.
 - **Sidewalks.** From `sidewalk*` tags. Footways and paths count as walkways
   themselves. An untagged street has unknown sidewalks.
 - **Crosswalks.** A crossing way (`footway=crossing` and the like) is a
-  signalised crossing link when it is tagged `crossing=traffic_signals` or
+  signalized crossing link when it is tagged `crossing=traffic_signals` or
   `crossing:signals=yes`, or passes through a signal node and is not tagged
   `crossing=no`, `crossing=uncontrolled` or `crossing:signals=no`. A node
   tagged `crossing:signals=yes` counts as a signal. The crossing records the
   busiest road class it meets as the road it crosses. Other crossing ways,
-  including signalised ones mapped with no tag saying so, stay ordinary
+  including signalized ones mapped with no tag saying so, stay ordinary
   footways.
 - **Hills.** Node elevations come from USGS 3DEP (1 m lidar where it
   exists, 10 m elsewhere). A link's grade is its rise between its end nodes
@@ -169,7 +169,7 @@ these values for travel time only.
   should replace them. The formula ignores walkers who cross against the
   signal.
 
-  Where a signalised crosswalk is mapped, the walker pays on it, once for
+  Where a signalized crosswalk is mapped, the walker pays on it, once for
   each crosswalk used, so crossing two streets at a corner pays twice.
   A walker arriving at an intersection along a road pays once on entering
   it, whether or not they cross there, unless they arrive at the end of a
@@ -240,7 +240,7 @@ travel time only.
   start from rest, so they may not hold for children or casual riders.
   The stress multiplier applies to the longer time uphill, so a stressful
   climb costs more than the same street downhill.
-- **Signal waits**, charged each time a route enters a signalised
+- **Signal waits**, charged each time a route enters a signalized
   intersection. Signal nodes within 35 m of each other, up to 70 m across,
   count as one intersection.
   - **Arriving on a side street at a main-road signal: 40 s**, as crossing
@@ -251,7 +251,7 @@ travel time only.
 
   A link does not know whether the rider turns, so a right turn from a side
   street onto the main road pays the 40 s too. A path arriving at the end of
-  a mapped signalised crossing pays nothing on arrival: the crossing charges.
+  a mapped signalized crossing pays nothing on arrival: the crossing charges.
   A rider who arrives there and then goes on without using the crossing
   pays nothing; charging exactly needs costs per turn, which only the
   Broach presets use so far. The same holds for walkers arriving along a
@@ -277,7 +277,7 @@ travel time only.
   - residential: low;
   - service: very low.
 - **Traffic counts in LTS.** The LTS criteria use volume once: in mixed
-  traffic on a street of up to 3 lanes, no marked centreline and under 3,000
+  traffic on a street of up to 3 lanes, no marked centerline and under 3,000
   vehicles a day lowers the rating one level (LTS 1 rather than 2 at 25 mph,
   2 rather than 3 at 30 mph). Furth calls the 3,000 threshold somewhat
   arbitrary, and volume plays no part on multilane roads or with bike
@@ -288,7 +288,7 @@ travel time only.
   under 3,000 and at least moderate otherwise; higher bands still come from
   road class, lanes and speed, since the criteria give no volume threshold
   above 3,000. Uncounted streets keep the rules above, which rate a 30 mph
-  two-lane street with moderate inferred traffic LTS 2. Centrelines are not mapped, so a quiet counted
+  two-lane street with moderate inferred traffic LTS 2. Centerlines are not mapped, so a quiet counted
   street is assumed to have none. Sources:
   Mekuria, Furth and Nixon (2012), and Furth's criteria tables (2014,
   version 1.0). `bike/furth` uses the current tables, version 2.2, in full
@@ -305,7 +305,7 @@ travel time only.
   its direction, so a cross street does not take the count of the road it
   meets. One-way streets reach 30 m, because OSM draws each side of a
   divided road as its own one-way line, often 15–25 m from the counted
-  centre line; a one-way street 15–30 m from a parallel counted road would
+  center line; a one-way street 15–30 m from a parallel counted road would
   wrongly take its count. Only streets open to general traffic are matched (not service
   roads, parking aisles, cycleways or footways). Counts are two-way totals;
   each carriageway of a divided road gets the road's total. Off the state
@@ -321,7 +321,7 @@ travel time only.
   throughout, as a shortest-distance comparison.
 - **Crossing penalties** (`bike/furth`). The preset sets 15 s at a crossing of unknown
   control and 30 s at an uncontrolled one. They apply only to crossing
-  links. With OpenStreetMap input only signalised crosswalks become crossing
+  links. With OpenStreetMap input only signalized crosswalks become crossing
   links, and those cost nothing extra, so these are never charged.
 
 ## Cycling on Furth's criteria (`bike/furth`)
@@ -336,8 +336,8 @@ Every street gets both levels: `lts_best` (the rules above) and
 `lts_factors` preset can read Furth's with `lts_criteria: furth`.
 
 - **Mixed traffic** by through lanes each way, daily traffic and speed. With
-  one lane each way it matters whether there is a centre line: an unlaned
-  street at 25 mph stays LTS 1 up to 1,500 a day, one with a centre line
+  one lane each way it matters whether there is a center line: an unlaned
+  street at 25 mph stays LTS 1 up to 1,500 a day, one with a center line
   only up to 1,000, and is LTS 3 above 1,500. One-way streets have their own
   rows, narrow and wide. Two lanes each way are LTS 3 at 25 mph, and LTS 4
   from 30 mph above 8,000 a day.
@@ -351,7 +351,7 @@ Every street gets both levels: `lts_best` (the rules above) and
   is tagged and at least 4 ft; otherwise the street is mixed traffic. The
   `lts_best` rules ignore shoulders.
 - **Speed.** The posted limit stands in for Furth's prevailing speed.
-- **Not covered:** Furth's tables for right-turn lanes and unsignalised
+- **Not covered:** Furth's tables for right-turn lanes and unsignalized
   crossings (Mekuria, Furth and Nixon 2012, Tables 5 and 6; not updated
   since). The crossing and signal waits above stand in for them. The tables'
   "frequently blocked" bike lanes are not detected.
@@ -367,15 +367,15 @@ which lean to the more stressful reading:
 |---|---|
 | Daily traffic | residential and living streets 1,000; service 500; unclassified 2,000; tertiary 4,000; secondary 10,000; primary 20,000; trunk 30,000 (judgments; counted tertiary roads in Los Altos have a median near 5,800) |
 | Speed, lanes | the road class defaults above |
-| Centre line (`lane_markings`) | streets with a centre turn lane, and tertiary roads and above, have one; smaller streets do not |
-| Lanes each way, centre turn lane | `lanes:forward` and `lanes:backward` (the busier direction counts), with any lanes left over a turn lane; `lanes:both_ways`; without these, a two-way street with an odd number of lanes has a centre turn lane |
+| Center line (`lane_markings`) | streets with a center turn lane, and tertiary roads and above, have one; smaller streets do not |
+| Lanes each way, center turn lane | `lanes:forward` and `lanes:backward` (the busier direction counts), with any lanes left over a turn lane; `lanes:both_ways`; without these, a two-way street with an odd number of lanes has a center turn lane |
 | Parking beside the bike lane (`parking:*`, `parking:lane:*`, read on the bike lane's side; where only one side has it, both tables are used and the worse wins) | yes on local and tertiary streets; no on busier roads |
 | Bike-lane width (`cycleway:*:width` plus `cycleway:*:buffer`, narrowest side) | under 6 ft; below 4 ft counts as mixed traffic (the 3.5 ft minimum beside a road edge is not used, as curbs are not read) |
 | Bike lane plus parking ("reach") | from the two widths when both are tagged (under 12 ft counts as mixed traffic); otherwise under 15 ft |
 | One-way street width (`width`) | narrow |
 
 So an untagged residential street at 25 mph is LTS 1, and an uncounted
-tertiary road at 30 mph with a centre line is LTS 3 (the `lts_best` rules
+tertiary road at 30 mph with a center line is LTS 3 (the `lts_best` rules
 give LTS 2). An untagged one-way street has half its class's default lanes, at
 least one. A one-way carriageway of a divided road takes the whole road's
 count, so its stress is overstated. A contraflow bike lane is rated like any
@@ -389,7 +389,7 @@ the adult Portland models (see their sections). Children are taken to avoid
 stressful streets more than adults do, but never to refuse them: no street
 is left out for stress, so a child still uses a short busy stretch when the
 way round is much longer. Mapped traffic stress and sidewalks can be out of
-date, and a ban can cut a whole neighbourhood off. Access rules still
+date, and a ban can cut a whole neighborhood off. Access rules still
 apply: ways closed to walkers or bikes, one-way rules for bikes, and,
 for walking, crossing links where crossing is not allowed.
 
@@ -403,7 +403,7 @@ The presets change three things, all judgments:
     2.5 mph (4.0 km/h), against 3 mph for adults;
   - cycling: 6.8 km/h (4.2 mph) on average over 624 m.
     `bike/broach-2011-child` uses 6 mph, a judgment: waits at signals and
-    crossings are modelled separately, so the door-to-door figure would
+    crossings are modeled separately, so the door-to-door figure would
     count them twice. Adults use 10 mph.
 
   Older children ride and walk faster than this, so for a middle or high
@@ -456,7 +456,7 @@ from them. The journal version (Transportation Research Part A 46(10),
 
   | Term | Everyday | Commute |
   |---|---:|---:|
-  | Climbing 2–4%, per metre of link | +0.55 m | +0.32 m |
+  | Climbing 2–4%, per meter of link | +0.55 m | +0.32 m |
   | Climbing 4–6% | +1.36 m | +0.79 m |
   | Climbing 6% or more | +2.49 m | +1.45 m |
   | Road with 10–20k vehicles a day, no bike lane | +0.20 m | +0.31 m |
@@ -515,14 +515,14 @@ from them. The journal version (Transportation Research Part A 46(10),
   a road carrying 10–20k or 20k+ a day adds the paper's left-turn term to
   the turn. The paper's wording is "parallel traffic volume"; this tool
   reads it as the road being left.
-- **Unsignalised crossings.** Going straight on or turning left at a node
+- **Unsignalized crossings.** Going straight on or turning left at a node
   without a signal, where a busier road meets the one ridden, pays the
   crossing term for the busiest such road. A right turn pays the smaller
   right-turn term instead, if the road turned onto is busier than the one
   ridden and carries 10k or more, as in the paper. Links with the same street name as the one ridden
   count as the same road, so a change of count or road class along a
   street is not a crossing; an unnamed link is a road of its own. A
-  signalised crosswalk on either side of the movement counts as a signal.
+  signalized crosswalk on either side of the movement counts as a signal.
   A divided road, drawn as two one-way lines, is crossed once: each
   carriageway is half a crossing where the other is 60 m or less along the
   link ridden to or from the node. Walking follows the same rule. Nothing is charged where a route starts or
@@ -589,7 +589,7 @@ protection.
   so for children it beats paint by more (below). This is from Fosgerau, Łukawska, Paulsen and Rasmussen (2023),
   "Bikeability and the induced demand for cycling", *PNAS* 120(16),
   e2220515120, Table 4 (152,323 GPS trips in Copenhagen): on a road with
-  two or more car lanes each way, a protected lane cost 0.772 per metre and
+  two or more car lanes each way, a protected lane cost 0.772 per meter and
   a painted one 1.080, quiet residential streets being 1. Other studies
   bracket it: about 0.78 for Portland's bridges (Broach, Gliebe and Dill
   2011's bridge terms) and 0.63–0.68 in San Francisco (Fitch-Polse 2018,
@@ -629,7 +629,7 @@ distance, exactly:
 | Term | Worth |
 |---|---|
 | Turn (30° or more onto a street of another name) | +54 m |
-| Unsignalised crossing of a secondary road or above | +73 m |
+| Unsignalized crossing of a secondary road or above | +73 m |
 | Crossing of a tertiary road with neither a marked crosswalk nor a signal | +28 m |
 | Climbing at 10% or more | +100% of the distance |
 | Alley, or a street with an unpaved surface | +53% |
@@ -644,10 +644,10 @@ Mapping to OpenStreetMap, all assumptions:
 
 - **Busy streets.** The paper's "collector or higher, about 10,000+
   vehicles a day" is read as tertiary roads and above, by class; traffic
-  counts are not used. The model was estimated on street centre lines, so a
+  counts are not used. The model was estimated on street center lines, so a
   sidewalk mapped as its own way (`footway=sidewalk`) takes the class and
   name of the street it runs beside: the nearest street cars may use,
-  other than a parking aisle, driveway or drive-through, whose centre line
+  other than a parking aisle, driveway or drive-through, whose center line
   is within 25 m of the sidewalk's midpoint and runs within 20°
   of it.
 - **Crossings.** A mapped crossing way charges its own crossing, by the
@@ -743,7 +743,7 @@ estimated from observed delays.
   nodes within 35 m are grouped. Stop signs are not grouped, so two stop
   nodes close together charge twice. A stop sign is charged on every movement
   through its node, because OSM rarely says which approaches it controls.
-- **Not modelled.** Congestion, parking and queues at drop-off.
+- **Not modeled.** Congestion, parking and queues at drop-off.
 
 ## Splitting trips across routes (path-size logit)
 
@@ -776,17 +776,17 @@ are hand-set and can be changed under `route_choice` in the study config.
 - **Reaching the network.** A home joins the nearest street or path that
   the mode may use, however far, and then follows it to one of its two
   ends: whichever makes the whole trip cheaper, for each destination. The
-  distance to the street plus the stretch along it is travelled at the
+  distance to the street plus the stretch along it is traveled at the
   mode's speed (10 mph for cars). When the two ends are compared, the
-  stretch along the street is priced at that street's own cost per metre in
-  the direction travelled, and an end reachable only against a one-way
+  stretch along the street is priced at that street's own cost per meter in
+  the direction traveled, and an end reachable only against a one-way
   street is not used.
   - No home is taken to be cut off. Only streets in the largest connected
     piece of the mode's network count, so a home beside a loose end of the
     map (a parking aisle whose driveway is not drawn, a street cut at the
     edge of the area) joins the nearest street that leads somewhere, and
     there is no limit on how far that is. Homes are placed within Census
-    blocks, so in a large block a few sit hundreds of metres from a street;
+    blocks, so in a large block a few sit hundreds of meters from a street;
     they travel that distance at the mode's speed.
     A destination whose every entrance is on a loose end is then reached
     by no one; put an entrance on a connected street.
@@ -800,7 +800,7 @@ are hand-set and can be changed under `route_choice` in the study config.
   - The stretch from the home along its own street to that end carries no
     flow on the map, as before; flow starts at the end.
   - Costs at points (signal waits, crossings, turns) are left out of the
-    street's cost per metre, so they do not tip the choice of end.
+    street's cost per meter, so they do not tip the choice of end.
   - The route's reported length, cost and streets run from that end; the
     stretch to it is in `snap_distance_m`.
   - Near-best alternative routes all leave from the chosen end; a route
@@ -815,7 +815,7 @@ are hand-set and can be changed under `route_choice` in the study config.
 ## Flows across the whole network (`network_flows`)
 
 With `network_flows` in the config, a run also routes every home to many
-destinations at once, for comparing modelled flows with street counts.
+destinations at once, for comparing modeled flows with street counts.
 
 - **Destinations are clusters of jobs.** Jobs by 2020 Census block come from
   the Census Bureau's LEHD Origin-Destination Employment Statistics (LODES 8)
@@ -826,10 +826,10 @@ destinations at once, for comparing modelled flows with street counts.
 - **Clustering.** The blocks are grouped into `destinations` clusters
   (default 80) by k-means weighted by jobs, seeded with weighted k-means++
   from a fixed seed, so a rerun gives the same clusters. Each cluster is a
-  point destination at its member block nearest its job-weighted centre,
+  point destination at its member block nearest its job-weighted center,
   with no entrances: trips end at its nearest node. Only blocks within
   200 m of a node on a street open to walking or cycling are used for that, so a
-  cluster centred on a rail yard or an industrial site sits at its nearest
+  cluster centered on a rail yard or an industrial site sits at its nearest
   member by a street. A cluster with no such member is left out of the
   routing, with a warning, and counted in the summary's `jobs_too_far`.
 - **Jobs stand in for every trip end.** Shops, schools and services tend to
@@ -886,17 +886,17 @@ destinations at once, for comparing modelled flows with street counts.
     charges riders for its traffic. Cuesta Drive in Los Altos (about 11,000
     a day, signed 25 mph) was left out of the screen until this was added;
   - cycling, signal or crossing beacon: at each junction without a signal,
-    the unsignalised crossing and left-turn terms of `bike/broach-2011` are
+    the unsignalized crossing and left-turn terms of `bike/broach-2011` are
     replaced by its signal term, where that is cheaper. Only the Broach
     presets have such terms, so only they get this screen;
   - walking, sidewalk: links along streets with unknown or poor sidewalk
     evidence become supported. Crossings are left alone;
-  - walking, marked crosswalk: unsignalised crossings that are unmarked, or
+  - walking, marked crosswalk: unsignalized crossings that are unmarked, or
     whose evidence is not supported, become marked and supported. In
     `walk/broach-2016` a marked crossing of a collector has no crossing
     penalty; an arterial keeps its penalty, since the model charges for
-    crossing it unsignalised whether or not it is marked;
-  - walking, signal or crossing beacon: unsignalised crossings of busy
+    crossing it unsignalized whether or not it is marked;
+  - walking, signal or crossing beacon: unsignalized crossings of busy
     roads (tertiary and above) get a signal. The crossing penalty goes, and
     the preset's signal wait (`signal_wait_s`) is charged as at an existing
     signal: in travel time, and in cost too except in the `walk/broach-2016`
@@ -912,7 +912,7 @@ destinations at once, for comparing modelled flows with street counts.
   the homes that use them (decayed, as above). For presets with turn and crossing costs
   (the Broach ones), sections are found on the street links, but routes
   before and after are found on the preset's graph of movements, so those
-  costs count: a protected lane that leads to an unsignalised crossing of a
+  costs count: a protected lane that leads to an unsignalized crossing of a
   busy road saves only what is left after the crossing. A bike lane,
   sidewalk or crosswalk on a crossing way changes links; a signal at a
   junction changes the movements through it.
@@ -941,7 +941,7 @@ schools for SRTS infrastructure projects*).
 Only each mode's first preset is listed, as for the screen. Streets and
 crossings are ranked separately:
 
-- **Streets:** neighbouring links of one street with the same points, for
+- **Streets:** neighboring links of one street with the same points, for
   the same reasons, form a stretch. Its score is flow × points (length is shown but not ranked on, so a
   short, busy, dangerous gap counts as much as a long one), and
   "people" is its busiest link's flow.
@@ -987,7 +987,7 @@ this (issue #182). With nothing mapped
 within 20 m, the crossing still takes the point, worded "crosswalk unknown
 (none on the map)" (issue #178). At a junction of a divided road, the
 lanes of the one-way carriageways crossed are added up. A junction is
-signalised when it lies within a signal's footprint, as the route models
+signalized when it lies within a signal's footprint, as the route models
 find it, so a signal mapped on the approaches counts. At a junction, a
 stop sign is taken to be for the side street, so it does not lower the
 points: the map data do not tell all-way stops apart.
@@ -1038,7 +1038,7 @@ The report applies the code's current defaults with the config's own
 `exposure_overrides`, so new defaults reach a finished run without routing
 again. The report prints the values under "Traffic danger points used", and the notes under each list and on the map
 state the rule, so a list can always be read against its own settings.
-Changing the points is a judgement about traffic danger; checking them against local
+Changing the points is a judgment about traffic danger; checking them against local
 crashes is the better way to revisit them.
 
 **All destinations together.** When a study has two or more destinations
@@ -1055,10 +1055,12 @@ different ages, say) are added all the same, as people; keep destinations
 that count something else, such as all residents for a downtown, in a study
 of their own.
 
-**What it is not.** Flows are modelled potential, not counts. The points
+**What it is not.** Flows are modeled potential, not counts. The points
 are not crash rates and have not been checked against crashes here.
 
-## Not modelled
+<a id="not-modelled"></a>
+
+## Not modeled
 
 - trip chaining;
 - school buses;
@@ -1067,7 +1069,7 @@ are not crash rates and have not been checked against crashes here.
 - personal differences beyond the age group;
 - a dislike of climbing beyond the time it takes, except in the Broach
   presets (see above);
-- unsignalised crosswalks, and the walking and cycling penalties for them,
+- unsignalized crosswalks, and the walking and cycling penalties for them,
   with OpenStreetMap input, except in `walk/broach-2016` (see above);
 - actual signal timing (see the signal waits above);
 - car congestion.
