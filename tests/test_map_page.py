@@ -2814,6 +2814,11 @@ if (want === "none") {
     if (a.getAttribute("target")) fail("the link leaves the tab, so Back cannot return");
     if (!a.textContent.includes(k === "street" ? "along this street" : "at this crossing")) fail("words: " + a.textContent);
   }
+  // A street's zoom is the stretch's own, whatever the size of this map (CML-02).
+  if (want === "place") { const href = () => pop("street")[1].getAttribute("href"), was = href();
+    $("map").style.width = "320px"; map.invalidateSize({animate: false}); draw();
+    if (href() !== was) fail("the street's link follows the window: " + was + " / " + href());
+    $("map").style.width = ""; map.invalidateSize({animate: false}); draw(); pop("street"); }
   // Back comes to the same view: the address holds the open place.
   if (!location.hash.split(",")[4]) fail("the address does not hold the open place: " + location.hash);
 }
@@ -2835,6 +2840,17 @@ if (want === "none") {
         (None, "none"),
         ("{not json", "none"),
         ('{"crash_map":{"area":"javascript:alert(1)","label":"x"}}', "none"),
+        # Read as the browser reads them (CML-01): a tab inside the scheme is dropped, and
+        # a bad place address leaves out the whole map's links too.
+        ('{"crash_map":{"area":"java\\tscript:alert(1)","label":"x"}}', "none"),
+        (
+            '{"crash_map":{"area":"/city/crashes/","place":"javascript:go({lat})","label":"x"}}',
+            "none",
+        ),
+        (
+            '{"crash_map":{"area":"/city/crashes/","place":"data:text/html,{lat}","label":"x"}}',
+            "none",
+        ),
     ],
 )
 def test_a_host_may_link_each_place_to_its_crash_map(

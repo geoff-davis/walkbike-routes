@@ -763,17 +763,25 @@ function expectedTip(r){const s=r.summary,c=(D.curves||{})[s.decay_curve],u=r.un
 // A link a hosting site may give to its own map of recorded crashes (docs/site-export.md,
 // "Links to a crash map"): JSON in <script type="application/json" id="host-links"> inside the
 // site's slot.  Without one, or with one that does not read, the page shows no such link.
+// An address is taken only as the browser reads it: web pages (or files, for a page opened from
+// disk), never a script.  A place address is read with its blanks filled.  Either one that
+// is not such an address leaves out every link: a host's block is used whole or not at all.
 const CM=(()=>{try{const el=document.querySelector("#site-bar script#host-links"),h=el&&JSON.parse(el.textContent),c=h&&h.crash_map;
-  const ok=u=>typeof u==="string"&&u.trim()!==""&&!/^\s*(javascript|data|vbscript):/i.test(u);
-  return c&&ok(c.area)?{area:c.area,place:ok(c.place)?c.place:null,label:typeof c.label==="string"&&c.label?c.label:"the crash map",
-    covers:Array.isArray(c.covers)&&c.covers.length===2&&c.covers.flat().length===4&&c.covers.flat().every(Number.isFinite)?L_.latLngBounds(c.covers):null}:null;}catch(e){return null;}})();
+  const ok=u=>{if(typeof u!=="string"||u.trim()==="")return false;try{const p=new URL(u,location.href).protocol;return p==="http:"||p==="https:"||(p==="file:"&&location.protocol==="file:");}catch(e){return false;}};
+  const fill=(u,lat,lng,z)=>u.replace(/\{lat\}/g,lat).replace(/\{lng\}/g,lng).replace(/\{zoom\}/g,z);
+  if(!c||!ok(c.area)||(c.place!==undefined&&c.place!==null&&!(typeof c.place==="string"&&ok(fill(c.place,"0","0","0")))))return null;
+  return {area:c.area,place:c.place||null,fill,label:typeof c.label==="string"&&c.label?c.label:"the crash map",
+    covers:Array.isArray(c.covers)&&c.covers.length===2&&c.covers.flat().length===4&&c.covers.flat().every(Number.isFinite)?L_.latLngBounds(c.covers):null};}catch(e){return null;}})();
 const CRASH_NOTE=()=>"Police-recorded crashes: a different source from this map’s modelled potential trips. No crash on record does not make a place safe.";
+// The zoom that shows a street's stretch in a 600 by 400 px window, from 13 to 17: the reader's
+// window on the crash map is not this one, so this map's size plays no part.
+function streetZoom(box){const a=L_.CRS.EPSG3857.latLngToPoint(box.getSouthWest(),0),b=L_.CRS.EPSG3857.latLngToPoint(box.getNorthEast(),0);
+  const w=Math.abs(b.x-a.x)*1.4,h=Math.abs(b.y-a.y)*1.4;return Math.max(13,Math.min(17,Math.floor(Math.log2(Math.min(w?600/w:1e9,h?400/h:1e9)))));}
 // A place's link: a crossing opens on its point, close in; a street on its stretch.  A place the
 // crash map does not cover, or a host that gives no address for one place, opens the whole map.
 function crashLink(e){if(!CM)return "";const box=L_.latLngBounds([...e.lines.flat(),...e.spots]);if(!box.isValid())return "";
   const near=CM.place&&(!CM.covers||CM.covers.contains(box)),c=box.getCenter(),street=e.kind==="street";
-  const z=street?Math.max(13,Math.min(17,map.getBoundsZoom(box.pad(.2)))):18;
-  const href=near?CM.place.replace(/\{lat\}/g,c.lat.toFixed(5)).replace(/\{lng\}/g,c.lng.toFixed(5)).replace(/\{zoom\}/g,String(z)):CM.area;
+  const href=near?CM.fill(CM.place,c.lat.toFixed(5),c.lng.toFixed(5),String(street?streetZoom(box):18)):CM.area;
   const words=near?(street?"Recorded crashes along this street":"Recorded crashes at this crossing"):CM.covers&&CM.place?"Outside the crash map’s area: open the whole map":"Recorded crashes: open the whole map";
   return `<div class="cm"><a href="${esc(href)}" data-crash="${near?"place":"area"}">${words}</a><div class="note">${CRASH_NOTE()}</div></div>`;}
 // The joint map's i-th destination: its page in the Destination menu, found by its id (two
