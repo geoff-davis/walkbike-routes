@@ -829,7 +829,7 @@ destinations at once, for comparing modeled flows with street counts.
   point destination at its member block nearest its job-weighted center,
   with no entrances: trips end at its nearest node. Only blocks within
   200 m of a node on a street open to walking or cycling are used for that, so a
-  cluster centerd on a rail yard or an industrial site sits at its nearest
+  cluster centered on a rail yard or an industrial site sits at its nearest
   member by a street. A cluster with no such member is left out of the
   routing, with a warning, and counted in the summary's `jobs_too_far`.
 - **Jobs stand in for every trip end.** Shops, schools and services tend to
@@ -1057,6 +1057,8 @@ of their own.
 
 **What it is not.** Flows are modeled potential, not counts. The points
 are not crash rates and have not been checked against crashes here.
+
+<a id="not-modelled"></a>
 
 ## Not modeled
 
