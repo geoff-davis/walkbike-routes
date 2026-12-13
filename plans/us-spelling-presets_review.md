@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer reviews round 1
+- Status: complete (accepted in round 1 at e4fd776)
+- Next action: push and open the PR; merge waits for the user
 - Review target: `7e7a030edaa03d4aeb6eaabf96ec3448560f584e` -> `e4fd77693e1ca7799d67459eea7c702fcf0f1059`
 - Open findings: none
 - Decisions needed from the user: none
@@ -39,3 +39,21 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+
+## Review, round 1
+
+- Loop `us-spelling-presets-1`, round 1, Small.
+- Base `7e7a030edaa03d4aeb6eaabf96ec3448560f584e`, target
+  `e4fd77693e1ca7799d67459eea7c702fcf0f1059`.
+- **Verdict for loop `us-spelling-presets-1`, round 1, target
+  `e4fd77693e1ca7799d67459eea7c702fcf0f1059` is accepted.**
+- Comparing the parsed preset YAML found five changes, all in
+  `source` prose. The preset file set, coefficients, and all
+  other settings matched between the two revisions.
+- An offline Chromium probe selected all five presets on the
+  synthetic school map. The panel showed the US spellings on
+  the target. Each of the five wording checks failed on the
+  base with the same probe.
+- `uv sync --locked`, `make check`, and `git diff --check`
+  passed in the detached snapshot. All 1,712 tests passed.
+  No blocking findings remain.
