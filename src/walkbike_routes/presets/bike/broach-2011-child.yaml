@@ -17,7 +17,7 @@ source: >-
   Health 14, 227, Table 2, found an average of 6.8 km/h (4.2 mph) on
   GPS-recorded cycling trips of children aged 5 to 11, but door to door over
   short trips (624 m on average), with stops included; waits here are
-  modelled separately. No street is ruled
+  modeled separately. No street is ruled
   out. A painted lane removes only a quarter of the busy-traffic term
   (lane_traffic_relief 0.25), where the adult model's lanes remove all of
   it: Copenhagen riders, a broader mix than Portland's, valued paint on a

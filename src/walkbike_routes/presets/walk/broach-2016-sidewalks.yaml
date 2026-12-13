@@ -22,7 +22,7 @@ source: >-
   bike and walk routes", PhD dissertation, Portland State University, Table
   10 (variables defined in Table 9): a path-size logit estimated on 1,167
   GPS-recorded walk trip stages by 283 Portland, Oregon adults, 2010-2013.
-  Coefficients as printed, per metre of route or per count. Neighborhood
+  Coefficients as printed, per meter of route or per count. Neighborhood
   commercial frontage is not known here and is left out; the traveling
   together term applies only with together: true. The model's expanded path
   size is approximated by the ordinary path size. The model has no sidewalk
