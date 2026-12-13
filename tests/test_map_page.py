@@ -2780,3 +2780,76 @@ def test_the_joint_map_names_each_destination_with_a_link_to_its_map(
     assert _result(by_folder["all-destinations"], NAME_LINKS, size=(1280, 800)) == ['data-ok="ok"']
     own = 'if (document.querySelector("#panel a[data-dest-page]")) throw new Error("links on its own map");'
     assert _result(by_folder["school"], own) == ['data-ok="ok"']
+
+
+# A hosting site may give a link to its own map of recorded crashes, in its slot
+# (docs/site-export.md): each danger place's pop-up then links there, a crossing on its
+# point and a street on its stretch, and a place outside the map's area to the whole
+# map, as the panel does.  Each link says the crashes are another source than the
+# trips.  With no block, or one that does not read, there are no links.
+CRASH_LINKS = """
+const fail = why => { throw new Error(why); };
+$("showexposure").checked = true; draw();
+const r = run(), want = %s;
+const pop = kind => { const e = r.exposure.find(x => x.kind === kind); if (!e) fail("no " + kind);
+  map.closePopup(); PLACE[e.tag].layer.openPopup(); const p = map._popup.getElement(); return [e, p.querySelector(".cm a"), p]; };
+const panel = document.querySelector("#crashlink a");
+if (want === "none") {
+  if (panel || document.querySelector(".cm")) fail("a link without a host block");
+  for (const k of ["street", "crossing"]) if (pop(k)[1]) fail("a pop-up link without a host block");
+} else {
+  if (!panel || panel.getAttribute("href") !== "/city/crashes/" || !panel.textContent.includes("Example crash map")) fail("panel: " + (panel && panel.outerHTML));
+  for (const k of ["street", "crossing"]) {
+    const [e, a, p] = pop(k);
+    if (!a) fail("no link for " + k);
+    if (!p.textContent.includes("No crash on record does not make a place safe") || !p.textContent.includes("modelled potential trips")) fail("note: " + p.textContent);
+    if (want === "outside") {
+      if (a.getAttribute("href") !== "/city/crashes/" || !a.textContent.startsWith("Outside")) fail("outside: " + a.outerHTML);
+      continue; }
+    const m = /^\\/city\\/crashes\\/#(-?[0-9.]+),(-?[0-9.]+),([0-9]+)$/.exec(a.getAttribute("href"));
+    if (!m) fail("href: " + a.getAttribute("href"));
+    const box = L_.latLngBounds([...e.lines.flat(), ...e.spots]);
+    if (!box.pad(.01).contains([+m[1], +m[2]])) fail(k + " link is not on its place: " + m.slice(1));
+    if (k === "crossing" ? +m[3] !== 18 : (+m[3] < 13 || +m[3] > 17)) fail(k + " zoom " + m[3]);
+    if (a.getAttribute("target")) fail("the link leaves the tab, so Back cannot return");
+    if (!a.textContent.includes(k === "street" ? "along this street" : "at this crossing")) fail("words: " + a.textContent);
+  }
+  // Back comes to the same view: the address holds the open place.
+  if (!location.hash.split(",")[4]) fail("the address does not hold the open place: " + location.hash);
+}
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize(
+    ("block", "want"),
+    [
+        (
+            '{"crash_map":{"area":"/city/crashes/","place":"/city/crashes/#{lat},{lng},{zoom}","label":"Example crash map"}}',
+            "place",
+        ),
+        (
+            '{"crash_map":{"area":"/city/crashes/","place":"/city/crashes/#{lat},{lng},{zoom}","label":"Example crash map","covers":[[0,0],[1,1]]}}',
+            "outside",
+        ),
+        (None, "none"),
+        ("{not json", "none"),
+        ('{"crash_map":{"area":"javascript:alert(1)","label":"x"}}', "none"),
+    ],
+)
+def test_a_host_may_link_each_place_to_its_crash_map(
+    pages: list[Path], block: str | None, want: str
+) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    page = school.read_text()
+    hosted = school.with_name("_crash_host.html")
+    slot = (
+        f'<div id="site-bar"><script type="application/json" id="host-links">{block}</script></div>'
+        if block is not None
+        else '<div id="site-bar"></div>'
+    )
+    hosted.write_text(page.replace('<div id="site-bar"></div>', slot, 1))
+    try:
+        assert _result(hosted, CRASH_LINKS % json.dumps(want)) == ['data-ok="ok"'], want
+    finally:
+        hosted.unlink(missing_ok=True)

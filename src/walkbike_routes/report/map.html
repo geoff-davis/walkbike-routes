@@ -99,7 +99,7 @@ body.printing #banner{display:block}
 .legend .kb{max-height:var(--key-max,50vh);overflow-y:auto}
 .sw{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .sq{display:inline-block;width:12px;height:12px;vertical-align:middle;margin-right:6px;border:1px solid rgba(0,0,0,.15)}
-.pop h3{margin:0 0 4px;font-size:14px}.pop table{border-collapse:collapse;margin-top:4px}.pop td{padding:1px 8px 1px 0;font-size:13px}.pop .n{text-align:right;font-variant-numeric:tabular-nums}
+.pop h3{margin:0 0 4px;font-size:14px}.pop .cm{margin-top:6px;padding-top:5px;border-top:1px solid var(--hair)}.pop .cm .note{color:var(--muted);font-size:12px}.pop table{border-collapse:collapse;margin-top:4px}.pop td{padding:1px 8px 1px 0;font-size:13px}.pop .n{text-align:right;font-variant-numeric:tabular-nums}
 /* Controls a finger can hit, and menus named by what they show, not by a label beside them. */
 #bar>button,#bar .grp>button,#bar select{min-height:44px;font-size:14px}#bar>button,#bar .grp>button{padding:0 14px}#bar select{padding:0 8px}
 #bar .seg button{min-height:42px;padding:0 14px;font-size:14px}
@@ -604,7 +604,7 @@ function draw(){
   for(const k in PLACE)delete PLACE[k];BADGES.length=0;DLINES.length=0;DSPOTS.length=0;
   cellLayer.clearLayers();flowLayer.clearLayers();agreeLayer.clearLayers();overlapLayer.clearLayers();screenLayer.clearLayers();exposureLayer.clearLayers();
   if($("showexposure").checked)for(const e of r.exposure){const first=e.tier==="priority",c=first?TIER_COL["priority"]:TIER_COL.watch,
-    pop=`<div class="pop"><h3>${esc(e.tag)}. ${esc(e.label)}</h3><div>${e.kind==="street"?"Along the street":"Crossing"}: ${esc(e.people)} ${esc(r.flow_words)}${e.kind==="street"?` at the busiest point, over ${esc(e.length)}`:""}</div><div><b>${gl(e.reason||e.tier)}</b></div><div>${gl(`Why ${e.points} traffic danger points: ${e.factors}`)}</div>${e.from?`<div>From each destination: ${esc(e.from)}</div>`:""}</div>`;
+    pop=`<div class="pop"><h3>${esc(e.tag)}. ${esc(e.label)}</h3><div>${e.kind==="street"?"Along the street":"Crossing"}: ${esc(e.people)} ${esc(r.flow_words)}${e.kind==="street"?` at the busiest point, over ${esc(e.length)}`:""}</div><div><b>${gl(e.reason||e.tier)}</b></div><div>${gl(`Why ${e.points} traffic danger points: ${e.factors}`)}</div>${e.from?`<div>From each destination: ${esc(e.from)}</div>`:""}${crashLink(e)}</div>`;
     const drawn=[];
     // A white casing, in its own pane under every line, keeps the lines apart from the trips beneath.
     for(const ln of e.lines){L_.polyline(ln,{pane:"dcase",key:e.tag,color:"#fff",weight:12,opacity:1,lineCap:"round",interactive:false}).addTo(exposureLayer);
@@ -760,6 +760,22 @@ const GUIDE_AT={risk:"2-where-routes-meet-traffic-danger",barriers:"4-barriers"}
 function expectedTip(r){const s=r.summary,c=(D.curves||{})[s.decay_curve],u=r.unit||"people";
   const how=c?`the share of trips in the 2017 National Household Travel Survey (${c.title.toLowerCase()}) that are at least as long as the home's route. Half of those trips are under ${dec(c.median_miles)} miles, so a home that far away counts half its ${u}, nearer homes more and farther ones less`:"the national share of trips at least as long as the home's route (the named distance-decay curve)";
   return `Not a count of trips. Each home counts only in part, by how often people make a trip that long: ${how}. Added up, it is roughly how many trips there would be if people here travelled as far as people do nationally. The figures above count everyone who can get there in full; people here may go farther where streets are easy, or less far where they are not.`;}
+// A link a hosting site may give to its own map of recorded crashes (docs/site-export.md,
+// "Links to a crash map"): JSON in <script type="application/json" id="host-links"> inside the
+// site's slot.  Without one, or with one that does not read, the page shows no such link.
+const CM=(()=>{try{const el=document.querySelector("#site-bar script#host-links"),h=el&&JSON.parse(el.textContent),c=h&&h.crash_map;
+  const ok=u=>typeof u==="string"&&u.trim()!==""&&!/^\s*(javascript|data|vbscript):/i.test(u);
+  return c&&ok(c.area)?{area:c.area,place:ok(c.place)?c.place:null,label:typeof c.label==="string"&&c.label?c.label:"the crash map",
+    covers:Array.isArray(c.covers)&&c.covers.length===2&&c.covers.flat().length===4&&c.covers.flat().every(Number.isFinite)?L_.latLngBounds(c.covers):null}:null;}catch(e){return null;}})();
+const CRASH_NOTE=()=>"Police-recorded crashes: a different source from this map’s modelled potential trips. No crash on record does not make a place safe.";
+// A place's link: a crossing opens on its point, close in; a street on its stretch.  A place the
+// crash map does not cover, or a host that gives no address for one place, opens the whole map.
+function crashLink(e){if(!CM)return "";const box=L_.latLngBounds([...e.lines.flat(),...e.spots]);if(!box.isValid())return "";
+  const near=CM.place&&(!CM.covers||CM.covers.contains(box)),c=box.getCenter(),street=e.kind==="street";
+  const z=street?Math.max(13,Math.min(17,map.getBoundsZoom(box.pad(.2)))):18;
+  const href=near?CM.place.replace(/\{lat\}/g,c.lat.toFixed(5)).replace(/\{lng\}/g,c.lng.toFixed(5)).replace(/\{zoom\}/g,String(z)):CM.area;
+  const words=near?(street?"Recorded crashes along this street":"Recorded crashes at this crossing"):CM.covers&&CM.place?"Outside the crash map’s area: open the whole map":"Recorded crashes: open the whole map";
+  return `<div class="cm"><a href="${esc(href)}" data-crash="${near?"place":"area"}">${words}</a><div class="note">${CRASH_NOTE()}</div></div>`;}
 // The joint map's i-th destination: its page in the Destination menu, found by its id (two
 // destinations may share a name), and a link to it that opens on the same view (relink keeps it
 // so); just the name where it has no page.
@@ -825,7 +841,8 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   const HEAD=/<h2 data-short="([^"]*)"([^>]*)>/g,heads=[...lists.matchAll(HEAD)].map((m,j)=>({t:m[1],id:(/ id="([^"]*)"/.exec(m[2])||[])[1]||"list"+j}));
   if(heads.length>1&&(lists.match(/<tr data-go=/g)||[]).length>JUMP_ROWS){let k=0;lists=lists.replace(HEAD,(m,t,rest)=>{const j=k++;return / id="/.test(rest)?m:`<h2 id="list${j}" tabindex="-1" data-short="${t}"${rest}>`;});
     lists=`<p class="note jump">Jump to: ${heads.map(h=>`<button type="button" class="link" data-jump="${h.id}">${h.t}</button>`).join(" · ")}</p>`+lists;}
-  h+=`<div id="lists">${lists}</div><p class="note">${DOCS.guide?away(DOCS.guide,"How to use this map")+" · ":""}${D.repo?away(D.repo,"Route model code"):""}</p>`;
+  // The site's crash map, for the whole area: below the lists, whichever are shown.
+  h+=`<div id="lists">${lists}</div>${CM?`<p class="note" id="crashlink"><a href="${esc(CM.area)}" data-crash="area">Recorded crashes: ${esc(CM.label)}</a>. ${CRASH_NOTE()}</p>`:""}<p class="note">${DOCS.guide?away(DOCS.guide,"How to use this map")+" · ":""}${D.repo?away(D.repo,"Route model code"):""}</p>`;
   $("panel").innerHTML=h;
   if($("tolists"))$("tolists").addEventListener("click",()=>{sheet(true);$("lists").scrollIntoView({block:"start"});});
   peekOnly();sizePeek();

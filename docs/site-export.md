@@ -309,3 +309,41 @@ empty slot for a site's own navigation, such as a breadcrumb:
 - If the bar's height changes after the page loads (a script fills it, or it
   wraps when the window narrows), the map sizes itself again.
 - A printed page leaves the bar out.
+
+### Links to a crash map
+
+A site with its own map of recorded crashes can have the route maps link to
+it. It puts a block of links in the site bar, as JSON:
+
+```html
+<div id="site-bar">
+  ... the site's own navigation ...
+  <script type="application/json" id="host-links">
+  {"crash_map": {
+    "area": "/city/crashes/",
+    "place": "/city/crashes/#{lat},{lng},{zoom}",
+    "label": "the city's crash map",
+    "covers": [[37.35, -122.12], [37.43, -122.03]]
+  }}
+  </script>
+</div>
+```
+
+- `area` (required) opens the crash map on its whole area. `label` names
+  it in the link text.
+- `place` (optional) opens it on one place: `{lat}`, `{lng}` and `{zoom}`
+  are filled in. A crossing opens on its point at zoom 18; a street opens on
+  its stretch, at zoom 13 to 17.
+- `covers` (optional) is the south-west and north-east corners of the area
+  the crash map covers. A place not wholly inside it links to `area`
+  instead, saying that it is outside the crash map's area.
+- Each pop-up of a place on **Where routes meet traffic danger** gets a
+  link, and the side panel gets one to `area` below the lists. Each one says
+  that the crashes are police records, a different source from the map's
+  modelled potential trips, and that no crash on record does not make a place
+  safe.
+- The links open in the same tab. The route map's address holds its view
+  and the open place, so the browser's Back button returns to it.
+- With no block, an address that is not a string, a `javascript:` or `data:`
+  address, or JSON that does not read, the map shows no such links. The
+  route project names no crash map of its own.
