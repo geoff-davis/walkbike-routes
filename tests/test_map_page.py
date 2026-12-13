@@ -2820,6 +2820,15 @@ if (want === "none") {
     $("map").style.flex = "none"; $("map").style.width = "200px"; map.invalidateSize({animate: false}); if ($("map").clientWidth > 220) fail("map not narrowed"); draw();
     if (href() !== was) fail("the street's link follows the window: " + was + " / " + href());
     $("map").style.flex = ""; $("map").style.width = ""; map.invalidateSize({animate: false}); draw(); pop("street"); }
+  // A street opens at the closest zoom, 13 to 17, at which its padded stretch fits this window (CML-02).
+  if (want === "place") for (const d of [0.002, 0.006, 0.012, 0.03]) {
+    const c = map.getCenter(), e = {kind: "street", lines: [[[c.lat, c.lng], [c.lat + d, c.lng + d]]], spots: []};
+    const z = +/,([0-9]+)"/.exec(crashLink(e))[1], P = ll => L_.CRS.EPSG3857.latLngToPoint(L_.latLng(ll), 0);
+    const span = Math.max(Math.abs(P(e.lines[0][1]).x - P(e.lines[0][0]).x) * 1.4 / (innerWidth - 40), Math.abs(P(e.lines[0][1]).y - P(e.lines[0][0]).y) * 1.4 / (innerHeight - 120));
+    const fits = k => span * 2 ** k <= 1;
+    if (z > 13 && !fits(z)) fail("a street of " + d + " degrees does not fit at zoom " + z);
+    if (z < 17 && fits(z + 1)) fail("a street of " + d + " degrees opens further out than it needs: " + z);
+  }
   // Back comes to the same view: the address holds the open place.
   if (!location.hash.split(",")[4]) fail("the address does not hold the open place: " + location.hash);
 }
@@ -2850,6 +2859,11 @@ if (want === "none") {
         ),
         (
             '{"crash_map":{"area":"/city/crashes/","place":"data:text/html,{lat}","label":"x"}}',
+            "none",
+        ),
+        # A place address that reads only with whole numbers: a latitude in the port.
+        (
+            '{"crash_map":{"area":"/city/crashes/","place":"http://example.test:{lat}/","label":"x"}}',
             "none",
         ),
     ],

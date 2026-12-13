@@ -766,24 +766,35 @@ function expectedTip(r){const s=r.summary,c=(D.curves||{})[s.decay_curve],u=r.un
 // An address is taken only as the browser reads it: web pages (or files, for a page opened from
 // disk), never a script.  A place address is read with its blanks filled.  Either one that
 // is not such an address leaves out every link: a host's block is used whole or not at all.
+// The place address is tried with numbers written as the links write them.
 const CM=(()=>{try{const el=document.querySelector("#site-bar script#host-links"),h=el&&JSON.parse(el.textContent),c=h&&h.crash_map;
   const ok=u=>{if(typeof u!=="string"||u.trim()==="")return false;try{const p=new URL(u,location.href).protocol;return p==="http:"||p==="https:"||(p==="file:"&&location.protocol==="file:");}catch(e){return false;}};
   const fill=(u,lat,lng,z)=>u.replace(/\{lat\}/g,lat).replace(/\{lng\}/g,lng).replace(/\{zoom\}/g,z);
-  if(!c||!ok(c.area)||(c.place!==undefined&&c.place!==null&&!(typeof c.place==="string"&&ok(fill(c.place,"0","0","0")))))return null;
-  return {area:c.area,place:c.place||null,fill,label:typeof c.label==="string"&&c.label?c.label:"the crash map",
+  if(!c||!ok(c.area)||(c.place!==undefined&&c.place!==null&&!(typeof c.place==="string"&&[["-89.99999","-179.99999","13"],["89.99999","179.99999","18"]].every(v=>ok(fill(c.place,...v))))))return null;
+  return {area:c.area,place:c.place||null,fill,ok,label:typeof c.label==="string"&&c.label?c.label:"the crash map",
     covers:Array.isArray(c.covers)&&c.covers.length===2&&c.covers.flat().length===4&&c.covers.flat().every(Number.isFinite)?L_.latLngBounds(c.covers):null};}catch(e){return null;}})();
 const CRASH_NOTE=()=>"Police-recorded crashes: a different source from this map’s modelled potential trips. No crash on record does not make a place safe.";
-// The zoom that shows a street's stretch in a 600 by 400 px window, from 13 to 17: the reader's
-// window on the crash map is not this one, so this map's size plays no part.
+// The zoom that shows a street's stretch, padded, in this window, from 13 to 17: the crash map
+// opens in this tab, so in a window of this size.  Worked out when a link is shown or followed.
 function streetZoom(box){const a=L_.CRS.EPSG3857.latLngToPoint(box.getSouthWest(),0),b=L_.CRS.EPSG3857.latLngToPoint(box.getNorthEast(),0);
-  const w=Math.abs(b.x-a.x)*1.4,h=Math.abs(b.y-a.y)*1.4;return Math.max(13,Math.min(17,Math.floor(Math.log2(Math.min(w?600/w:1e9,h?400/h:1e9)))));}
+  const W=Math.max(200,innerWidth-40),H=Math.max(200,innerHeight-120),w=Math.abs(b.x-a.x)*1.4,h=Math.abs(b.y-a.y)*1.4;
+  return Math.max(13,Math.min(17,Math.floor(Math.log2(Math.min(w?W/w:1e9,h?H/h:1e9)))));}
+// A place's address, read as the browser reads it; null when it does not read as one.
+function crashHref(a){if(a.dataset.crash!=="place")return CM.area;const [s_,w_,n_,e_]=a.dataset.box.split(",").map(Number),box=L_.latLngBounds([[s_,w_],[n_,e_]]),c=box.getCenter();
+  const u=CM.fill(CM.place,c.lat.toFixed(5),c.lng.toFixed(5),String(a.dataset.street?streetZoom(box):18));return CM.ok(u)?u:null;}
+// Each place link is written again when its pop-up opens and once more when followed; one whose
+// address does not read is taken out.
+function recrash(a){const u=crashHref(a);if(u)a.href=u;else a.closest(".cm").remove();}
 // A place's link: a crossing opens on its point, close in; a street on its stretch.  A place the
 // crash map does not cover, or a host that gives no address for one place, opens the whole map.
 function crashLink(e){if(!CM)return "";const box=L_.latLngBounds([...e.lines.flat(),...e.spots]);if(!box.isValid())return "";
-  const near=CM.place&&(!CM.covers||CM.covers.contains(box)),c=box.getCenter(),street=e.kind==="street";
-  const href=near?CM.fill(CM.place,c.lat.toFixed(5),c.lng.toFixed(5),String(street?streetZoom(box):18)):CM.area;
+  const near=CM.place&&(!CM.covers||CM.covers.contains(box)),street=e.kind==="street";
+  const a=document.createElement("a");a.dataset.crash=near?"place":"area";a.dataset.box=[box.getSouth(),box.getWest(),box.getNorth(),box.getEast()].join(",");if(street)a.dataset.street="1";
+  const href=crashHref(a);if(!href)return "";
   const words=near?(street?"Recorded crashes along this street":"Recorded crashes at this crossing"):CM.covers&&CM.place?"Outside the crash map’s area: open the whole map":"Recorded crashes: open the whole map";
-  return `<div class="cm"><a href="${esc(href)}" data-crash="${near?"place":"area"}">${words}</a><div class="note">${CRASH_NOTE()}</div></div>`;}
+  return `<div class="cm"><a href="${esc(href)}" data-crash="${a.dataset.crash}" data-box="${a.dataset.box}"${street?' data-street="1"':""}>${words}</a><div class="note">${CRASH_NOTE()}</div></div>`;}
+map.on("popupopen",e=>{for(const a of e.popup.getElement().querySelectorAll("a[data-crash=place]"))recrash(a);});
+map.getContainer().addEventListener("click",e=>{const a=e.target.closest("a[data-crash=place]");if(a)recrash(a);},true);
 // The joint map's i-th destination: its page in the Destination menu, found by its id (two
 // destinations may share a name), and a link to it that opens on the same view (relink keeps it
 // so); just the name where it has no page.
