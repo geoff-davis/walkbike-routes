@@ -110,7 +110,7 @@ The pictures above come from
 public data only: © OpenStreetMap contributors (ODbL), US Census Bureau,
 Overture Maps, USGS and FHWA. They show what the tool does. They are not a
 study of these schools: Claremont High's entrances come from OpenStreetMap
-and El Roble's trips end at the street nearest its centre, nobody has checked
+and El Roble's trips end at the street nearest its center, nobody has checked
 either on the ground, and nobody local has reviewed the results.
 
 ## Try it
@@ -207,9 +207,9 @@ Optional settings, each with a default that suits most studies:
 - `route_choice`: how a trip splits across routes. `routes` (3) is the most
   it may use, `maximum_cost_gap_s` (60) and `maximum_cost_ratio` (1.10) how
   much worse than the best a route may be, and `logit_scale_s` (60) how
-  sharply trips favour the better route. See "Splitting trips across routes"
+  sharply trips favor the better route. See "Splitting trips across routes"
   in [`docs/assumptions.md`](docs/assumptions.md).
-- `crs`: the projected coordinate system, in metres, to work in (such as
+- `crs`: the projected coordinate system, in meters, to work in (such as
   `EPSG:26910`). By default the area's UTM zone is used.
 - under `area`: `osm_file` names your own OpenStreetMap file (`.osm.pbf`,
   `.osm` or a saved Overpass `.json`) to use instead of a download, which
@@ -279,7 +279,7 @@ Routing many clusters takes a while at city scale.
 
 ### Checking against observed travel (experimental)
 
-Checks of modelled flows against counts, and of each cycling preset's routes
+Checks of modeled flows against counts, and of each cycling preset's routes
 against recorded trips, live apart from the package in
 [`validation/`](validation/README.md). They import walkbike-routes as a
 library and add nothing to it. What they found in Philadelphia is in
@@ -361,7 +361,7 @@ layers. The
   small white dot and a label with its rank, set where it covers no other label,
   place or line. A popup gives the factors behind each place's points.
 - **Barriers** (off at first): where a change would open new routes. The
-  improvement screen's top places for each treatment, in its own colour, with
+  improvement screen's top places for each treatment, in its own color, with
   junctions as circles. Candidates come from the routes of homes within the
   longest trip counted, the same homes whose minutes saved are counted.
 - **Model agreement.** When a mode has two or more presets, the streets in
@@ -505,7 +505,7 @@ default 18 m; 14 m for bikeways; 22 m from a signal to an intersection) and
 runs within 30° of the street's direction, so a cross street does not pick up
 the street it meets. `name` labels the source; each changed street records it
 in `sidewalk_source`, `speed_source` or `bike_facility_source`. Any file
-GeoPandas reads works if it has a coordinate system. Check the licence before
+GeoPandas reads works if it has a coordinate system. Check the license before
 sharing outputs made from a local layer.
 
 A layer you may use but not publish belongs in a private file beside the
@@ -617,6 +617,6 @@ tests and the demo. It is a grid of streets with:
 
 Nothing in it describes a real place.
 
-## Licence
+## License
 
 MIT. See [LICENSE](LICENSE).

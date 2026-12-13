@@ -122,7 +122,7 @@ def _matches(edges: gpd.GeoDataFrame) -> dict[int, int]:
     if edges.empty or "footway" not in edges:
         return {}
     if edges.crs is None or not edges.crs.is_projected:
-        raise ValueError("edges must be in a projected coordinate system, in metres")
+        raise ValueError("edges must be in a projected coordinate system, in meters")
     sidewalk = edges.footway.fillna("").astype(str).eq("sidewalk") & (edges.length >= MIN_LENGTH_M)
     road = _streets(edges)
     if not sidewalk.any() or not road.any():

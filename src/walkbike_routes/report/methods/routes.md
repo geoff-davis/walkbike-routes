@@ -10,13 +10,13 @@ made in three steps:
 2. **Work out how each of them would get there.** Route models from
    published research describe which routes people prefer: how much they
    avoid busy streets, crossings without a signal, turns and hills. Each
-   home gets the routes those models favour.
+   home gets the routes those models favor.
 3. **Add it up.** Each home's people are spread over its routes, and the
    amounts are added street by street. Busy lines on the map are streets
    that many routes share.
 
 The result is *potential flow*: where trips would go if people made them by
-the routes the models favour. It is not a count of trips and not an estimate
+the routes the models favor. It is not a count of trips and not an estimate
 of how many people will walk or cycle.
 
 The rest of this page goes through each step, then follows one home through
@@ -146,14 +146,14 @@ All three end on the school's own street, the last 80 m, which is quiet.
 
 ### What each feature costs a child
 
-The children's walking model counts each feature as extra metres of
+The children's walking model counts each feature as extra meters of
 walking:
 
 | Feature | Counts as |
 | --- | --- |
-| Every metre walked | 1 m |
-| A metre along a collector or busier road | 1.27 m |
-| A metre along such a road with no known sidewalk | 2.27 m |
+| Every meter walked | 1 m |
+| A meter along a collector or busier road | 1.27 m |
+| A meter along such a road with no known sidewalk | 2.27 m |
 | A turn | 54 m more |
 | Crossing a collector road with no marked crosswalk | 56 m more |
 | Crossing an arterial road with no signal | 145 m more |

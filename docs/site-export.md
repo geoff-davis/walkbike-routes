@@ -65,7 +65,7 @@ site:
 
 Set `publish` only once you have checked that every source may be shared
 (see "Before you share" in [adapting.md](adapting.md#7-before-you-share)):
-a local layer's licence, and that nothing in it is private. Give each local
+a local layer's license, and that nothing in it is private. Give each local
 layer a `credit` so that the credits name whose data it is:
 
 ```yaml
@@ -340,7 +340,7 @@ it. It puts a block of links in the site bar, as JSON:
 - Each pop-up of a place on **Where routes meet traffic danger** gets a
   link, and the side panel gets one to `area` below the lists. Each one says
   that the crashes are police records, a different source from the map's
-  modelled potential trips, and that no crash on record does not make a place
+  modeled potential trips, and that no crash on record does not make a place
   safe.
 - The links open in the same tab. The route map's address holds its view
   and the open place, so the browser's Back button returns to it.

@@ -96,7 +96,7 @@ preset says so.
   ([path-size logit](assumptions.md#splitting-trips-across-routes-path-size-logit)).
 - **Searching near the destination.** To save time, routes are found on
   the streets within a circle round the destination's entrances, sized from
-  its farthest home. This changes no result: no street costs less per metre
+  its farthest home. This changes no result: no street costs less per meter
   than the network's cheapest, so a route leaving the circle costs at least
   that rate times the distance out and back, and every home's best and
   near-best routes are checked to cost less than that. If any does not, the
@@ -140,8 +140,8 @@ Added by the project:
   bike lane, crossings and left turns at nodes without a signal by the
   traffic of the road crossed, and right turns onto a 10k+ road without a
   signal. **Rewarded:** bike boulevards and bike paths. On an everyday
-  trip a turn is worth about 114 m, a signal 57 m, an unsignalised crossing
-  of a 20k+ road 774 m, and a bike path takes off 0.30 m per metre
+  trip a turn is worth about 114 m, a signal 57 m, an unsignalized crossing
+  of a 20k+ road 774 m, and a bike path takes off 0.30 m per meter
   ([table of terms](assumptions.md#cycling-broach-gliebe-and-dill-bikebroach-2011-bikebroach-2011-commute-bikebroach-2011-lanes)).
 - **Trip type.** `broach-2011`, `-lanes` and `-child` use the everyday
   (non-commute) terms; `broach-2011-commute` adds the commute terms, which
@@ -227,7 +227,7 @@ are judgments
   0.72.
 - **Speed 6 mph.** Dessing et al. (2014) found 6.8 km/h (4.2 mph) door to
   door on short trips by Dutch children aged 5 to 11, with stops included.
-  6 mph is a judgment because "waits at signals and crossings are modelled
+  6 mph is a judgment because "waits at signals and crossings are modeled
   separately, so the door-to-door figure would count them twice". Older
   children ride faster, "so for a middle or high school the presets
   understate reach".
@@ -315,7 +315,7 @@ and appraisal", Transport Policy 17(5), 335-341, Table 2.
   downhill.
 - **Crossings without a signal** add 30 s, or 15 s where control is
   unknown. With OpenStreetMap input only, these are never charged, because
-  only signalised crosswalks become crossing links
+  only signalized crosswalks become crossing links
   ([cycling](assumptions.md#cycling-speed-waits-and-traffic-stress-bikeshortest)).
 
 ### Modifications from the published criteria
@@ -323,13 +323,13 @@ and appraisal", Transport Policy 17(5), 335-341, Table 2.
 - **The multipliers are not Furth's.** They are "a hand-set judgment, not
   estimated from observed route choice", using LTS as the scale.
 - **Stated defaults where OpenStreetMap is silent.** Daily traffic, speed,
-  lanes, centre line, parking, bike-lane width and reach take defaults that
+  lanes, center line, parking, bike-lane width and reach take defaults that
   "lean to the more stressful reading": for example residential streets
   1,000 a day and primary roads 20,000 (judgments). Why: OSM "rarely records
   what the tables ask for"
   ([defaults table](assumptions.md#cycling-on-furths-criteria-bikefurth)).
 - **Posted limit** stands in for Furth's prevailing speed.
-- **Not covered:** Furth's tables for right-turn lanes and unsignalised
+- **Not covered:** Furth's tables for right-turn lanes and unsignalized
   crossings (Mekuria, Furth and Nixon 2012, Tables 5 and 6).
   "Frequently blocked" bike lanes are not detected.
 
@@ -342,7 +342,7 @@ Read its routes with these limits in mind:
 - **Intersections cost nothing but signal waits.** Furth's criteria rate
   street segments. The published crossing table is not implemented, and the
   preset's 15 s and 30 s crossing costs only apply to separate crossing
-  links, which OpenStreetMap input creates only for signalised crosswalks.
+  links, which OpenStreetMap input creates only for signalized crosswalks.
   So a route can cross a 20,000-a-day road with no signal at no extra cost.
   The Broach presets do charge for this, and for left and right turns.
 - **No turn cost.** Nothing discourages a zig-zag through quiet side
@@ -420,7 +420,7 @@ Added by the project:
 
 - **Objective:** generalized cost. The model is linear in distance, so
   every term is worth a fixed distance, exactly: a turn 54 m, an
-  unsignalised crossing of a secondary road or above 73 m, an unmarked
+  unsignalized crossing of a secondary road or above 73 m, an unmarked
   crossing of a tertiary road 28 m; climbing at 10% or more +100% of the
   distance, alleys and unpaved streets +53%, tertiary roads and above (or a
   sidewalk beside one) +13%
@@ -445,14 +445,14 @@ Added by the project:
 - **Busy streets.** The paper's "collector or higher, about 10,000+
   vehicles a day" is read as tertiary roads and above, by class; traffic
   counts are not used. A sidewalk mapped as its own way takes the class and
-  name of the street beside it, because the model was estimated on centre
+  name of the street beside it, because the model was estimated on center
   lines.
 - **Crossings.** A mapped crossing way counts as marked unless tagged
   unmarked, since "a crossing way is usually mapped because it is painted".
   At a junction, a marked crossing of the road mapped within 20 m counts,
   as OpenStreetMap seldom tags the junction node itself.
 - **Turns** are found from geometry; a sidewalk takes its street's name.
-- **Left out:** neighbourhood commercial frontage (−28% in the model), "which
+- **Left out:** neighborhood commercial frontage (−28% in the model), "which
   is not known here, so busy shopping streets are a little costlier than in
   the model". Walking with a family member (+85%) applies only with
   `together: true`.
@@ -500,7 +500,7 @@ route-choice model estimated for children was found"):
   on the flat, at its fastest (5% down) and at 10% up.
 - **Philadelphia counts (preliminary)**
   ([results](../validation/RESULTS.md#walking-flows-against-counts-preliminary)).
-  Modelled walking flows were ranked against 308 DVRPC count sites:
+  Modeled walking flows were ranked against 308 DVRPC count sites:
 
   | | One sidewalk, as counted | Whole street |
   |---|--:|--:|
@@ -564,7 +564,7 @@ penalty is capped at 7.5 s with 20 s more for a U-turn".
 - A signal is charged once per intersection (nodes within 35 m grouped);
   a stop sign on every movement through its node, because OSM rarely says
   which approaches it controls. Yield signs add no delay.
-- **Not modelled:** congestion, parking and queues at drop-off
+- **Not modeled:** congestion, parking and queues at drop-off
   ([driving](assumptions.md#driving-car)).
 
 Car flows feed the car-overlap layer, where car flow meets walking or

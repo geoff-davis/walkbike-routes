@@ -79,7 +79,7 @@ stop is all-way, so it is taken to be for the side street only.
 
 ## Step 2: weighing points by use
 
-**Places.** Neighbouring stretches of one street with the same points for
+**Places.** Neighboring stretches of one street with the same points for
 the same reasons are joined into one place. It is named after the street
 and the streets at the two ends of its whole stretch with those reasons,
 whether or not routes use all of it ("Main Street: Oak Avenue to Pine
@@ -167,11 +167,11 @@ overlap combines the two (the square root of their product). The top 1%,
 
 ## Limits
 
-- The point values are judgements, set by hand from the guides above and
+- The point values are judgments, set by hand from the guides above and
   not fitted to crashes.
 - The factors come from the map. A sidewalk missing from the map counts as
   missing; a lane count or speed limit that is wrong changes the points.
-- People are modelled potential trips, not counts.
+- People are modeled potential trips, not counts.
 - A place used by few people can still have much traffic danger; it is
   listed as watch, not dropped.
 

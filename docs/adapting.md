@@ -152,10 +152,10 @@ Open each `map.html` and look for problems before reading any figures.
 
 - **Entrances.** The yellow dots should be where people actually go in.
 - **Gaps in the squares.** Walking and cycling views draw only the homes
-  that can get there within the longest trip counted. A hole in the coloured squares
+  that can get there within the longest trip counted. A hole in the colored squares
   beside ones that can usually means a missing street link, a path wrongly
   closed to walking or cycling, or a gate. (The car view, which has no
-  limit, draws homes that cannot get there in grey.)
+  limit, draws homes that cannot get there in gray.)
 - **Flow on odd streets.** Flow on a freeway ramp, a private road or through
   a building, or none on an obvious route, usually means wrong OSM tags.
   Click the street to see its name and its flow under each run.
@@ -175,7 +175,7 @@ There are two ways to fix the street data. Both are described in the README.
 
 - **Local layers** (`local_layers`). Use these when the city or county
   publishes better sidewalk, signal, speed or bikeway data than OSM. Check
-  each layer's licence. Put layers you may not publish in the config's
+  each layer's license. Put layers you may not publish in the config's
   private `.local.yaml` file, so every run uses them without their being
   committed. Check the report's opening lines to see which layers a run
   used.
@@ -216,7 +216,7 @@ preset needs both.
   Worth running beside `broach-2016`, and the one to list first if you want
   an adult sidewalk screen.
 - `bike/broach-2011-child`, `walk/broach-2016-child`: the same models with
-  a child's speed, twice the penalties for busy streets and unsignalised
+  a child's speed, twice the penalties for busy streets and unsignalized
   crossings, and (walking) a penalty for missing sidewalks. Assumptions:
   no route-choice model for children was found. The suggested first
   presets for an elementary school, with the adult ones listed after them
@@ -251,7 +251,7 @@ your town.
   150 m squares, but the output folder's `homes.parquet` and `routes.parquet`
   have every home point. Do not publish those files.
 - **Local data.** A map made with a local layer or a hand correction includes
-  it. Check that its licence allows sharing, and that it contains nothing
+  it. Check that its license allows sharing, and that it contains nothing
   private.
 - **Credits.** Keep the credits that the map and report print. OpenStreetMap
   and Overture data are under the ODbL, which requires the credit. The map

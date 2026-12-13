@@ -309,7 +309,7 @@ def key_terms(
         terms.append(
             (
                 "Weighted trips",
-                "How many trips a street or crossing would carry if people here travelled as "
+                "How many trips a street or crossing would carry if people here traveled as "
                 "far as people do nationally. Each home counts at the usual share of trips of "
                 "its length, so the figure is lower than the "
                 "number who can get there. A street's figure is at its busiest point. It "

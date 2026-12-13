@@ -176,7 +176,7 @@ def street_place(row: object) -> StreetPlace | None:
     if not all(hasattr(row, f"{way}_cost_per_m") for way in ("forward", "backward")):
         raise AccessibilityError(
             "street attachments need forward_cost_per_m and backward_cost_per_m: the "
-            "street's cost per metre each way, NaN where the mode may not go"
+            "street's cost per meter each way, NaN where the mode may not go"
         )
     return StreetPlace(
         edge_u, edge_v, number("edge_distance_m"), number("to_u_m"), number("to_v_m"),

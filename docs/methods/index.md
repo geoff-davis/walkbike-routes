@@ -16,7 +16,7 @@ trips, estimates of how many people will walk or cycle, or crash rates.
 2. **How they would get there.** Route models estimated from thousands of
    GPS-recorded trips say how much people avoid busy streets, crossings
    without a signal, turns and hills. Each home gets the routes the models
-   favour, up to the longest trip counted.
+   favor, up to the longest trip counted.
 3. **Adding it up.** Each home's people are weighted by how often trips of
    that length are made, spread over its routes, and added street by street.
    That is the line width on the map.

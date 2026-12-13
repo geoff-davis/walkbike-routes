@@ -1114,12 +1114,12 @@ draw();
 // The key opens as a sheet across the foot, over the panel's peek.
 document.querySelector(".legend summary").click();
 const kopen = box(document.querySelector(".legend"));
-if (!/Trips: modelled potential trips, not counts/.test(document.querySelector(".legend").textContent)) fail("the key on trips");
+if (!/Trips: modeled potential trips, not counts/.test(document.querySelector(".legend").textContent)) fail("the key on trips");
 if (kopen.bottom < innerHeight - 1 || kopen.left > 1 || kopen.right < innerWidth - 1) fail("the key does not open across the foot");
 if (!document.querySelector(".legend").contains(document.elementFromPoint(innerWidth / 2, innerHeight - 10))) fail("the key is under the sheet");
 document.querySelector(".legend summary").click();
 if (document.querySelector(".legend details").open || box(document.querySelector(".legend")).width > 200) fail("the key did not close");
-if (!/Trips on this map are modelled potential trips/.test($("panel").textContent)) fail("the panel on trips");
+if (!/Trips on this map are modeled potential trips/.test($("panel").textContent)) fail("the panel on trips");
 if (document.documentElement.scrollWidth > innerWidth) fail("the page is " + document.documentElement.scrollWidth + " px wide");
 // The row scrolls sideways; nothing else is past the edge.
 const past = [...document.querySelectorAll("header *, .legend, #sheet, #panel *")].filter(e => !$("bar").contains(e) || $("more").contains(e)).filter(e => box(e).right > innerWidth + 0.5);
@@ -1291,7 +1291,7 @@ for (const [every, long, areas] of [[false, 0, 0], [false, 0, -1], [false, 0, -2
   if (f.top < Math.max(m.bottom, s.bottom) || tall > 7.5 * 96) fail("not one page: " + Math.round(tall) + " px tall " + [b.top, m.top, m.bottom, s.top, s.bottom, f.top, f.bottom, long, every].map(v => typeof v === "number" ? Math.round(v) : v));
   if (tall < 7.5 * 96 - 48 && m.height < 5.6 * 96 - 1) fail("the map leaves the page part empty: " + Math.round(tall) + " px of 720, map " + Math.round(m.height));
   const shownTrips = $("showflow").checked, said = $("pfilters").textContent;
-  if (said.includes("modelled potential trips") !== shownTrips) fail("the line does not say whether Trips is on: " + said);
+  if (said.includes("modeled potential trips") !== shownTrips) fail("the line does not say whether Trips is on: " + said);
   if (capOf(run()) !== null && !said.includes("longest trip")) fail("the line leaves out the longest trip: " + said);
   if (getComputedStyle($("banner")).borderBottomWidth !== "2px") fail("no 2px rule under the title");
   if (!$("pcount").textContent.includes("priority place") || !$("pfilters").textContent) fail("no line of the count and filters");
@@ -1925,7 +1925,7 @@ const fail = why => { throw new Error(why); };
 if (!fadedAny) fail("nothing faded");
 const faded = lines.filter(([, l]) => l.options.opacity === FADED);
 if (FADED !== .35 || faded.length !== 2 || lines.length !== faded.length + Object.keys(SW).filter(k => D.streets[k].length).length) fail("faded lines");
-if (!document.querySelector(".legend .kb").textContent.includes("Faded: beyond any modelled trip")) fail("no faded key");
+if (!document.querySelector(".legend .kb").textContent.includes("Faded: beyond any modeled trip")) fail("no faded key");
 map.setView(map.getCenter(), 17, {animate: false}); base();
 if (!document.querySelector(".sl.far")) fail("faded names not faded");
 if (OUTLINE_COL !== "#7f8a91") fail("outline colour");
@@ -2802,7 +2802,7 @@ if (want === "none") {
   for (const k of ["street", "crossing"]) {
     const [e, a, p] = pop(k);
     if (!a) fail("no link for " + k);
-    if (!p.textContent.includes("No crash on record does not make a place safe") || !p.textContent.includes("modelled potential trips")) fail("note: " + p.textContent);
+    if (!p.textContent.includes("No crash on record does not make a place safe") || !p.textContent.includes("modeled potential trips")) fail("note: " + p.textContent);
     if (want === "outside") {
       if (a.getAttribute("href") !== "/city/crashes/" || !a.textContent.startsWith("Outside")) fail("outside: " + a.outerHTML);
       continue; }

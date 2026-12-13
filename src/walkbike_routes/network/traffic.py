@@ -54,7 +54,7 @@ def match_counts(links: gpd.GeoDataFrame, counts: gpd.GeoDataFrame) -> gpd.GeoDa
     if out.empty or counts.empty:
         return out
     if out.crs is None or not out.crs.is_projected:
-        raise ValueError("links must be in a projected coordinate system, in metres")
+        raise ValueError("links must be in a projected coordinate system, in meters")
     lines = counts.to_crs(out.crs).explode(index_parts=False)  # a bearing needs one line
     lines = lines[(lines.aadt.astype(float) > 0) & lines.geom_type.eq("LineString")]
     lines = lines.reset_index(drop=True)

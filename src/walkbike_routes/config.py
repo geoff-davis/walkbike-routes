@@ -718,7 +718,7 @@ def _crs(raw: Any) -> str:
     except CRSError as err:
         raise ConfigError(f"crs: {text!r} is not a known coordinate system") from err
     if not crs.is_projected or crs.axis_info[0].unit_name != "metre":
-        raise ConfigError(f"crs: {text!r} is not a projected system in metres")
+        raise ConfigError(f"crs: {text!r} is not a projected system in meters")
     return text
 
 
