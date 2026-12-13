@@ -2821,7 +2821,7 @@ if (want === "none") {
     if (href() !== was) fail("the street's link follows the window: " + was + " / " + href());
     $("map").style.flex = ""; $("map").style.width = ""; map.invalidateSize({animate: false}); draw(); pop("street"); }
   // A street opens at the closest zoom, 13 to 17, at which its padded stretch fits this window (CML-02).
-  if (want === "place") for (const d of [0.002, 0.006, 0.012, 0.03]) {
+  if (want === "place") for (let d = 0.001; d < 0.05; d *= 1.15) {
     const c = map.getCenter(), e = {kind: "street", lines: [[[c.lat, c.lng], [c.lat + d, c.lng + d]]], spots: []};
     const z = +/,([0-9]+)"/.exec(crashLink(e))[1], P = ll => L_.CRS.EPSG3857.latLngToPoint(L_.latLng(ll), 0);
     const span = Math.max(Math.abs(P(e.lines[0][1]).x - P(e.lines[0][0]).x) * 1.4 / (innerWidth - 40), Math.abs(P(e.lines[0][1]).y - P(e.lines[0][0]).y) * 1.4 / (innerHeight - 120));
@@ -2882,5 +2882,9 @@ def test_a_host_may_link_each_place_to_its_crash_map(
     hosted.write_text(page.replace('<div id="site-bar"></div>', slot, 1))
     try:
         assert _result(hosted, CRASH_LINKS % json.dumps(want)) == ['data-ok="ok"'], want
+        if want == "place":  # a narrow window, where a street needs a lower zoom (CML-02)
+            assert _result(hosted, CRASH_LINKS % json.dumps(want), size=(500, 700)) == [
+                'data-ok="ok"'
+            ]
     finally:
         hosted.unlink(missing_ok=True)
