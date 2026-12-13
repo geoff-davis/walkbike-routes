@@ -36,7 +36,9 @@ for(const b of document.querySelectorAll(":is(#layers,#more) input[type=checkbox
 draw();
 """
 # Then, for a picture of the map: show a list row's place, as a click on it does.
-ROW = 'const row=document.querySelector("#panel tr[data-go]");if(row)row.click();'
+# ``%s`` picks the row: the first of a kind, such as ``^="b:"`` for a barrier place, or the
+# first of all with "".
+ROW = "const row=document.querySelector('#panel tr[data-go%s]');if(row)row.click();"
 # Or open Model details, as a click on it does.
 DETAILS = 'document.querySelector("#modeldetails").open=true;'
 # Or, for a picture of the controls alone: nothing but the row of controls (with More
@@ -81,7 +83,7 @@ class Shot:
     box: str = ""  # the control to box in the close-up; "" for no close-up
     mode: str = "walk"
     limit: str = ""  # "" for the full limit
-    row: bool = False  # show the first listed place
+    row: str | None = None  # show the first listed place whose tag starts so ("" for any)
     details: bool = False  # open Model details in the list
     whole: bool = True  # take the picture of the map too
     phone: bool = False  # the map's picture is of a phone's screen
@@ -93,12 +95,12 @@ SHOTS = (
     Shot("more", "school", ("showflow", "showcells", "showoutline"), box="morebtn",
          whole=False),
     Shot("limit", "school", ("showflow", "showcells", "showoutline"), box="limitwrap", limit="10"),
-    Shot("risk", "school", ("showflow", "showexposure", "showoutline"), box="exposurewrap", row=True),
+    Shot("risk", "school", ("showflow", "showexposure", "showoutline"), box="exposurewrap", row=""),
     Shot("car-overlap", "school", ("showflow", "showoverlap", "showoutline"), box="overlapwrap"),
-    Shot("barriers", "school", ("showflow", "showscreen", "showoutline"), box="screenwrap", row=True),
+    Shot("barriers", "school", ("showflow", "showscreen", "showoutline"), box="screenwrap", row='^="b:"'),
     Shot("agreement", "school", ("showagree", "showoutline"), box="agreewrap",
          details=True),
-    Shot("all-destinations", "all-destinations", ("showflow", "showscreen"), row=True),
+    Shot("all-destinations", "all-destinations", ("showflow", "showscreen"), row='^="b:"'),
     Shot("share", "school", ("showflow", "showexposure", "showoutline"), box="copy",
          whole=False),
     Shot("phone", "school", ("showflow", "showexposure", "showoutline"), phone=True),
@@ -157,7 +159,7 @@ def main() -> None:
             whole = IMAGES / f"{shot.name}.png"
             size = (PHONE[0] + 110, PHONE[1] + 18) if shot.phone else SIZE
             if shot.whole:
-                _chrome(browser, page, view + (ROW if shot.row else "") + (DETAILS if shot.details else ""),
+                _chrome(browser, page, view + (ROW % shot.row if shot.row is not None else "") + (DETAILS if shot.details else ""),
                         f"--window-size={size[0]},{size[1]}", f"--screenshot={whole}",
                         phone=shot.phone)  # fmt: skip
                 print(whole.relative_to(ROOT))
