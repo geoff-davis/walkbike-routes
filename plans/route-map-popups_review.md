@@ -155,3 +155,24 @@
   `walkbike-reviewer`, pane `wG:p2`.
 - Expires (UTC): `2026-12-21 15:52`
 - Verify RMP-01 and RMP-02; evidence above under "Implementer, after round 1".
+
+## Review, loop route-map-popups-2 round 1
+
+- Loop `route-map-popups-2`, round 1, Standard.
+- Base `b256e2798d417af89136b157f9d2e70761b9a381`, target
+  `51b251ca4b49379899461945a8930fa0e6da7473`.
+- **Verdict for loop `route-map-popups-2`, round 1, target
+  `51b251ca4b49379899461945a8930fa0e6da7473` is accepted.**
+- **RMP-01 fixed.** The phone link by the summary uses the existing
+  crash-data note. The Chromium probe confirmed that the visible
+  link's note distinguishes police records from modeled trips
+  and cautions against inferring safety from zero recorded crashes.
+- **RMP-02 fixed.** The fetch keeps the final response URL as the
+  base for relative popup links. With a local HTTP 302, the prior
+  target resolved the link to `/alias/crash-map.html`. The target
+  resolved it to `/city/canonical/crash-map.html`, next to the
+  popup file.
+- `uv sync --locked`, `make check`, and the full slice's
+  `git diff --check` passed in the detached snapshot. All 1,718
+  tests passed. The two focused cases passed on the target and
+  failed on `2034611`. No blocking findings remain.
