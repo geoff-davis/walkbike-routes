@@ -145,3 +145,13 @@
   the test's simulated response now reports a moved address and every link
   is checked against it.
 - `make check` at 51b251c: 1718 passed.
+
+## Loop route-map-popups-2
+
+- Started on the user's go (2026-12-21 14:52 UTC).
+- Round 1 of at most 3. Target `b256e27` -> `51b251c` (fixes for RMP-01 and
+  RMP-02 since 2034611; f701d2f and later change only this file).
+- Implementer: `walkbike-implementer`, pane `wG:p7`. Reviewer:
+  `walkbike-reviewer`, pane `wG:p2`.
+- Expires (UTC): `2026-12-21 15:52`
+- Verify RMP-01 and RMP-02; evidence above under "Implementer, after round 1".
