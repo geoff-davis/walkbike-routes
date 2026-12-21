@@ -615,8 +615,10 @@ function usePops(f){const was=map._popup,src=was&&map.hasLayer(was)&&was._source
 // Fetched once, when the first crash layer is shown.  A fetch that fails, or a file that does not
 // read or is another format, leaves the study's own layers, now and for the rest of the visit.
 function wantPops(){if(POPS_STATE!=="idle"||!["showcrash","showunusual","showcrashes"].some(i=>$(i).checked))return;POPS_STATE="loading";
-  fetch(CM.popups).then(r=>{if(!r.ok)throw new Error("not found");return r.json();})
-    .then(f=>{if(!f||typeof f!=="object"||Array.isArray(f)||f.format!==1)throw new Error("not format 1");f={...f,url:CM.popups};popMarks(f);usePops(f);})
+  // Its links are read against the address it came from, after any redirect.
+  let from=CM.popups;
+  fetch(CM.popups).then(r=>{if(!r.ok)throw new Error("not found");if(r.url)from=r.url;return r.json();})
+    .then(f=>{if(!f||typeof f!=="object"||Array.isArray(f)||f.format!==1)throw new Error("not format 1");f={...f,url:from};popMarks(f);usePops(f);})
     .catch(()=>{POPS_STATE="failed";POPS_WANT="";});}
 // The file's marks are made once in full before any is drawn, so one that cannot be drawn
 // leaves the study's own layers as they were.
@@ -929,7 +931,7 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   // A phone's peek: the headline above, the notice in one line, and a row that opens the lists.
   const first=/<h2[^>]*>(.*?)<\/h2>/.exec(lists),peek=(WARN?`<div class="pwarn ph">${esc(WARN)}</div>`:"")+(lists?`<button type="button" class="ph" id="tolists"><span>${first?first[1].replace(/<[^>]*>/g,""):"The lists"}</span></button>`:"");
   // On a phone the host's crash map link comes up by the summary, where the raised sheet opens.
-  const cmTop=CM?`<p class="note" id="crashlinktop"><a href="${esc(CM.area)}" data-crash="area">Recorded crashes: ${esc(CM.label)}</a></p>`:"";
+  const cmTop=CM?`<p class="note" id="crashlinktop"><a href="${esc(CM.area)}" data-crash="area">Recorded crashes: ${esc(CM.label)}</a>. ${CRASH_NOTE()}</p>`:"";
   h=h.replace("<!--peek-->",peek+cmTop);
   // Long lists open with a line that jumps to each one.
   // A heading with an id of its own (the danger lists') keeps it; the others are numbered.

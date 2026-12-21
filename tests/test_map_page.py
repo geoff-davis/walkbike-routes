@@ -3008,7 +3008,7 @@ POPS = """
 const fail = why => { throw new Error(why); };
 const file = %s, want = %s, asked = [];
 const reply = want === "other" ? {...file, format: 2} : file;
-window.fetch = async u => { asked.push(String(u)); if (want === "missing") return {ok: false, json: async () => null}; return {ok: true, json: async () => reply}; };
+window.fetch = async u => { asked.push(String(u)); if (want === "missing") return {ok: false, json: async () => null}; return {ok: true, url: new URL("../moved/crash-map-popups.json", location.href).href, json: async () => reply}; };
 const wait = () => new Promise(r => setTimeout(r, 50));
 const sizes = () => [crashLayer, unusualLayer, crashesLayer].map(g => g.getLayers().length).join();
 const own = sizes();
@@ -3024,7 +3024,7 @@ if (want !== "drawn") {
   const p = popText(unusualLayer, () => true); if (!p.textContent.includes("A stand-out corner")) fail("own pop-up: " + p.textContent);
 } else {
   if (sizes() !== "2,3,2") fail("drawn from the file: " + sizes());
-  const base = new URL("../crash-map-popups.json", location.href);
+  const base = new URL("../moved/crash-map-popups.json", location.href);
   // The largest stand-out corner: its heading, name, tag, lines and link, in that order.
   let p = popText(unusualLayer, l => l.options.mark === "standout");
   const t = p.textContent;
@@ -3108,6 +3108,7 @@ if (%s) {
   if (!seen(top) || seen(low)) fail("a phone shows the link by the summary only");
   if (!(top.compareDocumentPosition(lists) & Node.DOCUMENT_POSITION_FOLLOWING)) fail("the link is not before the lists");
   if (top.querySelector("a").getAttribute("href") !== "/city/crashes/") fail("href");
+  if (!top.textContent.includes("No crash on record does not make a place safe") || !top.textContent.includes("modeled potential trips")) fail("note: " + top.textContent);
 } else if (seen(top) || !seen(low)) fail("a wide screen keeps the link below the lists");
 """
 
