@@ -337,8 +337,12 @@ it. It puts a block of links in the site bar, as JSON:
 - `covers` (optional) is the south-west and north-east corners of the area
   the crash map covers. A place not wholly inside it links to `area`
   instead, saying that it is outside the crash map's area.
+- `popups` (optional) is the address of a pop-up file the site writes from
+  its crash map, read against the route map's own address, for example
+  `"../crash-map-popups.json"`. See below.
 - Each pop-up of a place on **Where routes meet traffic danger** gets a
-  link, and the side panel gets one to `area` below the lists. Each one says
+  link, and the side panel gets one to `area`: below the lists on a wide
+  screen, and by the summary on a phone, where the raised sheet opens. Each one says
   that the crashes are police records, a different source from the map's
   modeled potential trips, and that no crash on record does not make a place
   safe.
@@ -347,3 +351,45 @@ it. It puts a block of links in the site bar, as JSON:
 - With no block, an address that is not a string, a `javascript:` or `data:`
   address, or JSON that does not read, the map shows no such links. The
   route project names no crash map of its own.
+
+#### The crash map's own pop-ups
+
+With `popups`, the map fetches that file the first time a crash layer
+(risky intersections, stand-out corners or recorded bike crashes) is
+shown. If it reads and has `"format": 1`, the three crash layers are drawn
+from it in place of the study's own, so the route map shows the same
+corners and crashes as the crash map, in its words. bike-safety-ca writes
+the file (`site/route_popups.py` there, and `plans/route-map-popups.md`
+for the whole format). In short:
+
+```json
+{"format": 1, "link_words": "See this on the crash map",
+ "years": "2015–2024", "per": "per 10 years",
+ "severities": ["fatal", "serious injury", "other visible injury",
+                "complaint of pain", "no injury recorded"],
+ "standout": [{"at": [37.0, -122.0], "kind": "standout", "tier": "very",
+               "x": 2.5, "head": "...", "title": "...", "tag": null,
+               "lines": ["..."], "link": "crash-map.html?view=unusual&corner=..."}],
+ "risky": [{"at": [37.02, -122.02], "rank": 1, "e": 4.2, "...": "..."}],
+ "crashes": [{"at": [37.0, -122.0], "n": 2, "worst": "serious injury",
+              "table": [[2, "car turning left"]], "more": [], "...": "..."}]}
+```
+
+- Stand-out corners are rings sized by `x`; a `tier` of `few` (too few
+  crashes to be sure) is drawn lighter, in purple, and a `kind` of
+  `changed` (a changed corner still being watched) as a grey dashed ring.
+- Risky intersections are circles sized and shaded by `e`, the expected
+  crashes `per` the stated span; one with a `rank` is outlined.
+- Recorded bike crashes are dots sized by `n` and colored by `worst`, by
+  its place in `severities`.
+- Each pop-up is `head`, `title`, `tag`, each of `lines` (words, or
+  `{"lead", "text"}` with the lead in bold), `table` and `more`, all shown
+  as text, then `link_words` as a link to `link`, read against the file's
+  own address. A link that is not a web address is left out. It opens in
+  the same tab.
+- The key takes its years, `per` and largest values from the file. The
+  layers keep their names and checkboxes.
+- An entry without a place is skipped. With no `popups`, an address that
+  is not a web address, a fetch that fails (as it does for a map opened
+  from disk in most browsers), a file that does not read or another
+  `format`, the study's own crash layers and pop-ups are shown, as before.

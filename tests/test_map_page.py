@@ -2888,3 +2888,242 @@ def test_a_host_may_link_each_place_to_its_crash_map(
             ]
     finally:
         hosted.unlink(missing_ok=True)
+
+
+# A host may also give its crash map's own pop-ups, in a file it writes beside the map
+# (docs/site-export.md, "Links to a crash map"). Once it reads, the three crash layers are
+# drawn from it, each pop-up in its words and ending with a link to that spot on the crash
+# map; otherwise the study's own layers stay. Made-up values, as in bike-safety-ca's plan.
+POPS_FILE = {
+    "format": 1,
+    "crash_map": "crash-map.html",
+    "link_words": "See this on the crash map",
+    "years": "2015–2024",
+    "per": "per 10 years",
+    "severities": [
+        "fatal",
+        "serious injury",
+        "other visible injury",
+        "complaint of pain",
+        "no injury recorded",
+    ],
+    "standout": [
+        {
+            "at": [0.0003, 0.0003],
+            "kind": "standout",
+            "tier": "very",
+            "x": 2.5,
+            "head": "More crashes than similar intersections, 1 of 12",
+            "title": "Elm Street / Main Street",
+            "tag": "On the boundary with Westfield",
+            "lines": [
+                "6 bike crashes recorded in 2015–2024.",
+                "Also rank 2 among the risky intersections.",
+            ],
+            "link": "crash-map.html?view=unusual&corner=0.00030,0.00030",
+        },
+        {
+            "at": [0.0005, 0.0005],
+            "kind": "standout",
+            "tier": "few",
+            "x": 0.4,
+            "head": "More crashes than similar intersections, 12 of 12",
+            "title": "<img src=x onerror=\"document.body.dataset.err='escaped'\">",
+            "tag": None,
+            "lines": ["Only 2 crashes: too few to be sure. One was serious."],
+            "link": "javascript:alert(1)",
+        },
+        {
+            "at": [0.0007, 0.0007],
+            "kind": "changed",
+            "head": "Changed corner, still watching",
+            "title": "Birch Lane / Main Street",
+            "tag": None,
+            "lines": ["Changed, still watching: Main Street: curb extensions, August 2025."],
+            "link": "crash-map.html?corner=0.00070,0.00070&open=1",
+        },
+        {"at": "nowhere", "kind": "standout", "title": "No place"},
+    ],
+    "risky": [
+        {
+            "at": [0.0002, 0.0006],
+            "kind": "risky",
+            "rank": 1,
+            "e": 4.2,
+            "head": "Rank 1 of the model's top 20",
+            "title": "Pine Road / Main Street",
+            "tag": None,
+            "lines": [
+                "Expected at an intersection like this: about 4.2 bike crashes per 10 years."
+            ],
+            "link": "crash-map.html?view=risk&corner=0.00020,0.00060",
+        },
+        {
+            "at": [0.0006, 0.0002],
+            "kind": "risky",
+            "rank": None,
+            "e": 0.8,
+            "head": None,
+            "title": "Ash Street / First Street",
+            "tag": None,
+            "lines": [
+                "Expected at an intersection like this: about 0.8 bike crashes per 10 years."
+            ],
+            "link": "crash-map.html?view=risk&corner=0.00060,0.00020",
+        },
+    ],
+    "crashes": [
+        {
+            "at": [0.0003, 0.0003],
+            "kind": "crashes",
+            "n": 2,
+            "worst": "serious injury",
+            "title": "Elm Street / Main Street",
+            "lines": [
+                "2 bike crashes, 2016–2021; 1 after dark",
+                "complaint of pain: 1; serious injury: 1",
+            ],
+            "table": [[2, "car turning left"]],
+            "more": [
+                {
+                    "lead": "More crashes than similar intersections, number 1:",
+                    "text": "6 bike crashes.",
+                }
+            ],
+            "link": "crash-map.html?corner=0.00030,0.00030&open=1",
+        },
+        {
+            "at": [0.0001, 0.0001],
+            "kind": "crashes",
+            "n": 1,
+            "worst": "complaint of pain",
+            "title": "Main Street",
+            "lines": ["Mar 2019, 3 pm"],
+            "link": "crash-map.html?crash=ab12cd34",
+        },
+    ],
+}
+
+POPS = """
+const fail = why => { throw new Error(why); };
+const file = %s, want = %s, asked = [];
+const reply = want === "other" ? {...file, format: 2} : file;
+window.fetch = async u => { asked.push(String(u)); if (want === "missing") return {ok: false, json: async () => null}; return {ok: true, url: new URL("../moved/crash-map-popups.json", location.href).href, json: async () => reply}; };
+const wait = () => new Promise(r => setTimeout(r, 50));
+const sizes = () => [crashLayer, unusualLayer, crashesLayer].map(g => g.getLayers().length).join();
+const own = sizes();
+if (asked.length) fail("fetched before a crash layer was shown");
+$("showunusual").checked = true; draw(); await wait(); await wait();
+$("showcrash").checked = true; $("showcrashes").checked = true; draw(); await wait();
+const popText = (g, pick) => { map.closePopup(); const l = g.getLayers().find(pick); if (!l) fail("no mark"); l.openPopup(); return map._popup.getElement(); };
+if (want === "none") { if (asked.length) fail("fetched with no address: " + asked); }
+else if (asked.length !== 1 || asked[0] !== new URL("../crash-map-popups.json", location.href).href) fail("asked: " + asked);
+if (want !== "drawn") {
+  if (sizes() !== own) fail("own layers changed: " + own + " / " + sizes());
+  if (document.querySelector(".cmf")) fail("a crash map link with no file");
+  const p = popText(unusualLayer, () => true); if (!p.textContent.includes("A stand-out corner")) fail("own pop-up: " + p.textContent);
+} else {
+  if (sizes() !== "2,3,2") fail("drawn from the file: " + sizes());
+  const base = new URL("../moved/crash-map-popups.json", location.href);
+  // The largest stand-out corner: its heading, name, tag, lines and link, in that order.
+  let p = popText(unusualLayer, l => l.options.mark === "standout");
+  const t = p.textContent;
+  for (const w of ["More crashes than similar intersections, 1 of 12", "Elm Street / Main Street", "On the boundary with Westfield", "Also rank 2 among the risky intersections.", "See this on the crash map"])
+    if (!t.includes(w)) fail("stand-out pop-up lacks " + w + ": " + t);
+  if (t.includes("A stand-out corner")) fail("own words in the file's pop-up");
+  if (!(t.indexOf("1 of 12") < t.indexOf("Elm Street") && t.indexOf("Westfield") < t.indexOf("6 bike crashes") && t.indexOf("Also rank") < t.indexOf("See this"))) fail("order: " + t);
+  const a = p.querySelector(".cmf a");
+  if (a.href !== new URL("crash-map.html?view=unusual&corner=0.00030,0.00030", base).href) fail("href: " + a.href);
+  if (a.getAttribute("target")) fail("the link leaves the tab");
+  if (a.getBoundingClientRect().height < 44) fail("link too small to tap: " + a.getBoundingClientRect().height);
+  if (!decodeURIComponent(location.hash.split(",")[4]).startsWith("S:")) fail("the address does not hold the open mark: " + location.hash);
+  // Words are text, and a link that is not a web address is left out.
+  p = popText(unusualLayer, l => l.options.mark === "few");
+  if (!p.querySelector("h3").textContent.startsWith("<img") || p.querySelector("img")) fail("title not escaped");
+  if (p.querySelector(".cmf")) fail("a javascript: link was kept");
+  if (!p.textContent.includes("too few to be sure")) fail("few: " + p.textContent);
+  const [big, few] = ["standout", "few"].map(k => unusualLayer.getLayers().find(l => l.options.mark === k));
+  if (few.options.color === big.options.color) fail("a corner too few to be sure looks like the rest");
+  const ch = unusualLayer.getLayers().find(l => l.options.mark === "changed");
+  if (!ch.options.dashArray) fail("changed corner not dashed");
+  p = popText(unusualLayer, l => l === ch);
+  if (!p.textContent.includes("Changed corner, still watching") || !p.textContent.includes("curb extensions, August 2025")) fail("changed: " + p.textContent);
+  // Risky intersections: the ranked one outlined and larger.
+  const [r1, r2] = crashLayer.getLayers();
+  if (r1.options.mark !== "ranked" || r2.options.mark || r1.options.base <= r2.options.base) fail("risky marks");
+  p = popText(crashLayer, l => l === r1);
+  if (!p.textContent.includes("Rank 1 of the model's top 20")) fail("risky: " + p.textContent);
+  if (p.querySelector(".cmf a").href !== new URL("crash-map.html?view=risk&corner=0.00020,0.00060", base).href) fail("risky link");
+  // An intersection's crashes: its lines, its table with counts on the right, then its bold lead.
+  p = popText(crashesLayer, l => l.options.radius > crashesLayer.getLayers()[0].options.radius - 1 && l.getLatLng().lat === 0.0003);
+  const cells = [...p.querySelectorAll("td")].map(c => c.textContent).join("|");
+  if (cells !== "car turning left|2" || !p.querySelector("td.n")) fail("table: " + cells);
+  if (p.querySelector("b").textContent !== "More crashes than similar intersections, number 1:") fail("lead");
+  const worst = crashesLayer.getLayers().find(l => l.getLatLng().lat === 0.0003), minor = crashesLayer.getLayers().find(l => l.getLatLng().lat === 0.0001);
+  if (worst.options.fillColor !== SEV[1][1] || minor.options.fillColor !== SEV[3][1]) fail("severity colors");
+  // The key's years, figures and severities are the file's.
+  const key = lg.getContainer().textContent;
+  for (const w of ["Expected bike crashes per 10 years", "2015–2024", "Light purple", "Dashed grey", "Outlined", "serious injury", "complaint of pain"])
+    if (!key.includes(w)) fail("key lacks " + w + ": " + key);
+  // A link to a mark of the file, followed before the file has come, opens it once it does.
+  const k = few.options.key; map.closePopup();
+  unusualLayer.clearLayers(); POPS_STATE = "loading"; showLinked({at: null, run: "", place: k, layers: ["unusual"], bg: ""});
+  if (POPS_WANT !== k) fail("the link's mark is not kept: " + POPS_WANT);
+  usePops(POPS); await wait();
+  if (!map._popup || map._popup._source.options.key !== k || !map.hasLayer(map._popup)) fail("the linked mark did not open");
+}
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("want", ["drawn", "other", "missing", "none"])
+def test_a_host_may_give_its_crash_maps_popups(pages: list[Path], want: str) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    text = school.read_text()
+    own = (
+        '"crash":[[0.0002,0.0002,1,1.6,2,"Made-up Ave"]],"crashYears":[2014,2026]',
+        '"unusual":[[0.0002,0.0002,5,0.2,3.1,"Made-up Ave"]]',
+        '"crashes":[[0.0002,0.0002,[[2019,"complaint of pain","adult"]]]]',
+    )
+    for old, new in zip(
+        ('"crash":[],"crashYears":null', '"unusual":[]', '"crashes":[]'), own, strict=True
+    ):
+        assert old in text
+        text = text.replace(old, new, 1)
+    link = ',"popups":"../crash-map-popups.json"' if want != "none" else ""
+    block = f'{{"crash_map":{{"area":"/city/crashes/","label":"Example crash map"{link}}}}}'
+    slot = (
+        f'<div id="site-bar"><script type="application/json" id="host-links">{block}</script></div>'
+    )
+    hosted = school.with_name("_pops_host.html")
+    hosted.write_text(text.replace('<div id="site-bar"></div>', slot, 1))
+    exercise = POPS % (json.dumps(POPS_FILE), json.dumps(want))
+    assert _result(hosted, exercise, RUN_WAITING) == ['data-ok="ok"'], want
+
+
+PHONE_LINK = """
+const top = $("crashlinktop"), low = $("crashlink"), lists = $("lists");
+const seen = e => e && getComputedStyle(e).display !== "none";
+if (%s) {
+  if (!seen(top) || seen(low)) fail("a phone shows the link by the summary only");
+  if (!(top.compareDocumentPosition(lists) & Node.DOCUMENT_POSITION_FOLLOWING)) fail("the link is not before the lists");
+  if (top.querySelector("a").getAttribute("href") !== "/city/crashes/") fail("href");
+  if (!top.textContent.includes("No crash on record does not make a place safe") || !top.textContent.includes("modeled potential trips")) fail("note: " + top.textContent);
+} else if (seen(top) || !seen(low)) fail("a wide screen keeps the link below the lists");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize(("size", "phone"), [((390, 800), True), ((1280, 800), False)])
+def test_a_phone_shows_the_crash_map_link_by_the_summary(
+    pages: list[Path], size: tuple[int, int], phone: bool
+) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    block = '{"crash_map":{"area":"/city/crashes/","label":"Example crash map"}}'
+    slot = (
+        f'<div id="site-bar"><script type="application/json" id="host-links">{block}</script></div>'
+    )
+    hosted = school.with_name("_phone_link.html")
+    hosted.write_text(school.read_text().replace('<div id="site-bar"></div>', slot, 1))
+    exercise = "const fail = why => { throw new Error(why); };" + PHONE_LINK % json.dumps(phone)
+    assert _result(hosted, exercise, size=size) == ['data-ok="ok"']

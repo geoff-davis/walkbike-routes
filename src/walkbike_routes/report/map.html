@@ -100,6 +100,10 @@ body.printing #banner{display:block}
 .sw{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
 .sq{display:inline-block;width:12px;height:12px;vertical-align:middle;margin-right:6px;border:1px solid rgba(0,0,0,.15)}
 .pop h3{margin:0 0 4px;font-size:14px}.pop .cm{margin-top:6px;padding-top:5px;border-top:1px solid var(--hair)}.pop .cm .note{color:var(--muted);font-size:12px}.pop table{border-collapse:collapse;margin-top:4px}.pop td{padding:1px 8px 1px 0;font-size:13px}.pop .n{text-align:right;font-variant-numeric:tabular-nums}
+/* A host's pop-up: its small first line, a boundary tag, and its crash map link, a full-width line a finger can hit. */
+.pop .phead{color:var(--muted);font-size:12px}.pop .ptag{display:inline-block;margin:2px 0;padding:0 6px;border-radius:3px;background:var(--hair);font-size:12px}.pop .cmf a{display:flex;align-items:center;min-height:44px}
+/* The host's crash map link: below the lists on a wide screen, by the summary on a phone. */
+#crashlinktop{display:none}@media (max-width:760px){#crashlinktop{display:block}#crashlink{display:none}}
 /* Controls a finger can hit, and menus named by what they show, not by a label beside them. */
 #bar>button,#bar .grp>button,#bar select{min-height:44px;font-size:14px}#bar>button,#bar .grp>button{padding:0 14px}#bar select{padding:0 8px}
 #bar .seg button{min-height:42px;padding:0 14px;font-size:14px}
@@ -510,7 +514,9 @@ const refText=v=>String(+v.toPrecision(2));
 // A key's swatch is drawn at the size the map draws that value now, zoom included.
 const swatch=(r,o)=>{r*=zoomFit();return `<span style="display:inline-block;width:${2*r}px;height:${2*r}px;box-sizing:border-box;vertical-align:middle;margin:0 4px 0 6px;border:${o.weight}px solid ${o.color};background:${o.fillColor};border-radius:50%"></span>`;};
 const keyRefs=(top,radius,style)=>`<div>${refs(top).map(v=>`<span class="ref">${swatch(radius(v),style(v))}${refText(v)}</span>`).join(" ")}</div>`;
-const CMAX=CRASH.reduce((m,c)=>Math.max(m,c[3]||0),0);
+// The largest values on the map, which size every circle: this study's own, or the host's
+// pop-up file's once it is drawn from that (POPS, below).
+let CMAX=CRASH.reduce((m,c)=>Math.max(m,c[3]||0),0);
 const crashR=e=>Math.max(2,16*share(e,CMAX));
 const crashStyle=e=>{const t=share(e,CMAX);return {color:tealAt(t),weight:1,fillColor:tealAt(t,.35+.4*t)};};
 const one=x=>x==null?"–":x<.05?"under 0.1":x.toFixed(1);
@@ -527,7 +533,7 @@ for(const [n,[lat,lon,rank,expected,recorded,streets]] of [...CRASH.entries()].s
 // given, used for nothing else.
 const unusualLayer=L_.layerGroup(),UNUSUAL=D.unusual||[];
 const UNUSUAL_KEY=placeKeys("u",UNUSUAL);
-const UMAX=UNUSUAL.reduce((m,u)=>Math.max(m,u[4]||0),0);
+let UMAX=UNUSUAL.reduce((m,u)=>Math.max(m,u[4]||0),0);
 // Never smaller than a big crash dot, and always a near-black ring, so a corner reads
 // apart from the crash dots under it.
 const unusualR=x=>Math.max(6,16*share(x,UMAX));
@@ -550,6 +556,72 @@ for(const [k,[lat,lon,here]] of [...CRASHES.entries()].sort(([,a],[,b])=>worstOf
   const rows=here.map(([year,severity,rider])=>`<div>${year??"Year not recorded"}: ${esc(severity)}; rider ${esc(rider)}</div>`).join("");
   const pop=`<div class="pop"><h3>${n===1?"Bike crash":`${n} bike crashes here`}</h3>${rows}<div class="note">From police reports${yearSpan?` for ${yearSpan}`:""}. A dot shows where crashes happened, not a crash rate: busier places see more crashes.</div></div>`;
   sized([lat,lon],{pane:"crashes",key:CRASHES_KEY[k],radius:spotR(w,n),color:"#fff",weight:w<2?1:.6,fillColor:col,fillOpacity:fill}).bindPopup(pop).addTo(crashesLayer);}
+// The worst severities drawn, by their place in SEV, for the key.
+let SEV_HERE=new Set(CRASHES.map(c=>worstOf(c[2])));
+// A host's own pop-ups (docs/site-export.md, "Links to a crash map"): a file the site writes
+// from its crash map, named by crash_map.popups in its host-links block (CM, below) and
+// fetched when a crash layer is first shown.  Once one with format 1 reads, the three crash
+// layers are drawn from it in place of the study's own, each pop-up in the crash map's words,
+// ending with a link to that spot on the crash map.  Without one, or if it does not read,
+// the study's own layers stay.  POPS is the file once drawn from, with its address as .url.
+let POPS=null,POPS_STATE="none",POPS_WANT="";
+// The marks of one file's list, each entry with a place; a list that is not one gives none.
+const popsOf=(f,k)=>(Array.isArray(f[k])?f[k]:[]).filter(m=>m&&typeof m==="object"&&Array.isArray(m.at)&&m.at.length===2&&m.at.every(Number.isFinite));
+const str=x=>typeof x==="string"?x:x==null?"":String(x);
+// A pop-up from the file and nothing else, every word escaped.  A line is words, or a bold lead
+// and its words.  The link is the entry's, read against the file's own address, and taken only
+// as the host's other addresses are.
+function popOf(m,f){const line=l=>l&&typeof l==="object"?`<div><b>${esc(str(l.lead))}</b> ${esc(str(l.text))}</div>`:`<div>${esc(str(l))}</div>`;
+  const list=a=>Array.isArray(a)?a.map(line).join(""):"";
+  let h=`<div class="pop">${m.head?`<div class="phead">${esc(str(m.head))}</div>`:""}<h3>${esc(str(m.title))}</h3>${m.tag?`<div><span class="ptag">${esc(str(m.tag))}</span></div>`:""}${list(m.lines)}`;
+  if(Array.isArray(m.table)&&m.table.length)h+=`<table>${m.table.filter(Array.isArray).map(([n,t])=>`<tr><td>${esc(str(t))}</td><td class="n">${esc(str(n))}</td></tr>`).join("")}</table>`;
+  h+=list(m.more);
+  let u=null;try{u=typeof m.link==="string"&&m.link?new URL(m.link,f.url).href:null;}catch(e){u=null;}
+  if(u&&CM.ok(u))h+=`<div class="cm cmf"><a href="${esc(u)}">${esc(str(f.link_words)||"See this on the crash map")}</a></div>`;
+  return h+"</div>";}
+// Stand-out corners the crash map lists as too few to be sure are drawn lighter, in purple, as
+// it draws them; a changed corner it is still watching, as a grey dashed ring.
+const FEW="rgb(149,117,205)",fewStyle=x=>{const t=share(x,UMAX);return {color:FEW,weight:1.2+t,fillColor:`rgba(179,157,219,${.12+.2*t})`};};
+const CHANGED={color:"#7f8a91",weight:2,dashArray:"3 3",fillColor:"#fff",fillOpacity:.15};
+// Each mark of the file: where it goes, how it is drawn, and its key (a place and a turn, as the
+// study's own marks have, under other letters so the two never meet).
+function popMarks(f){const out={crash:[],unusual:[],crashes:[]},sev=Array.isArray(f.severities)?f.severities:[];
+  const keyed=(tag,rows)=>{const k=placeKeys(tag,rows.map(m=>m.at));return rows.map((m,i)=>[m,k[i]]);};
+  const S=popsOf(f,"standout"),R=popsOf(f,"risky"),C=popsOf(f,"crashes");
+  const worst=m=>{const i=sev.indexOf(m.worst);return i<0?SEV.length:i;};
+  for(const [m,key] of keyed("S",S).sort(([a],[b])=>(+b.x||0)-(+a.x||0))){const x=+m.x||0;
+    out.unusual.push({at:m.at,key,pop:popOf(m,f),o:m.kind==="changed"?{radius:7,...CHANGED,mark:"changed"}:{radius:unusualR(x),...(m.tier==="few"?fewStyle(x):unusualStyle(x)),fillOpacity:1,mark:m.tier==="few"?"few":"standout"}});}
+  for(const [m,key] of keyed("R",R).sort(([a],[b])=>(+b.e||0)-(+a.e||0))){const e=+m.e||0,s=crashStyle(e);
+    out.crash.push({at:m.at,key,pop:popOf(m,f),o:{radius:crashR(e),...s,...(m.rank!=null?{color:"rgb(0,40,44)",weight:2,mark:"ranked"}:{}),fillOpacity:1}});}
+  for(const [m,key] of keyed("C",C).sort(([a],[b])=>worst(b)-worst(a)||(+a.n||1)-(+b.n||1))){const w=worst(m),[,col,fill]=sevOf(w),n=Math.max(1,+m.n||1);
+    out.crashes.push({at:m.at,key,w,pop:popOf(m,f),o:{radius:spotR(w,n),color:"#fff",weight:w<2?1:.6,fillColor:col,fillOpacity:fill}});}
+  return out;}
+// The largest values in a file, which size its marks.
+const popsTop=f=>[popsOf(f,"standout").reduce((m,u)=>Math.max(m,u.kind==="changed"?0:+u.x||0),0),popsOf(f,"risky").reduce((m,c)=>Math.max(m,+c.e||0),0)];
+// Draws the three layers from a file that read.  The largest values are set first, as every
+// size follows them.  A pop-up open on a crash mark, or one a link named before the file came,
+// opens again on the file's mark of that key where there is one.
+function usePops(f){const was=map._popup,src=was&&map.hasLayer(was)&&was._source,G=[crashLayer,unusualLayer,crashesLayer];
+  const open=src&&G.some(g=>g.hasLayer(src))?src.options.key:"";
+  [UMAX,CMAX]=popsTop(f);
+  const out=popMarks(f);POPS=f;POPS_STATE="drawn";
+  for(const [g,pane,k] of [[crashLayer,"crash","crash"],[unusualLayer,"unusual","unusual"],[crashesLayer,"crashes","crashes"]]){g.clearLayers();
+    for(const m of out[k])sized(m.at,{pane,key:m.key,...m.o}).bindPopup(m.pop).addTo(g);}
+  SEV_HERE=new Set(out.crashes.map(m=>m.w));
+  if(open)map.closePopup();
+  draw();
+  const want=open||POPS_WANT;POPS_WANT="";
+  if(want)for(const g of G){if(!map.hasLayer(g))continue;let hit=null;g.eachLayer(l=>{if(!hit&&l.options.key===want)hit=l;});if(hit){hit.openPopup();break;}}}
+// Fetched once, when the first crash layer is shown.  A fetch that fails, or a file that does not
+// read or is another format, leaves the study's own layers, now and for the rest of the visit.
+function wantPops(){if(POPS_STATE!=="idle"||!["showcrash","showunusual","showcrashes"].some(i=>$(i).checked))return;POPS_STATE="loading";
+  // Its links are read against the address it came from, after any redirect.
+  let from=CM.popups;
+  fetch(CM.popups).then(r=>{if(!r.ok)throw new Error("not found");if(r.url)from=r.url;return r.json();})
+    .then(f=>{if(!f||typeof f!=="object"||Array.isArray(f)||f.format!==1)throw new Error("not format 1");f={...f,url:from};popMarks(f);usePops(f);})
+    .catch(()=>{POPS_STATE="failed";POPS_WANT="";});}
+// The file's marks are made once in full before any is drawn, so one that cannot be drawn
+// leaves the study's own layers as they were.
 // The key's swatches follow, so each still matches the marks it names.
 map.on("zoomend",()=>{const k=zoomFit();for(const g of [crashLayer,unusualLayer,crashesLayer])g.eachLayer(l=>l.setRadius(l.options.base*k));
   const r=run();legend(r,shownBands(bandsOf(r.summary),capOf(r)));});
@@ -641,11 +713,12 @@ function draw(){
     L_.marker(mid,{pane:"screen",key:screenTag(s),keyboard:false,icon:L_.divIcon({className:"rk",iconSize:[24,16],html:`<span style="background:${c}">${s.rank}</span>`})}).bindPopup(pop).addTo(screenLayer);}
   if($("showoutline").checked)outlineLayer.addTo(map);else outlineLayer.remove();
   if($("showcrash").checked)crashLayer.addTo(map);else crashLayer.remove();
-  $("crashwrap").style.display=CRASH.length?"":"none";
+  $("crashwrap").style.display=crashLayer.getLayers().length?"":"none";
   if($("showcrashes").checked)crashesLayer.addTo(map);else crashesLayer.remove();
-  $("crasheswrap").style.display=CRASHES.length?"":"none";
+  $("crasheswrap").style.display=crashesLayer.getLayers().length?"":"none";
   if($("showunusual").checked)unusualLayer.addTo(map);else unusualLayer.remove();
-  $("unusualwrap").style.display=UNUSUAL.length?"":"none";
+  $("unusualwrap").style.display=unusualLayer.getLayers().length?"":"none";
+  wantPops();
   $("outlinewrap").style.display=D.outlines.length?"":"none";$("cellswrap").style.display=ALL?"none":"";
   // A menu with one choice is not a choice.
   $("modewrap").style.display=modeSel.options.length>1?"":"none";$("runwrap").style.display=runSel.options.length>1?"":"none";
@@ -771,8 +844,11 @@ const CM=(()=>{try{const el=document.querySelector("#site-bar script#host-links"
   const ok=u=>{if(typeof u!=="string"||u.trim()==="")return false;try{const p=new URL(u,location.href).protocol;return p==="http:"||p==="https:"||(p==="file:"&&location.protocol==="file:");}catch(e){return false;}};
   const fill=(u,lat,lng,z)=>u.replace(/\{lat\}/g,lat).replace(/\{lng\}/g,lng).replace(/\{zoom\}/g,z);
   if(!c||!ok(c.area)||(c.place!==undefined&&c.place!==null&&!(typeof c.place==="string"&&[["-89.99999","-179.99999","13"],["89.99999","179.99999","18"]].every(v=>ok(fill(c.place,...v))))))return null;
-  return {area:c.area,place:c.place||null,fill,ok,label:typeof c.label==="string"&&c.label?c.label:"the crash map",
+  // The host's pop-up file, read against this page; one that is not such an address is left out alone.
+  const popups=typeof c.popups==="string"&&ok(c.popups)?new URL(c.popups,location.href).href:null;
+  return {area:c.area,place:c.place||null,popups,fill,ok,label:typeof c.label==="string"&&c.label?c.label:"the crash map",
     covers:Array.isArray(c.covers)&&c.covers.length===2&&c.covers.flat().length===4&&c.covers.flat().every(Number.isFinite)?L_.latLngBounds(c.covers):null};}catch(e){return null;}})();
+if(CM&&CM.popups)POPS_STATE="idle";
 const CRASH_NOTE=()=>"Police-recorded crashes: a different source from this map’s modeled potential trips. No crash on record does not make a place safe.";
 // The zoom that shows a street's stretch, padded, in this window, from 13 to 17: the crash map
 // opens in this tab, so in a window of this size.  Worked out when a link is shown or followed.
@@ -854,7 +930,9 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   h+=`<details id="sources"${SOURCES_OPEN?" open":""}><summary>Sources</summary><ul class="note">${CREDITS.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></details>`;
   // A phone's peek: the headline above, the notice in one line, and a row that opens the lists.
   const first=/<h2[^>]*>(.*?)<\/h2>/.exec(lists),peek=(WARN?`<div class="pwarn ph">${esc(WARN)}</div>`:"")+(lists?`<button type="button" class="ph" id="tolists"><span>${first?first[1].replace(/<[^>]*>/g,""):"The lists"}</span></button>`:"");
-  h=h.replace("<!--peek-->",peek);
+  // On a phone the host's crash map link comes up by the summary, where the raised sheet opens.
+  const cmTop=CM?`<p class="note" id="crashlinktop"><a href="${esc(CM.area)}" data-crash="area">Recorded crashes: ${esc(CM.label)}</a>. ${CRASH_NOTE()}</p>`:"";
+  h=h.replace("<!--peek-->",peek+cmTop);
   // Long lists open with a line that jumps to each one.
   // A heading with an id of its own (the danger lists') keeps it; the others are numbered.
   const HEAD=/<h2 data-short="([^"]*)"([^>]*)>/g,heads=[...lists.matchAll(HEAD)].map((m,j)=>({t:m[1],id:(/ id="([^"]*)"/.exec(m[2])||[])[1]||"list"+j}));
@@ -943,10 +1021,14 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
     if(D.outlines.length<=OUTLINES_BY_NAME&&D.outlines.some(o=>o.served))h+=`<div class="note" style="color:#5d646c">Solid: only homes inside count.</div>`;
     if(D.outlines.length<=OUTLINES_BY_NAME&&D.outlines.some(o=>!o.served))h+=`<div class="note" style="color:#5d646c">Dashed: shown only; homes outside still count.</div>`;}
   // Each key draws a few round values at the size and color the map gives them.
-  if(CRASH.length&&$("showcrash").checked)h+=`<b>Risky intersections</b><div>${EXPECTED} at a corner like this${crashSpan?`, from crashes recorded in ${crashSpan}`:""}; bigger and deeper is more:</div>${keyRefs(CMAX,crashR,crashStyle)}<div class="note" style="color:#5d646c">From the crash model on bikesafetyca.org, a separate model made from police-recorded crashes; not used in this map's routes or lists. ${away(DOCS.forecast,"How the crash model works")}</div>`;
-  if(CRASHES.length&&$("showcrashes").checked){const here=new Set(CRASHES.map(c=>worstOf(c[2])));
-    h+=`<b>Recorded bike crashes${yearSpan?` (${yearSpan})`:""}</b><div>Police-reported crashes, by the worst at each spot; bigger: more at one spot</div>${[...here].sort((a,b)=>a-b).map(i=>{const [name,col,fill]=sevOf(i);return `<div class="sev">${swatch(spotR(i,1),{weight:1,color:"#fff",fillColor:col.replace("rgb","rgba").replace(")",`,${fill})`)})}${esc(name)}</div>`;}).join("")}<div class="note" style="color:#5d646c">Where crashes happened, not a crash rate: busier places see more. Not used in this map's routes or lists.</div>`;}
-  if(UNUSUAL.length&&$("showunusual").checked)h+=`<b>More crashes than similar corners</b><div>Corners with more on record${crashSpan?` in ${crashSpan}`:""} than a corner like them would usually have, by how many more; bigger and deeper is more:</div>${keyRefs(UMAX,unusualR,unusualStyle)}<div class="note" style="color:#5d646c">Listed by the crash model, from police reports. Not proof of a badly built corner: more people may ride through it than its streets suggest. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these corners are picked")}</div>`;
+  // Drawn from a host's pop-up file, the key's years and figures are the file's.
+  const PY=POPS?esc(str(POPS.years)):"",PER=POPS?`Expected bike crashes ${esc(str(POPS.per))}`:"";
+  const drawnIn=(g,f)=>{let hit=false;g.eachLayer(l=>{if(f(l.options))hit=true;});return hit;};
+  if(crashLayer.getLayers().length&&$("showcrash").checked)h+=`<b>Risky intersections</b><div>${POPS?PER:EXPECTED} at a corner like this${POPS?PY?`, from crashes recorded in ${PY}`:"":crashSpan?`, from crashes recorded in ${crashSpan}`:""}; bigger and deeper is more:</div>${keyRefs(CMAX,crashR,crashStyle)}${POPS&&drawnIn(crashLayer,o=>o.mark==="ranked")?`<div>Outlined: on the city’s list of risky intersections</div>`:""}<div class="note" style="color:#5d646c">From the crash model on bikesafetyca.org, a separate model made from police-recorded crashes; not used in this map's routes or lists. ${away(DOCS.forecast,"How the crash model works")}</div>`;
+  if(crashesLayer.getLayers().length&&$("showcrashes").checked){const here=SEV_HERE,span=POPS?PY:yearSpan;
+    const sevName=i=>POPS&&Array.isArray(POPS.severities)&&POPS.severities[i]!=null?str(POPS.severities[i]):sevOf(i)[0];
+    h+=`<b>Recorded bike crashes${span?` (${span})`:""}</b><div>Police-reported crashes, by the worst at each spot; bigger: more at one spot</div>${[...here].sort((a,b)=>a-b).map(i=>{const [,col,fill]=sevOf(i),name=sevName(i);return `<div class="sev">${swatch(spotR(i,1),{weight:1,color:"#fff",fillColor:col.replace("rgb","rgba").replace(")",`,${fill})`)})}${esc(name)}</div>`;}).join("")}<div class="note" style="color:#5d646c">Where crashes happened, not a crash rate: busier places see more. Not used in this map's routes or lists.</div>`;}
+  if(unusualLayer.getLayers().length&&$("showunusual").checked)h+=`<b>More crashes than similar corners</b><div>Corners with more on record${(POPS?PY:crashSpan)?` in ${POPS?PY:crashSpan}`:""} than a corner like them would usually have, by how many more; bigger and deeper is more:</div>${keyRefs(UMAX,unusualR,unusualStyle)}${POPS&&drawnIn(unusualLayer,o=>o.mark==="few")?`<div>${swatch(8,{...fewStyle(UMAX/4)})}Light purple: too few crashes to be sure</div>`:""}${POPS&&drawnIn(unusualLayer,o=>o.mark==="changed")?`<div>${swatch(7,{weight:2,color:CHANGED.color,fillColor:"transparent"}).replace("solid","dashed")}Dashed grey: changed corner, still watching</div>`:""}<div class="note" style="color:#5d646c">Listed by the crash model, from police reports. Not proof of a badly built corner: more people may ride through it than its streets suggest. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these corners are picked")}</div>`;
   // The swatch is the mark drawn: a ring for a point, a dashed line for an area.
   const drawnAs=D.places||[D.outline];
   // Many destinations are one entry: each names itself on the map, and the side panel lists them.
@@ -1109,7 +1191,9 @@ function showLinked(v){map.closePopup();showLayers(v.layers);if(v.place&&!v.laye
   // Any other place a pop-up was open on: a home square, a street, a crash mark.
   if(v.place)for(const g of [cellLayer,flowLayer,overlapLayer,agreeLayer,crashLayer,unusualLayer,crashesLayer]){if(!map.hasLayer(g))continue;
     let hit=null;g.eachLayer(l=>{if(!hit&&l.options.key===v.place)hit=l;});
-    if(hit){hit.openPopup(hit.getLatLng?hit.getLatLng():hit.getBounds().getCenter());return;}}}
+    if(hit){hit.openPopup(hit.getLatLng?hit.getLatLng():hit.getBounds().getCenter());return;}}
+  // A crash mark of the host's file, whose file is still coming: it opens once drawn.
+  POPS_WANT=v.place&&POPS_STATE==="loading"?v.place:"";}
 showBackground(FIRST.bg);showLinked(FIRST);
 // The first fit used a guess at the peek; with the panel drawn it is fitted again to the measured one.
 if(NARROW&&!FIRST.at)map.fitBounds(D.bounds,{paddingBottomRight:peekPad(),animate:false});
