@@ -96,3 +96,52 @@
     that layer and hides its checkbox.
   - The crash dots in older exports' own layers are unchanged; re-export is
     a separate step after merge.
+
+## Review, round 1
+
+- Loop `route-map-popups-1`, round 1, Standard.
+- Base `b256e2798d417af89136b157f9d2e70761b9a381`, target
+  `2034611fd00d2da77e56572ccf7a685ce9528e7c`.
+- **Verdict for loop `route-map-popups-1`, round 1, target
+  `2034611fd00d2da77e56572ccf7a685ce9528e7c` is changes required.**
+- `uv sync --locked`, `make check`, and `git diff --check` passed
+  in the detached target snapshot. The suite passed 1,718 tests. The
+  two submitted focused cases passed on the target and failed on
+  `b256e27`. Additional probes used the offline demo town and a
+  simulated fetch response.
+
+### Findings
+
+- **RMP-01 (medium, blocking).** The phone summary link at
+  `src/walkbike_routes/report/map.html:932` omits the crash-data
+  note. The desktop copy at `:940` retains it and is hidden on phones.
+  Part 2 calls for moving the panel link. The revised documentation
+  at `docs/site-export.md:344` says the link at either position
+  distinguishes the police records from modeled potential trips and
+  explains that zero recorded crashes does not establish safety.
+  In the Chromium phone layout with the sheet raised, the base's
+  visible link included both statements. The target's visible link
+  included neither. Carry the existing note with the mobile link.
+- **RMP-02 (medium, blocking).** At
+  `src/walkbike_routes/report/map.html:618`–`:619`, the fetch
+  discards the final response URL and stores the original request
+  URL as the file's base. `popOf` resolves entry links against
+  that value at `:579`. With a redirect from an alias directory
+  to the city's canonical directory, a relative link to the crash
+  map therefore opens in the alias directory. In an offline Chromium
+  probe, a response reporting `/city/canonical/popups.json` yielded
+  `/alias/crash-map.html`. The base had only the study's own popup
+  with no file link. The new file links must resolve against the
+  fetched file's address. Use the final response URL as their base.
+  [Fetch response URL](https://developer.mozilla.org/en-US/docs/Web/API/Response/url)
+
+## Implementer, after round 1
+
+- Loop `route-map-popups-1` expired (06:29 UTC) on "changes required";
+  a second loop waits for the user.
+- RMP-01 fixed in 51b251c: the phone link carries the crash note; the phone
+  test checks both statements.
+- RMP-02 fixed in 51b251c: links are read against the response's final URL;
+  the test's simulated response now reports a moved address and every link
+  is checked against it.
+- `make check` at 51b251c: 1718 passed.
