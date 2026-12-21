@@ -16,9 +16,9 @@ as the baseline:
   junction where the walking model charges an unmarked crossing of a
   collector street;
 - signal or crossing beacon (walking and cycling): an unsignalised crossing
-  of a busy road gets a signal.  The crossing penalty goes, and the signal's
-  own cost comes in: the walking signal wait, or the cycling model's signal
-  term.
+  of a busy road gets a signal.  The crossing penalty goes, and for cycling
+  the model's signal term comes in.  The walking model has no such term: a
+  signal's wait adds to walking time, not to route cost.
 
 Streets a street treatment would improve are grouped into same-street
 sections; crossing treatments are tried at each crossing and junction.
@@ -301,12 +301,12 @@ def junction_cost(movements: Transition | None, treatment: Treatment) -> Junctio
             changed.marked = _Everywhere()
         else:
             changed.signalised = _Everywhere()
-        wait = walk.profile.signal_wait_s if treatment is WALK_SIGNAL else 0.0
 
         def walk_crossing(u: str, v: str, w: str) -> float | None:
             if not walk.crossed(u, v, w):  # no unsignalised crossing of a busy road here
                 return None
-            new = changed(u, v, w).generalized_cost_s + wait
+            # The model has no signal-delay term: a new signal's wait is not in the cost.
+            new = changed(u, v, w).generalized_cost_s
             return new if new < walk(u, v, w).generalized_cost_s - 1e-9 else None
 
         return walk_crossing
@@ -773,14 +773,61 @@ def priorities(
     return pd.concat(kept)
 
 
+def _place_keys(rows: pd.DataFrame) -> pd.Series:
+    """What makes rows of several destinations' screens one place: the street's name for
+    a whole street and any section of it, within a treatment, else the ``section_id``."""
+    ids = rows.section_id.astype(str)
+    if "place_kind" not in rows:
+        return ids
+    names = [
+        str(streets[0]) if kind in (STREET, SECTION) and len(streets) else ""
+        for kind, streets in zip(rows.place_kind, rows.place_streets, strict=True)
+    ]
+    whole = {
+        (t, n) for t, k, n in zip(rows.treatment, rows.place_kind, names, strict=True)
+        if k == STREET
+    }  # fmt: skip
+    return pd.Series(
+        [
+            f"street {n}" if n and (t, n) in whole else i
+            for t, n, i in zip(rows.treatment, names, ids, strict=True)
+        ],
+        index=rows.index,
+    )
+
+
+def _whole_street(group: pd.DataFrame) -> dict[str, Any]:
+    """One street's place, covering every stretch of it that ``group``'s rows hold."""
+    street = group[group.place_kind.eq(STREET)].iloc[0]
+    sections = sorted({s for i in group.section_id for s in str(i).removeprefix("W").split("+")})
+    out: dict[str, Any] = {
+        "section_id": "W" + "+".join(sections),
+        "section_count": len(sections),
+        "place_kind": STREET,
+        "place_streets": street.place_streets,
+        "place_near": "",
+    }
+    if "physical_edge_ids" in group:
+        edges = {e for ids in group.physical_edge_ids for e in str(ids).split(";")}
+        out["physical_edge_ids"] = ";".join(sorted(edges))
+    if "geometry" in group:
+        out["geometry"] = unary_union(list(group.geometry))
+        out["length_m"] = float(out["geometry"].length)
+    return out
+
+
 def combined(screens_by_destination: Mapping[str, pd.DataFrame]) -> pd.DataFrame:
     """Several destinations' saved screens as one: each change at each place once.
 
     A change (``treatment``) at a place (``section_id``) listed for several
     destinations gets their minutes saved and people helped added up, so a
-    crossing that helps three schools ranks on all three.  ``by_destination``
-    holds ``(destination, minutes)`` pairs, most first.  Each place's words and
-    shape are those of its first listing.  There is no single "counted" total
+    crossing that helps three schools ranks on all three.  A whole street is
+    one place by its name, though each destination's stretch of it (and so its
+    ``section_id``) differs; a lone section of it listed for another destination
+    joins it, and the row covers all their stretches.  A destination that lists
+    two pieces of one street counts only the better one.  ``by_destination``
+    holds ``(destination, minutes)`` pairs, most first.  Any other
+    place's words and shape are those of its first listing.  There is no single "counted" total
     or best part across destinations, so those are left empty.  Ranks run
     within each treatment, most minutes first.
 
@@ -797,20 +844,27 @@ def combined(screens_by_destination: Mapping[str, pd.DataFrame]) -> pd.DataFrame
         return pd.DataFrame()
     every = pd.concat(frames, ignore_index=True)
     rows = []
-    keys = [every.treatment.astype(str), every.section_id.astype(str)]
+    keys = [every.treatment.astype(str), _place_keys(every)]
     for _, group in every.groupby(keys, sort=False):
-        saved = group.weighted_generalized_minutes_saved.astype(float)
         first = group.iloc[0].to_dict()
-        pairs = sorted(zip(group._destination, saved, strict=True), key=lambda p: (-p[1], p[0]))
+        # A destination can list two pieces of one street; the same people may gain from
+        # both, so only its better piece counts, and the sum stays a lower bound.
+        counted = group.sort_values(
+            "weighted_generalized_minutes_saved", ascending=False, kind="stable"
+        ).drop_duplicates("_destination")
+        saved = counted.weighted_generalized_minutes_saved.astype(float)
+        pairs = sorted(zip(counted._destination, saved, strict=True), key=lambda p: (-p[1], p[0]))
         first.update(
             weighted_generalized_minutes_saved=float(saved.sum()),
-            benefiting_weight=float(group.benefiting_weight.astype(float).sum()),
+            benefiting_weight=float(counted.benefiting_weight.astype(float).sum()),
             analyzed_weight=float("nan"),
             best_part_minutes_saved=float("nan"),
             by_destination=pairs,
         )
         for column, empty in zip(PART_COLUMNS, NO_PART, strict=True):
             first[column] = empty
+        if first.get("place_kind") == STREET or group.section_id.nunique() > 1:
+            first.update(_whole_street(group))
         first["best_part_id"] = ""  # review BC-2: no destination's best part is the sum's
         rows.append(first)
     out = pd.DataFrame(rows).drop(columns="_destination")

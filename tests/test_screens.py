@@ -643,3 +643,35 @@ def test_the_report_lists_combined_barriers_with_each_destinations_minutes() -> 
     (row,) = table.rows
     assert row[4] == "North School 10.0 min, South School 5.0 min"
     assert row[5] == "15.0" and row[3] == "7"
+
+
+def test_one_street_cut_differently_for_each_destination_is_one_row() -> None:
+    from walkbike_routes.analysis.screens import combined
+
+    def listing(sid: str, kind: str, edges: str, x: float, minutes: float) -> gpd.GeoDataFrame:
+        table = _listing([("sidewalk", sid, minutes, 1.0)])
+        table["place_kind"] = kind
+        table["place_streets"] = [["Main"]]
+        table["section_count"] = len(sid.split("+"))
+        table["physical_edge_ids"] = [edges]
+        shape = LineString([(x, 0), (x + 100, 0)])
+        return gpd.GeoDataFrame(table, geometry=[shape], crs=26910)
+
+    both = combined({
+        "north": listing("WS1+S2", "street", "a;b", 0, 10.0),
+        "south": listing("WS2+S3", "street", "b;c", 100, 5.0),
+        "west": pd.concat([
+            listing("S4", "section", "d", 200, 2.0), listing("S5", "section", "f", 400, 1.5),
+        ]),
+        "east": listing("N7", "crossing", "e", 300, 1.0),
+    })  # fmt: skip
+    assert len(both) == 2  # the street once; the crossing on it stays its own row
+    street = both.iloc[0]
+    # The west's two pieces count once, at the better one's minutes.
+    assert street.weighted_generalized_minutes_saved == 17.0
+    assert street.benefiting_weight == 3.0
+    assert street.by_destination == [("north", 10.0), ("south", 5.0), ("west", 2.0)]
+    assert street.physical_edge_ids == "a;b;c;d;f"
+    assert street.section_count == 5 and street.place_kind == "street"
+    assert street.geometry.length == pytest.approx(400) and street.length_m == pytest.approx(400)
+    assert both.iloc[1].section_id == "N7"

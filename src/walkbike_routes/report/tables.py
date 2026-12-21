@@ -784,7 +784,9 @@ def combined_sections(
 
 
 COMBINED_SCREEN_NOTE = (
-    "Each change's savings are added up over the destinations that list it. A destination "
+    "Each change's savings are added up over the destinations that list it. A street "
+    "listed for several destinations is one row, by its name, covering every stretch of it "
+    "that they list. A destination "
     "that ranked it too low to list adds nothing, so the totals are at least what is shown; "
     "someone counted for two destinations is helped twice."
 )

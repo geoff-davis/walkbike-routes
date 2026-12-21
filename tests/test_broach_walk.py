@@ -779,3 +779,16 @@ def test_a_road_named_like_an_unnamed_class_stays_a_separate_road(east: float) -
     edges.loc[edges.physical_edge_id.isin(["nc", "cs"]), "name"] = ""
     cost = _moves(edges, nodes)("b", "c", "d").crossing_cost_s
     assert cost == (0 if own else pytest.approx(0.419 / 0.015 / SPEED))
+
+
+def test_a_new_signal_saves_the_whole_crossing_penalty() -> None:
+    """The model has no signal-delay term, so the signal's wait is not a cost."""
+    from walkbike_routes.analysis import screens
+
+    moves = _moves(*_net())
+    signalled = screens.junction_cost(moves, screens.WALK_SIGNAL)
+    assert signalled is not None
+    after = signalled("b", "c", "d")
+    before = moves("b", "c", "d")
+    assert before.crossing_cost_s > 0
+    assert after == pytest.approx(before.generalized_cost_s - before.crossing_cost_s)
