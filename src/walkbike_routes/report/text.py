@@ -244,10 +244,10 @@ def credits(manifest: dict[str, Any]) -> list[str]:
 # map shows calls it the crash model and credits it by its site.
 CRASH_CREDITS = {
     "forecast": "Risky intersections: the crash model on bikesafetyca.org, its expected bike "
-    "crashes at each corner, from police-recorded crashes",
+    "crashes at each intersection, from police-recorded crashes",
     "recorded": "Recorded bike crashes: crashes in police reports",
-    "unusual": "More crashes than similar corners: the crash model on bikesafetyca.org, the "
-    "corners with more police-recorded bike crashes than a corner like them would usually have",
+    "unusual": "More crashes than similar intersections: the crash model on bikesafetyca.org, the "
+    "intersections with more police-recorded bike crashes than a similar one would usually have",
 }
 # Whose records the crash layers are made from, credited after the layers on any map
 # that draws one: the crash files a study names are exports of these two (the layout
