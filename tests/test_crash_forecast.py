@@ -326,8 +326,9 @@ def test_the_marked_corners_are_drawn_as_their_own_layer(tmp_path: Path) -> None
     # like it would usually have, and how far the forecast puts it above that.
     assert [p[2:] for p in _unusual(page)] == [[2, 0.3, 1.3, "Made-up Ave & Side St"]]
     assert len(_crash(page)) == 2  # the forecast layer still draws every corner
-    assert 'id="showunusual"> Stand-out corners' in page
+    assert 'id="showunusual"> Stand-out intersections' in page
     assert _data(page)["docs"]["unusual"] == words.UNUSUAL_DOC
+    assert not any("corner" in c for c in _credits(page))  # worded as the map is (MW-01)
     assert _credits(page)[-4:] == [
         words.CRASH_CREDITS["forecast"],
         words.CRASH_CREDITS["unusual"],

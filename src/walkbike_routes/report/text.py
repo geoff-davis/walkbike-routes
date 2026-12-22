@@ -27,6 +27,22 @@ from walkbike_routes.analysis.exposure_rules import flow_noun as flow_noun
 from walkbike_routes.analysis.exposure_rules import unit_words as unit_words
 
 SYNTHETIC = "Made-up town: every street, home and person here is invented; nothing is real."
+# OpenStreetMap's road classes in the names given to roads with none, and what a reader
+# sees: the names themselves stay as scored, since places are joined by them.
+_UNNAMED = (
+    (re.compile(r"\bunnamed (?:motorway|trunk|primary|secondary|tertiary) link\b"),
+     "unnamed ramp or connecting road"),
+    (re.compile(r"\bunnamed service\b(?! road)"), "unnamed service road"),
+)  # fmt: skip
+
+
+def place_name(label: str) -> str:
+    """A place's label as a reader sees it, with road classes in plain words."""
+    for found, said in _UNNAMED:
+        label = found.sub(said, label)
+    return label
+
+
 NOT_COUNTS = "Flows show where trips would go, not how many happen: they are not counts."
 # Printed at the top of every report and map until the outputs are ready to share.
 DRAFT = "Draft: still being checked; treat every figure as provisional."
@@ -228,10 +244,10 @@ def credits(manifest: dict[str, Any]) -> list[str]:
 # map shows calls it the crash model and credits it by its site.
 CRASH_CREDITS = {
     "forecast": "Risky intersections: the crash model on bikesafetyca.org, its expected bike "
-    "crashes at each corner, from police-recorded crashes",
+    "crashes at each intersection, from police-recorded crashes",
     "recorded": "Recorded bike crashes: crashes in police reports",
-    "unusual": "More crashes than similar corners: the crash model on bikesafetyca.org, the "
-    "corners with more police-recorded bike crashes than a corner like them would usually have",
+    "unusual": "More crashes than similar intersections: the crash model on bikesafetyca.org, the "
+    "intersections with more police-recorded bike crashes than a similar one would usually have",
 }
 # Whose records the crash layers are made from, credited after the layers on any map
 # that draws one: the crash files a study names are exports of these two (the layout

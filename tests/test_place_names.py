@@ -10,6 +10,7 @@ from shapely.geometry import LineString, Point
 
 from tests.test_exposure_review import _net
 from walkbike_routes.analysis import exposure, places
+from walkbike_routes.report.text import place_name
 
 # Long Road (stressful to cycle) runs west to east, a-b-c-d.  First Street and
 # Second Street (calm) meet it at b and c.  Its two ends meet no street, but
@@ -291,3 +292,11 @@ def test_places_on_one_run_share_its_end_names_without_working_them_out_again() 
     assert (
         len(found) == n // 2 and len(calls) == 4
     )  # the run's two ends, near then further off, once
+
+
+def test_a_road_with_no_name_is_shown_in_plain_words() -> None:
+    said = "unnamed ramp or connecting road: Elm Street to Oak Avenue"
+    assert place_name("unnamed secondary link: Elm Street to Oak Avenue") == said
+    assert place_name("unnamed service at Elm Street") == "unnamed service road at Elm Street"
+    for same in ("Elm Street", "unnamed service road", "unnamed footway", "Service Road"):
+        assert place_name(same) == same

@@ -72,7 +72,7 @@ destination has a single map and no Destination menu.
   **Print** are at its right.
 - **Layers**, the panel at the top right of the map, turns each layer on
   and off. **Where routes meet traffic danger**, **Barriers** and, where a
-  study has them, **Recorded bike crashes** and **Stand-out corners** are
+  study has them, **Recorded bike crashes** and **Stand-out intersections** are
   the ones to tick when you are looking into a street or
   a crossing. Where the study has boundaries, such as school attendance
   areas, a checkbox named for them draws their outlines.
@@ -298,32 +298,32 @@ Some studies add up to three more checkboxes, all for bicycle crashes:
   layers, beside **Barriers**. Where every destination has its own area,
   such as a school's attendance area, it shows the crashes in those areas
   and up to 500 m outside them, not the whole map. Each dot is colored by
-  the worst crash at that spot, from deep teal for someone killed to pale
+  the worst crash at that spot, from deep teal for a fatal crash to pale
   for damage only, and is bigger with more crashes there.
-- **Stand-out corners:** more crashes than similar corners, that is, the
-  corners with more crashes on record than a corner like them would usually
+- **Stand-out intersections:** more crashes than similar intersections, that is, the
+  intersections with more crashes on record than a similar intersection would usually
   have, each drawn as a ring.
   It is beside **Recorded bike crashes**.
-- **Risky intersections:** a separate crash model's expected bike crashes
-  per 10 years at a corner like each one, from the police-recorded crashes
+- **Risky intersections:** a separate crash model's estimate for each
+  intersection, in bike crashes per 10 years, from the police-recorded crashes
   of the years it names. It is under **More options**.
 
-As on the crash map, a risky-intersection circle or stand-out-corner ring is bigger and
+As on the crash map, a risky-intersection circle or stand-out-intersection ring is bigger and
 a deeper teal the more crashes it stands for, measured against the most on
-that map. Most corners are small and pale, so the few with the most stand
+that map. Most intersections are small and pale, so the few with the most stand
 out. Every crash mark shrinks when you zoom out.
 
 None of them is used in this map's routes or lists. They are there to
 compare against: a priority place with recorded crashes nearby is worth a
 closer look, and a place with none may still have much traffic danger.
 
-Risky intersections are led by busy corners, because busy corners have the
-most crashes. **Stand-out corners** asks a different question: where are
-there more than the streets would explain? A quiet corner with three
+Risky intersections are led by busy intersections, because busy intersections have the
+most crashes. **Stand-out intersections** asks a different question: where are
+there more than the streets would explain? A quiet intersection with three
 crashes can be on it when a busy one with five is not. Click a ring for
-the crashes recorded there beside what a corner like it would usually
-have. The crash model picks these corners, not this map. A ring is a
-place to look first, not proof of a badly built corner: more people may
+the crashes recorded there beside what a similar intersection would usually
+have. The crash model picks these intersections, not this map. A ring is a
+place to look first, not proof of a badly built intersection: more people may
 ride through it than its streets suggest, and the records cannot tell the
 two apart.
 

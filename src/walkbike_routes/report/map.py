@@ -1283,7 +1283,7 @@ def _screen_rows(
         rows.append(
             {
                 "rank": int(row["rank"]),
-                "label": screens.label(row),
+                "label": text.place_name(screens.label(row)),
                 "treatment": screens.treatment_label(row["treatment"]),
                 "key": str(row["treatment"]),  # for its colour, whatever its words
                 "minutes": round(float(row["weighted_generalized_minutes_saved"]), 1),
@@ -1348,7 +1348,7 @@ def _exposure(
                     "kind": kind,
                     "rank": int(row["rank"]),
                     "tag": text.tag(kind, int(row["rank"])),
-                    "label": str(row["label"]),
+                    "label": text.place_name(str(row["label"])),
                     "people": text.people(_finite(row["people"], 12)),
                     "points": text.points(_significant(row["risk_points"])),
                     "length": text.length(float(geometry.length)) if kind == "street" else "",

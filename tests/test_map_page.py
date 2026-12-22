@@ -365,7 +365,7 @@ if (box.parentElement.style.display === "none") throw new Error("crash toggle hi
 box.checked = true; draw();
 if (!map.hasLayer(crashLayer) || crashLayer.getLayers().length !== 2) throw new Error("crash layer");
 const key = lg.getContainer().innerHTML;
-if (!key.includes("Risky intersections") || !key.includes("Expected bike crashes per 10 years at a corner like this, from crashes recorded in 2014–2026"))
+if (!key.includes("Risky intersections") || !key.includes("The crash model's estimate for each intersection, in bike crashes per 10 years, from crashes recorded in 2014–2026"))
   throw new Error("crash legend: " + key);
 const said_refs = [...lg.getContainer().querySelectorAll(".ref")].map(r => r.textContent);
 if (said_refs.join() !== "0.2,0.5,1") throw new Error("crash key values: " + said_refs);
@@ -393,7 +393,7 @@ if (Math.abs(big.options.radius - at) > 1e-9) throw new Error("not restored");
 crashLayer.getLayers()[0].openPopup();
 const said = [...document.querySelectorAll(".leaflet-popup-content")].pop().textContent;
 // 1.6 expected over the 13 years 2014–2026 is 1.2 per 10 years.
-if (!said.includes("Risky intersections: rank 1") || !said.includes("Expected bike crashes per 10 years at a corner like this: 1.2 (from crashes recorded in 2014–2026)")
+if (!said.includes("Risky intersection, rank 1") || !said.includes("The crash model's estimate for this intersection: 1.2 bike crashes per 10 years (from crashes recorded in 2014–2026)")
     || /forecast|predict/i.test(said) || !said.includes("the crash model on bikesafetyca.org"))
   throw new Error("crash popup: " + said);
 box.checked = false; draw();
@@ -429,10 +429,11 @@ const [minor, worst] = crashesLayer.getLayers();
 if (worst.options.radius <= minor.options.radius) throw new Error("killed not drawn larger");
 if (worst.options.fillOpacity <= minor.options.fillOpacity) throw new Error("killed not more solid");
 const rows = [...lg.getContainer().querySelectorAll(".sev")].map(r => r.textContent);
-if (rows.join() !== "killed,complaint of pain") throw new Error("severity key: " + rows);
+if (rows.join() !== "fatal,complaint of pain") throw new Error("severity key: " + rows);
 worst.openPopup();
 const shown = [...document.querySelectorAll(".leaflet-popup-content")].pop().textContent;
-if (!shown.includes("2 bike crashes here") || !shown.includes("2023: killed; rider child (under 13)"))
+if (!shown.includes("2 bike crashes here") || !shown.includes("2023: fatal; rider child (under 13)")
+    || !shown.includes("2021: serious injury; rider teen (13 to 17)"))
   throw new Error("crashes popup");
 box.checked = false; draw();
 if (map.hasLayer(crashesLayer)) throw new Error("crashes layer not removed");
@@ -447,7 +448,7 @@ def test_the_recorded_crashes_layer_toggles_with_a_legend_and_popups(pages: list
     assert '"crashes":[]' in text
     points = (
         '[[0.0002,0.0002,[[2019,"complaint of pain","adult"]]],'
-        '[0.0004,0.0004,[[2023,"killed","child (under 13)"],[2021,"other visible injury","teen (13 to 17)"]]]]'
+        '[0.0004,0.0004,[[2023,"killed","child (under 13)"],[2021,"severe injury","teen (13 to 17)"]]]]'
     )
     page.with_name("crashes.html").write_text(
         text.replace('"crashes":[]', f'"crashes":{points}', 1)
@@ -483,7 +484,7 @@ if ($("crashwrap").style.display !== "none") fail("forecast toggle shown with no
 box.checked = true; box.dispatchEvent(new Event("change"));
 if (!map.hasLayer(unusualLayer) || unusualLayer.getLayers().length !== 2) fail("unusual layer");
 const key = lg.getContainer().textContent;
-if (!key.includes("More crashes than similar corners") || key.includes("bike-safety-ca") || !key.includes("in 2014–2026")
+if (!key.includes("More crashes than similar intersections") || key.includes("bike-safety-ca") || !key.includes("in 2014–2026")
     || !key.includes("Listed by the crash model, from police reports."))
   fail("unusual key: " + key);
 if (!lg.getContainer().querySelector('a[href$="#56-more-crashes-than-similar-corners"]'))
@@ -494,20 +495,20 @@ if (far.options.weight <= near.options.weight) fail("further above the usual not
 if (lg.getContainer().querySelectorAll(".ref").length < 1) fail("no key values");
 if (far.options.pane !== "unusual") fail("pane: " + far.options.pane);
 const shown = l => { l.openPopup(); return [...document.querySelectorAll(".leaflet-popup-content")].pop().textContent; };
-if (!shown(far).includes("5 bike crashes recorded in 2014–2026, where a corner like it would usually have about 0.2."))
+if (!shown(far).includes("5 bike crashes recorded in 2014–2026, where a similar intersection would usually have about 0.2."))
   fail("popup: " + shown(far));
 if (!shown(far).includes("Made-up Ave") || !shown(far).includes("Not used in this map's routes or lists"))
   fail("popup notes: " + shown(far));
-if (!shown(near).includes("2 bike crashes recorded in 2014–2026, where a corner like it would usually have fewer than 0.1."))
+if (!shown(near).includes("2 bike crashes recorded in 2014–2026, where a similar intersection would usually have fewer than 0.1."))
   fail("small usual: " + shown(near));
 if (!location.hash.split(",").pop().split("-").includes("unusual")) fail("address: " + location.hash);
 $("helpbtn").click();
-if (![...document.querySelectorAll("#help dt")].some(d => d.textContent.trim() === "Stand-out corners"))
+if (![...document.querySelectorAll("#help dt")].some(d => d.textContent.trim() === "Stand-out intersections"))
   fail("the help lacks the layer");
 $("helpclose").click();
 box.checked = false; box.dispatchEvent(new Event("change"));
 if (map.hasLayer(unusualLayer)) fail("unusual layer not removed");
-if (lg.getContainer().textContent.includes("More crashes than similar corners")) fail("key entry left behind");
+if (lg.getContainer().textContent.includes("More crashes than similar intersections")) fail("key entry left behind");
 """
 )
 
@@ -593,7 +594,7 @@ const at = id => $(id).getBoundingClientRect();
 $("laybtn").click();
 if (!at("crasheswrap").width || !at("unusualwrap").width) flunk("a crash layer's box is not shown");
 if (at("unusualwrap").top < at("crasheswrap").bottom - 1) flunk("the crash layers share a row");
-if ($("unusualwrap").textContent.trim() !== "Stand-out corners") flunk("the layer's name: " + $("unusualwrap").textContent);
+if ($("unusualwrap").textContent.trim() !== "Stand-out intersections") flunk("the layer's name: " + $("unusualwrap").textContent);
 const lay = at("layers"), map = at("map"), sheet = at("sheet");
 if (lay.right > map.right || lay.left < map.left || lay.bottom > map.bottom) flunk("the layers are past the map");
 if (!$("layers").contains(document.elementFromPoint(lay.left + 20, lay.bottom - 8))) flunk("the open layers are under the sheet");
@@ -3021,7 +3022,7 @@ else if (asked.length !== 1 || asked[0] !== new URL("../crash-map-popups.json", 
 if (want !== "drawn") {
   if (sizes() !== own) fail("own layers changed: " + own + " / " + sizes());
   if (document.querySelector(".cmf")) fail("a crash map link with no file");
-  const p = popText(unusualLayer, () => true); if (!p.textContent.includes("A stand-out corner")) fail("own pop-up: " + p.textContent);
+  const p = popText(unusualLayer, () => true); if (!p.textContent.includes("A stand-out intersection")) fail("own pop-up: " + p.textContent);
 } else {
   if (sizes() !== "2,3,2") fail("drawn from the file: " + sizes());
   const base = new URL("../moved/crash-map-popups.json", location.href);
@@ -3030,7 +3031,7 @@ if (want !== "drawn") {
   const t = p.textContent;
   for (const w of ["More crashes than similar intersections, 1 of 12", "Elm Street / Main Street", "On the boundary with Westfield", "Also rank 2 among the risky intersections.", "See this on the crash map"])
     if (!t.includes(w)) fail("stand-out pop-up lacks " + w + ": " + t);
-  if (t.includes("A stand-out corner")) fail("own words in the file's pop-up");
+  if (t.includes("A stand-out intersection")) fail("own words in the file's pop-up");
   if (!(t.indexOf("1 of 12") < t.indexOf("Elm Street") && t.indexOf("Westfield") < t.indexOf("6 bike crashes") && t.indexOf("Also rank") < t.indexOf("See this"))) fail("order: " + t);
   const a = p.querySelector(".cmf a");
   if (a.href !== new URL("crash-map.html?view=unusual&corner=0.00030,0.00030", base).href) fail("href: " + a.href);
@@ -3063,7 +3064,7 @@ if (want !== "drawn") {
   if (worst.options.fillColor !== SEV[1][1] || minor.options.fillColor !== SEV[3][1]) fail("severity colors");
   // The key's years, figures and severities are the file's.
   const key = lg.getContainer().textContent;
-  for (const w of ["Expected bike crashes per 10 years", "2015–2024", "Light purple", "Dashed grey", "Outlined", "serious injury", "complaint of pain"])
+  for (const w of ["estimate for each intersection, in bike crashes per 10 years", "2015–2024", "Light purple", "Dashed grey", "Outlined", "serious injury", "complaint of pain"])
     if (!key.includes(w)) fail("key lacks " + w + ": " + key);
   // A link to a mark of the file, followed before the file has come, opens it once it does.
   const k = few.options.key; map.closePopup();

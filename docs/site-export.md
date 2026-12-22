@@ -204,7 +204,7 @@ from `methods/<key>.md`).
 A run whose private config names the crash model's file (`crash_forecast`)
 or crash records draws them on its own maps as layers: "Risky
 intersections", "Recorded bike crashes" and, when the crash model marks
-them, "Stand-out corners". An export leaves
+them, "Stand-out intersections". An export leaves
 them out unless the study's config sets
 `site.crash_layers: true`. Set it only when those records may be shown to
 the public at the detail the map gives: each recorded crash's place, year,
