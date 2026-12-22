@@ -784,11 +784,12 @@ def combined_sections(
 
 
 COMBINED_SCREEN_NOTE = (
-    "Each change's savings are added up over the destinations that list it. A street "
-    "listed for several destinations is one row, by its name, covering every stretch of it "
-    "that they list. A destination "
-    "that ranked it too low to list adds nothing, so the totals are at least what is shown; "
-    "someone counted for two destinations is helped twice."
+    "Each change's savings are added up over the destinations that list it. Where a "
+    "destination lists a street as a whole, that street is one row, covering every stretch "
+    "of it that any destination lists; otherwise its sections are separate rows. A "
+    "destination that lists several stretches of one such street counts only the one that "
+    "saves most. A destination that ranked a change too low to list adds nothing, so the totals are at "
+    "least what is shown; someone counted for two destinations is helped twice."
 )
 
 
