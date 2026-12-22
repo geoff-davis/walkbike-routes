@@ -315,8 +315,9 @@ travel time only.
   roads, parking aisles, cycleways or footways). Counts are two-way totals;
   each carriageway of a divided road gets the road's total. Off the state
   highways many HPMS figures are older local counts that the state grows
-  forward each year. An override can set `traffic_aadt` on a street; it is
-  credited to the override. The run log gives the share of street length
+  forward each year. An override can set `traffic_aadt` on a street, or set
+  a wrong count aside with `traffic_aadt: unknown`; it is credited to the
+  override. The run log gives the share of street length
   with a count, by road class.
 - **Missing speed and lanes.** Defaults by road class (`ROAD_DEFAULTS` in
   `network/bicycle.py`): residential streets 25 mph with 2 lanes; primary
