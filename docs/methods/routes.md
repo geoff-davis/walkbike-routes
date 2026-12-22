@@ -33,8 +33,8 @@ band it covers is taken, in proportion to the years.
 
 **Placing people in homes.** A block's count is shared among the buildings
 in it that could be homes, using building outlines from Overture Maps, in
-proportion to floor area. A three-storey apartment building gets more people
-than a single-storey house of the same footprint. Buildings tagged as
+proportion to floor area. A three-story apartment building gets more people
+than a single-story house of the same footprint. Buildings tagged as
 something other than homes are left out.
 
 **Who counts for a destination.** A destination can have an area of its own,

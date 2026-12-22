@@ -266,7 +266,7 @@ def priority(out: Path, summary: pd.DataFrame, scored: Scored) -> list[dict[str,
                         {
                             "mode": mode,
                             "tag": text.tag(kind, int(row["rank"])),
-                            "where": str(row["label"]),
+                            "where": text.place_name(str(row["label"])),
                             "why": exposure_factors.reasons(row),
                             "people": round(float(row["people"])),
                             "at": None if spot is None else [round(spot[0], 5), round(spot[1], 5)],

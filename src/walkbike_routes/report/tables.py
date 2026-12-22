@@ -594,7 +594,7 @@ def exposure_table(
         drawn = text.on_map(r)
         row: list[Cell] = [
             _on_map(tag, where if drawn else None, spot),
-            _place(str(r["label"]), spot),
+            _place(text.place_name(str(r["label"])), spot),
             text.people(float(r["people"])),
         ]
         if streets:
@@ -1081,7 +1081,7 @@ def screen_table(
                 (
                     screens.treatment_label(r["treatment"]),
                     str(int(r["rank"])),
-                    _place(screens.label(r) + _best_part(r), spot),
+                    _place(text.place_name(screens.label(r)) + _best_part(r), spot),
                     text.people(helped),
                     share,
                     text.minutes(float(r["weighted_generalized_minutes_saved"])),

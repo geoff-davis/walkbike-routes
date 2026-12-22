@@ -223,8 +223,8 @@ body.printing :is(.lbox,.leaflet-control-layers,.leaflet-control-zoom,.leaflet-c
 <label id="outlinewrap"><input type="checkbox" id="showoutline" checked> <span id="outlinelab">attendance area</span></label>
 <label id="screenwrap" title="Barriers: where a change would open new routes"><input type="checkbox" id="showscreen"> Barriers</label>
 <label id="crasheswrap" title="Bike crashes in police reports (California, from TIMS and CCRS); not used in this map's routes or lists"><input type="checkbox" id="showcrashes"> Recorded bike crashes</label>
-<label id="unusualwrap" title="Corners with more bike crashes on record than a corner like them would usually have (from the crash model); not used in this map's routes or lists"><input type="checkbox" id="showunusual"> Stand-out corners</label>
-<label id="crashwrap" title="Corners where the crash model on bikesafetyca.org expects the most police-recorded bike crashes; not used in this map's routes or lists"><input type="checkbox" id="showcrash"> Risky intersections</label>
+<label id="unusualwrap" title="Intersections with more bike crashes on record than a similar intersection would usually have (from the crash model); not used in this map's routes or lists"><input type="checkbox" id="showunusual"> Stand-out intersections</label>
+<label id="crashwrap" title="Intersections where the crash model on bikesafetyca.org expects the most police-recorded bike crashes; not used in this map's routes or lists"><input type="checkbox" id="showcrash"> Risky intersections</label>
 <button id="helpbtn" class="link" type="button" aria-expanded="false" aria-controls="help" title="What each layer and setting shows. Opens a list of them; it does not turn anything on or off">Layer help</button>
 </div>
 <button id="morebtn" type="button" aria-expanded="false" aria-controls="more" title="The route model, and the layers that compare models">More options</button>
@@ -492,7 +492,7 @@ $("outlinelab").textContent=outlineLabel();
 // given, used for nothing else.
 const CY=D.crashYears,crashSpan=CY?`${CY[0]}–${CY[1]}`:"",crashYearsN=CY?CY[1]-CY[0]+1:null;
 const per10=x=>x==null?x:crashYearsN?10*x/crashYearsN:x;
-const EXPECTED=crashYearsN?"Expected bike crashes per 10 years":"Expected bike crashes over the years of crash data";
+const EST_PER=crashYearsN?"per 10 years":"over the years of crash data";
 const crashLayer=L_.layerGroup(),CRASH=(D.crash||[]).map(c=>[c[0],c[1],c[2],per10(c[3]),...c.slice(4)]);
 // The crash layers follow the crash map's convention: a circle's area follows its value
 // over the largest on this map, and its color runs from pale to deep teal with it. Most
@@ -525,7 +525,7 @@ const one=x=>x==null?"–":x<.05?"under 0.1":x.toFixed(1);
 const placeKeys=(tag,rows)=>{const seen=new Map();return rows.map(r=>{const at=r[0]+":"+r[1],k=seen.get(at)||0;seen.set(at,k+1);return tag+":"+at+":"+k;});};
 const CRASH_KEY=placeKeys("f",CRASH);
 for(const [n,[lat,lon,rank,expected,recorded,streets]] of [...CRASH.entries()].sort(([,a],[,b])=>(b[3]||0)-(a[3]||0))){const key=CRASH_KEY[n];
-  const pop=`<div class="pop"><h3>Risky intersections: rank ${rank??"–"}</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>${EXPECTED} at a corner like this: ${one(expected)}${crashSpan?` (from crashes recorded in ${crashSpan})`:""}</div><div>Recorded bike crashes here${crashSpan?` in ${crashSpan}`:""}: ${recorded??"–"}</div><div class="note">From the crash model on bikesafetyca.org, made from police-recorded crashes: a count, not a rate per trip. ${away(DOCS.forecast,"How the crash model works")}</div></div>`;
+  const pop=`<div class="pop"><h3>Risky intersection, rank ${rank??"–"}</h3>${streets?`<div>${esc(streets)}</div>`:""}${expected==null?"":`<div>The crash model's estimate for this intersection: ${one(expected)} bike crashes ${EST_PER}${crashSpan?` (from crashes recorded in ${crashSpan})`:""}</div>`}<div>Recorded bike crashes here${crashSpan?` in ${crashSpan}`:""}: ${recorded??"–"}</div><div class="note">From the crash model on bikesafetyca.org, made from police-recorded crashes: a count, not a rate per trip. ${away(DOCS.forecast,"How the crash model works")}</div></div>`;
   sized([lat,lon],{pane:"crash",key,radius:crashR(expected),...crashStyle(expected),fillOpacity:1}).bindPopup(pop).addTo(crashLayer);}
 // Stand-out corners: those the crash model lists as having more bike crashes than similar corners: a ring each,
 // its area following the crashes beyond what a corner like it would usually have, and
@@ -538,22 +538,24 @@ let UMAX=UNUSUAL.reduce((m,u)=>Math.max(m,u[4]||0),0);
 // apart from the crash dots under it.
 const unusualR=x=>Math.max(6,16*share(x,UMAX));
 const unusualStyle=x=>{const t=share(x,UMAX);return {color:"rgb(0,40,44)",weight:1.5+1.5*t,fillColor:tealAt(t,.1+.35*t)};};
-const usually=x=>x==null?"":x<.05?", where a corner like it would usually have fewer than 0.1":`, where a corner like it would usually have about ${x.toFixed(1)}`;
+const usually=x=>x==null?"":x<.05?", where a similar intersection would usually have fewer than 0.1":`, where a similar intersection would usually have about ${x.toFixed(1)}`;
 for(const [n,[lat,lon,recorded,usual,extra,streets]] of [...UNUSUAL.entries()].sort(([,a],[,b])=>(b[4]||0)-(a[4]||0))){const key=UNUSUAL_KEY[n];
-  const pop=`<div class="pop"><h3>A stand-out corner</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>${recorded??"–"} bike ${recorded===1?"crash":"crashes"} recorded${crashSpan?` in ${crashSpan}`:""}${usually(usual)}.</div><div class="note">Listed by the crash model, from police reports. It may be something about the corner, or more people riding through it than its streets suggest: the records cannot tell the two apart. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these corners are picked")}</div></div>`;
+  const pop=`<div class="pop"><h3>A stand-out intersection</h3>${streets?`<div>${esc(streets)}</div>`:""}<div>${recorded??"–"} bike ${recorded===1?"crash":"crashes"} recorded${crashSpan?` in ${crashSpan}`:""}${usually(usual)}.</div><div class="note">Listed by the crash model, from police reports. It may be something about the intersection, or more people riding through it than its streets suggest: the records cannot tell the two apart. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these intersections are picked")}</div></div>`;
   sized([lat,lon],{pane:"unusual",key,radius:unusualR(extra),...unusualStyle(extra),fillOpacity:1}).bindPopup(pop).addTo(unusualLayer);}
 // Police-recorded bike crashes, one dot per spot, colored by the worst there: deep teal for
 // someone killed down to pale for damage only, so the many minor crashes recede.  The worst
 // are drawn last, on top.  Drawn as given, used for nothing else.
 const crashesLayer=L_.layerGroup(),CRASHES=D.crashes||[],CRASHES_KEY=placeKeys("c",CRASHES);
 const SEV=[["killed","rgb(0,60,66)",.95],["severe injury","rgb(0,118,128)",.9],["other visible injury","rgb(38,166,154)",.75],["complaint of pain","rgb(128,203,196)",.6],["property damage only","rgb(178,223,219)",.5]];
+// What a reader sees for a severity; the names above are the data's own (switrs.SEVERITY).
+const SEV_SAID={"killed":"fatal","severe injury":"serious injury"},sevSaid=s=>Object.hasOwn(SEV_SAID,s)?SEV_SAID[s]:s;
 const sevOf=i=>SEV[i]||["severity not recorded","rgb(196,202,204)",.5];
 const worstOf=here=>Math.min(...here.map(c=>{const i=SEV.findIndex(s=>s[0]===c[1]);return i<0?SEV.length:i;}));
 const spotR=(w,n)=>(w<2?4.5:3)+2*(Math.sqrt(n)-1);
 const years=CRASHES.flatMap(c=>c[2].map(x=>x[0])).filter(y=>y!=null),yearSpan=years.length?`${Math.min(...years)}–${Math.max(...years)}`:"";
 for(const [k,[lat,lon,here]] of [...CRASHES.entries()].sort(([,a],[,b])=>worstOf(b[2])-worstOf(a[2])||a[2].length-b[2].length)){
   const w=worstOf(here),[,col,fill]=sevOf(w),n=here.length;
-  const rows=here.map(([year,severity,rider])=>`<div>${year??"Year not recorded"}: ${esc(severity)}; rider ${esc(rider)}</div>`).join("");
+  const rows=here.map(([year,severity,rider])=>`<div>${year??"Year not recorded"}: ${esc(sevSaid(severity))}; rider ${esc(rider)}</div>`).join("");
   const pop=`<div class="pop"><h3>${n===1?"Bike crash":`${n} bike crashes here`}</h3>${rows}<div class="note">From police reports${yearSpan?` for ${yearSpan}`:""}. A dot shows where crashes happened, not a crash rate: busier places see more crashes.</div></div>`;
   sized([lat,lon],{pane:"crashes",key:CRASHES_KEY[k],radius:spotR(w,n),color:"#fff",weight:w<2?1:.6,fillColor:col,fillOpacity:fill}).bindPopup(pop).addTo(crashesLayer);}
 // The worst severities drawn, by their place in SEV, for the key.
@@ -1022,13 +1024,13 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
     if(D.outlines.length<=OUTLINES_BY_NAME&&D.outlines.some(o=>!o.served))h+=`<div class="note" style="color:#5d646c">Dashed: shown only; homes outside still count.</div>`;}
   // Each key draws a few round values at the size and color the map gives them.
   // Drawn from a host's pop-up file, the key's years and figures are the file's.
-  const PY=POPS?esc(str(POPS.years)):"",PER=POPS?`Expected bike crashes ${esc(str(POPS.per))}`:"";
+  const PY=POPS?esc(str(POPS.years)):"",PER=POPS?esc(str(POPS.per)):"";
   const drawnIn=(g,f)=>{let hit=false;g.eachLayer(l=>{if(f(l.options))hit=true;});return hit;};
-  if(crashLayer.getLayers().length&&$("showcrash").checked)h+=`<b>Risky intersections</b><div>${POPS?PER:EXPECTED} at a corner like this${POPS?PY?`, from crashes recorded in ${PY}`:"":crashSpan?`, from crashes recorded in ${crashSpan}`:""}; bigger and deeper is more:</div>${keyRefs(CMAX,crashR,crashStyle)}${POPS&&drawnIn(crashLayer,o=>o.mark==="ranked")?`<div>Outlined: on the city’s list of risky intersections</div>`:""}<div class="note" style="color:#5d646c">From the crash model on bikesafetyca.org, a separate model made from police-recorded crashes; not used in this map's routes or lists. ${away(DOCS.forecast,"How the crash model works")}</div>`;
+  if(crashLayer.getLayers().length&&$("showcrash").checked)h+=`<b>Risky intersections</b><div>The crash model's estimate for each intersection, in bike crashes ${POPS?PER:EST_PER}${POPS?PY?`, from crashes recorded in ${PY}`:"":crashSpan?`, from crashes recorded in ${crashSpan}`:""}; bigger and deeper is more:</div>${keyRefs(CMAX,crashR,crashStyle)}${POPS&&drawnIn(crashLayer,o=>o.mark==="ranked")?`<div>Outlined: on the city’s list of risky intersections</div>`:""}<div class="note" style="color:#5d646c">From the crash model on bikesafetyca.org, a separate model made from police-recorded crashes; not used in this map's routes or lists. ${away(DOCS.forecast,"How the crash model works")}</div>`;
   if(crashesLayer.getLayers().length&&$("showcrashes").checked){const here=SEV_HERE,span=POPS?PY:yearSpan;
-    const sevName=i=>POPS&&Array.isArray(POPS.severities)&&POPS.severities[i]!=null?str(POPS.severities[i]):sevOf(i)[0];
+    const sevName=i=>POPS&&Array.isArray(POPS.severities)&&POPS.severities[i]!=null?str(POPS.severities[i]):sevSaid(sevOf(i)[0]);
     h+=`<b>Recorded bike crashes${span?` (${span})`:""}</b><div>Police-reported crashes, by the worst at each spot; bigger: more at one spot</div>${[...here].sort((a,b)=>a-b).map(i=>{const [,col,fill]=sevOf(i),name=sevName(i);return `<div class="sev">${swatch(spotR(i,1),{weight:1,color:"#fff",fillColor:col.replace("rgb","rgba").replace(")",`,${fill})`)})}${esc(name)}</div>`;}).join("")}<div class="note" style="color:#5d646c">Where crashes happened, not a crash rate: busier places see more. Not used in this map's routes or lists.</div>`;}
-  if(unusualLayer.getLayers().length&&$("showunusual").checked)h+=`<b>More crashes than similar corners</b><div>Corners with more on record${(POPS?PY:crashSpan)?` in ${POPS?PY:crashSpan}`:""} than a corner like them would usually have, by how many more; bigger and deeper is more:</div>${keyRefs(UMAX,unusualR,unusualStyle)}${POPS&&drawnIn(unusualLayer,o=>o.mark==="few")?`<div>${swatch(8,{...fewStyle(UMAX/4)})}Light purple: too few crashes to be sure</div>`:""}${POPS&&drawnIn(unusualLayer,o=>o.mark==="changed")?`<div>${swatch(7,{weight:2,color:CHANGED.color,fillColor:"transparent"}).replace("solid","dashed")}Dashed grey: changed corner, still watching</div>`:""}<div class="note" style="color:#5d646c">Listed by the crash model, from police reports. Not proof of a badly built corner: more people may ride through it than its streets suggest. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these corners are picked")}</div>`;
+  if(unusualLayer.getLayers().length&&$("showunusual").checked)h+=`<b>More crashes than similar intersections</b><div>Intersections with more on record${(POPS?PY:crashSpan)?` in ${POPS?PY:crashSpan}`:""} than a similar intersection would usually have, by how many more; bigger and deeper is more:</div>${keyRefs(UMAX,unusualR,unusualStyle)}${POPS&&drawnIn(unusualLayer,o=>o.mark==="few")?`<div>${swatch(8,{...fewStyle(UMAX/4)})}Light purple: too few crashes to be sure</div>`:""}${POPS&&drawnIn(unusualLayer,o=>o.mark==="changed")?`<div>${swatch(7,{weight:2,color:CHANGED.color,fillColor:"transparent"}).replace("solid","dashed")}Dashed grey: changed corner, still watching</div>`:""}<div class="note" style="color:#5d646c">Listed by the crash model, from police reports. Not proof of a badly built intersection: more people may ride through it than its streets suggest. Not used in this map's routes or lists. ${away(DOCS.unusual,"How these intersections are picked")}</div>`;
   // The swatch is the mark drawn: a ring for a point, a dashed line for an area.
   const drawnAs=D.places||[D.outline];
   // Many destinations are one entry: each names itself on the map, and the side panel lists them.
@@ -1080,7 +1082,7 @@ NARROWQ.addEventListener("change",onWidth);addEventListener("resize",onWidth);
 ["run","showflow","showcells","showagree","showexposure","showscreen","showoverlap","showoutline","showcrash","showcrashes","showunusual"].forEach(i=>$(i).addEventListener("change",draw));
 function filters(){const r=run(),t=[`${MODE[r.mode]||r.mode}, route model ${r.label||r.preset}: ${r.title}`];
   const cap=capOf(r);if(cap!==null)t.push(`longest trip ${dec(cap)} min`);
-  for(const [id,txt] of [["showflow","trips: modeled potential trips"],["showcells","time to get there"],["showexposure","where routes meet traffic danger: priority places and places to watch"],["showscreen","barriers: where a change would open new routes"],["showagree","model agreement: streets busy under every route model tested, or under only some"],["showoverlap","car overlap"],["showoutline","outlines"],["showcrash","risky intersections"],["showcrashes","recorded bike crashes"],["showunusual","stand-out corners"]])if($(id).checked&&$(id).parentElement.style.display!=="none")t.push(txt);
+  for(const [id,txt] of [["showflow","trips: modeled potential trips"],["showcells","time to get there"],["showexposure","where routes meet traffic danger: priority places and places to watch"],["showscreen","barriers: where a change would open new routes"],["showagree","model agreement: streets busy under every route model tested, or under only some"],["showoverlap","car overlap"],["showoutline","outlines"],["showcrash","risky intersections"],["showcrashes","recorded bike crashes"],["showunusual","stand-out intersections"]])if($(id).checked&&$(id).parentElement.style.display!=="none")t.push(txt);
   return t.join(" · ")+` · zoom ${map.getZoom()} · background: ${osm&&map.hasLayer(osm)?"OpenStreetMap tiles":"built-in streets"}`;}
 // The print view's count: the panel's headline figures and its count of priority places.
 function printCount(){const pair=e=>[...e.children].map(c=>c.textContent.trim()).join(" "),t=[...$("panel").querySelectorAll(".tiles .tile")].map(pair);
