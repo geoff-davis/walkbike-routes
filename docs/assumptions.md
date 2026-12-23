@@ -667,7 +667,7 @@ Mapping to OpenStreetMap, all assumptions:
   signal, or, on a tertiary road, a marked crosswalk. A walk that starts or
   ends on the road, or that joined it by a mapped crossing, may leave on
   either side. A divided road's carriageway charges half where a short link
-  leads to the other one. Until December 2026 every such crossing was free.
+  leads to the other one, which must run the other way. Until December 2026 every such crossing was free.
 - **Turns** are found from geometry at nodes where three or more ways meet.
   A sidewalk takes its street's name; an unnamed way is a street of its
   own, so a sharp bend where unnamed paths meet is a turn, except that

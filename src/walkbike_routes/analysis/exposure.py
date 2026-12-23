@@ -64,7 +64,7 @@ def exposure(
     risk = street_risk(edges, mode, car_flow, rules.points, lts_column)
     streets = exposed_streets(edges, flow, risk, counted, rule=rules.fix_first,
                               flow_noun=flow_noun)  # fmt: skip
-    events = crossing_events(shares, edges, nodes, mode)
+    events = crossing_events(shares, edges, nodes, mode, signal_nodes)
     crossings = exposed_crossings(events, edges, nodes, mode, counted, signal_legs, signal_nodes,
                                   rules, flow_noun)  # fmt: skip
     tell_apart_lists(streets, crossings)
@@ -113,7 +113,7 @@ def combined_exposure(
     flow_noun = nouns.pop() if len(nouns) == 1 else "people"
     risk = street_risk(edges, mode, car, rules.points, lts_column)
     streets = exposed_streets(edges, total, risk, counted, flows, rules.fix_first, flow_noun)
-    events = crossing_events(shares, edges, nodes, mode)
+    events = crossing_events(shares, edges, nodes, mode, signal_nodes)
     # A route is its row in ``shares``, so its destination is that row's.
     events["source"] = shares.source.to_numpy()[events.route.to_numpy(dtype=int)]
     crossings = exposed_crossings(events, edges, nodes, mode, counted, signal_legs, signal_nodes,

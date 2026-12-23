@@ -201,6 +201,11 @@ class _Network:
             if self.edges[p].motor
         )
 
+    def ways_met(self, node: str) -> int:
+        """How many ways, paths too, meet at ``node``, as the walking routes count them."""
+        return len({self.edges[p].u for p in self.at.get(node, [])}
+                   | {self.edges[p].v for p in self.at.get(node, [])}) - 1  # fmt: skip
+
     def _one_road(self, node: str, legs: Mapping[str, list[str]]) -> dict[str, list[str]]:
         """``legs`` with a road that changes name at ``node`` joined into one road.
 
@@ -347,7 +352,9 @@ class _Tables:
     # Each route's crossings (place, detail, kind), by its links as written and whether
     # it is walked: the same route comes back in each shorter limit and in the lists
     # added up.
-    crossed: dict[tuple[str, bool], tuple[tuple[str, str, str], ...]] = field(default_factory=dict)
+    crossed: dict[tuple[str, bool, frozenset[str]], tuple[tuple[str, str, str], ...]] = field(
+        default_factory=dict
+    )
 
 
 # The last network's tables, with the edges and nodes they came from (held, so the
@@ -393,6 +400,7 @@ def crossing_events(
     edges: gpd.GeoDataFrame,
     nodes: gpd.GeoDataFrame,
     mode: str = "bike",
+    signal_nodes: frozenset[str] = frozenset(),
 ) -> pd.DataFrame:
     """Each route's crossings: one row per route and crossing place.
 
@@ -403,7 +411,8 @@ def crossing_events(
     it on (``network.road_sides``), and crosses once if they leave it on the
     other: at the last place on the way where crossing is free in the routing (a
     signal, or a marked crosswalk of a tertiary road), else where they leave.
-    Each route counts once per place.
+    ``signal_nodes`` are the nodes inside a signal's footprint, as the routing
+    takes them.  Each route counts once per place.
     """
     walk = mode == "walk"
     tables = _tables(edges, nodes)
@@ -411,7 +420,7 @@ def crossing_events(
     for route, (ids, weight) in enumerate(
         zip(shares.physical_edge_ids, shares.assigned_weight, strict=True)
     ):
-        key = (str(ids), walk)
+        key = (str(ids), walk, signal_nodes)
         if key not in tables.crossed:
             tables.crossed[key] = _route_crossings(tables, *key)
         for place, detail, kind in tables.crossed[key]:
@@ -422,7 +431,9 @@ def crossing_events(
     return pd.DataFrame(rows, columns=["route", "place", "kind", "detail", "weight"])
 
 
-def _route_crossings(tables: _Tables, ids: str, walk: bool) -> tuple[tuple[str, str, str], ...]:
+def _route_crossings(
+    tables: _Tables, ids: str, walk: bool, signal_nodes: frozenset[str]
+) -> tuple[tuple[str, str, str], ...]:
     """One route's crossings, as (place, detail, kind), each place once, in route order."""
     net, places, across, groups = tables.net, tables.places, tables.across, tables.groups
     path = [p for p in ids.split(";") if p]
@@ -455,19 +466,20 @@ def _route_crossings(tables: _Tables, ids: str, walk: bool) -> tuple[tuple[str, 
                     seen[(JUNCTION + node, road)] = "junction"
                 continue
             here = (JUNCTION + node, road)
+            at_no_cost = node in signal_nodes or _crossed_free(net, node, legs)
             if on_a and on_b:
                 side = was
-            elif ways or net.motor_legs(node) < 3:
+            elif ways or net.ways_met(node) < 3:
                 continue  # by a mapped crossing, or where two roads meet end to end
             elif on_a:
                 left = _side_at(net, node, legs, along=a, link=b, leaving=True)
                 if was and left and left != was:
-                    seen[free or here] = "junction"
+                    seen[here if at_no_cost or free is None else free] = "junction"
                 continue
             else:
                 side = _side_at(net, node, legs, along=b, link=a, leaving=False)
                 free = None
-            if _crossed_free(net, node, legs):
+            if at_no_cost:
                 free = here
     return tuple((place, detail, kind) for (place, detail), kind in seen.items())
 

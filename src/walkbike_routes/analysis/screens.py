@@ -316,6 +316,15 @@ class _WalkCrossing:
         found = self.step("", u, v, w)
         return found[0] if found else None
 
+    def road_part(self, u: str, v: str, w: str) -> dict[str, object]:
+        """What :func:`treated_flows` needs where u-v-w is on a busy road, else {}."""
+        came, goes, road = self.walk.along(u, v, w)
+        if not (came or goes):
+            return {}
+        # Free once treated: a crosswalk does nothing for an arterial.
+        useful = road and not self.changed._over(v, road)
+        return {"on_road": (came, goes), "road_junction": JUNCTION + v if useful else ""}
+
     def step(self, side: str, u: str, v: str, w: str) -> tuple[float, str] | None:
         """The treated cost of u-v-w from ``side``, and the side after it.
 
@@ -399,6 +408,7 @@ def movement_screen_graph(
         _, w, after = arrival(b)
         treated_after = after
         if step is not None:
+            attrs.update(junction.road_part(u, v, w))  # type: ignore[attr-defined]
             treated = step(side, u, v, w)
             if treated is None:
                 continue
@@ -474,11 +484,40 @@ def _check_near(
         raise NotExact(needed)
 
 
+def _other_junctions(steps: Iterable[Mapping[str, Any]]) -> set[str]:
+    """The junctions where a walk could as well have used the treatment it used on a road.
+
+    ``steps`` are its movements in walking order.
+    """
+    keys = set()
+    found: set[str] = set()
+    passed: set[str] = set()  # on the road being walked along
+    used = False
+    for attrs in steps:
+        came, goes = attrs.get("on_road", (False, False))
+        key, at = attrs.get("intervention_key"), attrs.get("road_junction")
+        if key:
+            keys.add(str(key))
+        if goes and not came:
+            passed, used = set(), False
+        if came or goes:
+            used = used or bool(key)
+            if at:
+                passed.add(str(at))
+            if used:
+                found |= passed
+    return found - keys
+
+
 def treated_flows(
     graph: nx.DiGraph[str], destination_nodes: Iterable[str], origins: pd.DataFrame
 ) -> dict[str, float]:
     """Weight on each physical edge, and junction key, when everyone takes their
-    best fully treated route."""
+    best fully treated route.
+
+    A walk along a road that changes sides at one treated junction could do so at
+    any other it passes there, so its weight counts at each.
+    """
     destinations = [str(n) for n in destination_nodes if str(n) in graph]
     if not destinations:
         return {}
@@ -493,8 +532,10 @@ def treated_flows(
         path = paths.get(str(node))
         if path is None:
             continue
-        for a, b in itertools.pairwise(path):
-            attrs = search[a][b]
+        steps = [search[a][b] for a, b in itertools.pairwise(path)]
+        for other in _other_junctions(reversed(steps)):
+            totals[other] += float(weight)
+        for attrs in steps:
             if edge := attrs.get("physical_edge_id"):  # not a movement graph's virtual link
                 totals[str(edge)] += float(weight)
             if key := attrs.get("intervention_key"):  # a junction treatment's movement

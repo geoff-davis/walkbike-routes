@@ -393,6 +393,16 @@ def _road(edge: Mapping[str, Any], edge_id: str) -> str:
     return f"unnamed {highway}" if highway in BUSY_HIGHWAYS else f"edge {edge_id}"
 
 
+def _travel(line: Any, against: bool) -> float:
+    """The direction traffic runs along a one-way line, end to end, in degrees."""
+    (x0, y0), (x1, y1) = (
+        (line.boundary.geoms[i].coords[0][:2] for i in (0, -1))
+        if len(getattr(line.boundary, "geoms", [])) >= 2
+        else ((0.0, 0.0), (0.0, 0.0))
+    )
+    return math.degrees(math.atan2(y1 - y0, x1 - x0)) + (180.0 if against else 0.0)
+
+
 class WalkBroachMovements:
     """The model's turn and crossing terms for each movement ``u-v-w`` at a node.
 
@@ -443,6 +453,7 @@ class WalkBroachMovements:
         # crossing way or a sidewalk is where it is drawn).
         self.lines: dict[str, Any] = {}
         self._legs: dict[tuple[str, str], float] = {}
+        self.travel: dict[str, float] = {}  # one-way ones: the direction of traffic
         shapes = dict(
             zip(physical_edges.physical_edge_id.astype(str), physical_edges.geometry, strict=True)
         )
@@ -458,6 +469,9 @@ class WalkBroachMovements:
             if highway in BUSY_HIGHWAYS:
                 if not crossing_way:
                     self.lines[edge_id] = shapes[edge_id]
+                    oneway = _text(row.get("oneway")).lower()
+                    if oneway in {"yes", "true", "1", "-1"}:
+                        self.travel[edge_id] = _travel(shapes[edge_id], oneway == "-1")
                 for node in (str(row["u"]), str(row["v"])):
                     self.roads_at.setdefault(node, []).append((highway, road))
                 for node in {str(row["u"]), str(row["v"])}:
@@ -569,13 +583,35 @@ class WalkBroachMovements:
         return found
 
     def _half(self, node: str, road: str) -> bool:
-        """Whether ``road`` at ``node`` is one carriageway, its other a short link away."""
+        """Whether ``road`` at ``node`` is one carriageway, its other a short link away.
+
+        Both are one way, in opposite directions.
+        """
+        here = self._traffic(node, road)
+        if not here:
+            return False
         for near in self.graph[node]:
             link = str(self.graph[node][near]["physical_edge_id"])
             if link in self.median_links and self.edges[link][0] != road:
-                if any(r == road for _, r in self.roads_at.get(near, [])):
+                there = self._traffic(near, road)
+                if there and all(math.cos(math.radians(a - b)) < 0 for a in here for b in there):
                     return True
         return False
+
+    def _traffic(self, node: str, road: str) -> list[float]:
+        """The directions of traffic on ``road``'s legs at ``node``; [] unless all are one way."""
+        legs = [leg for leg, name in self.legs_at.get(node, []) if name == road]
+        return [self.travel[p] for p in legs] if all(p in self.travel for p in legs) else []
+
+    def along(self, u: str, v: str, w: str) -> tuple[bool, bool, str]:
+        """Whether u-v and v-w are on a busy road's own line, and the road crossed at ``v``.
+
+        The road is ``""`` where it goes on, or is met, at no junction or for free.
+        """
+        came, goes = (str(self.graph[a][b]["physical_edge_id"]) for a, b in ((u, v), (v, w)))
+        road = self.edges[came if came in self.lines else goes][0]
+        charged = self.junctions.junction(v) and self._over(v, road)
+        return came in self.lines, goes in self.lines, road if charged else ""
 
     def step(self, side: str, u: str, v: str, w: str) -> tuple[CostComponents, str]:
         """The costs of u-v-w for a walker on ``side`` of link u-v, and the side of v-w.

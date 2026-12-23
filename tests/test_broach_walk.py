@@ -892,3 +892,43 @@ def test_a_new_signal_lets_a_walk_along_the_road_change_sides_there() -> None:
     for node in ("c", "n", "m"):
         assert cost(set()) - cost({f"J:{node}"}) == pytest.approx(ARTERIAL_M / SPEED)
     assert cost({"J:b"}) == cost(set())
+
+
+@pytest.mark.parametrize("main", ["secondary", "tertiary"])
+def test_the_screen_lists_every_junction_where_a_walk_could_change_sides(main: str) -> None:
+    from walkbike_routes.analysis import screens
+    from walkbike_routes.models import Mode
+
+    edges, nodes = _long_main(main=main)
+    moves = _moves(edges, nodes)
+    graph = moves.graph.copy()
+    for _, _, attrs in graph.edges(data=True):
+        attrs.update(baseline_available=True, treated_cost_s=attrs["generalized_cost_s"])
+    treatment = screens.WALK_SIGNAL if main == "secondary" else screens.CROSSWALK
+    found = screens.improvement_screen(
+        graph, ["me"],
+        pd.DataFrame({"node_id": ["a"], "weight": [1.0], "snap_travel_time_s": [0.0]}),
+        improved=frozenset(), edges=edges, mode=Mode.PEDESTRIAN, candidates=25, time_limit_min=None,
+        movements=moves, treatment=treatment, junction=screens.junction_cost(moves, treatment),
+    )  # fmt: skip
+    metres = ARTERIAL_M if main == "secondary" else COLLECTOR_M
+    assert set(found.physical_edge_ids) == {"J:c", "J:n", "J:m"}
+    assert found.weighted_generalized_minutes_saved.to_numpy() == pytest.approx(metres / SPEED / 60)
+
+
+def test_only_a_divided_roads_carriageway_is_half_a_crossing() -> None:
+    walk = ("a", "b", "c", "n", "e")
+    # A path that leaves Main at n and rejoins it 14 m on: one road, one crossing.
+    path: list[Any] = [("nx", "n", "x1", "footway", {})]
+    edges, nodes = _long_main(extra=path)
+    twin = edges[edges.physical_edge_id.eq("nm")].assign(physical_edge_id="nm2", u="x1", v="t")
+    twin = twin.set_geometry([LineString([(395, 210), (395, 600)])], crs=edges.crs)
+    edges = gpd.GeoDataFrame(pd.concat([edges, twin], ignore_index=True), crs=edges.crs)
+    assert _walked(edges, nodes, *walk) == pytest.approx(ARTERIAL_M)
+    edges["oneway"] = "no"
+    edges.loc[edges.physical_edge_id.eq("nc"), "oneway"] = "-1"
+    edges.loc[edges.physical_edge_id.eq("nm"), "oneway"] = "yes"
+    edges.loc[edges.physical_edge_id.eq("nm2"), "oneway"] = "yes"
+    assert _walked(edges, nodes, *walk) == pytest.approx(ARTERIAL_M)
+    edges.loc[edges.physical_edge_id.eq("nm2"), "oneway"] = "-1"  # the other direction
+    assert _walked(edges, nodes, *walk) == pytest.approx(ARTERIAL_M / 2)
