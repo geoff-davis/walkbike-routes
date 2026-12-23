@@ -107,6 +107,21 @@ def test_a_traffic_count_can_be_set_and_is_credited(tmp_path: Path) -> None:
     assert new[new.traffic_aadt.isna()].traffic_aadt_source.isna().all()
 
 
+def test_a_wrong_traffic_count_can_be_set_aside(tmp_path: Path) -> None:
+    links, nodes = _streets()
+    links["traffic_aadt"] = 45714.0
+    links["traffic_aadt_source"] = "FHWA HPMS CA 2025"
+    path = _write(tmp_path, [_item("change", {"ways": [1], "set": {"traffic_aadt": "unknown"}})])
+    new, _ = overrides.apply(links, nodes, overrides.load(path))
+    changed = new.override_id.notna()
+    assert changed.any() and new[changed].traffic_aadt.isna().all()
+    assert set(new[changed].traffic_aadt_source) == {"override fix-change"}
+    assert new[~changed].traffic_aadt.eq(45714.0).all()
+    path = _write(tmp_path, [_item("change", {"ways": [1], "set": {"lanes": "unknown"}})])
+    with pytest.raises(config.ConfigError):
+        overrides.load(path)
+
+
 def test_a_correction_replaces_a_local_layers_credit(tmp_path: Path) -> None:
     links, nodes = _streets()
     links["bike_facility_source"] = "County bikeways"
