@@ -1100,7 +1100,8 @@ def screen_table(
 
 SCREEN_TERMS = (
     "Each change is tried on its own. Helped: those whose route gets at least "
-    f"{screens.HELPED_MINUTES:g} route-cost minutes cheaper. "
+    f"{screens.HELPED_MINUTES:g} route-cost minutes cheaper "
+    f"({text.CROSSWALK_BAR}). {text.OLDER_RUN} "
     f"{text.ROUTE_COST_SAVED}: the drop in route cost over everyone, smaller gains too. {text.ROUTE_COST}."
 )
 
@@ -1109,12 +1110,13 @@ SCREEN_NOTE = (
     "Barriers (where a change would open new routes): each change is tried on its own, and "
     "ranked within its kind by the route-cost minutes it saves, added up over everyone: the route model's cost (often called generalized cost), in minutes, which "
     "counts stress and crossings as well as clock time. Helped: those "
-    f"whose route gets at least {screens.HELPED_MINUTES:g} route-cost minutes cheaper (smaller "
+    f"whose route gets at least {screens.HELPED_MINUTES:g} route-cost minutes cheaper ({text.CROSSWALK_BAR}; smaller "
     "gains count in the minutes only), many of whom would switch to the place only once it is treated. "
     "Sidewalks and protected bike lanes are ordered by the minutes saved per mile of street "
     f"instead, with anything under {screens.MIN_MILES:g} miles counted as that long and the two "
     "sides of a divided road counted once. Signals, crosswalks and sidewalks are listed only "
     f"when they help at least {screens.PRIORITY_PEOPLE:g} people. "
+    f"{text.OLDER_RUN} "
     f"For each kind of change, the report lists up to {PRIORITY_ROWS} places, leaving out any "
     f"that save less than {PRIORITY_SHARE:.0%} as much as the best of that kind. Kinds are not "
     "ranked against each other: the screen knows what a change saves, not what it costs. "

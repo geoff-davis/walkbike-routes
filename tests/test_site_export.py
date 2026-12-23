@@ -456,7 +456,7 @@ def test_the_changes_say_how_many_people_and_minutes_per_mile(tmp_path: Path) ->
         {"treatment": ["sidewalk"], "section_id": ["S1"], "rank": [1], "place_kind": ["street"],
          "place_streets": [["Main Street"]], "place_near": [""], "section_count": [1],
          "physical_edge_ids": ["a"], "weighted_generalized_minutes_saved": [80.0],
-         "benefiting_weight": [30.0], "helped_weight": [20.0], "analyzed_weight": [100.0]},
+         "benefiting_weight": [30.0], "helped_0p5_min": [20.0], "analyzed_weight": [100.0]},
         geometry=[LineString([(0, 0), (600, 0)])], crs="EPSG:26910",
     ).to_parquet(run / "screen.parquet")  # fmt: skip
     summary = pd.DataFrame({"destination_id": ["school"], "mode": ["walk"], "preset": ["shortest"]})
@@ -468,9 +468,9 @@ def test_the_changes_say_how_many_people_and_minutes_per_mile(tmp_path: Path) ->
 def test_a_signal_helps_those_it_saves_half_a_minute(tmp_path: Path) -> None:
     rows = pd.DataFrame(
         {"treatment": ["signal", "sidewalk"], "physical_edge_ids": ["J:a;J:b", "s"],
-         "benefiting_weight": [30.0, 9.0], "helped_weight": [12.0, 9.0]}
+         "benefiting_weight": [30.0, 9.0], "helped_0p5_min": [12.0, 9.0]}
     )  # fmt: skip
     rows.to_parquet(tmp_path / "screen.parquet")
     assert scoring._signal_helps(tmp_path) == {"J:a": 12.0, "J:b": 12.0}
-    rows.drop(columns="helped_weight").to_parquet(tmp_path / "screen.parquet")
+    rows.drop(columns="helped_0p5_min").to_parquet(tmp_path / "screen.parquet")
     assert scoring._signal_helps(tmp_path) == {"J:a": 30.0, "J:b": 30.0}

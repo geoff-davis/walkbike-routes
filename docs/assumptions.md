@@ -1002,8 +1002,12 @@ with the people and points of the highest-ranked stretch.
 Listed signals, crosswalks and sidewalks must help at least 10 people.
 People helped, here and for a crossing's minimum, are those whose route gets
 at least half a route-cost minute cheaper with the change. Smaller gains count
-in the minutes saved, not in the people. A run made before December 2026 did
-not save that figure, so its reports count everyone whose route gets cheaper.
+in the minutes saved, not in the people. A marked crosswalk needs only a quarter of a
+route-cost minute: in the adult walking model an unmarked crossing of one
+mid-size street costs 21 seconds, so marking it could rarely save anyone half
+a minute.
+The run saves both figures. One saved without them (no `helped_0p5_min` in
+`screen.parquet`) counts everyone whose route gets cheaper.
 Sidewalks and protected bike lanes are ordered by minutes saved per mile of
 street; anything under a quarter mile counts as a quarter mile, and the two
 sides of a divided road count once.

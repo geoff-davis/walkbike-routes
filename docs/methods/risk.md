@@ -103,7 +103,8 @@ short, busy, dangerous gap counts as much as a long one.
 - **Priority:** 3 or more traffic danger points, used by at least 10 people.
   A crossing with 2 or more points is also priority when at least 50 people use
   it. A crossing also meets the minimum of 10 when a signal there would help that
-  many people by half a route-cost minute or more.
+  many people by half a route-cost minute or more (by anything at all, in a
+  run saved without that figure).
 - **Watch:** every other place with traffic danger points.
 - Places with no points are not listed.
 
