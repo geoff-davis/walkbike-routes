@@ -22,6 +22,12 @@ junction to link ``x-w`` that leaves it.  A route inside a junction keeps
 the link it entered by in its state, moves between the junction's nodes at
 no movement cost, and pays one movement on leaving.  Leaving back along the
 link it entered by is not allowed.
+
+A transition can also remember which side of a road the walker is on: give it a
+``step(side, u, v, w)`` method, returning the movement's costs and the side on
+link ``v-w``.  A state then holds the side too; ``""`` (either) needs no mark, and
+is where every route starts.  The side follows from the route taken, so a route
+still has one path through the states.
 """
 
 from __future__ import annotations
@@ -32,12 +38,14 @@ from collections.abc import Callable
 import geopandas as gpd
 import networkx as nx
 from shapely.geometry import LineString, MultiLineString, Point
+from shapely.geometry.base import BaseGeometry
 from shapely.ops import linemerge
 
 from walkbike_routes.routing.costs import CostComponents
 
 STATE = "\x1f"
 SINK = "\x1e"
+SIDE = "\x1c"  # which side of the road: "arrived at v from u on side s" is u SIDE s STATE v
 ENTRY = "\x1d"  # inside a junction: "entered by a-b, now at x" is a ENTRY b STATE x
 MOVEMENT_FIELDS = (
     "turn_cost_s", "crossing_cost_s", "control_cost_s", "transition_cost_s", "stress_cost_s",
@@ -47,9 +55,16 @@ Transition = Callable[[str, str, str], CostComponents]
 HEADING_M = 10.0  # headings are measured over this much of each link next to the node
 
 
-def state(u: str, v: str) -> str:
-    """The expanded node for having arrived at ``v`` from ``u``."""
-    return f"{u}{STATE}{v}"
+def state(u: str, v: str, side: str = "") -> str:
+    """The expanded node for having arrived at ``v`` from ``u``, on ``side`` of the road."""
+    return f"{u}{SIDE}{side}{STATE}{v}" if side else f"{u}{STATE}{v}"
+
+
+def arrival(node: str) -> tuple[str, str, str]:
+    """``(u, v, side)`` of a plain arrival's :func:`state`."""
+    came, _, v = node.partition(STATE)
+    u, _, side = came.partition(SIDE)
+    return u, v, side
 
 
 def inside(a: str, b: str, x: str) -> str:
@@ -92,6 +107,11 @@ def turn_graph(
     )
     if clusters and through is None:
         raise ValueError("a transition with clusters needs a through method")
+    step: Callable[[str, str, str, str], tuple[CostComponents, str]] | None = getattr(
+        transition, "step", None
+    )
+    if clusters and step is not None:
+        raise ValueError("a transition cannot have both clusters and a step method")
 
     def charged(attrs: dict[str, object], costs: CostComponents, name: str) -> dict[str, object]:
         moved = dict(attrs)
@@ -108,6 +128,24 @@ def turn_graph(
             moved[field] = float(attrs[field]) + total  # type: ignore[arg-type]
         return moved
 
+    if step is not None:
+        found = [(u, v, "") for u, v in graph.edges]
+        seen = set(found)
+        for u, v, side in found:  # grows as sides are met
+            here = state(u, v, side)
+            if side:
+                expanded.add_node(here, virtual=True)
+                expanded.add_edge(here, sink(v), virtual=True, **zero)
+            for w, attrs in graph[v].items():
+                if w == u:
+                    continue
+                costs, after = step(side, u, v, w)
+                moved = charged(attrs, costs, f"{u}-{v}-{w}")
+                expanded.add_edge(here, state(v, w, after), **moved)
+                if (v, w, after) not in seen:
+                    seen.add((v, w, after))
+                    found.append((v, w, after))
+        return expanded
     for u, v in graph.edges:
         here = state(u, v)
         junction = clusters.get(v)
@@ -172,6 +210,23 @@ def is_virtual(graph: nx.Graph[str], node: str) -> bool:
     return bool(graph.nodes[node].get("virtual", False))
 
 
+def heading_from(line: object, point: BaseGeometry | None) -> float:
+    """Degrees anticlockwise from east, leaving ``point`` along ``line``; NaN unknown."""
+    if isinstance(line, MultiLineString):
+        line = linemerge(line)  # connected parts become one line
+    if not isinstance(line, LineString) or point is None or line.length <= 0:
+        return math.nan
+    first, last = Point(line.coords[0]), Point(line.coords[-1])
+    reach = min(HEADING_M, line.length)
+    if first.distance(point) <= last.distance(point):
+        start, end = first, line.interpolate(reach)
+    else:
+        start, end = last, line.interpolate(line.length - reach)
+    if start.equals(end):
+        return math.nan
+    return math.degrees(math.atan2(end.y - start.y, end.x - start.x))
+
+
 class Junctions:
     """Where ways meet, and how sharply a movement turns there.
 
@@ -203,21 +258,9 @@ class Junctions:
         """Degrees anticlockwise from east, leaving ``node`` along link ``u-v``."""
         key = (u, v, node)
         if key not in self._headings:
-            line = self.graph[u][v].get("geometry")
-            if isinstance(line, MultiLineString):
-                line = linemerge(line)  # connected parts become one line
-            point = self.points.get(node)
-            heading = math.nan
-            if isinstance(line, LineString) and point is not None and line.length > 0:
-                first, last = Point(line.coords[0]), Point(line.coords[-1])
-                reach = min(HEADING_M, line.length)
-                if first.distance(point) <= last.distance(point):
-                    start, end = first, line.interpolate(reach)
-                else:
-                    start, end = last, line.interpolate(line.length - reach)
-                if not start.equals(end):
-                    heading = math.degrees(math.atan2(end.y - start.y, end.x - start.x))
-            self._headings[key] = heading
+            self._headings[key] = heading_from(
+                self.graph[u][v].get("geometry"), self.points.get(node)
+            )
         return self._headings[key]
 
     def change(self, u: str, v: str, w: str) -> float:
