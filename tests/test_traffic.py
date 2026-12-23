@@ -215,6 +215,75 @@ def test_each_side_of_a_divided_road_reaches_its_centre_line() -> None:
     assert got[["north", "south"]].tolist() == [28000, 28000] and np.isnan(got["street"])
 
 
+def test_a_freeways_count_stays_off_the_streets_beside_and_below_it() -> None:
+    links = _links(
+        ("under", "unclassified", [(0, 0), (200, 0)]),  # below the viaduct
+        ("frontage", "residential", [(0, 12), (200, 12)]),
+        ("counted", "secondary", [(0, 1000), (200, 1000)]),  # has a count of its own, farther off
+        ("freeway", "motorway", [(0, 5), (200, 5)]),
+        ("expressway", "trunk", [(0, 2000), (200, 2000)]),
+        ("ramp", "primary_link", [(0, 3000), (200, 3000)]),
+    )
+    counts = _counts(
+        (109000, [(-50, 4), (250, 4)]),
+        (150000, [(-50, 1003), (250, 1003)]),
+        (12000, [(-50, 1010), (250, 1010)]),
+        (47000, [(-50, 2001), (250, 2001)]),
+        (6000, [(-50, 3001), (250, 3001)]),
+    )
+    counts["f_system"] = [1, 1, 3, 2, 1]
+    got = traffic.match_counts(links, counts).set_index("link_id").traffic_aadt
+    assert got[["under", "frontage"]].isna().all()
+    assert got[["counted", "freeway", "expressway", "ramp"]].tolist() == [
+        12000, 109000, 47000, 6000,
+    ]  # fmt: skip
+
+
+def test_a_side_street_does_not_take_the_bigger_road_beside_its_count() -> None:
+    links = _links(
+        ("main", "primary", [(0, 0), (200, 0)]),
+        ("frontage", "residential", [(0, 14), (200, 14)]),
+        ("cross", "primary", [(100, 505), (100, 700)]),  # bigger and nearer, but crosswise
+        ("local", "residential", [(0, 512), (200, 512)]),
+        ("above", "motorway", [(0, 1001), (200, 1001)]),  # over a counted street
+        ("below", "secondary", [(0, 1005), (200, 1005)]),
+        ("east", "primary", [(0, 1510), (200, 1510)]),  # two sides of one road
+        ("west", "secondary", [(0, 1488), (200, 1488)]),
+        ("slip", "tertiary_link", [(0, 1486), (200, 1486)]),  # the same name, but a ramp
+    )
+    links["name"] = ["Main", "Main", "Cross", "Local", "I 1", "Below", "Broad", "Broad", "Broad"]
+    links["oneway"] = "yes"
+    counts = _counts(
+        (20000, [(-50, 1), (250, 1)]),
+        (3000, [(-50, 502), (250, 502)]),
+        (9000, [(-50, 1000), (250, 1000)]),
+        (25000, [(-50, 1500), (250, 1500)]),
+    )
+    counts["f_system"] = [3, 5, 4, 3]
+    got = traffic.match_counts(links, counts).set_index("link_id").traffic_aadt
+    assert got["main"] == 20000 and np.isnan(got["frontage"])
+    assert got["local"] == 3000 and got["below"] == 9000
+    assert got[["east", "west"]].tolist() == [25000, 25000] and np.isnan(got["slip"])
+
+
+@pytest.mark.parametrize(
+    ("street", "rival", "kept"),
+    [
+        ("tertiary", "primary", True),  # two parts of one main road
+        ("tertiary_link", "primary", False),  # a ramp is never part of it, on either side
+        ("secondary_link", "primary", False),
+        ("tertiary", "primary_link", False),
+    ],
+)
+def test_a_ramp_does_not_share_its_main_roads_count(street: str, rival: str, kept: bool) -> None:
+    links = _links(("street", street, [(0, 5), (200, 5)]), ("rival", rival, [(0, -1), (200, -1)]))
+    links["name"] = "Broad"
+    counts = _counts((12000, [(-50, 0), (250, 0)]))
+    counts["f_system"] = [3]
+    got = traffic.match_counts(links, counts).set_index("link_id").traffic_aadt
+    assert (got["street"] == 12000) if kept else np.isnan(got["street"])
+
+
 def test_counts_in_degrees_are_projected_and_bad_input_is_refused() -> None:
     links = _links(("road", "primary", [(500_000, 4_430_000), (500_200, 4_430_000)]))
     counts = _counts((12000, [(499_900, 4_430_003), (500_300, 4_430_003)])).to_crs(4326)

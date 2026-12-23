@@ -8,7 +8,8 @@ file lists such corrections, each with an ``id``, a ``reason`` and a
 
 ``change``
     Set attributes on the selected links, for example
-    ``{bike_allowed: true, bike_facility: path}``.
+    ``{bike_allowed: true, bike_facility: path}``.  ``traffic_aadt: unknown``
+    sets a wrong traffic count aside, so the street's road class is used.
 ``remove``
     Drop the selected links.
 ``add``
@@ -55,6 +56,7 @@ from walkbike_routes.local_layers import SOURCES as LAYER_SOURCES
 # The column that records where each street value came from; a correction names itself there.
 SOURCE_COLUMNS = {**LAYER_SOURCES, "traffic_aadt": "traffic_aadt_source"}
 
+UNKNOWN = "unknown"  # sets a traffic count aside without replacing it
 ACTIONS = ("change", "remove", "add", "signal")
 SIGNAL_SETTABLE = ("right_on_red", "extra_wait_s")
 SETTABLE: dict[str, tuple[str, ...] | type] = {
@@ -222,6 +224,8 @@ def _values(raw: Any, where: str) -> dict[str, Any]:
         elif kind is bool:
             if not isinstance(value, bool):
                 raise ConfigError(f"{where}: {key} must be true or false")
+        elif key == "traffic_aadt" and value == UNKNOWN:
+            value = np.nan  # a count known to be wrong: the street falls back to its road class
         elif kind is float:
             value = checks.positive(value, f"{where} {key}")
         elif not isinstance(value, str) or not value.strip():

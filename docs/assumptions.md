@@ -305,13 +305,21 @@ travel time only.
   its direction, so a cross street does not take the count of the road it
   meets. One-way streets reach 30 m, because OSM draws each side of a
   divided road as its own one-way line, often 15–25 m from the counted
-  center line; a one-way street 15–30 m from a parallel counted road would
-  wrongly take its count. Only streets open to general traffic are matched (not service
+  center line. Two rules keep a bigger road's count off the streets beside
+  or below it. A freeway section (federal functional class 1 or 2) is taken
+  only by motorways, trunk roads and ramps, so a street under a viaduct never
+  gets the freeway's count. And a street does not take a section's count when
+  a street of a higher road class runs the same way nearer to that section.
+  Two exceptions: a motorway does not rule out a surface section's count, and
+  two main roads (tertiary and up, not ramps) of the same name both keep it.
+  A street refused one section takes the next nearest that suits it; with
+  none, it falls back to their road class. Only streets open to general traffic are matched (not service
   roads, parking aisles, cycleways or footways). Counts are two-way totals;
   each carriageway of a divided road gets the road's total. Off the state
   highways many HPMS figures are older local counts that the state grows
-  forward each year. An override can set `traffic_aadt` on a street; it is
-  credited to the override. The run log gives the share of street length
+  forward each year. An override can set `traffic_aadt` on a street, or set
+  a wrong count aside with `traffic_aadt: unknown`; it is credited to the
+  override. The run log gives the share of street length
   with a count, by road class.
 - **Missing speed and lanes.** Defaults by road class (`ROAD_DEFAULTS` in
   `network/bicycle.py`): residential streets 25 mph with 2 lanes; primary
