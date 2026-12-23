@@ -165,7 +165,8 @@ local_layers:
   quarter for a signal, crosswalk or bike lane; a run saved without that figure counts everyone
   whose route gets cheaper
   (`people_helped`; `signal_helps` under `priority` counts the same). `change` is `signal`, `crosswalk`, `sidewalk`
-  or `bike_lane`, each ranked on its own. Sidewalks and bike lanes are ranked
+  or `bike_lane`, each ranked on its own. A walking signal or crosswalk that only crosses an
+  uncounted turning road assumed to be quiet is left out. Sidewalks and bike lanes are ranked
   by `minutes_per_mile`, where a street under a quarter mile counts as a
   quarter; `miles` and `minutes_per_mile` are null for the other two.
 - `priority`: the places where routes meet traffic danger that are marked

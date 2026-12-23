@@ -11,6 +11,7 @@ from typing import Any
 import geopandas as gpd
 import pandas as pd
 from shapely.geometry import Point
+from shapely.geometry.base import BaseGeometry
 from shapely.ops import linemerge, unary_union
 
 from walkbike_routes.analysis.exposure_factors import (
@@ -605,6 +606,14 @@ def _groups_with_helped(
     return groups
 
 
+def nearest_road(roads: gpd.GeoDataFrame, road_class: str, at: BaseGeometry) -> pd.Series | None:
+    """The road a mapped crossing at ``at`` takes its details from: the nearest of the
+    class it crosses, within :data:`NEAR_ROAD_M`."""
+    near = roads[roads.highway.astype(str).eq(road_class)] if road_class else roads.iloc[:0]
+    near = near[near.distance(at) <= NEAR_ROAD_M]
+    return near.iloc[int(near.distance(at).to_numpy().argmin())] if len(near) else None
+
+
 def exposed_crossings(
     events: pd.DataFrame,
     edges: gpd.GeoDataFrame,
@@ -669,10 +678,8 @@ def exposed_crossings(
         record = records[pids[0]]
         line = unary_union([places.lines[p] for p in pids])
         road_class = text_of(record.get("crossed_road")) or text_of(record.get("crossing_road"))
-        near = roads[roads.highway.astype(str).eq(road_class)] if road_class else roads.iloc[:0]
-        near = near[near.distance(line.centroid) <= NEAR_ROAD_M]
-        if len(near):
-            road = near.iloc[int(near.distance(line.centroid).to_numpy().argmin())]
+        road = nearest_road(roads, road_class, line.centroid)
+        if road is not None:
             band = traffic_band(road.get("highway"), road.get("lanes"), road.get("traffic_aadt"))
             speed, lanes = number_of(road.get("speed_mph")), number_of(road.get("lanes"))
             counted_road = has_count(road.get("traffic_aadt"))

@@ -41,6 +41,7 @@ from walkbike_routes.analysis import exposure_factors, screens
 from walkbike_routes.analysis.exposure import ALL_DESTINATIONS
 from walkbike_routes.analysis.overlap import mode_tiers
 from walkbike_routes.analysis.screens import priorities
+from walkbike_routes.analysis.turning_roads import read_screen
 from walkbike_routes.costs import presets
 from walkbike_routes.demand import decay
 from walkbike_routes.report import parallel, text
@@ -855,7 +856,9 @@ def page_data(
                     for e, f in zip(used.physical_edge_id, used.potential_flow, strict=True)
                 ],
                 "cells": catchment(routes[run.id], cell_index),
-                "screen": _screen(run.folder / "screen.parquet", to_degrees, found, flows[run.id]),
+                "screen": _screen(
+                    folder.parent, run.folder / "screen.parquet", to_degrees, found, flows[run.id]
+                ),
                 # Whether the run worked barriers out for this view (it may have found none).
                 "screened": found(run.folder / "screen.parquet"),
                 **_exposure(run.folder, to_degrees, scored, said=said),
@@ -1238,6 +1241,7 @@ def busiest_today(row: Mapping[Any, Any], flows: gpd.GeoDataFrame) -> float | No
 
 
 def _screen(
+    out: Path,
     path: Path,
     to_degrees: Transformer,
     found: Callable[[Path], bool],
@@ -1245,7 +1249,7 @@ def _screen(
 ) -> list[dict[str, Any]]:
     if not found(path):
         return []
-    return _screen_rows(gpd.read_parquet(path), to_degrees, flows)
+    return _screen_rows(read_screen(out, path), to_degrees, flows)
 
 
 def _screen_paths(out: Path, run: str, ids: list[str], limit: float | None) -> list[Path]:
@@ -1264,7 +1268,7 @@ def _combined_screen(
     """The barriers of every destination's ``run`` as one list, at ``limit`` or
     the full one: each limit's list counts only the homes within it."""
     paths = dict(zip(ids, _screen_paths(out, run, ids, limit), strict=True))
-    frames = {d: gpd.read_parquet(p) for d, p in paths.items() if p in listed}
+    frames = {d: read_screen(out, p) for d, p in paths.items() if p in listed}
     return _screen_rows(screens.combined(frames), to_degrees, None, labels)
 
 

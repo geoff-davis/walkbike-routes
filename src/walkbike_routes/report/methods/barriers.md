@@ -69,6 +69,9 @@ shorter longest trip, the search is run again for the homes within it, so
 each choice has its own list: a change that helps only people farther away
 is not on the shorter one's list.
 
+A walking signal or crosswalk is left off where all it crosses is a turning road or ramp
+with no traffic count, assumed to carry under 5,000 vehicles a day.
+
 **Ranking:** places are ranked by the total saved. A whole street is listed
 once, with its biggest single section beside it, and places
 that save almost nothing are left out.

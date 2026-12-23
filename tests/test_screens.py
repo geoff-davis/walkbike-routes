@@ -535,9 +535,9 @@ def test_the_map_prints_a_part_of_one_person_helped_as_the_report_does(
         geometry=[Point(500000, 4100000)], crs="EPSG:26910",
     ).to_parquet(path)  # fmt: skip
     to_degrees = Transformer.from_crs("EPSG:26910", "EPSG:4326", always_xy=True)
-    assert _screen(path, to_degrees, lambda p: True) == []  # it must help 10 people
+    assert _screen(tmp_path, path, to_degrees, lambda p: True) == []  # it must help 10 people
     monkeypatch.setattr(screens, "PRIORITY_PEOPLE", 0.0)
-    (row,) = _screen(path, to_degrees, lambda p: True)
+    (row,) = _screen(tmp_path, path, to_degrees, lambda p: True)
     assert row["helped_text"] == "fewer than 1" and row["counted_text"] == "600"
     assert row["label"] == "1st and Elm" and row["treatment"] == "marked crosswalk"
 
