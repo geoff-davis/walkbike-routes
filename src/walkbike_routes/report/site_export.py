@@ -17,11 +17,11 @@ from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Any
 
-import geopandas as gpd
 import pandas as pd
 
 from walkbike_routes.analysis import exposure_factors, screens
 from walkbike_routes.analysis.exposure_lists import ALL_DESTINATIONS
+from walkbike_routes.analysis.turning_roads import read_screen
 from walkbike_routes.report import text
 from walkbike_routes.report.cache import RenderCache
 from walkbike_routes.report.map import crash_credit_lines, read_summary, site_maps
@@ -259,7 +259,7 @@ def changes(out: Path, summary: pd.DataFrame) -> list[dict[str, Any]]:
         paths = {
             str(d): out / str(d) / run / "screen.parquet" for d in rows.destination_id.unique()
         }
-        frames = {d: gpd.read_parquet(p) for d, p in paths.items() if p.is_file()}
+        frames = {d: read_screen(out, p) for d, p in paths.items() if p.is_file()}
         listed = screens.priorities(screens.combined(frames))
         for row in listed.to_dict("records"):
             miles, rate = row["miles"], row["minutes_per_mile"]
