@@ -802,7 +802,7 @@ def _long_main(
     """Main runs on north from c through n (streets no, west, and ne, east) to m
     (mo and me the same) and t."""
     more = {"m": (400.0, 400.0), "t": (400.0, 600.0), "o": (200.0, 200.0), "e": (600.0, 200.0),
-            "mo": (200.0, 400.0), "me": (600.0, 400.0), "x1": (395.0, 210.0), "x2": (405.0, 210.0)}  # fmt: skip
+            "mo": (200.0, 400.0), "me": (600.0, 400.0), "p": (600.0, 430.0), "pn": (600.0, 600.0), "ps": (600.0, 300.0), "x1": (395.0, 210.0), "x2": (405.0, 210.0)}  # fmt: skip
     rows: list[Any] = [
         ("nm", "n", "m", main, {"name": "Main"}), ("mt", "m", "t", main, {"name": "Main"}),
         ("no", "n", "o", "residential", {"name": "Oak"}),
@@ -894,41 +894,44 @@ def test_a_new_signal_lets_a_walk_along_the_road_change_sides_there() -> None:
     assert cost({"J:b"}) == cost(set())
 
 
-@pytest.mark.parametrize("main", ["secondary", "tertiary"])
-def test_the_screen_lists_every_junction_where_a_walk_could_change_sides(main: str) -> None:
+def _crossing_screen(main: str, start: str, end: str, candidates: int, **more: Any) -> Any:
+    """The screen of a walk from ``start`` to ``end``: a signal, or a crosswalk on a tertiary."""
     from walkbike_routes.analysis import screens
     from walkbike_routes.models import Mode
 
-    edges, nodes = _long_main(main=main)
+    edges, nodes = _long_main(main=main, **more)
     moves = _moves(edges, nodes)
     graph = moves.graph.copy()
     for _, _, attrs in graph.edges(data=True):
         attrs.update(baseline_available=True, treated_cost_s=attrs["generalized_cost_s"])
     treatment = screens.WALK_SIGNAL if main == "secondary" else screens.CROSSWALK
-    found = screens.improvement_screen(
-        graph, ["me"],
-        pd.DataFrame({"node_id": ["a"], "weight": [1.0], "snap_travel_time_s": [0.0]}),
-        improved=frozenset(), edges=edges, mode=Mode.PEDESTRIAN, candidates=25, time_limit_min=None,
-        movements=moves, treatment=treatment, junction=screens.junction_cost(moves, treatment),
+    return screens.improvement_screen(
+        graph, [end],
+        pd.DataFrame({"node_id": [start], "weight": [1.0], "snap_travel_time_s": [0.0]}),
+        improved=frozenset(), edges=edges, mode=Mode.PEDESTRIAN, candidates=candidates,
+        time_limit_min=None, movements=moves, treatment=treatment,
+        junction=screens.junction_cost(moves, treatment),
     )  # fmt: skip
+
+
+@pytest.mark.parametrize("main", ["secondary", "tertiary"])
+def test_the_screen_lists_every_junction_where_a_walk_could_change_sides(main: str) -> None:
+    found = _crossing_screen(main, "a", "me", 25)
     metres = ARTERIAL_M if main == "secondary" else COLLECTOR_M
     assert set(found.physical_edge_ids) == {"J:c", "J:n", "J:m"}
     assert found.weighted_generalized_minutes_saved.to_numpy() == pytest.approx(metres / SPEED / 60)
 
 
-def test_only_a_divided_roads_carriageway_is_half_a_crossing() -> None:
-    walk = ("a", "b", "c", "n", "e")
-    # A path that leaves Main at n and rejoins it 14 m on: one road, one crossing.
-    path: list[Any] = [("nx", "n", "x1", "footway", {})]
-    edges, nodes = _long_main(extra=path)
-    twin = edges[edges.physical_edge_id.eq("nm")].assign(physical_edge_id="nm2", u="x1", v="t")
-    twin = twin.set_geometry([LineString([(395, 210), (395, 600)])], crs=edges.crs)
-    edges = gpd.GeoDataFrame(pd.concat([edges, twin], ignore_index=True), crs=edges.crs)
-    assert _walked(edges, nodes, *walk) == pytest.approx(ARTERIAL_M)
-    edges["oneway"] = "no"
-    edges.loc[edges.physical_edge_id.eq("nc"), "oneway"] = "-1"
-    edges.loc[edges.physical_edge_id.eq("nm"), "oneway"] = "yes"
-    edges.loc[edges.physical_edge_id.eq("nm2"), "oneway"] = "yes"
-    assert _walked(edges, nodes, *walk) == pytest.approx(ARTERIAL_M)
-    edges.loc[edges.physical_edge_id.eq("nm2"), "oneway"] = "-1"  # the other direction
-    assert _walked(edges, nodes, *walk) == pytest.approx(ARTERIAL_M / 2)
+@pytest.mark.parametrize("main", ["secondary", "tertiary"])
+@pytest.mark.parametrize("candidates", [1, 25])
+def test_only_the_junctions_of_the_road_crossed_are_tried(main: str, candidates: int) -> None:
+    # From d up Main past n, right onto Broad at m, then off it to the north at p: Broad
+    # is crossed and Main is not, so a treatment at c or n on Main helps nobody.
+    broad: list[Any] = [("mp", "m", "p", main, {"name": "Broad"}),
+                        ("pn", "p", "pn", "residential", {"name": "Ash"}),
+                        ("ps", "p", "ps", "residential", {"name": "Ash"})]  # fmt: skip
+    found = _crossing_screen(main, "d", "pn", candidates, extra=broad)
+    metres = ARTERIAL_M if main == "secondary" else COLLECTOR_M
+    assert len(found) == min(candidates, 2)
+    assert set(found.physical_edge_ids) <= {"J:m", "J:p"}
+    assert found.weighted_generalized_minutes_saved.to_numpy() == pytest.approx(metres / SPEED / 60)

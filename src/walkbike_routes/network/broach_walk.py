@@ -603,16 +603,6 @@ class WalkBroachMovements:
         legs = [leg for leg, name in self.legs_at.get(node, []) if name == road]
         return [self.travel[p] for p in legs] if all(p in self.travel for p in legs) else []
 
-    def along(self, u: str, v: str, w: str) -> tuple[bool, bool, str]:
-        """Whether u-v and v-w are on a busy road's own line, and the road crossed at ``v``.
-
-        The road is ``""`` where it goes on, or is met, at no junction or for free.
-        """
-        came, goes = (str(self.graph[a][b]["physical_edge_id"]) for a, b in ((u, v), (v, w)))
-        road = self.edges[came if came in self.lines else goes][0]
-        charged = self.junctions.junction(v) and self._over(v, road)
-        return came in self.lines, goes in self.lines, road if charged else ""
-
     def step(self, side: str, u: str, v: str, w: str) -> tuple[CostComponents, str]:
         """The costs of u-v-w for a walker on ``side`` of link u-v, and the side of v-w.
 
