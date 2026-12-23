@@ -155,6 +155,10 @@ local_layers:
   made-up inputs such as the demo town; never present those as a real place.
 - `destinations`: each destination's `id` and `name`. `kind` is its
   `category` in the config (school, downtown, library, and so on), or null.
+  `nearest` is its nearest group in the config, or null. Each home goes to
+  only one destination of a group, so in one mode their trips can be added up
+  without counting anyone twice. Trips to other destinations, or in the other
+  mode, may be the same people.
 - `changes`: the listed signals, crosswalks, sidewalks and bike lanes, every
   destination added up, with the route-cost minutes each saves in all and how
   many people it helps: those it saves half a route-cost minute or more, or a
@@ -164,10 +168,6 @@ local_layers:
   or `bike_lane`, each ranked on its own. Sidewalks and bike lanes are ranked
   by `minutes_per_mile`, where a street under a quarter mile counts as a
   quarter; `miles` and `minutes_per_mile` are null for the other two.
-  `nearest` is its nearest group in the config, or null. Each home goes to
-  only one destination of a group, so in one mode their trips can be added up
-  without counting anyone twice. Trips to other destinations, or in the other
-  mode, may be the same people.
 - `priority`: the places where routes meet traffic danger that are marked
   priority,
   under each mode's first route model, walking first, then cycling, each
