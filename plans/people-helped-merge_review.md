@@ -2,9 +2,9 @@
 
 ## Current state
 
-- Status: waiting for review, round 1
+- Status: accepted at `7690961` in round 1
 - Review target: merge commit `76909613be7d871d2ef2f9b5ea49e311653effa8` (parents `3db43c2` and `81ba032`)
-- Open findings: none yet
+- Open findings: none
 - Decisions needed from the user: none; Geoff approved this merge on 2026-12-23
 
 ## Loop
@@ -27,3 +27,19 @@
 - What was combined: route-priorities at its merge commit.
 - Conflicts, all resolved by keeping both sides: tests/test_site_export.py.
 - Evidence: `make check` passed, 1,749 tests.
+
+## Verdict, loop combine-four-1, round 1
+
+- Target: `76909613be7d871d2ef2f9b5ea49e311653effa8`
+- Verdict: accepted
+- Scope: people-helped merge resolution.
+
+The resolution of `tests/test_site_export.py` preserves the
+half-minute people-helped test and the nearest-group export test,
+including their assertions. The remerge diff contains only this
+resolution. `uv sync --locked` and both parent-to-merge whitespace
+checks passed. `make check` passed all 1,749 tests.
+
+CF-01 was introduced by the route-priorities merge `81ba032` and
+is still present in this combined tree. It remains open for the
+stack in `plans/route-priorities-merge_review.md`.
