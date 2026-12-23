@@ -1280,19 +1280,21 @@ def _screen_rows(
         geometry = row["geometry"]
         parts = list(getattr(geometry, "geoms", [geometry]))
         points = [p for p in parts if p.geom_type == "Point"]
+        helped = screens.helped(row)
         rows.append(
             {
                 "rank": int(row["rank"]),
-                "label": text.place_name(screens.label(row)),
+                "label": text.place_name(screens.label(row))
+                + (f" ({words})" if (words := screens.length_words(row)) else ""),
                 "treatment": screens.treatment_label(row["treatment"]),
                 "key": str(row["treatment"]),  # for its colour, whatever its words
                 "minutes": round(float(row["weighted_generalized_minutes_saved"]), 1),
-                "helped": _finite(row["benefiting_weight"], 1),
+                "helped": _finite(helped, 1),
                 "counted": _finite(row["analyzed_weight"], 1),
                 # As the report prints them: part of one person is not "0".
-                "helped_text": text.people(_finite(row["benefiting_weight"], 12)),
+                "helped_text": text.people(_finite(helped, 12)),
                 "counted_text": text.people(_finite(row["analyzed_weight"], 12)),
-                "share": _share(row["benefiting_weight"], row["analyzed_weight"]),
+                "share": _share(helped, row["analyzed_weight"]),
                 "part": _part_note(row),
                 "today_text": _today(row, flows),
                 "from": _from_each(row, labels),

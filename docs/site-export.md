@@ -100,7 +100,7 @@ local_layers:
   "draft": true,
   "synthetic": false,
   "destinations": [
-    {"id": "high", "name": "Example High School", "kind": "school"}
+    {"id": "high", "name": "Example High School", "kind": "school", "nearest": "high"}
   ],
   "priority": [
     {
@@ -109,7 +109,22 @@ local_layers:
       "where": "Main Street: 1st Street to 3rd Street",
       "why": "high traffic stress for cycling (level 3 of 4: suits confident adults) (+3); ...",
       "people": 114,
-      "at": [37.0001, -122.0001]
+      "at": [37.0001, -122.0001],
+      "points": 3.0,
+      "signal_helps": 0,
+      "reason": "Priority: 3 traffic danger points, and about 114 people use it."
+    }
+  ],
+  "changes": [
+    {
+      "mode": "walk",
+      "change": "sidewalk",
+      "rank": 1,
+      "where": "Main Street",
+      "people_helped": 20,
+      "minutes_saved": 80.0,
+      "miles": 0.37,
+      "minutes_per_mile": 214.6
     }
   ],
   "crash_layers": [],
@@ -140,6 +155,19 @@ local_layers:
   made-up inputs such as the demo town; never present those as a real place.
 - `destinations`: each destination's `id` and `name`. `kind` is its
   `category` in the config (school, downtown, library, and so on), or null.
+- `changes`: the listed signals, crosswalks, sidewalks and bike lanes, every
+  destination added up, with the route-cost minutes each saves in all and how
+  many people it helps: those it saves half a route-cost minute or more, or a
+  quarter for a crosswalk; a run saved without that figure counts everyone
+  whose route gets cheaper
+  (`people_helped`; `signal_helps` under `priority` counts the same). `change` is `signal`, `crosswalk`, `sidewalk`
+  or `bike_lane`, each ranked on its own. Sidewalks and bike lanes are ranked
+  by `minutes_per_mile`, where a street under a quarter mile counts as a
+  quarter; `miles` and `minutes_per_mile` are null for the other two.
+  `nearest` is its nearest group in the config, or null. Each home goes to
+  only one destination of a group, so in one mode their trips can be added up
+  without counting anyone twice. Trips to other destinations, or in the other
+  mode, may be the same people.
 - `priority`: the places where routes meet traffic danger that are marked
   priority,
   under each mode's first route model, walking first, then cycling, each

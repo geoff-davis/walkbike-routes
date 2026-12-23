@@ -1070,7 +1070,7 @@ def screen_table(
     rows = []
     for _, best in priorities(screen, n).groupby("treatment", sort=False):
         for r, spot in zip(best.to_dict("records"), _spots(best), strict=True):
-            helped, counted = float(r["benefiting_weight"]), _float(r.get("analyzed_weight"))
+            helped, counted = screens.helped(r), _float(r.get("analyzed_weight"))
             share = text.percent(helped / counted) if counted else "–"
             if labels is not None:
                 share = ", ".join(
@@ -1081,7 +1081,7 @@ def screen_table(
                 (
                     screens.treatment_label(r["treatment"]),
                     str(int(r["rank"])),
-                    _place(text.place_name(screens.label(r)) + _best_part(r), spot),
+                    _place(text.place_name(screens.label(r)) + _length(r) + _best_part(r), spot),
                     text.people(helped),
                     share,
                     text.minutes(float(r["weighted_generalized_minutes_saved"])),
@@ -1099,22 +1099,34 @@ def screen_table(
 
 
 SCREEN_TERMS = (
-    "Each change is tried on its own. Helped: those whose route gets cheaper. "
-    f"{text.ROUTE_COST_SAVED}: the drop in route cost over everyone helped. {text.ROUTE_COST}."
+    "Each change is tried on its own. Helped: those whose route gets at least "
+    f"{screens.HELPED_MINUTES:g} route-cost minutes cheaper "
+    f"({text.CROSSWALK_BAR}). {text.OLDER_RUN} "
+    f"{text.ROUTE_COST_SAVED}: the drop in route cost over everyone, smaller gains too. {text.ROUTE_COST}."
 )
 
 
 SCREEN_NOTE = (
     "Barriers (where a change would open new routes): each change is tried on its own, and "
-    "ranked within its kind by the route-cost minutes it saves, added up over everyone "
-    "helped: the route model's cost (often called generalized cost), in minutes, which "
+    "ranked within its kind by the route-cost minutes it saves, added up over everyone: the route model's cost (often called generalized cost), in minutes, which "
     "counts stress and crossings as well as clock time. Helped: those "
-    "whose route gets cheaper, many of whom would switch to the place only once it is treated. "
+    f"whose route gets at least {screens.HELPED_MINUTES:g} route-cost minutes cheaper ({text.CROSSWALK_BAR}; smaller "
+    "gains count in the minutes only), many of whom would switch to the place only once it is treated. "
+    "Sidewalks and protected bike lanes are ordered by the minutes saved per mile of street "
+    f"instead, with anything under {screens.MIN_MILES:g} miles counted as that long and the two "
+    "sides of a divided road counted once. Signals, crosswalks, sidewalks and bike lanes are listed only "
+    f"when they help at least {screens.PRIORITY_PEOPLE:g} people. "
+    f"{text.OLDER_RUN} "
     f"For each kind of change, the report lists up to {PRIORITY_ROWS} places, leaving out any "
     f"that save less than {PRIORITY_SHARE:.0%} as much as the best of that kind. Kinds are not "
     "ranked against each other: the screen knows what a change saves, not what it costs. "
     "A screen of where to look, not a design."
 )
+
+
+def _length(row: Mapping[Any, Any]) -> str:
+    words = screens.length_words(row)
+    return f" ({words})" if words else ""
 
 
 def _best_part(row: Mapping[Any, Any]) -> str:

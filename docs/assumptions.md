@@ -305,13 +305,21 @@ travel time only.
   its direction, so a cross street does not take the count of the road it
   meets. One-way streets reach 30 m, because OSM draws each side of a
   divided road as its own one-way line, often 15–25 m from the counted
-  center line; a one-way street 15–30 m from a parallel counted road would
-  wrongly take its count. Only streets open to general traffic are matched (not service
+  center line. Two rules keep a bigger road's count off the streets beside
+  or below it. A freeway section (federal functional class 1 or 2) is taken
+  only by motorways, trunk roads and ramps, so a street under a viaduct never
+  gets the freeway's count. And a street does not take a section's count when
+  a street of a higher road class runs the same way nearer to that section.
+  Two exceptions: a motorway does not rule out a surface section's count, and
+  two main roads (tertiary and up, not ramps) of the same name both keep it.
+  A street refused one section takes the next nearest that suits it; with
+  none, it falls back to their road class. Only streets open to general traffic are matched (not service
   roads, parking aisles, cycleways or footways). Counts are two-way totals;
   each carriageway of a divided road gets the road's total. Off the state
   highways many HPMS figures are older local counts that the state grows
-  forward each year. An override can set `traffic_aadt` on a street; it is
-  credited to the override. The run log gives the share of street length
+  forward each year. An override can set `traffic_aadt` on a street, or set
+  a wrong count aside with `traffic_aadt: unknown`; it is credited to the
+  override. The run log gives the share of street length
   with a count, by road class.
 - **Missing speed and lanes.** Defaults by road class (`ROAD_DEFAULTS` in
   `network/bicycle.py`): residential streets 25 mph with 2 lanes; primary
@@ -1002,8 +1010,25 @@ find it, so a signal mapped on the approaches counts. At a junction, a
 stop sign is taken to be for the side street, so it does not lower the
 points: the map data do not tell all-way stops apart.
 
-**Tiers.** Priority: 3 or more points, and at least 5 people or 5% of those
-counted, whichever is smaller. Every other place with points is "watch".
+**Tiers.** Priority: 3 or more points, and at least 10 people. A crossing
+with 2 or more points is also priority when 50 or more people use it. For a
+crossing's minimum of 10, the people a new signal there would help (from the
+saved signal screen) count when they are more than the people crossing now,
+and the reason says so. Every other place with points is "watch". Priority
+stretches of one named street within half a mile of each other are one entry,
+with the people and points of the highest-ranked stretch.
+Listed signals, crosswalks, sidewalks and bike lanes must help at least 10 people.
+People helped, here and for a crossing's minimum, are those whose route gets
+at least half a route-cost minute cheaper with the change. Smaller gains count
+in the minutes saved, not in the people. A marked crosswalk needs only a quarter of a
+route-cost minute: in the adult walking model an unmarked crossing of one
+mid-size street costs 21 seconds, so marking it could rarely save anyone half
+a minute.
+The run saves both figures. One saved without them (no `helped_0p5_min` in
+`screen.parquet`) counts everyone whose route gets cheaper.
+Sidewalks and protected bike lanes are ordered by minutes saved per mile of
+street; anything under a quarter mile counts as a quarter mile, and the two
+sides of a divided road count once.
 Places with no points are not listed. Each place says in a sentence which
 rule put it where it is.
 
@@ -1026,8 +1051,10 @@ exposure:
     signal_factor: 0.25   # a signal multiplies a crossing's points by this
   fix_first:
     min_points: 3
-    min_people: 5
-    min_share: 0.05       # or this share of those counted, whichever is smaller
+    min_people: 10
+    busy_points: 2        # a crossing with this many points is priority too
+    busy_people: 50       # when this many people use it (null: off)
+    min_share: null       # e.g. 0.05: this share of those counted is enough too
     busiest_share: null   # e.g. 0.10: see below
 ```
 

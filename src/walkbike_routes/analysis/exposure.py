@@ -21,7 +21,7 @@ rates.  It is a screen for where to look, not a risk estimate.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import geopandas as gpd
 import pandas as pd
@@ -53,6 +53,7 @@ def exposure(
     rules: ExposureRules | None = None,
     lts_column: str = "lts_best",
     flow_noun: str = "people",
+    helped: Mapping[str, float] | None = None,
 ) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
     """The ranked streets and crossings for one walking or cycling run.
 
@@ -66,7 +67,7 @@ def exposure(
                               flow_noun=flow_noun)  # fmt: skip
     events = crossing_events(shares, edges, nodes, mode, signal_nodes)
     crossings = exposed_crossings(events, edges, nodes, mode, counted, signal_legs, signal_nodes,
-                                  rules, flow_noun)  # fmt: skip
+                                  rules, flow_noun, helped)  # fmt: skip
     tell_apart_lists(streets, crossings)
     return streets, crossings
 
@@ -79,6 +80,8 @@ class RunFlows:
     shares: pd.DataFrame
     car_flow: pd.Series | None = None
     flow_noun: str = "people"  # what the flow counts: the unit, or "weighted trips"
+    # People a new signal would help, by crossing or junction id (the saved screen's).
+    helped: Mapping[str, float] = field(default_factory=dict)
 
 
 def combined_exposure(
@@ -116,8 +119,12 @@ def combined_exposure(
     events = crossing_events(shares, edges, nodes, mode, signal_nodes)
     # A route is its row in ``shares``, so its destination is that row's.
     events["source"] = shares.source.to_numpy()[events.route.to_numpy(dtype=int)]
+    helped: dict[str, float] = {}
+    for run in runs.values():
+        for place, people in run.helped.items():
+            helped[place] = helped.get(place, 0.0) + people
     crossings = exposed_crossings(events, edges, nodes, mode, counted, signal_legs, signal_nodes,
-                                  rules, flow_noun)  # fmt: skip
+                                  rules, flow_noun, helped)  # fmt: skip
     tell_apart_lists(streets, crossings)
     return streets, crossings
 

@@ -52,9 +52,13 @@ from typing import Any, cast
 import geopandas as gpd
 import networkx as nx
 import pandas as pd
+from shapely import wkb
+from shapely.geometry import LineString, Point
+from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
 from walkbike_routes.analysis.barriers import barrier_sections
+from walkbike_routes.analysis.exposure_rules import tidy
 from walkbike_routes.analysis.interventions import generalized_cost_reduction_screen
 from walkbike_routes.analysis.places import (
     JUNCTION,
@@ -78,6 +82,7 @@ from walkbike_routes.network.broach_walk import (
     signalised_crossing,
 )
 from walkbike_routes.network.road_sides import LEFT, RIGHT
+from walkbike_routes.network.traffic import _bearing
 from walkbike_routes.routing import local
 from walkbike_routes.routing.turns import SINK, STATE, Transition, arrival, sink, state, turn_graph
 
@@ -132,14 +137,37 @@ MIN_MINUTES_SAVED = 0.05
 # those saving at least this share of the best of that kind.
 PRIORITY_ROWS = 5
 PRIORITY_SHARE = 0.10
+# Signals, crosswalks, sidewalks and bike lanes must help at least this many people.
+PRIORITY_PEOPLE = 10.0
+PEOPLE_KINDS = frozenset({"signal", "crosswalk", "sidewalk", "bike_lane"})
+# Sidewalks and bike lanes are ordered by minutes saved per mile, since a longer one
+# saves more only by being longer; anything shorter counts as this long.
+PER_MILE_KINDS = frozenset({"sidewalk", "bike_lane"})
+MIN_MILES = 0.25
+METRES_PER_MILE = 1609.344
+DIVIDED_M = 30.0  # the other side of a divided road is within this
+DIVIDED_DEG = 20.0
+PIECE_M = 20.0  # streets are measured in pieces about this long
+ONE_WAY = frozenset({"yes", "-1", "true", "1"})  # each side of a divided road is one of these
 SHARE_TOLERANCE = 1e-9  # relative
+
+# People helped are those whose route gets at least this many route-cost minutes
+# cheaper; a smaller gain counts in the minutes saved, not in the people.  A marked
+# crosswalk has a lower bar: crossing one tertiary street unmarked costs 21 seconds in
+# the adult walking model, so marking it could rarely save anyone half a minute.
+HELPED_MINUTES = 0.5
+HELPED_MINUTES_BY_KIND = {"crosswalk": 0.25}
+# The screen saves the people helped by each of these, so a run can be listed again
+# with another of them without the search.
+SAVED_MINUTES = (0.25, 0.5)
+HELPED_COLUMNS = {m: f"helped_{m:g}_min".replace(".", "p") for m in SAVED_MINUTES}
 
 SCREEN_COLUMNS = [
     "rank", "section_id", *PLACE_COLUMNS, "treatment", "length_m", "treated_flow",
-    "benefiting_weight", "weighted_generalized_minutes_saved",
+    "benefiting_weight", *HELPED_COLUMNS.values(), "weighted_generalized_minutes_saved",
     "mean_generalized_minutes_saved_benefiting", "maximum_generalized_minutes_saved",
     "analyzed_weight", "best_part_id", *PART_COLUMNS, "best_part_minutes_saved",
-    "physical_edge_ids", "geometry",
+    "physical_edge_ids", "oneway_streets", "geometry",
 ]  # fmt: skip
 
 
@@ -808,6 +836,12 @@ def improvement_screen(
         origin_access_time_field="snap_travel_time_s",
         physical_time_limits_minutes=(time_limit_min,) if time_limit_min else (),
         baseline_available_field="baseline_available",
+        minute_thresholds=SAVED_MINUTES,
+    ).rename(
+        columns={
+            f"weight_saving_at_least_{str(m).replace('.', 'p')}_minutes": column
+            for m, column in HELPED_COLUMNS.items()
+        }
     )
     table = top.merge(result, left_on="section_id", right_on="intervention_id")
     # On a tie the bigger place goes first, so a whole street saving no more
@@ -846,6 +880,12 @@ def improvement_screen(
         index=table.index,
         crs=edges.crs,
     )
+    oneway = edges.get("oneway", pd.Series("", index=edges.index)).astype(str).str.lower()
+    one_way = set(edges.physical_edge_id[oneway.isin(ONE_WAY)].astype(str))
+    table["oneway_streets"] = [
+        unary_union([places.lines[p] for p in str(ids).split(";") if p in one_way]).wkb
+        for ids in table.physical_edge_ids
+    ]
     return gpd.GeoDataFrame(table[SCREEN_COLUMNS], geometry="geometry", crs=edges.crs)
 
 
@@ -853,7 +893,14 @@ def priorities(
     screen: pd.DataFrame, rows: int = PRIORITY_ROWS, share: float = PRIORITY_SHARE
 ) -> pd.DataFrame:
     """The places worth listing: for each kind of change, in the order the run wrote
-    them, those saving at least ``share`` of the best of that kind, at most ``rows``.
+    them, at most ``rows``, numbered from 1.
+
+    Signals, crosswalks, sidewalks and bike lanes must help :data:`PRIORITY_PEOPLE`
+    people.
+    Sidewalks and bike lanes are ordered by minutes saved per mile of street
+    (``minutes_per_mile``, with ``miles`` the length of the street), the rest by
+    minutes saved.  Places under ``share`` of the best of their kind, by the
+    figure they are ordered by, are left out.
 
     Kinds are cut separately, not ranked against each other: the screen knows what
     each change saves, not what it costs, and a signal costs far less than a long
@@ -863,13 +910,95 @@ def priorities(
         return screen
     kept = []
     for _, kind in screen.groupby(screen.treatment.astype(str), sort=False):
-        ranked = kind.sort_values("rank")
+        name = str(kind.treatment.iloc[0])
+        ranked = kind.sort_values("rank").assign(miles=math.nan, minutes_per_mile=math.nan)
+        if name in PEOPLE_KINDS:
+            ranked = ranked[people_helped(ranked).map(tidy) >= PRIORITY_PEOPLE]
         saved = ranked.weighted_generalized_minutes_saved.astype(float)
+        if name in PER_MILE_KINDS and len(ranked):
+            sides = ranked.get("oneway_streets", pd.Series(None, index=ranked.index, dtype=object))
+            ranked["miles"] = [
+                street_miles(g, _shape(s)) for g, s in zip(ranked.geometry, sides, strict=True)
+            ]
+            saved = saved / ranked.miles.clip(lower=MIN_MILES)
+            ranked["minutes_per_mile"] = saved
+            ranked = ranked.sort_values("minutes_per_mile", ascending=False, kind="stable")
+            saved = saved[ranked.index]
         # A place saving exactly the share is kept despite float roundoff
         # (0.1 * 3.0 is 0.30000000000000004).
         floor = share * saved.max() * (1 - SHARE_TOLERANCE)
-        kept.append(ranked[saved >= floor].head(rows))
+        best = ranked[saved >= floor].head(rows) if len(ranked) else ranked
+        kept.append(best.assign(rank=range(1, len(best) + 1)))
     return pd.concat(kept)
+
+
+def _shape(saved: object) -> BaseGeometry | None:
+    """A saved ``oneway_streets`` value's shape; None for a run saved without it."""
+    return wkb.loads(saved) if isinstance(saved, bytes) else None
+
+
+def people_helped(screen: pd.DataFrame) -> pd.Series:
+    """The people each saved place helps by its kind's :data:`HELPED_MINUTES` or more.
+
+    A run saved without those columns has only the people helped at all.
+    """
+    found = screen.benefiting_weight.astype(float).copy()
+    bars = screen.treatment.astype(str).map(HELPED_MINUTES_BY_KIND).fillna(HELPED_MINUTES)
+    for minutes, column in HELPED_COLUMNS.items():
+        if column in screen:
+            saved = screen[column].astype(float)
+            found = found.where(bars.ne(minutes) | saved.isna(), saved)
+    return found
+
+
+def helped(row: Mapping[Any, Any]) -> float:
+    """:func:`people_helped` for one row."""
+    return float(people_helped(pd.DataFrame([dict(row)])).iloc[0])
+
+
+def street_miles(geometry: BaseGeometry, oneway: BaseGeometry | None = None) -> float:
+    """The length of a street in miles, each side of a divided road counting half.
+
+    ``oneway`` is the part of it on one-way streets: each side of a divided road is
+    mapped as one, so a two-way street that turns back beside itself counts in full.
+    Without it (a run saved before it was) any two lines side by side are two sides.
+    """
+    sides = geometry if oneway is None else oneway
+    lines = [
+        p for p in getattr(sides, "geoms", [sides]) if p.geom_type == "LineString" and p.length
+    ]
+    metres = float(geometry.length)
+    for i, line in enumerate(lines):
+        pieces = max(1, math.ceil(line.length / PIECE_M))
+        for k in range(pieces):
+            along = (k + 0.5) * line.length / pieces
+            at = line.interpolate(along)
+            beside = sum(
+                _runs_beside(other, at, _bearing(line, along, 10.0))
+                for j, other in enumerate(lines)
+                if j != i
+            )
+            metres -= line.length / pieces * beside / (1 + beside)
+    return metres / METRES_PER_MILE
+
+
+def _runs_beside(line: LineString, at: Point, bearing: float) -> bool:
+    """Whether ``line`` runs the same way next to a point, rather than on from it."""
+    if line.distance(at) > DIVIDED_M:
+        return False
+    along = line.project(at)
+    if not 0.0 < along < line.length:
+        return False
+    difference = abs(_bearing(line, along, 10.0) - bearing)
+    return min(difference, 180.0 - difference) <= DIVIDED_DEG
+
+
+def length_words(row: Mapping[Any, Any]) -> str:
+    """A listed sidewalk's or bike lane's length and minutes saved per mile; "" for others."""
+    miles, rate = row.get("miles"), row.get("minutes_per_mile")
+    if miles is None or rate is None or pd.isna(miles) or pd.isna(rate):
+        return ""
+    return f"{miles:.2f} mi, {rate:,.0f} min saved per mile"
 
 
 def _place_keys(rows: pd.DataFrame) -> pd.Series:
@@ -912,6 +1041,9 @@ def _whole_street(group: pd.DataFrame) -> dict[str, Any]:
     if "geometry" in group:
         out["geometry"] = unary_union(list(group.geometry))
         out["length_m"] = float(out["geometry"].length)
+    if "oneway_streets" in group:
+        sides = [_shape(s) for s in group.oneway_streets]
+        out["oneway_streets"] = None if None in sides else unary_union(sides).wkb
     return out
 
 
@@ -956,6 +1088,13 @@ def combined(screens_by_destination: Mapping[str, pd.DataFrame]) -> pd.DataFrame
         first.update(
             weighted_generalized_minutes_saved=float(saved.sum()),
             benefiting_weight=float(counted.benefiting_weight.astype(float).sum()),
+            **{
+                c: float(
+                    counted[c].astype(float).fillna(counted.benefiting_weight.astype(float)).sum()
+                )
+                for c in HELPED_COLUMNS.values()
+                if c in counted
+            },
             analyzed_weight=float("nan"),
             best_part_minutes_saved=float("nan"),
             by_destination=pairs,

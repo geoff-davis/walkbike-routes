@@ -333,7 +333,8 @@ def test_main_runs_list_where_routes_meet_traffic(out: Path) -> None:
     # The barrier lists' unit is defined, with a link to the full explanation.
     assert f"generalized cost. [More]({ROUTE_COST_DOC})" in terms
     assert (
-        "**Priority:** A place with 3 or more traffic danger points, and at least 5 people" in terms
+        "**Priority:** A place with 3 or more traffic danger points, and at least 10 people"
+        in terms
     )
     assert text.index("## Key terms") < text.index("where routes meet traffic danger")
 
@@ -575,7 +576,7 @@ def test_watch_places_after_ten_fix_first_places_are_still_mapped_and_linked(
         {
             "place_id": [f"f{i:02d}" for i in range(10)] + ["watch"],
             "label": [f"Made-up Street {i}" for i in range(11)],
-            "people": [6.0] * 10 + [100.0], "risk_points": [3.0] * 10 + [2.0],
+            "people": [16.0] * 10 + [100.0], "risk_points": [3.0] * 10 + [1.0],
             "risk_factors": "a made-up factor", "people_by_destination": "",
         },
         geometry=[LineString([(0, 0), (118, 0)])] * 11, crs=CRS,

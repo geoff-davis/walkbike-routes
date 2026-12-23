@@ -53,9 +53,12 @@ class FixFirst:
     """Which places are "priority"; every other place with points is "watch"."""
 
     min_points: float = 3.0
-    # And at least this many people, or this share of those counted, whichever is smaller.
-    min_people: float = 5.0
-    min_share: float = 0.05
+    min_people: float = 10.0  # and at least this many people
+    # When set, this share of those counted is enough too, where that is fewer people.
+    min_share: float | None = None
+    # Crossings only: this many points are enough where this many people cross.
+    busy_points: float = 2.0
+    busy_people: float | None = 50.0
     # When set, the busiest share of a list's places (by people) are priority too,
     # whatever their points, so long as they meet the people bar.
     busiest_share: float | None = None
@@ -89,9 +92,16 @@ def fix_first_rule(rule: FixFirst) -> str:
     """The priority rule in a sentence, as the report and map print it."""
     text = (
         f"Priority: {rule.min_points:.12g} or more traffic danger points, and at least "
-        f"{rule.min_people:.12g} people (or {percent(rule.min_share)} of those counted, "
-        "whichever is smaller)"
+        f"{rule.min_people:.12g} people"
     )
+    if rule.min_share is not None:
+        text += f" (or {percent(rule.min_share)} of those counted, whichever is smaller)"
+    if rule.busy_people is not None:
+        text += (
+            f"; or, for a crossing, {rule.busy_points:.12g} or more points and at least "
+            f"{rule.busy_people:.12g} people"
+        )
+    text += ". A crossing also meets the minimum when a signal there would help that many people"
     if rule.busiest_share is not None:
         text += (
             f"; or among the busiest {percent(rule.busiest_share)} of the list's places, "
@@ -167,14 +177,20 @@ def _points(raw: Mapping[str, Any]) -> RiskPoints:
 
 def _fix_first(raw: Mapping[str, Any]) -> FixFirst:
     _known(raw, [f.name for f in fields(FixFirst)], "exposure.fix_first")
-    _no_nulls(raw, ["min_points", "min_people", "min_share"], "exposure.fix_first")
+    _no_nulls(raw, ["min_points", "min_people", "busy_points"], "exposure.fix_first")
     default = FixFirst()
     where = "exposure.fix_first."
     busiest = raw.get("busiest_share")
     return FixFirst(
         min_points=_amount(raw.get("min_points", default.min_points), where + "min_points"),
         min_people=_amount(raw.get("min_people", default.min_people), where + "min_people"),
-        min_share=_share(raw.get("min_share", default.min_share), where + "min_share"),
+        min_share=None
+        if raw.get("min_share") is None
+        else _share(raw["min_share"], where + "min_share"),
+        busy_points=_amount(raw.get("busy_points", default.busy_points), where + "busy_points"),
+        busy_people=None
+        if raw.get("busy_people", default.busy_people) is None
+        else _amount(raw.get("busy_people", default.busy_people), where + "busy_people"),
         busiest_share=None
         if busiest is None
         else _share(busiest, where + "busiest_share", positive=True),
@@ -260,7 +276,18 @@ def tidy(value: float) -> float:
 
 
 def people_bar(rule: FixFirst, counted: float) -> float:
-    return tidy(min(rule.min_people, rule.min_share * counted)) if counted > 0 else rule.min_people
+    if rule.min_share is None or counted <= 0:
+        return rule.min_people
+    return tidy(min(rule.min_people, rule.min_share * counted))
+
+
+def _busy_enough(points: float, people: float, rule: FixFirst) -> bool:
+    """Whether a crossing just under the points bar is used by enough people anyway."""
+    return (
+        rule.busy_people is not None
+        and rule.busy_points <= points < rule.min_points
+        and people >= rule.busy_people
+    )
 
 
 def tier_of(
@@ -269,10 +296,16 @@ def tier_of(
     counted: float,
     rule: FixFirst | None = None,
     busiest: float = math.inf,
+    helped: float = 0.0,
 ) -> str:
-    """Priority or watch.  ``busiest`` is the people at the edge of the busiest share."""
+    """Priority or watch.  ``busiest`` is the people at the edge of the busiest share;
+    ``helped`` is the people a signal there would help, who count towards the minimum."""
     rule = rule or FixFirst()
-    if people < people_bar(rule, counted):
+    if _busy_enough(points, people, rule):
+        return "priority"
+    if people < people_bar(rule, counted) and (
+        points < rule.min_points or helped < people_bar(rule, counted)
+    ):
         return "watch"
     return "priority" if points >= rule.min_points or people >= busiest else "watch"
 
@@ -284,6 +317,7 @@ def tier_reason(
     rule: FixFirst | None = None,
     busiest: float = math.inf,
     flow: str = "people",
+    helped: float = 0.0,
 ) -> str:
     """One plain sentence on why a place is in its tier.
 
@@ -296,6 +330,14 @@ def tier_reason(
     rule = rule or FixFirst()
     need = people_bar(rule, counted)
     pts, _ = _against(points, rule.min_points)
+    if _busy_enough(points, people, rule):
+        return (f"Priority: {pts} {_points_word(pts)}, under the usual {rule.min_points:.12g}, "
+                f"but {_use(_about(people), flow)}.")  # fmt: skip
+    if points >= rule.min_points and people < need <= helped:
+        used, needed = _people_against(people, need, rule)
+        now = "fewer than 1" if people < 0.5 else f"about {used}"
+        return (f"Priority: {pts} {_points_word(pts)}. Fewer than {_use(needed, flow)} now "
+                f"({now}), but a signal here would help {_about(helped)}.")  # fmt: skip
     if points < rule.min_points:
         if people >= need and people >= busiest:
             return (f"Priority: among the busiest {percent(rule.busiest_share or 0)} of places "
@@ -375,7 +417,7 @@ def _bar_note(rule: FixFirst, counted: float) -> str:
     if counted <= 0 or people_bar(rule, counted) >= rule.min_people:
         return ""
     shown = f"{counted:,.0f}" if counted >= 100 else f"{counted:.3g}"
-    return f"; the bar is {percent(rule.min_share)} of the {shown} counted"
+    return f"; the bar is {percent(rule.min_share or 0)} of the {shown} counted"
 
 
 def busiest_edge(people: Iterable[float], share: float | None) -> float:

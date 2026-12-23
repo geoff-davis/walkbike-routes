@@ -17,9 +17,10 @@ from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Any
 
+import geopandas as gpd
 import pandas as pd
 
-from walkbike_routes.analysis import exposure_factors
+from walkbike_routes.analysis import exposure_factors, screens
 from walkbike_routes.analysis.exposure_lists import ALL_DESTINATIONS
 from walkbike_routes.report import text
 from walkbike_routes.report.cache import RenderCache
@@ -99,7 +100,12 @@ def export_site(
     if scored is None:
         scored = cache.scored(jobs=jobs) if cache is not None else score(out, manifest, jobs=jobs)
     destinations = [
-        {"id": str(d["id"]), "name": str(d["name"]), "kind": d.get("category")}
+        {
+            "id": str(d["id"]),
+            "name": str(d["name"]),
+            "kind": d.get("category"),
+            "nearest": d.get("nearest"),
+        }
         for d in settings.get("destinations", [])
     ]
     # The maps link to each other by these names (their Destination menus).
@@ -141,6 +147,7 @@ def export_site(
         "synthetic": bool(manifest.get("synthetic")),
         "destinations": destinations,
         "priority": priority(out, summary, scored),
+        "changes": changes(out, summary),
         # The crash layers the maps draw: any of "forecast", "recorded" and "unusual".
         "crash_layers": list(crash_credits),
         "credits": [*text.credits(manifest), *crash_credit_lines(crash_credits), AS_PROVIDED],
@@ -236,6 +243,42 @@ def page_name(destination_id: str) -> str:
     return f"{destination_id}.html"
 
 
+def _whole(value: Any) -> int:
+    """A count as a whole number; 0 where there is none."""
+    return 0 if value is None or pd.isna(value) else round(float(value))
+
+
+def changes(out: Path, summary: pd.DataFrame) -> list[dict[str, Any]]:
+    """The listed places of each mode's improvement screen, every destination added up."""
+    found: list[dict[str, Any]] = []
+    for mode in ("walk", "bike"):
+        rows = summary[summary["mode"].astype(str).eq(mode)]
+        if rows.empty:
+            continue
+        run = f"{mode}-{rows.preset.iloc[0]}"
+        paths = {
+            str(d): out / str(d) / run / "screen.parquet" for d in rows.destination_id.unique()
+        }
+        frames = {d: gpd.read_parquet(p) for d, p in paths.items() if p.is_file()}
+        listed = screens.priorities(screens.combined(frames))
+        for row in listed.to_dict("records"):
+            miles, rate = row["miles"], row["minutes_per_mile"]
+            found.append(
+                {
+                    "mode": mode,
+                    "change": str(row["treatment"]),
+                    "rank": int(row["rank"]),
+                    "where": text.place_name(screens.label(row)),
+                    "people_helped": round(screens.helped(row)),
+                    "minutes_saved": round(float(row["weighted_generalized_minutes_saved"]), 1),
+                    "miles": None if pd.isna(miles) else round(float(miles), 2),
+                    # What sidewalks and bike lanes are ordered by; None for the rest.
+                    "minutes_per_mile": None if pd.isna(rate) else round(float(rate), 1),
+                }
+            )
+    return found
+
+
 def priority(out: Path, summary: pd.DataFrame, scored: Scored) -> list[dict[str, Any]]:
     """The priority places of each mode's main route model, worst first.
 
@@ -269,6 +312,10 @@ def priority(out: Path, summary: pd.DataFrame, scored: Scored) -> list[dict[str,
                             "where": text.place_name(str(row["label"])),
                             "why": exposure_factors.reasons(row),
                             "people": round(float(row["people"])),
+                            "points": float(row["risk_points"]),
+                            # People a new signal would help, for a crossing the screen tried.
+                            "signal_helps": _whole(row.get("signal_helps")),
+                            "reason": str(row["tier_reason"]),
                             "at": None if spot is None else [round(spot[0], 5), round(spot[1], 5)],
                         },
                     )

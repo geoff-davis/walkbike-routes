@@ -37,6 +37,7 @@ from walkbike_routes.analysis.exposure_lists import (
 from walkbike_routes.analysis.exposure_rules import (
     ExposureRules,
     RiskPoints,
+    people_bar,
     tidy,
 )
 from walkbike_routes.analysis.places import (
@@ -549,6 +550,61 @@ def _crossing_points(
     return total, kept
 
 
+def _with_helped(
+    events: pd.DataFrame,
+    edges: gpd.GeoDataFrame,
+    nodes: gpd.GeoDataFrame,
+    helped: Mapping[str, float],
+    bar: float,
+) -> pd.DataFrame:
+    """``events`` with each place where a signal would help ``bar`` people or more.
+
+    One that no route crosses now, because everyone goes round it, gets events of
+    no weight: it is then scored like the rest, and joined to its junction's other
+    nodes when routes use those.
+    """
+    enough = sorted(k for k, n in helped.items() if tidy(n) >= bar)
+    if not enough:
+        return events
+    tables = _tables(edges, nodes)
+    known = set(events.place.astype(str))
+    added: list[tuple[str, str, str]] = []
+    for key in enough:
+        if key.startswith(JUNCTION):
+            if key not in known:
+                roads = tables.net.roads_through(key[len(JUNCTION) :])
+                added += [(key, road, "junction") for road, _ in roads]
+        elif key in tables.across:
+            place = tables.places.crossing_of.get(key, key)
+            if place not in known:
+                added.append((place, key, "way"))
+    if not added:
+        return events
+    more = pd.DataFrame(added, columns=["place", "detail", "kind"])
+    more = more.assign(route=range(-1, -len(more) - 1, -1), weight=0.0)
+    return more if events.empty else pd.concat([events, more], ignore_index=True)
+
+
+def _groups_with_helped(
+    places: Places, junctions: Mapping[str, float]
+) -> list[tuple[str, list[str]]]:
+    """Junctions grouped by the nodes routes cross at, then those no route crosses now.
+
+    A node of no weight (see :func:`_with_helped`) goes with the busiest group it
+    belongs to, so it brings its people helped but never joins two groups.
+    """
+    groups = junction_groups(places, junctions)
+    home = {k: keys for _, keys in groups for k in keys}
+    for label, keys in junction_groups(places, {k: w or 1e-9 for k, w in junctions.items()}):
+        unused = [k for k in keys if k not in home]
+        used = next((home[k] for k in keys if k in home), None)
+        if used is not None:
+            used.extend(unused)
+        elif unused:
+            groups.append((label, unused))
+    return groups
+
+
 def exposed_crossings(
     events: pd.DataFrame,
     edges: gpd.GeoDataFrame,
@@ -559,17 +615,20 @@ def exposed_crossings(
     signal_nodes: frozenset[str] = frozenset(),
     rules: ExposureRules | None = None,
     flow_noun: str = "people",
+    helped: Mapping[str, float] | None = None,
 ) -> gpd.GeoDataFrame:
     """Crossing places ranked by the people crossing there × the place's points.
 
     ``signal_nodes`` are the nodes inside a signal's footprint (the signal
     inventory's clusters), so a signal mapped on a junction's approaches still
-    controls the junction.
+    controls the junction.  ``helped`` is the people a new signal would help, by
+    crossing or junction id (the saved signal screen's), for the people minimum.
     """
     rules = rules or ExposureRules()
+    events = _with_helped(events, edges, nodes, helped or {}, people_bar(rules.fix_first, counted))
     if events.empty:
         return ranked(pd.DataFrame(columns=CROSSING_COLUMNS[1:]), CROSSING_COLUMNS, edges.crs,
-                       counted, rules.fix_first, flow_noun)  # fmt: skip
+                       counted, rules.fix_first, flow_noun, helped)  # fmt: skip
     tables = _tables(edges, nodes)
     net, places, records = tables.net, tables.places, tables.records
     roads = edges[[e.motor for e in net.edges.values()]]
@@ -578,13 +637,15 @@ def exposed_crossings(
     junctions = {str(p): float(w) for p, w in people.items() if str(p).startswith(JUNCTION)}
     signals = [str(n) for n, c in net.control.items() if str(c) == "signal"]
     signals += sorted(set(signal_nodes) - set(signals))
-    for label, keys in junction_groups(places, junctions):
+    for label, keys in _groups_with_helped(places, junctions):
+        # Scored by the crossings routes make now; by any road there if none do.
+        crossed = [k for k in keys if junctions[k] > 0] or keys
         # One signal controls the whole junction, even when it is mapped at one node.
         signal = any(_signalled(net, places, k[len(JUNCTION) :], signals) for k in keys)
-        divided = _carriageway_lanes(net, keys, events)
+        divided = _carriageway_lanes(net, crossed, events)
         options = [
             _junction_points(net, k[len(JUNCTION) :], events, mode, signal, divided, rules.points)
-            for k in keys
+            for k in crossed
         ]
         points, factors = max(options, key=lambda s: s[0])
         # A route through both nodes of one junction (a divided road) counts once.
@@ -635,7 +696,7 @@ def exposed_crossings(
         )  # fmt: skip
     tell_apart(rows)
     return ranked(pd.DataFrame(rows, columns=CROSSING_COLUMNS[1:]), CROSSING_COLUMNS, edges.crs,
-                   counted, rules.fix_first, flow_noun)  # fmt: skip
+                   counted, rules.fix_first, flow_noun, helped)  # fmt: skip
 
 
 def _signalled(net: _Network, places: Places, node: str, signals: list[str]) -> bool:
