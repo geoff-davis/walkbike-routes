@@ -10,6 +10,7 @@ import geopandas as gpd
 import networkx as nx
 import pandas as pd
 import pytest
+from shapely import wkb
 from shapely.geometry import LineString, MultiLineString, Point
 
 from walkbike_routes.analysis import places, screens
@@ -635,10 +636,43 @@ def test_the_two_sides_of_a_divided_road_are_measured_once() -> None:
     assert screens.street_miles(apart) == pytest.approx(2.0)
     onward = MultiLineString([_road(mile), LineString([(mile, 0), (2 * mile, 0)])])
     assert screens.street_miles(onward) == pytest.approx(2.0)
-    # One street that turns back beside itself is not a divided road.
+
+
+def test_only_one_way_streets_are_sides_of_a_divided_road() -> None:
+    def metres(shape: MultiLineString, oneway: MultiLineString) -> float:
+        return screens.street_miles(shape, oneway) * screens.METRES_PER_MILE
+
+    # A two-way street that turns back beside itself counts in full, with its bend or without.
+    out, bend = _road(500), LineString([(500, 0), (500, 20)])
     back = LineString([(500, 20), (0, 20)])
-    hairpin = MultiLineString([_road(500), LineString([(500, 0), (500, 20)]), back])
-    assert screens.street_miles(hairpin) * mile == pytest.approx(1020)
+    none = MultiLineString()
+    assert metres(MultiLineString([out, bend, back]), none) == pytest.approx(1020)
+    assert metres(MultiLineString([out, back]), none) == pytest.approx(1000)
+    # The two sides of a road count once, though they part at one node.
+    east = LineString([(0, 0), (50, -10), (550, -10)])
+    west = LineString([(550, 10), (50, 10), (0, 0)])
+    sides = MultiLineString([east, west])
+    assert metres(sides, sides) == pytest.approx(550, abs=45)
+    # So does a street that is divided for part of its length.
+    lead = LineString([(-300, 0), (0, 0)])
+    assert metres(MultiLineString([lead, east, west]), sides) == pytest.approx(850, abs=45)
+
+
+def test_the_screen_saves_which_streets_are_one_way() -> None:
+    def listed(oneway: str) -> gpd.GeoDataFrame:
+        return screens.improvement_screen(
+            _graph(), ["D"], ORIGINS, improved=frozenset({"l:m1", "l:m2"}), edges=EDGES.assign(oneway=oneway),
+            mode=Mode.BICYCLE, candidates=5, time_limit_min=None,
+        )  # fmt: skip
+
+    one, two = listed("yes"), listed("no")
+    assert len(one) and [wkb.loads(s).length for s in one.oneway_streets] == [
+        g.length for g in one.geometry
+    ]
+    assert all(wkb.loads(s).is_empty for s in two.oneway_streets)
+    # Joined over several destinations, a whole street keeps both parts' one-way streets.
+    joined = screens.combined({"a": one, "b": one})
+    assert wkb.loads(joined.oneway_streets[0]).length == one.geometry[0].length
 
 
 def test_each_kind_of_saved_place_is_worded_from_its_data() -> None:

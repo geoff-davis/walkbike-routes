@@ -525,6 +525,26 @@ def _with_helped(
     return more if events.empty else pd.concat([events, more], ignore_index=True)
 
 
+def _groups_with_helped(
+    places: Places, junctions: Mapping[str, float]
+) -> list[tuple[str, list[str]]]:
+    """Junctions grouped by the nodes routes cross at, then those no route crosses now.
+
+    A node of no weight (see :func:`_with_helped`) goes with the busiest group it
+    belongs to, so it brings its people helped but never joins two groups.
+    """
+    groups = junction_groups(places, junctions)
+    home = {k: keys for _, keys in groups for k in keys}
+    for label, keys in junction_groups(places, {k: w or 1e-9 for k, w in junctions.items()}):
+        unused = [k for k in keys if k not in home]
+        used = next((home[k] for k in keys if k in home), None)
+        if used is not None:
+            used.extend(unused)
+        elif unused:
+            groups.append((label, unused))
+    return groups
+
+
 def exposed_crossings(
     events: pd.DataFrame,
     edges: gpd.GeoDataFrame,
@@ -557,16 +577,15 @@ def exposed_crossings(
     junctions = {str(p): float(w) for p, w in people.items() if str(p).startswith(JUNCTION)}
     signals = [str(n) for n, c in net.control.items() if str(c) == "signal"]
     signals += sorted(set(signal_nodes) - set(signals))
-    # Those no route crosses now (see _with_helped) come last in their junction's group.
-    ordered = {k: w or 1e-9 for k, w in junctions.items()}
-    for label, keys in junction_groups(places, ordered):
+    for label, keys in _groups_with_helped(places, junctions):
+        # Scored by the crossings routes make now; by any road there if none do.
+        crossed = [k for k in keys if junctions[k] > 0] or keys
         # One signal controls the whole junction, even when it is mapped at one node.
         signal = any(_signalled(net, places, k[len(JUNCTION) :], signals) for k in keys)
-        divided = _carriageway_lanes(net, keys, events)
+        divided = _carriageway_lanes(net, crossed, events)
         options = [
             _junction_points(net, k[len(JUNCTION) :], events, mode, signal, divided, rules.points)
-            # Scored by the crossings routes make now; by any road there if none do.
-            for k in ([k for k in keys if junctions[k] > 0] or keys)
+            for k in crossed
         ]
         points, factors = max(options, key=lambda s: s[0])
         # A route through both nodes of one junction (a divided road) counts once.

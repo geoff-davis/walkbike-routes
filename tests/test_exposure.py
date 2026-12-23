@@ -374,6 +374,14 @@ def test_a_divided_road_adds_up_its_carriageways_lanes() -> None:
                            "detail": "Main Street", "weight": 6.0})  # fmt: skip
     crossings = exposure.exposed_crossings(events, edges, gpd.GeoDataFrame(nodes), "bike", 6)
     assert len(crossings) == 1 and crossings.risk_points.iloc[0] == 3  # band 2, 4 lanes
+    # A node no route crosses at brings the people a signal there would help, not its lanes.
+    one = events.iloc[:1].assign(weight=12.0)
+    for helped in ({}, {"J:c2": 12.0}):
+        found = exposure.exposed_crossings(one, edges, gpd.GeoDataFrame(nodes), "bike", 100,
+                                           helped=helped)  # fmt: skip
+        assert found.risk_points.tolist() == [2] and found.tier.tolist() == ["watch"]
+        assert found.people.tolist() == [12.0]
+        assert found.signal_helps.tolist() == [helped.get("J:c2", 0.0)]
 
 
 def test_a_signal_mapped_on_the_approaches_controls_the_junction() -> None:

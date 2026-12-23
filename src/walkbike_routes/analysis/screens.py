@@ -52,9 +52,10 @@ from typing import Any, cast
 import geopandas as gpd
 import networkx as nx
 import pandas as pd
+from shapely import wkb
 from shapely.geometry import LineString, Point
 from shapely.geometry.base import BaseGeometry
-from shapely.ops import linemerge, unary_union
+from shapely.ops import unary_union
 
 from walkbike_routes.analysis.barriers import barrier_sections
 from walkbike_routes.analysis.interventions import generalized_cost_reduction_screen
@@ -145,6 +146,7 @@ METRES_PER_MILE = 1609.344
 DIVIDED_M = 30.0  # the other side of a divided road is within this
 DIVIDED_DEG = 20.0
 PIECE_M = 20.0  # streets are measured in pieces about this long
+ONE_WAY = frozenset({"yes", "-1", "true", "1"})  # each side of a divided road is one of these
 SHARE_TOLERANCE = 1e-9  # relative
 
 SCREEN_COLUMNS = [
@@ -152,7 +154,7 @@ SCREEN_COLUMNS = [
     "benefiting_weight", "weighted_generalized_minutes_saved",
     "mean_generalized_minutes_saved_benefiting", "maximum_generalized_minutes_saved",
     "analyzed_weight", "best_part_id", *PART_COLUMNS, "best_part_minutes_saved",
-    "physical_edge_ids", "geometry",
+    "physical_edge_ids", "oneway_streets", "geometry",
 ]  # fmt: skip
 
 
@@ -761,6 +763,12 @@ def improvement_screen(
         index=table.index,
         crs=edges.crs,
     )
+    oneway = edges.get("oneway", pd.Series("", index=edges.index)).astype(str).str.lower()
+    one_way = set(edges.physical_edge_id[oneway.isin(ONE_WAY)].astype(str))
+    table["oneway_streets"] = [
+        unary_union([places.lines[p] for p in str(ids).split(";") if p in one_way]).wkb
+        for ids in table.physical_edge_ids
+    ]
     return gpd.GeoDataFrame(table[SCREEN_COLUMNS], geometry="geometry", crs=edges.crs)
 
 
@@ -790,7 +798,10 @@ def priorities(
             ranked = ranked[ranked.benefiting_weight.astype(float) >= PRIORITY_PEOPLE]
         saved = ranked.weighted_generalized_minutes_saved.astype(float)
         if name in PER_MILE_KINDS and len(ranked):
-            ranked["miles"] = [street_miles(g) for g in ranked.geometry]
+            sides = ranked.get("oneway_streets", pd.Series(None, index=ranked.index, dtype=object))
+            ranked["miles"] = [
+                street_miles(g, _shape(s)) for g, s in zip(ranked.geometry, sides, strict=True)
+            ]
             saved = saved / ranked.miles.clip(lower=MIN_MILES)
             ranked["minutes_per_mile"] = saved
             ranked = ranked.sort_values("minutes_per_mile", ascending=False, kind="stable")
@@ -803,31 +814,34 @@ def priorities(
     return pd.concat(kept)
 
 
-def street_miles(geometry: BaseGeometry) -> float:
+def _shape(saved: object) -> BaseGeometry | None:
+    """A saved ``oneway_streets`` value's shape; None for a run saved without it."""
+    return wkb.loads(saved) if isinstance(saved, bytes) else None
+
+
+def street_miles(geometry: BaseGeometry, oneway: BaseGeometry | None = None) -> float:
     """The length of a street in miles, each side of a divided road counting half.
 
-    Pieces that lead on from each other are one line, so a street that turns back
-    beside itself is measured whole: only separate lines are sides of a road.
+    ``oneway`` is the part of it on one-way streets: each side of a divided road is
+    mapped as one, so a two-way street that turns back beside itself counts in full.
+    Without it (a run saved before it was) any two lines side by side are two sides.
     """
+    sides = geometry if oneway is None else oneway
     lines = [
-        p
-        for p in getattr(geometry, "geoms", [geometry])
-        if p.geom_type == "LineString" and p.length
+        p for p in getattr(sides, "geoms", [sides]) if p.geom_type == "LineString" and p.length
     ]
-    merged = linemerge(lines) if len(lines) > 1 else geometry
-    parts = lines if len(lines) < 2 else list(getattr(merged, "geoms", [merged]))
-    metres = 0.0
-    for i, line in enumerate(parts):
+    metres = float(geometry.length)
+    for i, line in enumerate(lines):
         pieces = max(1, math.ceil(line.length / PIECE_M))
         for k in range(pieces):
             along = (k + 0.5) * line.length / pieces
             at = line.interpolate(along)
             beside = sum(
                 _runs_beside(other, at, _bearing(line, along, 10.0))
-                for j, other in enumerate(parts)
+                for j, other in enumerate(lines)
                 if j != i
             )
-            metres += line.length / pieces / (1 + beside)
+            metres -= line.length / pieces * beside / (1 + beside)
     return metres / METRES_PER_MILE
 
 
@@ -890,6 +904,9 @@ def _whole_street(group: pd.DataFrame) -> dict[str, Any]:
     if "geometry" in group:
         out["geometry"] = unary_union(list(group.geometry))
         out["length_m"] = float(out["geometry"].length)
+    if "oneway_streets" in group:
+        sides = [_shape(s) for s in group.oneway_streets]
+        out["oneway_streets"] = None if None in sides else unary_union(sides).wkb
     return out
 
 
