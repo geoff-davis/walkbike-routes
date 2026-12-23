@@ -14,6 +14,7 @@ from shapely import wkb
 from shapely.geometry import LineString, MultiLineString, Point
 
 from walkbike_routes.analysis import places, screens
+from walkbike_routes.costs import presets
 from walkbike_routes.models import Mode
 from walkbike_routes.report import text
 from walkbike_routes.routing.costs import CostComponents
@@ -795,8 +796,8 @@ def test_one_street_cut_differently_for_each_destination_is_one_row() -> None:
 
 
 def test_people_helped_are_those_who_save_half_a_minute() -> None:
-    rows = _kinds([("signal", 50.0, 60.0, _road(1)), ("signal", 40.0, 30.0, _road(1))])
-    # Most of the first signal's 60 people save only seconds.
+    rows = _kinds([("sidewalk", 50.0, 60.0, _road(1)), ("sidewalk", 40.0, 30.0, _road(1))])
+    # Most of the first sidewalk's 60 people save only seconds.
     kept = screens.priorities(rows.assign(helped_0p5_min=[9.0, 12.0]))
     assert kept.helped_0p5_min.tolist() == [12.0] and kept["rank"].tolist() == [1]
     assert screens.helped(kept.iloc[0].to_dict()) == 12.0
@@ -828,14 +829,24 @@ def test_the_screen_saves_the_people_helped_by_the_minimum(
     assert joined.helped_0p5_min.tolist() == [10.0] and joined.benefiting_weight.tolist() == [30.0]
 
 
-def test_a_crosswalk_helps_at_a_quarter_minute_and_ten_split_people_are_ten() -> None:
+def test_signals_and_crosswalks_help_at_a_quarter_minute_and_ten_split_people_are_ten() -> None:
     rows = _kinds([(k, 5.0, 40.0, _road(500)) for k in ("crosswalk", "signal", "sidewalk")])
     rows = rows.assign(helped_0p25_min=20.0, helped_0p5_min=[4.0, 4.0, sum([0.1] * 100)])
-    assert screens.people_helped(rows).tolist()[:2] == [20.0, 4.0]
-    assert set(screens.priorities(rows).treatment) == {"crosswalk", "sidewalk"}
+    assert screens.people_helped(rows).tolist()[:2] == [20.0, 20.0]
+    assert set(screens.priorities(rows).treatment) == {"crosswalk", "signal", "sidewalk"}
     # As a crossing's minimum compares them: just under ten is not ten.
     under = screens.priorities(rows.assign(helped_0p5_min=9.999999995))
-    assert set(under.treatment) == {"crosswalk"}
+    assert set(under.treatment) == {"crosswalk", "signal"}
+
+
+def test_a_signal_on_a_middling_road_can_pass_its_minimum_in_the_adult_model() -> None:
+    # The most a signal saves a rider who crosses 10,000-20,000 vehicles a day.
+    preset = presets.load("bike", "broach-2011").parameters
+    terms = preset["coefficients"]
+    crossing = terms["unsignalised_cross_10_20k_per_mi"] - terms["signals_per_mi"]
+    minutes = crossing / terms["ln_distance"] / preset["speed_mph"] * 60
+    assert minutes == pytest.approx(23 / 60, abs=0.01)
+    assert screens.HELPED_MINUTES_BY_KIND["signal"] < minutes < screens.HELPED_MINUTES
 
 
 def test_a_crosswalk_junction_with_two_crossings_can_pass_either_minimum() -> None:
@@ -865,8 +876,9 @@ def test_a_crosswalk_junction_with_two_crossings_can_pass_either_minimum() -> No
 
 
 def test_the_words_match_the_minimum_for_each_kind() -> None:
-    # Change text.CROSSWALK_BAR, map.html and the docs along with these.
-    assert screens.HELPED_MINUTES == 0.5 and {"crosswalk": 0.25} == screens.HELPED_MINUTES_BY_KIND
+    # Change text.CROSSING_BAR, map.html and the docs along with these.
+    assert screens.HELPED_MINUTES == 0.5
+    assert {"signal": 0.25, "crosswalk": 0.25} == screens.HELPED_MINUTES_BY_KIND
     assert {screens.HELPED_MINUTES, *screens.HELPED_MINUTES_BY_KIND.values()} <= set(
         screens.SAVED_MINUTES
     )
@@ -874,4 +886,4 @@ def test_the_words_match_the_minimum_for_each_kind() -> None:
 
 def test_the_helped_heading_explains_a_run_saved_without_the_figure() -> None:
     (tip,) = text.tips(("People helped",), "People")
-    assert text.CROSSWALK_BAR in tip and tip.endswith(text.OLDER_RUN)
+    assert text.CROSSING_BAR in tip and tip.endswith(text.OLDER_RUN)

@@ -57,10 +57,11 @@ route calmer.
 **Who counts:** each home counts as its weighted trips, as on the map.
 Those *helped* are everyone whose best route gets at least half a
 route-cost minute cheaper: a smaller gain is within what the model can tell
-apart. It still counts in the minutes saved. A marked crosswalk needs only a quarter of a
-route-cost minute: in the adult walking model an unmarked crossing of one
-mid-size street costs 21 seconds, so marking it could rarely save anyone half
-a minute. A run saved without that figure counts everyone whose route gets cheaper.
+apart. It still counts in the minutes saved. A signal or a marked crosswalk needs only a quarter
+of a route-cost minute, since each removes one crossing's fixed penalty. In the adult
+models a signal saves a rider crossing a road of 10,000 to 20,000 vehicles a day at
+most 23 seconds, and marking the crossing of one mid-size street saves a walker 21,
+so neither could reach half a minute there. A run saved without that figure counts everyone whose route gets cheaper.
 They include people who do not use the place today but would switch to it once it is changed.
 Only homes within the longest trip counted count. Where a map offers a
 shorter longest trip, the search is run again for the homes within it, so

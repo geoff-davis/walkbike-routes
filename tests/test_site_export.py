@@ -465,14 +465,15 @@ def test_the_changes_say_how_many_people_and_minutes_per_mile(tmp_path: Path) ->
     assert (row["miles"], row["minutes_per_mile"]) == (0.37, 214.6)
 
 
-def test_a_signal_helps_those_it_saves_half_a_minute(tmp_path: Path) -> None:
+def test_a_signal_helps_those_it_saves_a_quarter_minute(tmp_path: Path) -> None:
     rows = pd.DataFrame(
         {"treatment": ["signal", "sidewalk"], "physical_edge_ids": ["J:a;J:b", "s"],
-         "benefiting_weight": [30.0, 9.0], "helped_0p5_min": [12.0, 9.0]}
+         "benefiting_weight": [30.0, 9.0], "helped_0p25_min": [12.0, 9.0],
+         "helped_0p5_min": [3.0, 9.0]}
     )  # fmt: skip
     rows.to_parquet(tmp_path / "screen.parquet")
     assert scoring._signal_helps(tmp_path) == {"J:a": 12.0, "J:b": 12.0}
-    rows.drop(columns="helped_0p5_min").to_parquet(tmp_path / "screen.parquet")
+    rows.drop(columns=["helped_0p25_min", "helped_0p5_min"]).to_parquet(tmp_path / "screen.parquet")
     assert scoring._signal_helps(tmp_path) == {"J:a": 30.0, "J:b": 30.0}
 
 

@@ -152,11 +152,13 @@ ONE_WAY = frozenset({"yes", "-1", "true", "1"})  # each side of a divided road i
 SHARE_TOLERANCE = 1e-9  # relative
 
 # People helped are those whose route gets at least this many route-cost minutes
-# cheaper; a smaller gain counts in the minutes saved, not in the people.  A marked
-# crosswalk has a lower bar: crossing one tertiary street unmarked costs 21 seconds in
-# the adult walking model, so marking it could rarely save anyone half a minute.
+# cheaper; a smaller gain counts in the minutes saved, not in the people.  A signal
+# and a marked crosswalk have a lower bar, since each removes one crossing's penalty,
+# which is a fixed number of seconds.  In the adult models a signal saves a rider crossing
+# a road of 10,000-20,000 vehicles a day at most 23 seconds, and marking the crossing of
+# one tertiary street saves a walker 21, so neither could reach half a minute there.
 HELPED_MINUTES = 0.5
-HELPED_MINUTES_BY_KIND = {"crosswalk": 0.25}
+HELPED_MINUTES_BY_KIND = {"signal": 0.25, "crosswalk": 0.25}
 # The screen saves the people helped by each of these, so a run can be listed again
 # with another of them without the search.
 SAVED_MINUTES = (0.25, 0.5)

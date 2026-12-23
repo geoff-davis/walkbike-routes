@@ -35,7 +35,7 @@ _UNNAMED = (
     (re.compile(r"\bunnamed service\b(?! road)"), "unnamed service road"),
 )  # fmt: skip
 
-CROSSWALK_BAR = "a quarter of one for a marked crosswalk"
+CROSSING_BAR = "a quarter of one for a signal or marked crosswalk"
 OLDER_RUN = "A run saved without that figure counts everyone whose route gets cheaper."
 
 
@@ -533,7 +533,7 @@ def tips(
         )
         known[f"{flow} helped"] = (
             f"The {counted} whose route gets at least half a route-cost minute cheaper "
-            f"({CROSSWALK_BAR}) with the "
+            f"({CROSSING_BAR}) with the "
             "change: shorter, calmer or with easier crossings. Many would use this place only once it is changed. "
             f"{OLDER_RUN}"
         )
