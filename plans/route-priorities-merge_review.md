@@ -27,3 +27,22 @@
 - What was combined: origin/main with #210 and #211.
 - Conflicts, all resolved by keeping both sides: docs/site-export.md, tests/test_site_export.py.
 - Evidence: `make check` passed, 1,742 tests.
+
+## Verdict, loop combine-four-1, round 1
+
+- Target: `81ba0329565d5b96f904f97d8ba31da772dcf129`
+- Verdict: changes required
+- Scope: route-priorities merge resolution.
+
+### CF-01 — Low, blocking
+
+In `docs/site-export.md:164`, the resolution places the description of
+`nearest` inside the `changes` list item. The same Markdown indentation
+puts it under `destinations` in parent `4d93297`. The merge still writes
+`nearest` on each destination record, so the resolved documentation
+describes the field under the wrong part of the export. Place that
+paragraph under `destinations`, before the `changes` bullet.
+
+The resolved site-export tests preserve both parents' changed test
+bodies. `uv sync --locked` and both parent-to-merge whitespace checks
+passed. `make check` passed all 1,742 tests.
