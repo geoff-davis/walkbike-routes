@@ -2,9 +2,9 @@
 
 ## Current state
 
-- Status: waiting for review, round 1
+- Status: accepted at `1bcbb6c` in round 1
 - Review target: `e9489fb` -> `1bcbb6c0834d49df2ac21f9fa2f62e14ec56415d`
-- Open findings: none yet
+- Open findings: none
 - Decisions needed from the user: the merge (waits for Geoff's own word)
 
 ## Loop
@@ -35,3 +35,23 @@
     joins. No other ramp joins before it.
   - `make check` passed, 1,728 tests.
 - Known limitation: the count is from 2019, the only year Caltrans has.
+
+## Verdict, loop san-mateo-ramp-count-1, round 1
+
+- Target: `1bcbb6c0834d49df2ac21f9fa2f62e14ec56415d`
+- Verdict: accepted
+- Findings: none.
+
+The committed study config loads all five overrides. On the same
+synthetic network, the base retains 31,500 on the three target ways
+and the target sets 4,700 on exactly those ways, credited to the new
+override. The fixture's CA-92 joining way and downstream control keep
+their counts. The four earlier overrides still clear their counts.
+
+The three selectors, 2019 figure, and two Caltrans postmiles match
+the handoff evidence. The geographic coverage and Caltrans table
+contents are supported by that evidence. The independent review
+used the committed configuration and synthetic links.
+
+`uv sync --locked`, `git diff --check` and `make check` passed.
+All 1,728 tests passed.
