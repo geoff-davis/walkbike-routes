@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from pathlib import Path
 
 import geopandas as gpd
@@ -467,7 +468,9 @@ def test_a_node_between_two_others_joins_them_whatever_the_order() -> None:
         assert len(groups) == 1 and sorted(groups[0][1]) == ["J:a", "J:b", "J:c"]
 
 
-def test_the_screen_report_says_how_many_people_each_change_helps() -> None:
+def test_the_screen_report_says_how_many_people_each_change_helps(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from walkbike_routes.report.tables import screen_table
 
     screen = pd.DataFrame(
@@ -476,17 +479,32 @@ def test_the_screen_report_says_how_many_people_each_change_helps() -> None:
             "place_streets": [["Oak", "A", "B"], ["Main Street"], ["1st", "Elm"]],
             "place_near": [""] * 3, "section_count": [0] * 3,
             "treatment": ["bike_lane"] * 2 + ["crosswalk"],
+            "geometry": [LineString([(0, 0), (screens.METRES_PER_MILE / 2, 0)])] * 2 + [Point(0, 0)],
             "benefiting_weight": [1.0, 3.0, 0.2], "analyzed_weight": [600.0] * 3,
             "weighted_generalized_minutes_saved": [0.5, 3.6, 0.1],
             "best_part_kind": [""] * 3, "best_part_minutes_saved": [math.nan] * 3,
         }
     )  # fmt: skip
+    assert len(screen_table(screen).rows) == 2  # a crosswalk must help 10 people to be listed
+    monkeypatch.setattr(screens, "PRIORITY_PEOPLE", 0.0)
     table = screen_table(screen)
     assert table.header[3:5] == ("People helped", "Share of those counted")
     # Each kind of change by its own rank; a part of one person is not "0".
     assert [row[:5] for row in table.rows] == [
-        ("protected bike lane", "1", "Main Street", "3", "under 1%"),
-        ("protected bike lane", "2", "Oak: A to B", "1", "under 1%"),
+        (
+            "protected bike lane",
+            "1",
+            "Main Street (0.50 mi, 7 min saved per mile)",
+            "3",
+            "under 1%",
+        ),
+        (
+            "protected bike lane",
+            "2",
+            "Oak: A to B (0.50 mi, 1 min saved per mile)",
+            "1",
+            "under 1%",
+        ),
         ("marked crosswalk", "1", "1st and Elm", "fewer than 1", "under 1%"),
     ]
     unknown = screen_table(screen.assign(analyzed_weight=math.nan))
@@ -496,7 +514,9 @@ def test_the_screen_report_says_how_many_people_each_change_helps() -> None:
     assert "Weighted trips helped" in screen_table(screen, is_decayed=True).header
 
 
-def test_the_map_prints_a_part_of_one_person_helped_as_the_report_does(tmp_path: Path) -> None:
+def test_the_map_prints_a_part_of_one_person_helped_as_the_report_does(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from pyproj import Transformer
 
     from walkbike_routes.report.map import _screen
@@ -512,6 +532,8 @@ def test_the_map_prints_a_part_of_one_person_helped_as_the_report_does(tmp_path:
         geometry=[Point(500000, 4100000)], crs="EPSG:26910",
     ).to_parquet(path)  # fmt: skip
     to_degrees = Transformer.from_crs("EPSG:26910", "EPSG:4326", always_xy=True)
+    assert _screen(path, to_degrees, lambda p: True) == []  # it must help 10 people
+    monkeypatch.setattr(screens, "PRIORITY_PEOPLE", 0.0)
     (row,) = _screen(path, to_degrees, lambda p: True)
     assert row["helped_text"] == "fewer than 1" and row["counted_text"] == "600"
     assert row["label"] == "1st and Elm" and row["treatment"] == "marked crosswalk"
@@ -532,7 +554,13 @@ def test_priorities_cut_each_kind_at_a_share_of_its_best() -> None:
     saved = {"sidewalk": [55.8, 21.7, 3.5, 3.0, 0.1], "signal": [5.2, 4.0, 3.0, 2.0, 1.0, 0.9, 0.2]}
     screen = pd.DataFrame(
         [
-            {"treatment": kind, "rank": i + 1, "weighted_generalized_minutes_saved": m}
+            {
+                "treatment": kind,
+                "rank": i + 1,
+                "weighted_generalized_minutes_saved": m,
+                "benefiting_weight": 10.0,
+                "geometry": LineString([(0, 0), (100, 0)]),
+            }
             for kind, values in saved.items()
             for i, m in enumerate(values)
         ]
@@ -554,9 +582,59 @@ def test_priorities_keep_a_place_at_exactly_the_share() -> None:
             "treatment": ["signal"] * 3,
             "rank": [1, 2, 3],
             "weighted_generalized_minutes_saved": [3.0, 0.3, 0.29],
+            "benefiting_weight": [10.0] * 3,
         }
     )
     assert priorities(screen)["rank"].tolist() == [1, 2]  # at the share kept, below it cut
+
+
+def _kinds(rows: Sequence[tuple[str, float, float, object]]) -> pd.DataFrame:
+    """A made-up screen: (treatment, minutes saved, people helped, geometry) rows."""
+    return pd.DataFrame(
+        [{"treatment": t, "rank": i + 1, "weighted_generalized_minutes_saved": m,
+          "benefiting_weight": w, "geometry": g} for i, (t, m, w, g) in enumerate(rows)]
+    )  # fmt: skip
+
+
+def _road(metres: float, y: float = 0.0) -> LineString:
+    return LineString([(0, y), (metres, y)])
+
+
+def test_signals_crosswalks_and_sidewalks_must_help_ten_people() -> None:
+    rows = [(kind, 5.0, people, _road(500)) for kind in screens.TREATMENT_WORDS
+            for people in (10.0, 9.9)]  # fmt: skip
+    kept = screens.priorities(_kinds(rows))
+    few = set(kept[kept.benefiting_weight.lt(10)].treatment)
+    assert few.isdisjoint({"signal", "crosswalk", "sidewalk"}) and "bike_lane" in few
+
+
+def test_sidewalks_and_bike_lanes_are_ordered_by_minutes_saved_per_mile() -> None:
+    mile = screens.METRES_PER_MILE
+    for kind in ("sidewalk", "bike_lane"):
+        kept = screens.priorities(_kinds([
+            (kind, 100.0, 20.0, _road(2 * mile)),  # 50 a mile
+            (kind, 60.0, 20.0, _road(mile / 2)),  # 120 a mile
+            (kind, 20.0, 20.0, _road(mile / 10)),  # counted as a quarter mile: 80, not 200
+        ]))  # fmt: skip
+        assert kept.weighted_generalized_minutes_saved.tolist() == [60.0, 20.0, 100.0]
+        assert kept["rank"].tolist() == [1, 2, 3]
+        assert kept.minutes_per_mile.tolist() == pytest.approx([120.0, 80.0, 50.0])
+        assert kept.miles.tolist() == pytest.approx([0.5, 0.1, 2.0])
+    signals = screens.priorities(_kinds([("signal", 9.0, 20.0, _road(10)),
+                                         ("signal", 8.0, 20.0, _road(1))]))  # fmt: skip
+    assert signals["rank"].tolist() == [1, 2] and signals.miles.isna().all()
+    assert screens.length_words(kept.iloc[0].to_dict()) == "0.50 mi, 120 min saved per mile"
+    assert screens.length_words(signals.iloc[0].to_dict()) == ""
+
+
+def test_the_two_sides_of_a_divided_road_are_measured_once() -> None:
+    mile = screens.METRES_PER_MILE
+    both = MultiLineString([_road(mile), _road(mile, 20.0)])
+    assert screens.street_miles(both) == pytest.approx(1.0, abs=0.01)
+    apart = MultiLineString([_road(mile), _road(mile, 200.0)])
+    assert screens.street_miles(apart) == pytest.approx(2.0)
+    onward = MultiLineString([_road(mile), LineString([(mile, 0), (2 * mile, 0)])])
+    assert screens.street_miles(onward) == pytest.approx(2.0)
 
 
 def test_each_kind_of_saved_place_is_worded_from_its_data() -> None:
@@ -634,7 +712,7 @@ def test_the_report_lists_combined_barriers_with_each_destinations_minutes() -> 
         return gpd.GeoDataFrame(frame, geometry=[Point(i, 0) for i in range(len(frame))], crs=32610)
 
     both = combined({
-        "north": placed([("signal", "N1", 10.0, 4.0)]),
+        "north": placed([("signal", "N1", 10.0, 8.0)]),
         "south": placed([("signal", "N1", 5.0, 3.0)]),
     })  # fmt: skip
     table = screen_table(both, labels={"north": "North School", "south": "South School"})
@@ -642,7 +720,7 @@ def test_the_report_lists_combined_barriers_with_each_destinations_minutes() -> 
     assert "Share of those counted" not in table.header
     (row,) = table.rows
     assert row[4] == "North School 10.0 min, South School 5.0 min"
-    assert row[5] == "15.0" and row[3] == "7"
+    assert row[5] == "15.0" and row[3] == "11"
 
 
 def test_one_street_cut_differently_for_each_destination_is_one_row() -> None:

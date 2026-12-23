@@ -156,10 +156,36 @@ def test_streets_join_same_named_neighbours_and_skip_places_without_risk() -> No
 
 
 def test_tiers() -> None:
-    assert exposure_rules.tier_of(3, 5, 1000) == "priority"
-    assert exposure_rules.tier_of(3, 4.9, 1000) == "watch"
-    assert exposure_rules.tier_of(3, 1, 10) == "priority"  # 5% of 10 counted is 0.5
-    assert exposure_rules.tier_of(2.9, 100, 100) == "watch"
+    assert exposure_rules.tier_of(3, 10, 1000) == "priority"
+    assert exposure_rules.tier_of(3, 9.9, 1000) == "watch"
+    assert exposure_rules.tier_of(3, 1, 10) == "watch"  # the same 10 however few are counted
+    share = exposure_rules.FixFirst(min_share=0.05)
+    assert exposure_rules.tier_of(3, 1, 10, share) == "priority"  # 5% of 10 counted is 0.5
+
+
+def test_a_busy_crossing_is_priority_with_two_points() -> None:
+    assert exposure_rules.tier_of(2, 50, 1000) == "priority"
+    assert exposure_rules.tier_of(2, 49.9, 1000) == "watch"
+    assert exposure_rules.tier_of(1.9, 500, 1000) == "watch"
+    assert exposure_rules.tier_reason(2, 374, 1000) == (
+        "Priority: 2 traffic danger points, under the usual 3, but about 374 people use it."
+    )
+
+
+def test_a_busy_street_still_needs_three_points() -> None:
+    risk = exposure.street_risk(_edges(), "bike").assign(risk_points=2.0)
+    streets = exposure.exposed_streets(_edges(), pd.Series({"mw": 400.0}), risk, counted=400)
+    assert streets.tier.tolist() == ["watch"]
+
+
+def test_people_a_signal_would_help_count_towards_a_crossings_minimum() -> None:
+    assert exposure_rules.tier_of(3, 4, 1000, helped=10) == "priority"
+    assert exposure_rules.tier_of(3, 4, 1000, helped=9.9) == "watch"
+    assert exposure_rules.tier_of(2.5, 4, 1000, helped=60) == "watch"  # too few points
+    assert exposure_rules.tier_reason(3, 4, 1000, helped=25) == (
+        "Priority: 3 traffic danger points. Fewer than 10 people use it now (about 4), "
+        "but a signal here would help about 25."
+    )
 
 
 def test_no_routes_give_empty_lists_with_their_columns() -> None:
@@ -441,15 +467,15 @@ def test_each_place_says_why_it_is_in_its_tier() -> None:
     assert exposure_rules.tier_reason(4, 86.1, 1000) == (
         "Priority: 4 traffic danger points, and about 86 people use it."
     )
-    assert exposure_rules.tier_reason(2, 373.6, 1000) == (
-        "Watch: about 374 people use it, but it has 2 traffic danger points."
+    assert exposure_rules.tier_reason(1, 373.6, 1000) == (
+        "Watch: about 374 people use it, but it has 1 traffic danger point."
     )
     assert exposure_rules.tier_reason(4, 2.5, 1000) == (
-        "Watch: 4 traffic danger points, but fewer than 5 people use it (about 2)."
+        "Watch: 4 traffic danger points, but fewer than 10 people use it (about 2)."
     )
-    assert "about 4.99" in exposure_rules.tier_reason(4, 4.99, 1000)
+    assert "about 9.99" in exposure_rules.tier_reason(4, 9.99, 1000)
     # Less than half of one is "fewer than 1", not a false "about 0.02".
-    tiny = exposure_rules.tier_reason(3, 0.02, 0.2)
+    tiny = exposure_rules.tier_reason(3, 0.02, 0.2, exposure_rules.FixFirst(min_share=0.05))
     assert "and fewer than 1 person uses it." in tiny and "0.02" not in tiny
     streets = exposure.exposed_streets(
         _edges(), pd.Series({"mw": 10.0}), exposure.street_risk(_edges(), "bike"), counted=30
@@ -468,7 +494,9 @@ def test_traffic_from_the_road_type_says_it_is_estimated() -> None:
 
 def test_reasons_keep_enough_digits_to_stay_true() -> None:
     assert "it has 2.999 traffic danger points." in exposure_rules.tier_reason(2.999, 10, 1000)
-    reason = exposure_rules.tier_reason(4, 1.233, 24.68)  # the bar is 1.234
+    reason = exposure_rules.tier_reason(
+        4, 1.233, 24.68, exposure_rules.FixFirst(min_share=0.05)
+    )  # the bar is 1.234
     assert (
         "fewer than 1.234 people use it (about 1.233; the bar is 5% of the 24.7 counted)" in reason
     )
@@ -507,13 +535,13 @@ def test_destinations_together_add_up_and_say_how_many_come_from_each() -> None:
 
 
 def test_a_place_is_judged_on_everyone_together() -> None:
-    # 3 people at an LTS 3 street: under the bar of 5 for either school's 100 alone,
-    # but together the street carries 6.
+    # 6 people at an LTS 3 street: under the bar of 10 for either school alone,
+    # but together the street carries 12.
     runs = {
-        "a": _run({"mw": 3.0}, ("mw", 100.0)),
-        "b": _run({"mw": 3.0}, ("mw", 100.0)),
+        "a": _run({"mw": 6.0}, ("mw", 100.0)),
+        "b": _run({"mw": 6.0}, ("mw", 100.0)),
     }
-    alone = exposure.exposure(_edges(), _nodes(), pd.Series({"mw": 3.0}),
+    alone = exposure.exposure(_edges(), _nodes(), pd.Series({"mw": 6.0}),
                               _shares(("mw", 100.0)), "bike")[0]  # fmt: skip
     together = exposure.combined_exposure(_edges(), _nodes(), runs, "bike")[0]
     assert alone.tier.tolist() == ["watch"] and together.tier.tolist() == ["priority"]
@@ -553,8 +581,8 @@ def test_fix_first_places_are_numbered_first_without_gaps() -> None:
     table = pd.DataFrame(
         {
             "place_id": ["a", "b", "c", "d"],
-            "people": [100.0, 6.0, 50.0, 8.0],
-            "risk_points": [2.0, 3.0, 1.0, 4.0],
+            "people": [100.0, 16.0, 50.0, 18.0],
+            "risk_points": [1.0, 3.0, 1.0, 4.0],
             "geometry": [Point(0, 0)] * 4,
         }
     )
@@ -682,3 +710,34 @@ def test_a_crossing_ways_node_counts_where_the_way_is_classed_for_another_road(
     at_centre["geometry"] = LineString([(3, -10), (0, 0)])
     factors = _junction_crossing(at_centre, centre=paint)
     assert (words in factors) if words else ("crosswalk" not in factors)
+
+
+def _stretches(*starts: float, name: str = "Long Road") -> gpd.GeoDataFrame:
+    """100 m stretches of one street, each starting this far along it."""
+    rows = [(f"s{i}", LineString([(x, 0), (x + 100, 0)])) for i, x in enumerate(starts)]
+    edges = _edges().iloc[[0] * len(rows)].reset_index(drop=True)
+    ids = [r[0] for r in rows]
+    return edges.assign(
+        physical_edge_id=ids, name=name, u=[f"{i}a" for i in ids], v=[f"{i}b" for i in ids],
+        geometry=gpd.GeoSeries([r[1] for r in rows], crs=edges.crs), length_m=100.0,
+    )  # fmt: skip
+
+
+def test_priority_stretches_of_a_street_within_half_a_mile_are_one_entry() -> None:
+    edges = _stretches(0, 700, 1500, 3000)  # 600 and 700 m apart, then 1,400 m
+    risk = exposure.street_risk(edges, "bike")
+    flow = pd.Series({"s0": 20.0, "s1": 40.0, "s2": 30.0, "s3": 15.0})
+    found = exposure.exposed_streets(edges, flow, risk, counted=100)
+    assert found.people.tolist() == [40.0, 15.0]  # the busiest stretch speaks for the entry
+    assert found.physical_edge_ids[0] == "s0;s1;s2"
+    assert found.label[0].endswith("(and 2 more stretches nearby)")
+    assert found.geometry[0].length == pytest.approx(300)
+    assert found.person_km[0] == pytest.approx(9.0)
+
+
+def test_watch_stretches_are_not_joined() -> None:
+    edges = _stretches(0, 700)
+    risk = exposure.street_risk(edges, "bike")
+    found = exposure.exposed_streets(edges, pd.Series({"s0": 20.0, "s1": 4.0}), risk, counted=100)
+    assert found.tier.tolist() == ["priority", "watch"]
+    assert "nearby" not in " ".join(found.label)

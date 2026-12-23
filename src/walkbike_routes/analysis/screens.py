@@ -52,6 +52,8 @@ from typing import Any, cast
 import geopandas as gpd
 import networkx as nx
 import pandas as pd
+from shapely.geometry import LineString, Point
+from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
 from walkbike_routes.analysis.barriers import barrier_sections
@@ -77,6 +79,7 @@ from walkbike_routes.network.broach_walk import (
     WalkBroachMovements,
     signalised_crossing,
 )
+from walkbike_routes.network.traffic import _bearing
 from walkbike_routes.routing import local
 from walkbike_routes.routing.turns import SINK, STATE, Transition, sink, turn_graph
 
@@ -131,6 +134,17 @@ MIN_MINUTES_SAVED = 0.05
 # those saving at least this share of the best of that kind.
 PRIORITY_ROWS = 5
 PRIORITY_SHARE = 0.10
+# Signals, crosswalks and sidewalks must help at least this many people.
+PRIORITY_PEOPLE = 10.0
+PEOPLE_KINDS = frozenset({"signal", "crosswalk", "sidewalk"})
+# Sidewalks and bike lanes are ordered by minutes saved per mile, since a longer one
+# saves more only by being longer; anything shorter counts as this long.
+PER_MILE_KINDS = frozenset({"sidewalk", "bike_lane"})
+MIN_MILES = 0.25
+METRES_PER_MILE = 1609.344
+DIVIDED_M = 30.0  # the other side of a divided road is within this
+DIVIDED_DEG = 20.0
+PIECE_M = 20.0  # streets are measured in pieces about this long
 SHARE_TOLERANCE = 1e-9  # relative
 
 SCREEN_COLUMNS = [
@@ -754,7 +768,13 @@ def priorities(
     screen: pd.DataFrame, rows: int = PRIORITY_ROWS, share: float = PRIORITY_SHARE
 ) -> pd.DataFrame:
     """The places worth listing: for each kind of change, in the order the run wrote
-    them, those saving at least ``share`` of the best of that kind, at most ``rows``.
+    them, at most ``rows``, numbered from 1.
+
+    Signals, crosswalks and sidewalks must help :data:`PRIORITY_PEOPLE` people.
+    Sidewalks and bike lanes are ordered by minutes saved per mile of street
+    (``minutes_per_mile``, with ``miles`` the length of the street), the rest by
+    minutes saved.  Places under ``share`` of the best of their kind, by the
+    figure they are ordered by, are left out.
 
     Kinds are cut separately, not ranked against each other: the screen knows what
     each change saves, not what it costs, and a signal costs far less than a long
@@ -764,13 +784,64 @@ def priorities(
         return screen
     kept = []
     for _, kind in screen.groupby(screen.treatment.astype(str), sort=False):
-        ranked = kind.sort_values("rank")
+        name = str(kind.treatment.iloc[0])
+        ranked = kind.sort_values("rank").assign(miles=math.nan, minutes_per_mile=math.nan)
+        if name in PEOPLE_KINDS:
+            ranked = ranked[ranked.benefiting_weight.astype(float) >= PRIORITY_PEOPLE]
         saved = ranked.weighted_generalized_minutes_saved.astype(float)
+        if name in PER_MILE_KINDS and len(ranked):
+            ranked["miles"] = [street_miles(g) for g in ranked.geometry]
+            saved = saved / ranked.miles.clip(lower=MIN_MILES)
+            ranked["minutes_per_mile"] = saved
+            ranked = ranked.sort_values("minutes_per_mile", ascending=False, kind="stable")
+            saved = saved[ranked.index]
         # A place saving exactly the share is kept despite float roundoff
         # (0.1 * 3.0 is 0.30000000000000004).
         floor = share * saved.max() * (1 - SHARE_TOLERANCE)
-        kept.append(ranked[saved >= floor].head(rows))
+        best = ranked[saved >= floor].head(rows) if len(ranked) else ranked
+        kept.append(best.assign(rank=range(1, len(best) + 1)))
     return pd.concat(kept)
+
+
+def street_miles(geometry: BaseGeometry) -> float:
+    """The length of a street in miles, each side of a divided road counting half."""
+    parts = [
+        p
+        for p in getattr(geometry, "geoms", [geometry])
+        if p.geom_type == "LineString" and p.length
+    ]
+    metres = 0.0
+    for i, line in enumerate(parts):
+        pieces = max(1, math.ceil(line.length / PIECE_M))
+        for k in range(pieces):
+            along = (k + 0.5) * line.length / pieces
+            at = line.interpolate(along)
+            beside = sum(
+                _runs_beside(other, at, _bearing(line, along, 10.0))
+                for j, other in enumerate(parts)
+                if j != i
+            )
+            metres += line.length / pieces / (1 + beside)
+    return metres / METRES_PER_MILE
+
+
+def _runs_beside(line: LineString, at: Point, bearing: float) -> bool:
+    """Whether ``line`` runs the same way next to a point, rather than on from it."""
+    if line.distance(at) > DIVIDED_M:
+        return False
+    along = line.project(at)
+    if not 0.0 < along < line.length:
+        return False
+    difference = abs(_bearing(line, along, 10.0) - bearing)
+    return min(difference, 180.0 - difference) <= DIVIDED_DEG
+
+
+def length_words(row: Mapping[Any, Any]) -> str:
+    """A listed sidewalk's or bike lane's length and minutes saved per mile; "" for others."""
+    miles, rate = row.get("miles"), row.get("minutes_per_mile")
+    if miles is None or rate is None or pd.isna(miles) or pd.isna(rate):
+        return ""
+    return f"{miles:.2f} mi, {rate:,.0f} min saved per mile"
 
 
 def _place_keys(rows: pd.DataFrame) -> pd.Series:

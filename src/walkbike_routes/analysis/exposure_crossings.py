@@ -499,17 +499,19 @@ def exposed_crossings(
     signal_nodes: frozenset[str] = frozenset(),
     rules: ExposureRules | None = None,
     flow_noun: str = "people",
+    helped: Mapping[str, float] | None = None,
 ) -> gpd.GeoDataFrame:
     """Crossing places ranked by the people crossing there × the place's points.
 
     ``signal_nodes`` are the nodes inside a signal's footprint (the signal
     inventory's clusters), so a signal mapped on a junction's approaches still
-    controls the junction.
+    controls the junction.  ``helped`` is the people a new signal would help, by
+    crossing or junction id (the saved signal screen's), for the people minimum.
     """
     rules = rules or ExposureRules()
     if events.empty:
         return ranked(pd.DataFrame(columns=CROSSING_COLUMNS[1:]), CROSSING_COLUMNS, edges.crs,
-                       counted, rules.fix_first, flow_noun)  # fmt: skip
+                       counted, rules.fix_first, flow_noun, helped)  # fmt: skip
     tables = _tables(edges, nodes)
     net, places, records = tables.net, tables.places, tables.records
     roads = edges[[e.motor for e in net.edges.values()]]
@@ -575,7 +577,7 @@ def exposed_crossings(
         )  # fmt: skip
     tell_apart(rows)
     return ranked(pd.DataFrame(rows, columns=CROSSING_COLUMNS[1:]), CROSSING_COLUMNS, edges.crs,
-                   counted, rules.fix_first, flow_noun)  # fmt: skip
+                   counted, rules.fix_first, flow_noun, helped)  # fmt: skip
 
 
 def _signalled(net: _Network, places: Places, node: str, signals: list[str]) -> bool:

@@ -992,8 +992,17 @@ find it, so a signal mapped on the approaches counts. At a junction, a
 stop sign is taken to be for the side street, so it does not lower the
 points: the map data do not tell all-way stops apart.
 
-**Tiers.** Priority: 3 or more points, and at least 5 people or 5% of those
-counted, whichever is smaller. Every other place with points is "watch".
+**Tiers.** Priority: 3 or more points, and at least 10 people. A crossing
+with 2 or more points is also priority when 50 or more people use it. For a
+crossing's minimum of 10, the people a new signal there would help (from the
+saved signal screen) count when they are more than the people crossing now,
+and the reason says so. Every other place with points is "watch". Priority
+stretches of one named street within half a mile of each other are one entry,
+with the people and points of the highest-ranked stretch.
+Listed signals, crosswalks and sidewalks must help at least 10 people.
+Sidewalks and protected bike lanes are ordered by minutes saved per mile of
+street; anything under a quarter mile counts as a quarter mile, and the two
+sides of a divided road count once.
 Places with no points are not listed. Each place says in a sentence which
 rule put it where it is.
 
@@ -1016,8 +1025,10 @@ exposure:
     signal_factor: 0.25   # a signal multiplies a crossing's points by this
   fix_first:
     min_points: 3
-    min_people: 5
-    min_share: 0.05       # or this share of those counted, whichever is smaller
+    min_people: 10
+    busy_points: 2        # a crossing with this many points is priority too
+    busy_people: 50       # when this many people use it (null: off)
+    min_share: null       # e.g. 0.05: this share of those counted is enough too
     busiest_share: null   # e.g. 0.10: see below
 ```
 

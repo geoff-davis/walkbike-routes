@@ -1283,7 +1283,8 @@ def _screen_rows(
         rows.append(
             {
                 "rank": int(row["rank"]),
-                "label": text.place_name(screens.label(row)),
+                "label": text.place_name(screens.label(row))
+                + (f" ({words})" if (words := screens.length_words(row)) else ""),
                 "treatment": screens.treatment_label(row["treatment"]),
                 "key": str(row["treatment"]),  # for its colour, whatever its words
                 "minutes": round(float(row["weighted_generalized_minutes_saved"]), 1),

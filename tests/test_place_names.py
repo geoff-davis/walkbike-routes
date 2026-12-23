@@ -274,7 +274,7 @@ def test_places_on_one_run_share_its_end_names_without_working_them_out_again() 
     pts = {f"n{i}": (i * 10, 0) for i in range(n + 1)}
     edges = _net(pts, [(f"r{i}", f"n{i}", f"n{i + 1}", LONG) for i in range(n)])[0]
     risk = exposure.street_risk(edges, "bike")
-    flow = pd.Series({f"r{i}": 10.0 for i in range(0, n, 2)})
+    flow = pd.Series({f"r{i}": 5.0 for i in range(0, n, 2)})  # watch places are not joined
     calls = []
     near = places.Places.street_near
 

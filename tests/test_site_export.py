@@ -319,7 +319,9 @@ def test_each_priority_place_says_where_why_how_many_and_for_which_mode(publishe
     places = json.loads((published / "site.json").read_text())["priority"]
     assert places, "the demo town has priority places"
     for place in places:
-        assert set(place) == {"mode", "tag", "where", "why", "people", "at"}
+        assert set(place) == {
+            "mode", "tag", "where", "why", "people", "at", "points", "signal_helps", "reason",
+        }  # fmt: skip
         assert place["mode"] in ("walk", "bike") and place["tag"][0] in "SC"
         assert place["why"] and isinstance(place["people"], int)
     modes = [p["mode"] for p in places]
@@ -378,7 +380,8 @@ def test_a_destination_called_na_keeps_its_priority_places(tmp_path: Path) -> No
     run.mkdir(parents=True)
     streets = gpd.GeoDataFrame(
         {"rank": [1], "tier": ["priority"], "label": ["Made-up Street"], "people": [12.4],
-         "risk_factors": ["no known sidewalk (+2); 35 mph or faster (+1)"], "exposure": [37.2]},
+         "risk_factors": ["no known sidewalk (+2); 35 mph or faster (+1)"], "exposure": [37.2],
+         "risk_points": [3.0], "tier_reason": ["Priority: a made-up reason."]},
         geometry=[Point(0, 0)],  # with no CRS: no place to point to
     )  # fmt: skip
     pd.DataFrame(
@@ -387,6 +390,8 @@ def test_a_destination_called_na_keeps_its_priority_places(tmp_path: Path) -> No
     (out / "manifest.json").write_text(json.dumps({"settings": {"destinations": []}}))
     places = priority(out, read_summary(out), {run / "exposure_streets.parquet": streets})
     assert [(p["tag"], p["where"], p["people"]) for p in places] == [("S1", "Made-up Street", 12)]
+    assert (places[0]["points"], places[0]["signal_helps"]) == (3.0, 0)
+    assert places[0]["reason"] == "Priority: a made-up reason."
     assert priority(out, read_summary(out), {}) == []
 
 
@@ -399,7 +404,8 @@ def test_a_priority_place_says_why_in_the_current_words(tmp_path: Path) -> None:
     streets = gpd.GeoDataFrame(
         {"rank": [1], "tier": ["priority"], "label": ["Made-up Street"], "people": [12.4],
          "risk_factors": ["words an older run saved (+4)"],
-         "factors": [factors_json(kept)], "exposure": [49.6]},
+         "factors": [factors_json(kept)], "exposure": [49.6],
+         "risk_points": [4.0], "tier_reason": ["Priority: a made-up reason."]},
         geometry=[Point(0, 0)],
     )  # fmt: skip
     pd.DataFrame(

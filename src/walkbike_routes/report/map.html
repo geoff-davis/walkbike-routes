@@ -731,11 +731,11 @@ function draw(){
   badges();heading(r,col);panel(r,bandsOf(r.summary));legend(r,bands);remember();outlineNote();describe();helpBox();fit();
 }
 // Name tags: zoomed out, only each list's top ten, so they do not bury the map.  Each sits in
-// the first of eight directions, at three distances, that covers no other tag, no other place
+// the first of eight directions, at six distances, that covers no other tag, no other place
 // and no danger line, priority places first; a 1px leader joins it to a dot on its place.
 // A crossing's circle reaches SPOT_R px from its point: radius 8 and half its 2px rim.
 const BADGES=[],DLINES=[],DSPOTS=[],SPOT_R=9,BADGE_TOP=10,BADGE_ZOOM=15,badgeLayer=L_.layerGroup().addTo(map);
-const TAG_H=16,TAG_PAD=10,TAG_GAP=[9,20,32],TAG_DIRS=[[1,0],[1,-1],[1,1],[0,-1],[0,1],[-1,0],[-1,-1],[-1,1]];
+const TAG_H=16,TAG_PAD=10,TAG_GAP=[9,20,32,45,60,76],TAG_DIRS=[[1,0],[1,-1],[1,1],[0,-1],[0,1],[-1,0],[-1,-1],[-1,1]];
 let tagMeasure=null;
 function tagWidth(s){if(!tagMeasure){tagMeasure=document.createElement("canvas").getContext("2d");}
   tagMeasure.font="700 12px "+getComputedStyle(document.body).fontFamily;return Math.ceil(tagMeasure.measureText(s).width)+TAG_PAD;}
@@ -746,7 +746,7 @@ function segHits(a,b,x0,y0,x1,y1){let t0=0,t1=1;const dx=b.x-a.x,dy=b.y-a.y;
 function placeTags(list){const pts=list.map(([e,at])=>map.latLngToLayerPoint(at)),segs=[],circles=DSPOTS.map(s=>map.latLngToLayerPoint(s));
   for(const ln of DLINES){let prev=null;for(const ll of ln){const q=map.latLngToLayerPoint(ll);if(prev)segs.push([prev,q]);prev=q;}}
   const boxes=[];
-  return list.map(([e],i)=>{const p=pts[i],w=tagWidth(e.tag),near=segs.filter(([a,b])=>Math.min(a.x,b.x)<p.x+w+50&&Math.max(a.x,b.x)>p.x-w-50&&Math.min(a.y,b.y)<p.y+70&&Math.max(a.y,b.y)>p.y-70);
+  return list.map(([e],i)=>{const p=pts[i],w=tagWidth(e.tag),near=segs.filter(([a,b])=>Math.min(a.x,b.x)<p.x+w+82&&Math.max(a.x,b.x)>p.x-w-82&&Math.min(a.y,b.y)<p.y+102&&Math.max(a.y,b.y)>p.y-102);
     let best=null;
     for(const d of TAG_GAP){for(const [dx,dy] of TAG_DIRS){const k=dx&&dy?Math.SQRT1_2:1,cx=p.x+dx*d*k+dx*w/2,cy=p.y+dy*d*k+dy*TAG_H/2;
       const x0=cx-w/2,y0=cy-TAG_H/2,x1=x0+w,y1=y0+TAG_H;

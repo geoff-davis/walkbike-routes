@@ -33,7 +33,7 @@ STREET_COLUMNS = [
 
 CROSSING_COLUMNS = [
     "rank", "place_id", "label", "people", "risk_points", "risk_factors",
-    "factors", "exposure", "tier", "tier_rank", "tier_reason", "people_by_destination", "physical_edge_ids", "geometry",
+    "factors", "exposure", "tier", "tier_rank", "tier_reason", "signal_helps", "people_by_destination", "physical_edge_ids", "geometry",
 ]  # fmt: skip
 
 
@@ -64,16 +64,27 @@ def ranked(
     counted: float,
     rule: FixFirst,
     flow: str = "people",
+    helped: Mapping[str, float] | None = None,
 ) -> gpd.GeoDataFrame:
     """Places with points and people, each with its tier and why, ranked: priority
     places first, then the rest, each by exposure, so priority places are numbered
-    1, 2, 3 ... without gaps."""
+    1, 2, 3 ... without gaps.  ``helped`` is the people a signal would help, by
+    crossing or junction id: a place counts the most any of its ids has."""
     table = table[table.risk_points.gt(0) & table.people.gt(0)].reset_index(drop=True)
     # Compared at the precision of the bars: route weights 0.1 + 0.7 are 0.8 people.
     scored = [(tidy(p), tidy(n)) for p, n in zip(table.risk_points, table.people, strict=True)]
     busiest = busiest_edge((n for _, n in scored), rule.busiest_share)
-    table["tier"] = [tier_of(p, n, counted, rule, busiest) for p, n in scored]
-    table["tier_reason"] = [tier_reason(p, n, counted, rule, busiest, flow) for p, n in scored]
+    by_id = helped or {}
+    aid = [
+        tidy(max((by_id.get(i, 0.0) for i in str(ids).split(";")), default=0.0))
+        for ids in table.get("physical_edge_ids", pd.Series("", index=table.index))
+    ]
+    table["signal_helps"] = aid
+    judged = list(zip(scored, aid, strict=True))
+    table["tier"] = [tier_of(p, n, counted, rule, busiest, h) for (p, n), h in judged]
+    table["tier_reason"] = [
+        tier_reason(p, n, counted, rule, busiest, flow, h) for (p, n), h in judged
+    ]
     table["_later"] = ~table.tier.astype(str).eq("priority")
     table = table.sort_values(["_later", "exposure", "place_id"], ascending=[True, False, True])
     table = table.reset_index(drop=True)
