@@ -37,7 +37,12 @@ The model's terms, mapped to this tool's network (all assumptions):
   walking on from one street to another (or straight on) across a road of
   a third name crosses it, unmarked unless a marked crossing of that road is
   mapped within 20 m of the node (``network.crosswalks``; OpenStreetMap
-  seldom tags the junction node itself);
+  seldom tags the junction node itself).  Turning onto a busy road is walking
+  along its near side.  Leaving it on the other side crosses it, and is
+  charged there, unless the walk along it passed a place where crossing is
+  free (a signal, or a marked crosswalk of a tertiary road).  A walk that
+  starts or ends on the road, or joins it by a mapped crossing, may leave on
+  either side;
 - **neighborhood commercial** frontage is not known here and is left out;
 - **traveling together** applies only with ``together: true``.
 
@@ -81,10 +86,11 @@ from walkbike_routes.network.pedestrian import (
     build_pedestrian_links,
     evidence_factor,
 )
+from walkbike_routes.network.road_sides import side_joined, side_left
 from walkbike_routes.network.signals import SignalWaitInventory, build_signal_wait_inventory
 from walkbike_routes.numeric import require_finite_settings
 from walkbike_routes.routing.costs import CostComponents
-from walkbike_routes.routing.turns import Junctions
+from walkbike_routes.routing.turns import Junctions, heading_from
 from walkbike_routes.units import mph_to_mps
 
 # Coefficient names, after Table 10.  "_m" terms are per metre of the route.
@@ -433,6 +439,13 @@ class WalkBroachMovements:
             ]
         )
         self.roads_at: dict[str, list[tuple[str, str]]] = {}
+        # Busy roads' own lines, which are walked along one side or the other (a
+        # crossing way or a sidewalk is where it is drawn).
+        self.lines: dict[str, Any] = {}
+        self._legs: dict[tuple[str, str], float] = {}
+        shapes = dict(
+            zip(physical_edges.physical_edge_id.astype(str), physical_edges.geometry, strict=True)
+        )
         for raw in physical_edges.drop(columns="geometry").to_dict("records"):
             row = {str(k): v for k, v in raw.items()}
             edge_id = str(row["physical_edge_id"])
@@ -443,6 +456,8 @@ class WalkBroachMovements:
             self.edges[edge_id] = (road, crossing_way, signalised_crossing(row, legs))
             highway = _text(row.get("highway"))
             if highway in BUSY_HIGHWAYS:
+                if not crossing_way:
+                    self.lines[edge_id] = shapes[edge_id]
                 for node in (str(row["u"]), str(row["v"])):
                     self.roads_at.setdefault(node, []).append((highway, road))
                 for node in {str(row["u"]), str(row["v"])}:
@@ -529,10 +544,82 @@ class WalkBroachMovements:
                 across |= {road for _, road in self.roads_at.get(node, [])}
         return bool(crossed) and crossed <= across
 
+    def _over(self, node: str, road: str) -> str:
+        """What crossing the busy ``road`` at ``node`` is charged as; ``""`` when free."""
+        if node in self.signalised:
+            return ""
+        classes = {highway for highway, r in self.roads_at.get(node, []) if r == road}
+        if classes & ARTERIAL_HIGHWAYS:
+            return "arterial"
+        if not classes or node in self.marked or self.crosswalk(node, road) == "marked":
+            return ""
+        return "collector"
+
+    def _other_legs(self, node: str, road: str, edge_id: str) -> list[float]:
+        """The directions of ``road``'s legs at ``node`` other than ``edge_id``."""
+        found = []
+        for leg, name in self.legs_at.get(node, []):
+            if name != road or leg == edge_id or leg not in self.lines:
+                continue
+            if (leg, node) not in self._legs:
+                self._legs[leg, node] = heading_from(
+                    self.lines[leg], self.junctions.points.get(node)
+                )
+            found.append(self._legs[leg, node])
+        return found
+
+    def _half(self, node: str, road: str) -> bool:
+        """Whether ``road`` at ``node`` is one carriageway, its other a short link away."""
+        for near in self.graph[node]:
+            link = str(self.graph[node][near]["physical_edge_id"])
+            if link in self.median_links and self.edges[link][0] != road:
+                if any(r == road for _, r in self.roads_at.get(near, [])):
+                    return True
+        return False
+
+    def step(self, side: str, u: str, v: str, w: str) -> tuple[CostComponents, str]:
+        """The costs of u-v-w for a walker on ``side`` of link u-v, and the side of v-w.
+
+        The side is kept only on a busy road's own line (see the module notes).
+        """
+        came, goes = (str(self.graph[a][b]["physical_edge_id"]) for a, b in ((u, v), (v, w)))
+        here, crossing_here, signal_here = self.edges[came]
+        onto, crossing_onto, signal_onto = self.edges[goes]
+        along, joins = came in self.lines, goes in self.lines
+        stays = along and joins and (here == onto or not self.junctions.junction(v))
+        kind, half = self.crossed(u, v, w), False
+        if kind:
+            half = self._one_carriageway(u, v, w, kind)
+        leaves = self.junctions.junction(v) and not (stays or crossing_onto)
+        if side and leaves and not (signal_here or signal_onto):
+            left = side_left(
+                self.junctions.heading_away(v, w, v),
+                self.junctions.heading_away(u, v, v),
+                self._other_legs(v, here, came),
+            )
+            over = self._over(v, here) if left and left != side else ""
+            # Two roads crossed in one movement are one crossing, of the busier.
+            if over and (not kind or (over == "arterial" and kind != "arterial")):
+                kind, half = over, self._half(v, here)
+        after = ""
+        if joins and not crossing_here and self._over(v, onto):
+            if stays:
+                after = side
+            else:
+                after = side_joined(
+                    self.junctions.heading_away(u, v, v),
+                    self.junctions.heading_away(v, w, v),
+                    self._other_legs(v, onto, goes),
+                ) or (side if along else "")
+        return self._costs(u, v, w, kind, half), after
+
     def __call__(self, u: str, v: str, w: str) -> CostComponents:
+        """The costs of u-v-w alone, for a walker on either side of the road."""
+        return self.step("", u, v, w)[0]
+
+    def _costs(self, u: str, v: str, w: str, kind: str, half: bool) -> CostComponents:
         metres_s = 1.0 / self.profile.speed_mps
         turn = self.profile.metres("turns") if self.turns(u, v, w) else 0.0
-        kind = self.crossed(u, v, w)
         crossing = (
             self.profile.metres("unsignalised_arterial_crossings")
             if kind == "arterial"
@@ -540,6 +627,6 @@ class WalkBroachMovements:
             if kind == "collector"
             else 0.0
         )
-        if kind and self._one_carriageway(u, v, w, kind):
+        if half:
             crossing *= 0.5
         return CostComponents(turn_cost_s=turn * metres_s, crossing_cost_s=crossing * metres_s)

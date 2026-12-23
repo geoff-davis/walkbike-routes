@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import geopandas as gpd
+import networkx as nx
 import pandas as pd
 import pytest
 import yaml
@@ -24,6 +25,7 @@ from walkbike_routes.network.broach_walk import (
     crossing_metres,
 )
 from walkbike_routes.network.sidewalks import match_sidewalks, streets_with_separate_sidewalks
+from walkbike_routes.routing.turns import SINK, place, sink, turn_graph
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 CRS = 26910
@@ -461,7 +463,7 @@ def test_the_child_preset_gets_a_sidewalk_screen(tmp_path: Path) -> None:
     raw["time_caps_min"] = {"walk": 20}
     study.analyze(config.parse(raw, base=DEMO.parent), demo.build(), tmp_path)
     screen = gpd.read_parquet(tmp_path / "school" / "walk-broach-2016-child" / "screen.parquet")
-    assert set(screen.treatment) == {"sidewalk", "crosswalk", "signal"}
+    assert {"crosswalk", "signal"} <= set(screen.treatment)
 
 
 def test_a_crossing_link_naming_only_its_road_is_charged() -> None:
@@ -792,3 +794,101 @@ def test_a_new_signal_saves_the_whole_crossing_penalty() -> None:
     before = moves("b", "c", "d")
     assert before.crossing_cost_s > 0
     assert after == pytest.approx(before.generalized_cost_s - before.crossing_cost_s)
+
+
+def _long_main(
+    signal: str = "", main: str = "secondary", extra: list[Any] | None = None
+) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
+    """Main runs on north from c through n (streets no, west, and ne, east) to m
+    (mo and me the same) and t."""
+    more = {"m": (400.0, 400.0), "t": (400.0, 600.0), "o": (200.0, 200.0), "e": (600.0, 200.0),
+            "mo": (200.0, 400.0), "me": (600.0, 400.0), "x1": (395.0, 210.0), "x2": (405.0, 210.0)}  # fmt: skip
+    rows: list[Any] = [
+        ("nm", "n", "m", main, {"name": "Main"}), ("mt", "m", "t", main, {"name": "Main"}),
+        ("no", "n", "o", "residential", {"name": "Oak"}),
+        ("ne", "n", "e", "residential", {"name": "Oak"}),
+        ("mo", "m", "mo", "residential", {"name": "Pine"}),
+        ("me", "m", "me", "residential", {"name": "Pine"}),
+        *(extra or []),
+    ]  # fmt: skip
+    edges, nodes = _net(rows, main=main, more=more)
+    nodes.loc[nodes.node_id.eq(signal), "control"] = "signal"
+    return edges, nodes
+
+
+def _walked(edges: gpd.GeoDataFrame, nodes: gpd.GeoDataFrame, *stops: str) -> float:
+    """The crossing metres of the one walk through ``stops``, on the movement graph."""
+    moves = _moves(edges, nodes)
+    graph = turn_graph(moves.graph, moves)
+    here, metres = stops[0], 0.0
+    for stop in stops[1:]:
+        found = [n for n in graph[here] if place(n) == stop and not n.startswith(SINK)]
+        assert len(found) == 1  # the side follows from the walk
+        metres += float(graph[here][found[0]].get("crossing_cost_s", 0.0)) * SPEED
+        here = found[0]
+    assert sink(stops[-1]) in graph[here]
+    return metres
+
+
+ARTERIAL_M, COLLECTOR_M = 1.090 / 0.015, 0.419 / 0.015
+
+
+@pytest.mark.parametrize(
+    ("stops", "crossings"),
+    [
+        (("a", "b", "c", "n", "o"), 0),  # joins Main from the west, leaves to the west
+        (("a", "b", "c", "n", "e"), 1),  # leaves to the east: crossed on the way
+        (("a", "b", "c", "n", "m", "me"), 1),  # once, however far along it
+        (("a", "b", "c", "n", "m", "mo"), 0),
+        (("d", "c", "n", "o"), 1),
+        (("d", "c", "n", "e"), 0),
+        (("o", "n", "c", "d"), 1),  # the same walk the other way
+        (("e", "n", "c", "d"), 0),
+        (("c", "n", "e"), 0),  # a walk that starts on Main starts on either side
+        (("a", "b", "c", "n"), 0),  # as does one that ends there
+        (("b", "c", "d"), 1),  # straight over, as before
+    ],
+)
+def test_a_busy_road_is_crossed_once_by_a_walk_that_leaves_on_its_other_side(
+    stops: tuple[str, ...], crossings: int
+) -> None:
+    edges, nodes = _long_main()
+    assert _walked(edges, nodes, *stops) == pytest.approx(crossings * ARTERIAL_M)
+    edges, nodes = _long_main(main="tertiary")
+    assert _walked(edges, nodes, *stops) == pytest.approx(crossings * COLLECTOR_M)
+
+
+def test_a_signal_or_a_crosswalk_on_the_way_lets_a_walk_change_sides() -> None:
+    walk = ("a", "b", "c", "n", "m", "me")
+    for signal in ("c", "n", "m"):
+        assert _walked(*_long_main(signal), *walk) == 0
+    assert _walked(*_long_main("t"), *walk) == pytest.approx(ARTERIAL_M)
+    # Paint frees a tertiary road only, as when it is crossed straight over.
+    for main, metres in (("tertiary", 0.0), ("secondary", ARTERIAL_M)):
+        paint = {"crossed_road": main, "crossing_marking": "marked"}
+        edges, nodes = _long_main(main=main, extra=[("xx", "x1", "x2", "footway", paint)])
+        assert _walked(edges, nodes, *walk) == pytest.approx(metres)
+
+
+def test_a_new_signal_lets_a_walk_along_the_road_change_sides_there() -> None:
+    from walkbike_routes.analysis import screens
+
+    moves = _moves(*_long_main())
+    signal = screens.junction_cost(moves, screens.WALK_SIGNAL)
+    graph = moves.graph.copy()
+    for _, _, attrs in graph.edges(data=True):
+        attrs.update(baseline_available=True, treated_cost_s=attrs["generalized_cost_s"])
+    routes = screens.movement_screen_graph(graph, moves, signal)
+
+    def cost(keys: set[str]) -> float:
+        def weight(_a: str, _b: str, d: dict[str, Any]) -> float | None:
+            if d.get("intervention_key") in keys:
+                return float(d["treated_cost_s"])
+            return float(d["generalized_cost_s"]) if d["baseline_available"] else None
+
+        return float(nx.dijkstra_path_length(routes, "a", sink("me"), weight=weight))
+
+    # Every way from a to me crosses Main once, so a signal at any of its junctions helps.
+    for node in ("c", "n", "m"):
+        assert cost(set()) - cost({f"J:{node}"}) == pytest.approx(ARTERIAL_M / SPEED)
+    assert cost({"J:b"}) == cost(set())

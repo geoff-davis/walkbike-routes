@@ -78,7 +78,7 @@ from walkbike_routes.network.broach_walk import (
     signalised_crossing,
 )
 from walkbike_routes.routing import local
-from walkbike_routes.routing.turns import SINK, STATE, Transition, sink, turn_graph
+from walkbike_routes.routing.turns import SINK, STATE, Transition, arrival, sink, state, turn_graph
 
 
 @dataclass(frozen=True)
@@ -302,15 +302,35 @@ def junction_cost(movements: Transition | None, treatment: Treatment) -> Junctio
         else:
             changed.signalised = _Everywhere()
 
-        def walk_crossing(u: str, v: str, w: str) -> float | None:
-            if not walk.crossed(u, v, w):  # no unsignalised crossing of a busy road here
-                return None
-            # The model has no signal-delay term: a new signal's wait is not in the cost.
-            new = changed(u, v, w).generalized_cost_s
-            return new if new < walk(u, v, w).generalized_cost_s - 1e-9 else None
-
-        return walk_crossing
+        return _WalkCrossing(walk, changed)
     return None
+
+
+class _WalkCrossing:
+    """The treated costs of walking movements where a crossing is improved."""
+
+    def __init__(self, walk: WalkBroachMovements, changed: WalkBroachMovements) -> None:
+        self.walk, self.changed = walk, changed
+
+    def __call__(self, u: str, v: str, w: str) -> float | None:
+        found = self.step("", u, v, w)
+        return found[0] if found else None
+
+    def step(self, side: str, u: str, v: str, w: str) -> tuple[float, str] | None:
+        """The treated cost of u-v-w from ``side``, and the side after it.
+
+        None where the treatment changes neither.  A walker along the road can change
+        sides at the new crossing, so they are then on either side of it.
+        """
+        if not self.walk.junctions.junction(v):
+            return None
+        costs, after = self.walk.step(side, u, v, w)
+        # The model has no signal-delay term: a new signal's wait is not in the cost.
+        new, treated_after = self.changed.step(side, u, v, w)
+        now, then = costs.generalized_cost_s, new.generalized_cost_s
+        if then < now - 1e-9 or (treated_after != after and then <= now + 1e-9):
+            return then, treated_after
+        return None
 
 
 def screen_graph(
@@ -362,27 +382,43 @@ def movement_screen_graph(
     treated cost.  With ``junction``, a movement whose cost the treatment
     lowers takes the treated movement cost instead, and is keyed to its
     junction (``intervention_key`` ``J:<node>``) so it can be tried alone;
-    a movement onto a treated link stays with the link.  The virtual links
+    a movement onto a treated link stays with the link.  Where the treatment
+    also changes which side of a road the walker is on, the treated movement is
+    an edge of its own that today's routes cannot use.  The virtual links
     joining states to their sinks are always available.
     """
     expanded = turn_graph(graph, transition, also=("treated_cost_s",))
-    for a, b, attrs in expanded.edges(data=True):
+    step = getattr(junction, "step", None)
+    for a, b, attrs in list(expanded.edges(data=True)):
         if attrs.get("virtual"):
             attrs["baseline_available"] = True
             continue
         if junction is None or a.startswith(SINK) or a.count(STATE) != 1 or b.count(STATE) != 1:
             continue  # a start node, or a state that is no plain arrival u-v
-        u, v = a.split(STATE)
-        w = b.split(STATE)[1]
-        new = junction(u, v, w)
-        if new is None:
-            continue
-        movement = transition(u, v, w).generalized_cost_s
+        u, v, side = arrival(a)
+        _, w, after = arrival(b)
+        treated_after = after
+        if step is not None:
+            treated = step(side, u, v, w)
+            if treated is None:
+                continue
+            new, treated_after = treated
+            movement = transition.step(side, u, v, w)[0].generalized_cost_s  # type: ignore[attr-defined]
+        else:
+            cost = junction(u, v, w)
+            if cost is None:
+                continue
+            new, movement = cost, transition(u, v, w).generalized_cost_s
         link, link_treated = (
             float(attrs["generalized_cost_s"]) - movement,
             float(attrs["treated_cost_s"]) - movement,
         )
         if link_treated < link - 1e-9:
+            continue
+        if treated_after != after:
+            moved = {**attrs, "treated_cost_s": link + new, "intervention_key": JUNCTION + v}
+            moved["baseline_available"] = False
+            expanded.add_edge(a, state(v, w, treated_after), **moved)
             continue
         attrs["treated_cost_s"] = link + new
         attrs["intervention_key"] = JUNCTION + v

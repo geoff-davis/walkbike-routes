@@ -682,3 +682,39 @@ def test_a_crossing_ways_node_counts_where_the_way_is_classed_for_another_road(
     at_centre["geometry"] = LineString([(3, -10), (0, 0)])
     factors = _junction_crossing(at_centre, centre=paint)
     assert (words in factors) if words else ("crosswalk" not in factors)
+
+
+def test_someone_walking_along_a_road_crosses_it_only_to_leave_on_the_other_side() -> None:
+    # Main runs east from c through c4 (Pine, north p1 and south p2) to e.
+    main = {"name": "Main Street", "highway": "secondary"}
+    rows = []
+    for pid, u, v, line, attrs in [
+        ("m1", "c", "c4", [(0, 0), (50, 0)], main), ("m2", "c4", "e", [(50, 0), (100, 0)], main),
+        ("p1", "c4", "p1", [(50, 0), (50, 90)], {"name": "Pine Street"}),
+        ("p2", "p2", "c4", [(50, -90), (50, 0)], {"name": "Pine Street"}),
+    ]:  # fmt: skip
+        row = _edge(pid, "w", "c", **attrs)
+        row.update(u=u, v=v, geometry=LineString(line))
+        rows.append(row)
+    base = _edges()
+    edges = _with(gpd.GeoDataFrame(base[~base.physical_edge_id.eq("me")]), rows)
+    extra = gpd.GeoDataFrame(
+        {"node_id": ["c4", "p1", "p2"], "control": "none", "crossing_marking": ""},
+        geometry=[Point(50, 0), Point(50, 90), Point(50, -90)], crs=edges.crs,
+    )  # fmt: skip
+
+    def crossed(route: str, mode: str, signal: str = "") -> list[str]:
+        nodes = gpd.GeoDataFrame(pd.concat([_nodes(), extra], ignore_index=True))
+        nodes.loc[nodes.node_id.eq(signal), "control"] = "signal"
+        return exposure.crossing_events(_shares((route, 1.0)), edges, nodes, mode).place.tolist()
+
+    assert crossed("os;m1;p2", "walk") == []  # from the south and back to the south
+    assert crossed("on;m1;p1", "walk") == []  # the same on the north side
+    assert crossed("os;m1;p1", "walk") == ["J:c4"]  # to the north: once, where it leaves
+    assert crossed("p1;m1;os", "walk") == ["J:c"]
+    assert crossed("os;m1;p1", "walk", "c") == ["J:c"]  # or at the signal on the way
+    assert crossed("m1;p1", "walk") == []  # starting on the road, on either side
+    assert crossed("os;on", "walk") == ["J:c"]
+    # Someone cycling keeps right, so each left turn crosses: onto Main, and off it.
+    assert crossed("on;m1;p1", "bike") == ["J:c", "J:c4"]
+    assert crossed("os;m1;p2", "bike") == []
