@@ -241,6 +241,7 @@ def report_blocks(out: Path, manifest: dict[str, Any], scored: Scored | None = N
         Away("", ABOUT, note=True),
     ]
     rules = run_rules(manifest)
+    said = exposure_factors.wording(manifest)
     has_lists = any(path.name == "exposure_streets.parquet" for path in scored)
     if has_lists:
         any_decayed = bool(summary.get("decay_curve", pd.Series(dtype=str)).map(text.decayed).any())
@@ -254,7 +255,7 @@ def report_blocks(out: Path, manifest: dict[str, Any], scored: Scored | None = N
             *((("Route-cost minutes", text.ROUTE_COST_DOC),) if route_cost else ()),
         )
         blocks += [Heading(2, "Key terms"), Terms(terms, more)]
-    together = combined_sections(out, summary, labels, listed, rules, scored)
+    together = combined_sections(out, summary, labels, listed, rules, scored, said)
     parts = [together]
     for destination_id in dict.fromkeys(summary.destination_id):
         rows = summary[summary.destination_id.eq(destination_id)]
@@ -262,6 +263,7 @@ def report_blocks(out: Path, manifest: dict[str, Any], scored: Scored | None = N
             destination_sections(
                 out / destination_id, labels.get(destination_id, destination_id), rows, names,
                 listed, rules, brief=bool(together.main), links=links, scored=scored,
+                said=said,
             )
         )  # fmt: skip
     for part in parts:
@@ -328,6 +330,7 @@ def destination_sections(
     brief: bool = False,
     links: gpd.GeoDataFrame | None = None,
     scored: Scored | None = None,
+    said: exposure_factors.Wording = exposure_factors.PLAIN,
 ) -> Sections:
     """One destination: who can get there, the priority places, and the reference tables.
 
@@ -361,7 +364,7 @@ def destination_sections(
         )
         found.main += fix_first_blocks(
             mode, streets, crossings, unit, is_decayed, rules=rules,
-            limit=FIRST_ROWS if brief else None, where=where,
+            limit=FIRST_ROWS if brief else None, where=where, said=said,
         )  # fmt: skip
         if not brief:
             found.watch += watch_blocks(
@@ -572,6 +575,7 @@ def exposure_table(
     reasons: bool = True,
     factors: bool = True,
     where: tuple[str, str] | None = None,
+    said: exposure_factors.Wording = exposure_factors.PLAIN,
 ) -> Table:
     """Places by rank, with the factors behind their points.
 
@@ -601,7 +605,7 @@ def exposure_table(
             row.append(text.length(float(shape.length)) if shape is not None else "–")
         row.append(text.points(float(r["risk_points"])))
         if factors:
-            row.append(_lines(exposure_factors.reasons(r)))
+            row.append(_lines(exposure_factors.reasons(r, said)))
         if reasons:
             row.append(_reason(r))
         if labels is not None:
@@ -641,6 +645,7 @@ def fix_first_blocks(
     rules: ExposureRules | None = None,
     limit: int | None = None,
     where: tuple[str, str] | None = None,
+    said: exposure_factors.Wording = exposure_factors.PLAIN,
 ) -> list[Block]:
     """The priority streets and crossings of one run, by rank: all, or the first ``limit``."""
     rules = rules or ExposureRules()
@@ -668,7 +673,7 @@ def fix_first_blocks(
             continue
         shown = first.sort_values("rank").head(limit) if limit else first
         table = exposure_table(
-            shown, flow, streets=is_street, labels=labels, reasons=reasons, where=where
+            shown, flow, streets=is_street, labels=labels, reasons=reasons, where=where, said=said
         )
         if len(shown) > FIRST_ROWS + MORE_SLACK:  # a long list opens at its first rows
             table = replace(table, more_after=FIRST_ROWS)
@@ -734,6 +739,7 @@ def combined_sections(
     listed: set[Path],
     rules: ExposureRules | None = None,
     scored: Scored | None = None,
+    said: exposure_factors.Wording = exposure_factors.PLAIN,
 ) -> Sections:
     """The priority and watch lists with every destination's routes added up."""
     scored = scored or {}
@@ -772,7 +778,7 @@ def combined_sections(
         name = MODE_NAMES.get(mode, mode)
         found.main += fix_first_blocks(
             name, scored[streets], scored[crossings], unit, is_decayed,
-            labels, rules, where=(where[0], run.name) if where else None,
+            labels, rules, where=(where[0], run.name) if where else None, said=said,
         )  # fmt: skip
         found.main += _combined_screen(out, run.name, summary, listed, labels, unit, is_decayed)
         found.watch += watch_blocks(

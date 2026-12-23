@@ -19,15 +19,18 @@ from walkbike_routes.analysis.exposure_factors import (
     DROP_OFF,
     FAST,
     NO_SIDEWALK,
+    PLAIN,
     SIGNAL,
     UNMARKED,
     WIDE,
+    Wording,
     factor,
     factors_from_json,
     factors_json,
     factors_text,
     reasons,
     traffic_words,
+    wording,
 )
 from walkbike_routes.analysis.exposure_rules import RiskPoints, signal_words, tidy
 
@@ -51,13 +54,13 @@ from walkbike_routes.analysis.exposure_rules import RiskPoints, signal_words, ti
         ([factor(BIKE_LTS, 2, level=5)], "traffic stress 5 (+2)"),
         (
             [factor(NO_SIDEWALK, 4, band=2, counted=False), factor(FAST, 1, mph=35.0)],
-            "no known sidewalk, on a street with 10,000 to 20,000 vehicles a day (estimated "
-            "from the road type) (+4); 35 mph or faster (+1)",
+            "no sidewalk recorded on the map (check on site), on a street with 10,000 to 20,000 "
+            "vehicles a day (estimated from the road type) (+4); 35 mph or faster (+1)",
         ),
         (
             [factor(NO_SIDEWALK, 4, band=4, counted=True), factor(DROP_OFF, 1, share=0.5)],
-            "no known sidewalk, on a street with 30,000 or more vehicles a day (+4); among the "
-            "busiest 50% of streets for car trips to the destination (such as school drop-off) (+1)",
+            "no sidewalk recorded on the map (check on site), on a street with 30,000 or more "
+            "vehicles a day (+4); among the busiest 50% of streets for car trips to the destination (such as school drop-off) (+1)",
         ),
         (
             [factor(CROSSING_ROAD, road="East Main Street / West Main Street"),
@@ -69,7 +72,7 @@ from walkbike_routes.analysis.exposure_rules import RiskPoints, signal_words, ti
         ),
         (
             [factor(CROSSING_BAND, 1, band=1, counted=True), factor(UNMARKED, 1, unknown=True)],
-            "5,000 to 10,000 vehicles a day (+1); crosswalk unknown (none on the map) (+1)",
+            "5,000 to 10,000 vehicles a day (+1); no crosswalk recorded on the map (check on site) (+1)",
         ),
         (
             [factor(CROSSING_BAND, 2, band=2, counted=False), factor(FAST, 1, mph=30.0),
@@ -214,8 +217,49 @@ def test_a_saved_place_reads_in_the_current_words() -> None:
     """A run scored before a change of wording prints the new words (bsc#227)."""
     kept = (factor(BIKE_LTS, 4, level=4), factor(DROP_OFF, 1, share=0.1))
     old = "very high traffic stress for cycling (level 4 of 4) (+4); ... (drop-off) (+1)"
-    assert reasons({"risk_factors": old, "factors": factors_json(kept)}) == factors_text(kept)
+    assert reasons({"risk_factors": old, "factors": factors_json(kept)}, PLAIN) == factors_text(
+        kept
+    )
     assert "(drop-off)" not in factors_text(kept) and "suits only" in factors_text(kept)
     # A run saved before the factors column keeps its words.
-    assert reasons({"risk_factors": old}) == old
-    assert reasons({"risk_factors": old, "factors": math.nan}) == old
+    assert reasons({"risk_factors": old}, PLAIN) == old
+    assert reasons({"risk_factors": old, "factors": math.nan}, PLAIN) == old
+
+
+def test_a_study_s_own_sidewalks_and_schools_change_its_words() -> None:
+    kept = (factor(NO_SIDEWALK, 4, band=4, counted=True), factor(DROP_OFF, 1, share=0.1))
+    street = "on a street with 30,000 or more vehicles a day (+4); "
+    on_map = f"no sidewalk recorded on the map (check on site), {street}"
+    own = f"no sidewalk on record (check on site), {street}"
+    any_trip = (
+        "among the busiest 10% of streets for car trips to the destination "
+        "(such as school drop-off) (+1)"
+    )
+    school = "in the top 10% of streets for school drop-off traffic (+1)"
+    row = {"factors": factors_json(kept), "risk_factors": "not read"}
+    assert reasons(row, PLAIN) == on_map + any_trip
+    assert reasons(row, Wording(own_sidewalks=True)) == own + any_trip
+    assert reasons(row, Wording(schools=True)) == on_map + school
+    assert reasons(row, Wording(own_sidewalks=True, schools=True)) == own + school
+
+
+@pytest.mark.parametrize(
+    ("layers", "categories", "said"),
+    [
+        ([], ["school", "school"], Wording(schools=True)),
+        ([], ["school", "station"], PLAIN),
+        ([], ["school", None], PLAIN),
+        ([], [], PLAIN),
+        (["signals"], ["station"], PLAIN),
+        (["signals", "sidewalks"], ["station"], Wording(own_sidewalks=True)),
+    ],
+)
+def test_the_wording_comes_from_the_run_s_manifest(
+    layers: list[str], categories: list[str | None], said: Wording
+) -> None:
+    manifest = {
+        "local_layers": [{"kind": kind, "name": "Made up"} for kind in layers],
+        "settings": {"destinations": [{"id": "a", "category": c} for c in categories]},
+    }
+    assert wording(manifest) == said
+    assert wording({"settings": {"destinations": []}}) == PLAIN

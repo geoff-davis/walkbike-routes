@@ -76,7 +76,7 @@ def test_report_alone_shows_new_words_and_a_new_default_rule(
     monkeypatch.setattr(cli, "build", _no_routing)
     # New words for every factor, and a new default priority rule in the code.
     words = exposure_factors.factor_words
-    monkeypatch.setattr(exposure_factors, "factor_words", lambda f: f"made-up {words(f)}")
+    monkeypatch.setattr(exposure_factors, "factor_words", lambda *a: f"made-up {words(*a)}")
     monkeypatch.setattr(exposure_rules, "FixFirst", _LooserRule)
     cli.main(["report", "--fresh", "--out", str(out)])
     cli.main(["site-export", "--fresh", "--out", str(out)])

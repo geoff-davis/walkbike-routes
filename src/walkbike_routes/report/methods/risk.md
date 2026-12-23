@@ -72,7 +72,7 @@ vehicles a day. Going along a road or turning right is not a crossing.
 At a junction the map seldom puts the crosswalk on the junction itself, so
 a crossing of the road mapped within 20 m of it counts: if one is marked, the
 junction has a marked crosswalk. With none mapped there, the crossing reads
-"crosswalk unknown" and keeps the point.
+"no crosswalk recorded on the map (check on site)" and keeps the point.
 
 At a stop sign the points are not lowered: the map does not say whether a
 stop is all-way, so it is taken to be for the side street only.

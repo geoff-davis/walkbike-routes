@@ -258,7 +258,7 @@ def _destination_data(out: Path, got: _Inputs, destination_id: str) -> dict[str,
     )
     return page_data(
         destination_id, runs, got.links, got.homes, target, out / destination_id, listed, drawn,
-        scored=got.scored,
+        scored=got.scored, said=exposure_factors.wording(got.manifest),
     )  # fmt: skip
 
 
@@ -349,7 +349,8 @@ def site_maps(
     run_ids = set(got.summary.destination_id.astype(str))
     shown = {d: name for d, name in files.items() if d in run_ids}
     data = _saved(cache, "combined", lambda: combined_page_data(
-        out, got.summary, got.links, got.destinations, got.listed, got.outlines, got.scored
+        out, got.summary, got.links, got.destinations, got.listed, got.outlines, got.scored,
+        exposure_factors.wording(got.manifest),
     ))  # fmt: skip
     menu = _menu(got, joint if data is not None else None, shown)
     if data is not None:
@@ -472,7 +473,8 @@ def build_maps(
     # A map that draws a crash layer credits it.
     manifest = _crediting(got.manifest, crash_credits(crashes_too))
     together = _saved(cache, "combined", lambda: combined_page_data(
-        out, summary, got.links, got.destinations, listed, got.outlines, got.scored
+        out, summary, got.links, got.destinations, listed, got.outlines, got.scored,
+        exposure_factors.wording(got.manifest),
     ))  # fmt: skip
     # Each page is map.html in its own folder beside the others.
     ids = list(dict.fromkeys(summary.destination_id.astype(str)))
@@ -620,6 +622,7 @@ def combined_page_data(
     listed: set[Path],
     outlines: gpd.GeoDataFrame | None = None,
     scored: Scored | None = None,
+    said: exposure_factors.Wording = exposure_factors.PLAIN,
 ) -> dict[str, Any] | None:
     """The page for every destination together, or None when the run has no such lists.
 
@@ -694,7 +697,7 @@ def combined_page_data(
                     out, run.name, ids, listed, to_degrees, labels, limit
                 ),
                 "screened": any(p in listed for p in _screen_paths(out, run.name, ids, limit)),
-                **_exposure(where, to_degrees, scored, labels),
+                **_exposure(where, to_degrees, scored, labels, said),
             }
         )  # fmt: skip
     shown = destinations[destinations.destination_id.astype(str).isin(ids)]
@@ -768,6 +771,7 @@ def page_data(
     shown: gpd.GeoDataFrame | None = None,
     *,
     scored: Scored | None = None,
+    said: exposure_factors.Wording = exposure_factors.PLAIN,
 ) -> dict[str, Any]:
     """Everything the page draws, in latitude and longitude.
 
@@ -854,7 +858,7 @@ def page_data(
                 "screen": _screen(run.folder / "screen.parquet", to_degrees, found, flows[run.id]),
                 # Whether the run worked barriers out for this view (it may have found none).
                 "screened": found(run.folder / "screen.parquet"),
-                **_exposure(run.folder, to_degrees, scored),
+                **_exposure(run.folder, to_degrees, scored, said=said),
             }
         )
     agreement = {
@@ -1323,6 +1327,7 @@ def _exposure(
     to_degrees: Transformer,
     scored: Scored,
     labels: Mapping[str, str] | None = None,
+    said: exposure_factors.Wording = exposure_factors.PLAIN,
 ) -> dict[str, Any]:
     """A run's streets and crossings for the page, and how many are priority.
 
@@ -1354,7 +1359,7 @@ def _exposure(
                     "people": text.people(_finite(row["people"], 12)),
                     "points": text.points(_significant(row["risk_points"])),
                     "length": text.length(float(geometry.length)) if kind == "street" else "",
-                    "factors": exposure_factors.reasons(row),
+                    "factors": exposure_factors.reasons(row, said),
                     "tier": str(row["tier"]),
                     "reason": str(row["tier_reason"]),
                     "from": from_each(row.get("people_by_destination"), labels or {}),
