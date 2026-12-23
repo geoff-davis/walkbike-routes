@@ -487,7 +487,7 @@ def test_the_screen_report_says_how_many_people_each_change_helps(
             "best_part_kind": [""] * 3, "best_part_minutes_saved": [math.nan] * 3,
         }
     )  # fmt: skip
-    assert len(screen_table(screen).rows) == 2  # a crosswalk must help 10 people to be listed
+    assert len(screen_table(screen).rows) == 0  # each must help 10 people to be listed
     monkeypatch.setattr(screens, "PRIORITY_PEOPLE", 0.0)
     table = screen_table(screen)
     assert table.header[3:5] == ("People helped", "Share of those counted")
@@ -602,12 +602,12 @@ def _road(metres: float, y: float = 0.0) -> LineString:
     return LineString([(0, y), (metres, y)])
 
 
-def test_signals_crosswalks_and_sidewalks_must_help_ten_people() -> None:
+def test_every_kind_of_change_must_help_ten_people() -> None:
     rows = [(kind, 5.0, people, _road(500)) for kind in screens.TREATMENT_WORDS
             for people in (10.0, 9.9)]  # fmt: skip
     kept = screens.priorities(_kinds(rows))
-    few = set(kept[kept.benefiting_weight.lt(10)].treatment)
-    assert few.isdisjoint({"signal", "crosswalk", "sidewalk"}) and "bike_lane" in few
+    assert {"signal", "crosswalk", "sidewalk", "bike_lane"} == set(kept.treatment)
+    assert kept.benefiting_weight.tolist() == [10.0] * 4
 
 
 def test_sidewalks_and_bike_lanes_are_ordered_by_minutes_saved_per_mile() -> None:

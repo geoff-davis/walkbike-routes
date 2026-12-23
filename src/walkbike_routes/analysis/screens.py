@@ -136,9 +136,9 @@ MIN_MINUTES_SAVED = 0.05
 # those saving at least this share of the best of that kind.
 PRIORITY_ROWS = 5
 PRIORITY_SHARE = 0.10
-# Signals, crosswalks and sidewalks must help at least this many people.
+# Signals, crosswalks, sidewalks and bike lanes must help at least this many people.
 PRIORITY_PEOPLE = 10.0
-PEOPLE_KINDS = frozenset({"signal", "crosswalk", "sidewalk"})
+PEOPLE_KINDS = frozenset({"signal", "crosswalk", "sidewalk", "bike_lane"})
 # Sidewalks and bike lanes are ordered by minutes saved per mile, since a longer one
 # saves more only by being longer; anything shorter counts as this long.
 PER_MILE_KINDS = frozenset({"sidewalk", "bike_lane"})
@@ -796,7 +796,8 @@ def priorities(
     """The places worth listing: for each kind of change, in the order the run wrote
     them, at most ``rows``, numbered from 1.
 
-    Signals, crosswalks and sidewalks must help :data:`PRIORITY_PEOPLE` people.
+    Signals, crosswalks, sidewalks and bike lanes must help :data:`PRIORITY_PEOPLE`
+    people.
     Sidewalks and bike lanes are ordered by minutes saved per mile of street
     (``minutes_per_mile``, with ``miles`` the length of the street), the rest by
     minutes saved.  Places under ``share`` of the best of their kind, by the
