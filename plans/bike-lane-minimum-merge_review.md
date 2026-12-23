@@ -2,9 +2,9 @@
 
 ## Current state
 
-- Status: waiting for review, round 1
+- Status: accepted at `4eceaac` in round 1
 - Review target: merge commit `4eceaac7c91f6fd7ab74464050858f16fcb5dac5` (parents `0d61251` and `7690961`)
-- Open findings: none yet
+- Open findings: none
 - Decisions needed from the user: none; Geoff approved this merge on 2026-12-23
 
 ## Loop
@@ -27,3 +27,18 @@
 - What was combined: people-helped at its merge commit.
 - Conflicts, all resolved by keeping both sides: none.
 - Evidence: `make check` passed, 1,749 tests.
+
+## Verdict, loop combine-four-1, round 1
+
+- Target: `4eceaac7c91f6fd7ab74464050858f16fcb5dac5`
+- Verdict: accepted
+- Scope: bike-lane-minimum merge resolution.
+
+`git merge-tree --write-tree HEAD^1 HEAD^2` succeeded and produced
+exactly the target's tree. The remerge diff is empty.
+`uv sync --locked` and both parent-to-merge whitespace checks
+passed. `make check` passed all 1,749 tests.
+
+CF-01 was introduced by the route-priorities merge `81ba032` and
+is still present in this combined tree. It remains open for the
+stack in `plans/route-priorities-merge_review.md`.
