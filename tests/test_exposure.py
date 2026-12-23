@@ -305,6 +305,11 @@ def test_one_signal_covers_both_nodes_of_a_divided_junction() -> None:
     edges = _with(_edges(), [m2, o2])
     crossings = exposure.exposed_crossings(events, edges, gpd.GeoDataFrame(nodes), "bike", 6)
     assert len(crossings) == 1 and crossings.risk_points.iloc[0] == 0.5
+    # The signal screen may name the other node of the junction routes use.
+    plain = gpd.GeoDataFrame(nodes.assign(control="none"))
+    four = events.iloc[:1].assign(weight=4.0)
+    found = exposure.exposed_crossings(four, edges, plain, "bike", 100, helped={"J:c2": 12.0})
+    assert found.signal_helps.tolist() == [12.0] and found.people.tolist() == [4.0]
 
 
 def test_a_crosswalk_ending_on_another_road_of_the_same_class_still_counts_it() -> None:
@@ -741,3 +746,38 @@ def test_watch_stretches_are_not_joined() -> None:
     found = exposure.exposed_streets(edges, pd.Series({"s0": 20.0, "s1": 4.0}), risk, counted=100)
     assert found.tier.tolist() == ["priority", "watch"]
     assert "nearby" not in " ".join(found.label)
+
+
+def test_a_crossing_everyone_avoids_is_priority_when_a_signal_would_help_enough() -> None:
+    busy: dict[str, object] = {"traffic_aadt": 40000.0}
+    args = (
+        _edges(mw=busy, me=busy),
+        _nodes(),
+        pd.Series({"on": 12.0}),
+        _shares(("on", 12.0)),
+        "bike",
+    )
+
+    def crossings(helped: dict[str, float]) -> gpd.GeoDataFrame:
+        runs = {"a": exposure.RunFlows(args[2], args[3], helped=helped)}
+        return exposure.combined_exposure(args[0], args[1], runs, "bike")[1]
+
+    assert crossings({}).empty and crossings({"J:c": 9.9}).empty
+    found = crossings({"J:c": 12.0})
+    assert found.physical_edge_ids.tolist() == ["J:c"] and found.tier.tolist() == ["priority"]
+    assert found.people[0] == 0 and found.signal_helps[0] == 12
+    assert "a signal here would help about 12" in found.tier_reason[0]
+
+
+def test_joining_stretches_moves_no_other_street_into_priority() -> None:
+    edges = _stretches(0, 700, 5000, 9000)
+    edges["name"] = ["Long Road", "Long Road", "Elm Street", "Oak Street"]
+    rule = exposure_rules.FixFirst(busiest_share=0.5)
+    risk = exposure.street_risk(edges, "bike")
+    flow = pd.Series({"s0": 100.0, "s1": 90.0, "s2": 80.0, "s3": 70.0})
+    for points in ([1.0] * 4, [3.0, 3.0, 1.0, 1.0]):
+        found = exposure.exposed_streets(
+            edges, flow, risk.assign(risk_points=points), counted=400, rule=rule
+        )
+        assert found.tier.tolist() == ["priority", "watch", "watch"]
+        assert found.physical_edge_ids[0] == "s0;s1"

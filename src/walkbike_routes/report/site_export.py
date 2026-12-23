@@ -257,7 +257,7 @@ def changes(out: Path, summary: pd.DataFrame) -> list[dict[str, Any]]:
         frames = {d: gpd.read_parquet(p) for d, p in paths.items() if p.is_file()}
         listed = screens.priorities(screens.combined(frames))
         for row in listed.to_dict("records"):
-            miles = row["miles"]
+            miles, rate = row["miles"], row["minutes_per_mile"]
             found.append(
                 {
                     "mode": mode,
@@ -267,6 +267,8 @@ def changes(out: Path, summary: pd.DataFrame) -> list[dict[str, Any]]:
                     "people_helped": round(float(row["benefiting_weight"])),
                     "minutes_saved": round(float(row["weighted_generalized_minutes_saved"]), 1),
                     "miles": None if pd.isna(miles) else round(float(miles), 2),
+                    # What sidewalks and bike lanes are ordered by; None for the rest.
+                    "minutes_per_mile": None if pd.isna(rate) else round(float(rate), 1),
                 }
             )
     return found

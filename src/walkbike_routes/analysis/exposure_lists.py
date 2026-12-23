@@ -65,15 +65,19 @@ def ranked(
     rule: FixFirst,
     flow: str = "people",
     helped: Mapping[str, float] | None = None,
+    busiest: float | None = None,
 ) -> gpd.GeoDataFrame:
     """Places with points and people, each with its tier and why, ranked: priority
     places first, then the rest, each by exposure, so priority places are numbered
     1, 2, 3 ... without gaps.  ``helped`` is the people a signal would help, by
-    crossing or junction id: a place counts the most any of its ids has."""
-    table = table[table.risk_points.gt(0) & table.people.gt(0)].reset_index(drop=True)
+    crossing or junction id: a place counts the most any of its ids has, and one
+    nobody uses now is listed only when that makes it a priority.  ``busiest`` is
+    the edge of the busiest share, when the caller has worked it out already."""
+    table = table[table.risk_points.gt(0)].reset_index(drop=True)
     # Compared at the precision of the bars: route weights 0.1 + 0.7 are 0.8 people.
     scored = [(tidy(p), tidy(n)) for p, n in zip(table.risk_points, table.people, strict=True)]
-    busiest = busiest_edge((n for _, n in scored), rule.busiest_share)
+    if busiest is None:
+        busiest = busiest_edge((n for _, n in scored if n > 0), rule.busiest_share)
     by_id = helped or {}
     aid = [
         tidy(max((by_id.get(i, 0.0) for i in str(ids).split(";")), default=0.0))
@@ -85,6 +89,7 @@ def ranked(
     table["tier_reason"] = [
         tier_reason(p, n, counted, rule, busiest, flow, h) for (p, n), h in judged
     ]
+    table = table[table.people.gt(0) | table.tier.astype(str).eq("priority")].reset_index(drop=True)
     table["_later"] = ~table.tier.astype(str).eq("priority")
     table = table.sort_values(["_later", "exposure", "place_id"], ascending=[True, False, True])
     table = table.reset_index(drop=True)

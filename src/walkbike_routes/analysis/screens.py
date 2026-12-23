@@ -54,7 +54,7 @@ import networkx as nx
 import pandas as pd
 from shapely.geometry import LineString, Point
 from shapely.geometry.base import BaseGeometry
-from shapely.ops import unary_union
+from shapely.ops import linemerge, unary_union
 
 from walkbike_routes.analysis.barriers import barrier_sections
 from walkbike_routes.analysis.interventions import generalized_cost_reduction_screen
@@ -804,12 +804,18 @@ def priorities(
 
 
 def street_miles(geometry: BaseGeometry) -> float:
-    """The length of a street in miles, each side of a divided road counting half."""
-    parts = [
+    """The length of a street in miles, each side of a divided road counting half.
+
+    Pieces that lead on from each other are one line, so a street that turns back
+    beside itself is measured whole: only separate lines are sides of a road.
+    """
+    lines = [
         p
         for p in getattr(geometry, "geoms", [geometry])
         if p.geom_type == "LineString" and p.length
     ]
+    merged = linemerge(lines) if len(lines) > 1 else geometry
+    parts = lines if len(lines) < 2 else list(getattr(merged, "geoms", [merged]))
     metres = 0.0
     for i, line in enumerate(parts):
         pieces = max(1, math.ceil(line.length / PIECE_M))

@@ -233,14 +233,17 @@ def exposed_streets(
         )  # fmt: skip
     # Fewer points are enough at a busy crossing, not along a street.
     rule = replace(rule or FixFirst(), busy_people=None)
-    rows = _near_stretches(rows, counted, rule)
+    # Judged before stretches are joined, so that joining some moves no others.
+    scored = [(float(str(r["risk_points"])), float(str(r["people"]))) for r in rows]
+    edge = busiest_edge((tidy(n) for p, n in scored if p > 0 and n > 0), rule.busiest_share)
+    rows = _near_stretches(rows, counted, rule, edge)
     tell_apart(rows)
     return ranked(pd.DataFrame(rows, columns=STREET_COLUMNS[1:]), STREET_COLUMNS, edges.crs,
-                   counted, rule, flow_noun)  # fmt: skip
+                   counted, rule, flow_noun, busiest=edge)  # fmt: skip
 
 
 def _near_stretches(
-    rows: list[dict[str, Any]], counted: float, rule: FixFirst
+    rows: list[dict[str, Any]], counted: float, rule: FixFirst, busiest: float
 ) -> list[dict[str, Any]]:
     """The rows with one street's priority stretches near each other as one entry.
 
@@ -252,7 +255,7 @@ def _near_stretches(
     entries: defaultdict[str, list[list[dict[str, Any]]]] = defaultdict(list)
     for row in sorted(rows, key=lambda r: (-r["exposure"], r["place_id"])):
         name = str(row["street"])
-        tier = tier_of(tidy(row["risk_points"]), tidy(row["people"]), counted, rule)
+        tier = tier_of(tidy(row["risk_points"]), tidy(row["people"]), counted, rule, busiest)
         if tier != "priority" or not name or name.startswith("unnamed"):
             kept.append(row)
             continue

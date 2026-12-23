@@ -12,7 +12,7 @@ import geopandas as gpd
 import pandas as pd
 import pytest
 import yaml
-from shapely.geometry import Point
+from shapely.geometry import LineString, Point
 
 from tests.test_report import _code, _credits, _data, site_bar_is_first
 from walkbike_routes import __main__ as cli
@@ -28,6 +28,7 @@ from walkbike_routes.report.site_export import (
     RESERVED_NAMES,
     VERSION,
     ExportError,
+    changes,
     export_site,
     page_name,
     page_title,
@@ -446,3 +447,19 @@ def test_a_study_title_holding_the_data_marker_still_names_the_map() -> None:
         '<title>Demo const D= Town</title><script id="map-data">\nconst D={"name":"All schools"};'
     )
     assert site_export.map_name(page) == "All schools"
+
+
+def test_the_changes_say_how_many_people_and_minutes_per_mile(tmp_path: Path) -> None:
+    run = tmp_path / "school" / "walk-shortest"
+    run.mkdir(parents=True)
+    gpd.GeoDataFrame(
+        {"treatment": ["sidewalk"], "section_id": ["S1"], "rank": [1], "place_kind": ["street"],
+         "place_streets": [["Main Street"]], "place_near": [""], "section_count": [1],
+         "physical_edge_ids": ["a"], "weighted_generalized_minutes_saved": [80.0],
+         "benefiting_weight": [20.0], "analyzed_weight": [100.0]},
+        geometry=[LineString([(0, 0), (600, 0)])], crs="EPSG:26910",
+    ).to_parquet(run / "screen.parquet")  # fmt: skip
+    summary = pd.DataFrame({"destination_id": ["school"], "mode": ["walk"], "preset": ["shortest"]})
+    (row,) = changes(tmp_path, summary)
+    assert (row["change"], row["people_helped"], row["minutes_saved"]) == ("sidewalk", 20, 80.0)
+    assert (row["miles"], row["minutes_per_mile"]) == (0.37, 214.6)

@@ -635,6 +635,10 @@ def test_the_two_sides_of_a_divided_road_are_measured_once() -> None:
     assert screens.street_miles(apart) == pytest.approx(2.0)
     onward = MultiLineString([_road(mile), LineString([(mile, 0), (2 * mile, 0)])])
     assert screens.street_miles(onward) == pytest.approx(2.0)
+    # One street that turns back beside itself is not a divided road.
+    back = LineString([(500, 20), (0, 20)])
+    hairpin = MultiLineString([_road(500), LineString([(500, 0), (500, 20)]), back])
+    assert screens.street_miles(hairpin) * mile == pytest.approx(1020)
 
 
 def test_each_kind_of_saved_place_is_worded_from_its_data() -> None:
