@@ -100,7 +100,12 @@ def export_site(
     if scored is None:
         scored = cache.scored(jobs=jobs) if cache is not None else score(out, manifest, jobs=jobs)
     destinations = [
-        {"id": str(d["id"]), "name": str(d["name"]), "kind": d.get("category")}
+        {
+            "id": str(d["id"]),
+            "name": str(d["name"]),
+            "kind": d.get("category"),
+            "nearest": d.get("nearest"),
+        }
         for d in settings.get("destinations", [])
     ]
     # The maps link to each other by these names (their Destination menus).

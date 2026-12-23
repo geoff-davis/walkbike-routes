@@ -1,0 +1,58 @@
+# Hand corrections for the San Mateo schools study.
+#
+# The federal traffic counts (FHWA HPMS, 2025 and 2024) give four unrelated
+# small and medium streets nearly the same count, about 45,000 to 46,000
+# vehicles a day: more than El Camino Real beside them (23,750 to 34,000).
+# The figures look like a filler value. No published city count was found
+# (searched 2026-12-22), so each is set aside, not replaced: the street's
+# traffic is then estimated from its road class. Replace with a city count
+# when there is one.
+#
+# A fifth count, on a freeway on-ramp, is replaced by Caltrans's own count of
+# that ramp (see its entry).
+
+- id: san-mateo-count-tilton
+  reason: >-
+    HPMS gives Tilton Avenue 45,714 vehicles a day in 2025 (44,919-45,913 in 2024), nearly the same
+    as three unrelated streets and more than El Camino Real. Not believable.
+  source: FHWA HPMS California 2025 layer and national 2024 layer, compared 2026-12-22
+  change:
+    ways: [8926093, 844240989, 844240990, 1190071243, 1190071244]
+    set: {traffic_aadt: unknown}
+
+- id: san-mateo-count-39th
+  reason: >-
+    HPMS gives West 39th Avenue 45,714 vehicles a day in 2025 (44,919-45,913 in 2024), nearly the same
+    as three unrelated streets and more than El Camino Real. Not believable.
+  source: FHWA HPMS California 2025 layer and national 2024 layer, compared 2026-12-22
+  change:
+    ways: [8927337]
+    set: {traffic_aadt: unknown}
+
+- id: san-mateo-count-sunnybrae
+  reason: >-
+    HPMS gives Sunnybrae Boulevard 45,968 vehicles a day in 2025 (46,168 in 2024), nearly the same
+    as three unrelated streets and more than El Camino Real. Not believable.
+  source: FHWA HPMS California 2025 layer and national 2024 layer, compared 2026-12-22
+  change:
+    ways: [8924686]
+    set: {traffic_aadt: unknown}
+
+- id: san-mateo-count-3rd
+  reason: >-
+    HPMS gives West 3rd Avenue 45,554 vehicles a day in 2025 (45,168-45,370 in 2024), nearly the same
+    as three unrelated streets and more than El Camino Real. Not believable.
+  source: FHWA HPMS California 2025 layer and national 2024 layer, compared 2026-12-22
+  change:
+    ways: [8926096, 32548572, 417317661, 417330276, 417330282, 427306870, 435671120, 435671121, 435671122, 1307966829]
+    set: {traffic_aadt: unknown}
+- id: san-mateo-count-fashion-island-ramp
+  reason: >-
+    HPMS gives the on-ramp from Fashion Island Boulevard to US-101 north 31,500 vehicles a
+    day. Caltrans counts this ramp at 4,700 (2019, its only count). Its 2019 count for the
+    US-101 south to CA-92 east ramp nearby is 31,500, so HPMS seems to carry that ramp's
+    figure. The three ways are the ramp up to where the CA-92 ramp joins it.
+  source: Caltrans Traffic Census, District 4 ramp volumes 2015-2024 (SM 101, postmiles 12.034 and 12.218)
+  change:
+    ways: [1114943197, 1114943198, 24221387]
+    set: {traffic_aadt: 4700}
