@@ -79,8 +79,8 @@ def test_the_export_names_its_files_and_says_what_it_is(published: Path) -> None
     assert (found["study"], found["city"], found["draft"]) == ("Demo town", "Demo Town", True)
     assert found["synthetic"] is True
     assert found["destinations"] == [
-        {"id": "school", "name": "Demo Elementary", "kind": "school"},
-        {"id": "downtown", "name": "Downtown", "kind": "downtown"},
+        {"id": "school", "name": "Demo Elementary", "kind": "school", "nearest": None},
+        {"id": "downtown", "name": "Downtown", "kind": "downtown", "nearest": None},
     ]
     # The joint map, then each destination's own, keyed by the ids in "destinations".
     files = found["files"]
@@ -463,3 +463,16 @@ def test_the_changes_say_how_many_people_and_minutes_per_mile(tmp_path: Path) ->
     (row,) = changes(tmp_path, summary)
     assert (row["change"], row["people_helped"], row["minutes_saved"]) == ("sidewalk", 20, 80.0)
     assert (row["miles"], row["minutes_per_mile"]) == (0.37, 214.6)
+
+
+def test_each_destination_names_its_nearest_group(tmp_path: Path) -> None:
+    """A reader can add up trips within a group: each home goes to one of it (#205)."""
+    out = _run(tmp_path, {"publish": True})
+    path = out / "manifest.json"
+    manifest = json.loads(path.read_text())
+    for d in manifest["settings"]["destinations"]:
+        d["nearest"] = "town"
+    path.write_text(json.dumps(manifest))
+    export_site(out)
+    found = json.loads((out / "site" / "site.json").read_text())["destinations"]
+    assert [d["nearest"] for d in found] == ["town", "town"]

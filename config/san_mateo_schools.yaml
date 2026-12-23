@@ -420,3 +420,5 @@ map:  # the view each map opens on
   limit_min: 10
 demand:
   weight: residents
+
+overrides: overrides/san_mateo.yaml  # traffic counts set aside
