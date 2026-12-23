@@ -71,20 +71,49 @@ def traffic_words(band: int, counted: bool) -> str:
     return words if counted else f"{words} (estimated from the road type)"
 
 
-def factor_words(item: Factor) -> str:
-    """One factor's words, without its points."""
+@dataclass(frozen=True)
+class Wording:
+    """What a study's reasons may say of it, beyond each place's own factors.
+
+    ``own_sidewalks``: it used a city's or county's own list of sidewalks, so a
+    gap is not only the map's.  ``schools``: every destination is a school, so
+    the car trips to it are school drop-off.
+    """
+
+    own_sidewalks: bool = False
+    schools: bool = False
+
+
+PLAIN = Wording()  # words true of any study
+
+
+def wording(manifest: Mapping[str, Any]) -> Wording:
+    """The wording a run's reasons are drawn with, from its manifest."""
+    layers = manifest.get("local_layers") or []
+    destinations = manifest.get("settings", {}).get("destinations") or []
+    return Wording(
+        own_sidewalks=any(layer.get("kind") == "sidewalks" for layer in layers),
+        schools=bool(destinations) and all(d.get("category") == "school" for d in destinations),
+    )
+
+
+def factor_words(item: Factor, said: Wording = PLAIN) -> str:
+    """One factor's words, without its points.  What the map lacks is said to be
+    unrecorded, not absent."""
     code = item.code
     if code == BIKE_LTS:
         level = item.get("level")
         return STRESS_WORDS.get(level, f"traffic stress {level}")
     if code == NO_SIDEWALK:
-        return "no known sidewalk, on a street with " + traffic_words(
-            item.get("band"), item.get("counted")
-        )
+        recorded = "on record" if said.own_sidewalks else "recorded on the map"
+        traffic = traffic_words(item.get("band"), item.get("counted"))
+        return f"no sidewalk {recorded} (check on site), on a street with {traffic}"
     if code == FAST:
         return f"{item.get('mph'):.12g} mph or faster"
     if code == DROP_OFF:
         share = percent(item.get("share"))
+        if said.schools:
+            return f"in the top {share} of streets for school drop-off traffic"
         return (
             f"among the busiest {share} of streets for car trips to the destination "
             "(such as school drop-off)"
@@ -95,14 +124,14 @@ def factor_words(item: Factor) -> str:
         return f"{item.get('lanes'):.12g} or more lanes to cross"
     if code == UNMARKED:
         if dict(item.params).get("unknown"):
-            return "crosswalk unknown (none on the map)"
+            return "no crosswalk recorded on the map (check on site)"
         return "no marked crosswalk on the map"
     if code == SIGNAL:
         return f"has a signal ({signal_words(item.get('factor'))})"
     raise ValueError(f"no words for risk factor {code!r}")
 
 
-def factors_text(factors: Iterable[Factor]) -> str:
+def factors_text(factors: Iterable[Factor], said: Wording = PLAIN) -> str:
     """A place's factors as the sentence its list prints.
 
     Each factor with points reads "words (+points)"; a signal adds what it does
@@ -110,13 +139,13 @@ def factors_text(factors: Iterable[Factor]) -> str:
     """
     items = list(factors)
     lead = "".join(f"crossing {f.get('road')}: " for f in items if f.code == CROSSING_ROAD)
-    parts = [f"{factor_words(f)} (+{f.points:.12g})" for f in items
+    parts = [f"{factor_words(f, said)} (+{f.points:.12g})" for f in items
              if f.code not in {CROSSING_ROAD, SIGNAL} and f.points]  # fmt: skip
-    parts += [factor_words(f) for f in items if f.code == SIGNAL]
+    parts += [factor_words(f, said) for f in items if f.code == SIGNAL]
     return lead + "; ".join(parts)
 
 
-def reasons(row: Mapping[Any, Any]) -> str:
+def reasons(row: Mapping[Any, Any], said: Wording) -> str:
     """A saved place's factors in words: made again from its ``factors`` column,
     so a run scored before a change of wording reads as a new one would.
 
@@ -124,7 +153,7 @@ def reasons(row: Mapping[Any, Any]) -> str:
     """
     saved = row.get("factors")
     if isinstance(saved, str) and saved:
-        return factors_text(factors_from_json(saved))
+        return factors_text(factors_from_json(saved), said)
     return str(row["risk_factors"])
 
 

@@ -487,3 +487,23 @@ def test_each_destination_names_its_nearest_group(tmp_path: Path) -> None:
     export_site(out)
     found = json.loads((out / "site" / "site.json").read_text())["destinations"]
     assert [d["nearest"] for d in found] == ["town", "town"]
+
+
+def test_every_list_words_a_study_with_its_own_sidewalks_alike(tmp_path: Path) -> None:
+    """The site's list, both kinds of map and the report read the study's wording."""
+    out = _run(tmp_path, {"publish": True, "city": "Demo Town"}, kind="school")
+    path = out / "manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["local_layers"] = [{"kind": "sidewalks", "name": "Made-up sidewalks"}]
+    path.write_text(json.dumps(manifest))
+    cli.main(["report", "--site", "--out", str(out)])
+    site = out / "site"
+    shown = {
+        "site list": (site / "site.json").read_text(),
+        "report": (out / "report.html").read_text(),
+        "joint map": (site / "map.html").read_text(),
+        "school map": (site / "school.html").read_text(),
+    }
+    for name, page in shown.items():
+        assert "no sidewalk on record (check on site)" in page, name
+        assert "no sidewalk recorded on the map" not in page, name

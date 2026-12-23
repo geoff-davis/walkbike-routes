@@ -659,7 +659,7 @@ def _way(x: float, *, across: str = "main", **attrs: object) -> dict[str, object
 
 
 def test_a_junction_with_nothing_mapped_says_its_crosswalk_is_unknown() -> None:
-    assert "crosswalk unknown (none on the map) (+1)" in _junction_crossing()
+    assert "no crosswalk recorded on the map (check on site) (+1)" in _junction_crossing()
 
 
 def test_a_marked_crossing_way_beside_a_junction_marks_it() -> None:
@@ -675,20 +675,20 @@ def test_a_marked_crossing_way_beside_a_junction_marks_it() -> None:
 def test_a_marked_crosswalk_node_on_the_road_marks_the_junction() -> None:
     assert "crosswalk" not in _junction_crossing(marks={"7,0": "marked"})
     assert "no marked crosswalk on the map" in _junction_crossing(marks={"7,0": "unmarked"})
-    assert "crosswalk unknown" in _junction_crossing(marks={"7,5": "marked"})  # off the road
+    assert "no crosswalk recorded" in _junction_crossing(marks={"7,5": "marked"})  # off the road
 
 
 def test_a_crossing_far_off_or_of_the_side_street_does_not_mark_the_junction() -> None:
-    assert "crosswalk unknown" in _junction_crossing(_way(25.0, crossing_marking="marked"))
+    assert "no crosswalk recorded" in _junction_crossing(_way(25.0, crossing_marking="marked"))
     side = _way(8.0, across="oak", crossing_marking="marked")
-    assert "crosswalk unknown" in _junction_crossing(side)
+    assert "no crosswalk recorded" in _junction_crossing(side)
 
 
 def test_a_crossing_must_meet_the_road_within_reach_of_the_junction() -> None:
     # Within 11 m of the junction, but it meets Main Street only 35 m away (review CW-01).
     far = _way(0.0, crossing_marking="marked")
     far["geometry"] = LineString([(0, 11), (35, 1), (35, -10)])
-    assert "crosswalk unknown" in _junction_crossing(far)
+    assert "no crosswalk recorded" in _junction_crossing(far)
 
 
 def test_a_crossings_class_is_checked_against_the_road_piece_it_meets() -> None:
@@ -696,7 +696,9 @@ def test_a_crossings_class_is_checked_against_the_road_piece_it_meets() -> None:
     # though Main's other leg is secondary (review CW-01).
     side = _way(0.0, crossing_marking="marked")
     side["geometry"] = LineString([(-10, 0.5), (-10, 10)])
-    assert "crosswalk unknown" in _junction_crossing(side, changes={"mw": {"highway": "primary"}})
+    assert "no crosswalk recorded" in _junction_crossing(
+        side, changes={"mw": {"highway": "primary"}}
+    )
 
 
 def test_a_crossing_ways_own_node_does_not_overrule_its_settled_paint() -> None:
