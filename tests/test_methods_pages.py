@@ -100,8 +100,10 @@ def test_the_risk_page_quotes_the_default_points_and_rule() -> None:
     assert f"| Both | a signal | the total × {g(points.signal_factor)} |" in page
     assert (
         f"**Priority:** {g(rule.min_points)} or more traffic danger points, used by at least "
-        f"{g(rule.min_people)} people or {_pct(rule.min_share)} of those counted"
+        f"{g(rule.min_people)} people."
     ) in " ".join(page.split())
+    assert f"{g(rule.busy_points)} or more points is also priority when at least" in page
+    assert (rule.busy_people, rule.min_share) == (50, None)
     assert rule.busiest_share is None  # the page's rule has no busiest-share clause
 
 

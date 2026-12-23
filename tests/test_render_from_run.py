@@ -118,6 +118,8 @@ def test_report_alone_rewords_the_screen_and_whose_homes_count(
     monkeypatch.setattr(study, "analyze", _no_routing)
     monkeypatch.setattr(study, "active_run", _no_routing)
     monkeypatch.setattr(cli, "build", _no_routing)
+    # The demo town is small: its signals help fewer than the 10 people a listed one must.
+    monkeypatch.setattr(screens, "PRIORITY_PEOPLE", 0.0)
     # New words for a treatment, for each kind of place, and for whose homes count.
     monkeypatch.setitem(screens.TREATMENT_WORDS, "signal", "made-up beacon")
     for kind in ("junction", "street", "span"):
@@ -145,7 +147,7 @@ def test_the_configs_own_setting_still_wins_over_a_new_default(
     out = _build(tmp_path, exposure={"fix_first": {"min_points": 4}})
     manifest = json.loads((out / "manifest.json").read_text())
     assert manifest["exposure_overrides"] == {"fix_first": {"min_points": 4}}
-    assert manifest["exposure"]["fix_first"]["min_people"] == 5  # the full rules, as a record
+    assert manifest["exposure"]["fix_first"]["min_people"] == 10  # the full rules, as a record
     monkeypatch.setattr(exposure_rules, "FixFirst", _LooserRule)
     cli.main(["report", "--out", str(out)])
     text = (out / "report.md").read_text()

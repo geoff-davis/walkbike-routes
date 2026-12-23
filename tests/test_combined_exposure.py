@@ -134,7 +134,8 @@ def test_the_run_records_and_prints_its_rules(tmp_path: Path) -> None:
     out = tmp_path / "out"
     manifest = json.loads(cli.build(config.load(path), out).read_text())
     assert manifest["exposure"]["fix_first"] == {
-        "min_points": 1, "min_people": 5, "min_share": 0.05, "busiest_share": 0.2,
+        "min_points": 1, "min_people": 10, "min_share": None, "busy_points": 2, "busy_people": 50,
+        "busiest_share": 0.2,
     }  # fmt: skip
     text = tables.build_report(out)[0].read_text()
     assert "## Traffic danger points used" in text

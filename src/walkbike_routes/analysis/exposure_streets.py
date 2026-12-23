@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
+from dataclasses import replace
+from typing import Any
 
 import geopandas as gpd
 import pandas as pd
@@ -34,6 +36,8 @@ from walkbike_routes.analysis.exposure_rules import (
     FixFirst,
     RiskPoints,
     busiest_edge,
+    tidy,
+    tier_of,
 )
 from walkbike_routes.analysis.places import (
     FAR_M,
@@ -45,6 +49,8 @@ from walkbike_routes.analysis.places import (
     tell_apart,
 )
 from walkbike_routes.network.broach import traffic_band
+
+NEAR_STRETCH_M = 804.672  # half a mile: priority stretches of one street this near are one entry
 
 
 def street_risk(
@@ -214,7 +220,7 @@ def exposed_streets(
         people = flows[busiest]
         rows.append(
             {
-                "place_id": "E" + root, "label": section_label(name, cross), "people": people,
+                "street": name, "place_id": "E" + root, "label": section_label(name, cross), "people": people,
                 "person_km": person_km, "risk_points": points,
                 "risk_factors": str(risk.risk_factors[pids[0]]), "factors": factors_json(factors),
                 "exposure": people * points,  # length is shown, not ranked on
@@ -225,9 +231,52 @@ def exposed_streets(
                 "geometry": unary_union([lines[p] for p in pids]),
             }
         )  # fmt: skip
+    # Fewer points are enough at a busy crossing, not along a street.
+    rule = replace(rule or FixFirst(), busy_people=None)
+    # Judged before stretches are joined, so that joining some moves no others.
+    scored = [(float(str(r["risk_points"])), float(str(r["people"]))) for r in rows]
+    edge = busiest_edge((tidy(n) for p, n in scored if p > 0 and n > 0), rule.busiest_share)
+    rows = _near_stretches(rows, counted, rule, edge)
     tell_apart(rows)
     return ranked(pd.DataFrame(rows, columns=STREET_COLUMNS[1:]), STREET_COLUMNS, edges.crs,
-                   counted, rule or FixFirst(), flow_noun)  # fmt: skip
+                   counted, rule, flow_noun, busiest=edge)  # fmt: skip
+
+
+def _near_stretches(
+    rows: list[dict[str, Any]], counted: float, rule: FixFirst, busiest: float
+) -> list[dict[str, Any]]:
+    """The rows with one street's priority stretches near each other as one entry.
+
+    Priority stretches of a named street within ``NEAR_STRETCH_M`` of each other,
+    directly or through another, are one entry.  It keeps the people, points and
+    reasons of its highest-ranked stretch and covers the ground of them all.
+    """
+    kept: list[dict[str, Any]] = []
+    entries: defaultdict[str, list[list[dict[str, Any]]]] = defaultdict(list)
+    for row in sorted(rows, key=lambda r: (-r["exposure"], r["place_id"])):
+        name = str(row["street"])
+        tier = tier_of(tidy(row["risk_points"]), tidy(row["people"]), counted, rule, busiest)
+        if tier != "priority" or not name or name.startswith("unnamed"):
+            kept.append(row)
+            continue
+        near = [
+            e
+            for e in entries[name]
+            if any(row["geometry"].distance(o["geometry"]) <= NEAR_STRETCH_M for o in e)
+        ]
+        joined = [r for e in near for r in e] + [row]
+        entries[name] = [e for e in entries[name] if not any(e is n for n in near)] + [joined]
+    for entry in (e for found in entries.values() for e in found):
+        entry.sort(key=lambda r: (-r["exposure"], r["place_id"]))
+        first, more = dict(entry[0]), len(entry) - 1
+        if more:
+            first["label"] += f" (and {more} more stretch{'es' if more > 1 else ''} nearby)"
+            first["person_km"] = sum(r["person_km"] for r in entry)
+            ids = {i for r in entry for i in r["physical_edge_ids"].split(";")}
+            first["physical_edge_ids"] = ";".join(sorted(ids))
+            first["geometry"] = unary_union([r["geometry"] for r in entry])
+        kept.append(first)
+    return kept
 
 
 def _joined(

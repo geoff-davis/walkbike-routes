@@ -216,12 +216,14 @@ def _destination_lists(
             where = folder if limit is None else limit_folder(folder, limit)
             shares = pd.read_parquet(where / "route_shares.parquet")
             flow = flows[mode] if limit is None else _flow(where)
+            helped = _signal_helps(where)
             streets, crossings = exposure.exposure(
                 edges, nodes, flow, shares, mode, flows.get("car"), ground.legs, ground.signals,
-                ground.rules, lts_column(mode, main[mode]), noun,
+                ground.rules, lts_column(mode, main[mode]), noun, helped,
             )  # fmt: skip
             found[where / STREETS], found[where / CROSSINGS] = streets, crossings
-            runs.append(((mode, limit), exposure.RunFlows(flow, shares, flows.get("car"), noun)))
+            runs.append(((mode, limit), exposure.RunFlows(flow, shares, flows.get("car"), noun,
+                                                          helped)))  # fmt: skip
     return found, runs
 
 
@@ -239,6 +241,20 @@ def _main_rows(out: Path, main: Mapping[str, str]) -> dict[tuple[str, str], tupl
         if main.get(mode) == preset:
             found.setdefault((d, mode), (unit, curve))
     return found
+
+
+def _signal_helps(folder: Path) -> dict[str, float]:
+    """The people the run's saved screen says a signal would help, by crossing or junction id."""
+    path = folder / "screen.parquet"
+    if not path.is_file():
+        return {}
+    screen = pd.read_parquet(path, columns=["treatment", "physical_edge_ids", "benefiting_weight"])
+    signals = screen[screen.treatment.astype(str).eq("signal")]
+    helped: dict[str, float] = {}
+    for ids, people in zip(signals.physical_edge_ids, signals.benefiting_weight, strict=True):
+        for place in str(ids).split(";"):
+            helped[place] = max(helped.get(place, 0.0), float(people))
+    return helped
 
 
 def _flow(folder: Path) -> pd.Series:

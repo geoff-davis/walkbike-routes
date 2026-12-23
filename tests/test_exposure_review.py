@@ -118,11 +118,11 @@ def test_links_that_read_differently_are_not_joined_into_one_place() -> None:
 
 def test_a_reason_names_both_shortfalls_and_which_bar_applied() -> None:
     both = exposure_rules.tier_reason(1, 2, 1000)
-    assert "1 traffic danger point and fewer than 5 people" in both
-    share = exposure_rules.tier_reason(4, 1.2, 24.68)
+    assert "1 traffic danger point and fewer than 10 people" in both
+    share = exposure_rules.tier_reason(4, 1.2, 24.68, exposure_rules.FixFirst(min_share=0.05))
     assert "fewer than 1.23 people use it (about 1.2; the bar is 5% of the 24.7 counted)" in share
     assert "the bar is" not in exposure_rules.tier_reason(4, 2, 1000)  # the plain number applied
-    assert "about 4.996" in exposure_rules.tier_reason(2, 4.996, 1000)  # not "about 5 people"
+    assert "about 9.996" in exposure_rules.tier_reason(2, 9.996, 1000)  # not "about 10 people"
 
 
 def test_the_crosswalk_factor_says_it_is_what_the_map_shows() -> None:

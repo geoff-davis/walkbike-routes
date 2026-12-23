@@ -85,7 +85,7 @@ def test_drop_off_share_sets_which_streets_and_says_so() -> None:
 
 
 def test_the_busiest_share_makes_a_busy_place_fix_first_whatever_its_points() -> None:
-    rule = FixFirst(busiest_share=0.5)
+    rule = FixFirst(busiest_share=0.5, busy_people=None)
     # Two places, 2 points each: the busier one is in the busiest half.
     table = pd.DataFrame(
         {"place_id": ["a", "b"], "people": [100.0, 10.0], "risk_points": [2.0, 2.0],
@@ -107,13 +107,13 @@ def test_the_busiest_share_makes_a_busy_place_fix_first_whatever_its_points() ->
 
 def test_the_busiest_share_still_needs_the_people_bar() -> None:
     rule = FixFirst(busiest_share=1.0)
-    assert exposure_rules.tier_of(1, 4, 1000, rule, busiest=1) == "watch"  # under 5 people
-    assert exposure_rules.tier_of(1, 6, 1000, rule, busiest=1) == "priority"
-    assert exposure_rules.tier_of(1, 6, 1000, FixFirst(), busiest=math.inf) == "watch"
+    assert exposure_rules.tier_of(1, 4, 1000, rule, busiest=1) == "watch"  # under 10 people
+    assert exposure_rules.tier_of(1, 11, 1000, rule, busiest=1) == "priority"
+    assert exposure_rules.tier_of(1, 11, 1000, FixFirst(), busiest=math.inf) == "watch"
 
 
 def test_a_raised_bar_is_used_and_stated() -> None:
-    rule = FixFirst(min_points=5, min_people=20)
+    rule = FixFirst(min_points=5, min_people=20, busy_people=None)
     assert exposure_rules.tier_of(4, 100, 1000, rule) == "watch"
     assert "Priority: 5 or more traffic danger points" in exposure_rules.fix_first_rule(rule)
     assert exposure_rules.tier_reason(4, 100, 1000, rule).endswith(
@@ -129,8 +129,9 @@ def test_a_raised_bar_is_used_and_stated() -> None:
 
 def test_the_rule_and_points_read_plainly() -> None:
     assert fix_first_rule(FixFirst()) == (
-        "Priority: 3 or more traffic danger points, and at least 5 people (or 5% of those counted, "
-        "whichever is smaller)."
+        "Priority: 3 or more traffic danger points, and at least 10 people; or, for a crossing, "
+        "2 or more points and at least 50 people. A crossing also meets the minimum when a "
+        "signal there would help that many people."
     )
     assert "or among the busiest 10% of the list's places" in fix_first_rule(
         FixFirst(busiest_share=0.1)
@@ -149,7 +150,7 @@ def test_a_busy_place_under_the_people_bar_is_told_so() -> None:
     rule = FixFirst(busiest_share=0.5)
     reason = exposure_rules.tier_reason(2, 4, 1000, rule, busiest=1)
     assert exposure_rules.tier_of(2, 4, 1000, rule, busiest=1) == "watch"
-    assert "; about 5 people or more" in reason and "over the minimum" in reason
+    assert "; about 10 people or more" in reason and "over the minimum" in reason
 
 
 def test_decimal_settings_add_up_and_print_as_written() -> None:
@@ -189,7 +190,7 @@ def test_people_are_compared_at_the_bars_precision() -> None:
          "geometry": [None]}
     )  # fmt: skip
     ranked = exposure_lists.ranked(table, [*table.columns, "rank", "tier", "tier_reason"], None,
-                              16, FixFirst())  # fmt: skip
+                              16, FixFirst(min_share=0.05))  # fmt: skip
     assert ranked.tier.tolist() == ["priority"]  # 5% of 16 counted is 0.8
 
 
@@ -199,7 +200,7 @@ def test_the_busiest_cutoff_is_taken_at_the_same_precision() -> None:
          "geometry": [None]}
     )  # fmt: skip
     ranked = exposure_lists.ranked(table, [*table.columns, "rank", "tier", "tier_reason"], None,
-                              1, FixFirst(busiest_share=1))  # fmt: skip
+                              1, FixFirst(busiest_share=1, min_share=0.05))  # fmt: skip
     assert ranked.tier.tolist() == ["priority"]
 
 
@@ -263,15 +264,20 @@ def test_a_reason_counts_in_the_runs_own_words_and_whole_numbers() -> None:
         "Priority: 4 traffic danger points, and about 114 weighted trips use it."
     )
     # Decimals only where a whole number would misstate the comparison with the bar.
-    assert reason(4, 4.6, 1000, flow="students").endswith(
-        "fewer than 5 students use it (about 4.6)."
+    assert reason(4, 9.6, 1000, flow="students").endswith(
+        "fewer than 10 students use it (about 9.6)."
     )
-    assert reason(4, 0.3, 1000).endswith("fewer than 5 people use it (fewer than 1).")
-    assert reason(4, 0.6, 1000).endswith("fewer than 5 people use it (about 1).")
+    assert reason(4, 0.3, 1000).endswith("fewer than 10 people use it (fewer than 1).")
+    assert reason(4, 0.6, 1000).endswith("fewer than 10 people use it (about 1).")
     # Exactly one takes the singular.
-    assert reason(4, 1, 20, flow="weighted trips").endswith("and about 1 weighted trip uses it.")
-    assert reason(4, 1, 20).endswith("and about 1 person uses it.")
-    assert "about 1 resident aged 5-11 uses it" in reason(4, 1.2, 20, flow="residents aged 5-11")
+    share = FixFirst(min_share=0.05)
+    assert reason(4, 1, 20, share, flow="weighted trips").endswith(
+        "and about 1 weighted trip uses it."
+    )
+    assert reason(4, 1, 20, share).endswith("and about 1 person uses it.")
+    assert "about 1 resident aged 5-11 uses it" in reason(
+        4, 1.2, 20, share, flow="residents aged 5-11"
+    )
     # Beside a bar of 1, a part of one needs no figure of its own.
     assert reason(4, 0.4, 20, FixFirst(min_people=1, min_share=1), flow="households").endswith(
         "but fewer than 1 household uses it."

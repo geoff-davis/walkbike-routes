@@ -12,7 +12,7 @@ import geopandas as gpd
 import pandas as pd
 import pytest
 import yaml
-from shapely.geometry import Point
+from shapely.geometry import LineString, Point
 
 from tests.test_report import _code, _credits, _data, site_bar_is_first
 from walkbike_routes import __main__ as cli
@@ -28,6 +28,7 @@ from walkbike_routes.report.site_export import (
     RESERVED_NAMES,
     VERSION,
     ExportError,
+    changes,
     export_site,
     page_name,
     page_title,
@@ -319,7 +320,9 @@ def test_each_priority_place_says_where_why_how_many_and_for_which_mode(publishe
     places = json.loads((published / "site.json").read_text())["priority"]
     assert places, "the demo town has priority places"
     for place in places:
-        assert set(place) == {"mode", "tag", "where", "why", "people", "at"}
+        assert set(place) == {
+            "mode", "tag", "where", "why", "people", "at", "points", "signal_helps", "reason",
+        }  # fmt: skip
         assert place["mode"] in ("walk", "bike") and place["tag"][0] in "SC"
         assert place["why"] and isinstance(place["people"], int)
     modes = [p["mode"] for p in places]
@@ -378,7 +381,8 @@ def test_a_destination_called_na_keeps_its_priority_places(tmp_path: Path) -> No
     run.mkdir(parents=True)
     streets = gpd.GeoDataFrame(
         {"rank": [1], "tier": ["priority"], "label": ["Made-up Street"], "people": [12.4],
-         "risk_factors": ["no known sidewalk (+2); 35 mph or faster (+1)"], "exposure": [37.2]},
+         "risk_factors": ["no known sidewalk (+2); 35 mph or faster (+1)"], "exposure": [37.2],
+         "risk_points": [3.0], "tier_reason": ["Priority: a made-up reason."]},
         geometry=[Point(0, 0)],  # with no CRS: no place to point to
     )  # fmt: skip
     pd.DataFrame(
@@ -387,6 +391,8 @@ def test_a_destination_called_na_keeps_its_priority_places(tmp_path: Path) -> No
     (out / "manifest.json").write_text(json.dumps({"settings": {"destinations": []}}))
     places = priority(out, read_summary(out), {run / "exposure_streets.parquet": streets})
     assert [(p["tag"], p["where"], p["people"]) for p in places] == [("S1", "Made-up Street", 12)]
+    assert (places[0]["points"], places[0]["signal_helps"]) == (3.0, 0)
+    assert places[0]["reason"] == "Priority: a made-up reason."
     assert priority(out, read_summary(out), {}) == []
 
 
@@ -399,7 +405,8 @@ def test_a_priority_place_says_why_in_the_current_words(tmp_path: Path) -> None:
     streets = gpd.GeoDataFrame(
         {"rank": [1], "tier": ["priority"], "label": ["Made-up Street"], "people": [12.4],
          "risk_factors": ["words an older run saved (+4)"],
-         "factors": [factors_json(kept)], "exposure": [49.6]},
+         "factors": [factors_json(kept)], "exposure": [49.6],
+         "risk_points": [4.0], "tier_reason": ["Priority: a made-up reason."]},
         geometry=[Point(0, 0)],
     )  # fmt: skip
     pd.DataFrame(
@@ -440,6 +447,22 @@ def test_a_study_title_holding_the_data_marker_still_names_the_map() -> None:
         '<title>Demo const D= Town</title><script id="map-data">\nconst D={"name":"All schools"};'
     )
     assert site_export.map_name(page) == "All schools"
+
+
+def test_the_changes_say_how_many_people_and_minutes_per_mile(tmp_path: Path) -> None:
+    run = tmp_path / "school" / "walk-shortest"
+    run.mkdir(parents=True)
+    gpd.GeoDataFrame(
+        {"treatment": ["sidewalk"], "section_id": ["S1"], "rank": [1], "place_kind": ["street"],
+         "place_streets": [["Main Street"]], "place_near": [""], "section_count": [1],
+         "physical_edge_ids": ["a"], "weighted_generalized_minutes_saved": [80.0],
+         "benefiting_weight": [20.0], "analyzed_weight": [100.0]},
+        geometry=[LineString([(0, 0), (600, 0)])], crs="EPSG:26910",
+    ).to_parquet(run / "screen.parquet")  # fmt: skip
+    summary = pd.DataFrame({"destination_id": ["school"], "mode": ["walk"], "preset": ["shortest"]})
+    (row,) = changes(tmp_path, summary)
+    assert (row["change"], row["people_helped"], row["minutes_saved"]) == ("sidewalk", 20, 80.0)
+    assert (row["miles"], row["minutes_per_mile"]) == (0.37, 214.6)
 
 
 def test_each_destination_names_its_nearest_group(tmp_path: Path) -> None:
