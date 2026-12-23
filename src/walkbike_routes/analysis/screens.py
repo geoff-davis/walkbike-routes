@@ -542,6 +542,8 @@ def treated_flows(
     )
     totals: defaultdict[str, float] = defaultdict(float)
     could_use = getattr(junction, "could_use", None)
+    # Only what the movement graph can try: a bend or a split of a road is no junction.
+    can_try = {attrs.get("intervention_key") for _, _, attrs in graph.edges(data=True)}
     weights = origins.groupby(origins.node_id.astype(str)).weight.sum()
     for node, weight in weights.items():
         path = paths.get(str(node))
@@ -558,7 +560,7 @@ def treated_flows(
                 totals[str(key)] += float(weight)
                 keys.add(str(key))
         if could_use is not None:
-            for other in could_use(_movements(reversed(path))) - keys:
+            for other in (could_use(_movements(reversed(path))) & can_try) - keys:
                 totals[other] += float(weight)
     return dict(totals)
 
