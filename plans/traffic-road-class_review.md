@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: reviewer, round 3 (target in the round 3 handoff below)
+- Status: accepted at `f6e6f1f` in round 3
+- Next action: none; the pull request waits for the previews
 - Review target: `1e1dd1a` -> `73be4f97a9fedd5b82e5ccb4697b0684c60a40b3`
-- Open findings: TRC-01 fixed again, to be verified; TRC-02 fixed
+- Open findings: none
 - Decisions needed from the user: the merge (waits for Geoff's own word)
 
 ## Loop
@@ -151,3 +151,32 @@ a nearer motorway and the denied frontage road took the next eligible
   `73be4f9` with `scripts/fails_on_base.sh`.
 - `uv sync --locked`, `git diff --check` and `make check` passed.
   All 1,724 tests passed.
+
+## Handoff, round 3
+
+- Target: `f6e6f1f8196be8f0430af3a987df06e5a8cf8de4` (changes since round 2: `14f667e..f6e6f1f8196be8f0430af3a987df06e5a8cf8de4`)
+- TRC-01: fixed. `_is_main_road` (tertiary and up, never a ramp) is now asked
+  of both the street and its rival before a shared name exempts them.
+- Regression test: `test_a_ramp_does_not_share_its_main_roads_count`. Its
+  `secondary_link`/`primary` and `tertiary`/`primary_link` cases fail on
+  `14f667e` with `scripts/fails_on_base.sh`; the main-road control passes on both.
+- Verification: `make check` passed on the same files (1,728 tests).
+- Asked for: verify TRC-01. Append under
+  `## Verdict, loop traffic-road-class-1, round 3`.
+
+## Verdict, loop traffic-road-class-1, round 3
+
+- Target: `f6e6f1f8196be8f0430af3a987df06e5a8cf8de4`
+- Verdict: accepted
+- TRC-01: fixed. The same-name exception requires both the candidate and
+  the rival to be main roads. A ramp in either role cannot trigger it.
+- TRC-02: verified fixed in round 2. No findings remain open.
+
+All four focused cases passed at the target. With the same tests against
+`14f667e`, a farther `secondary_link` still took the count of a same-named
+primary, and a nearer `primary_link` failed to block a same-named tertiary.
+Both cases now reject the farther street. The two main roads of one name
+still share the count.
+
+`uv sync --locked`, `git diff --check` and `make check` passed. All 1,728
+tests passed.
