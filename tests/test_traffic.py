@@ -249,8 +249,9 @@ def test_a_side_street_does_not_take_the_bigger_road_beside_its_count() -> None:
         ("below", "secondary", [(0, 1005), (200, 1005)]),
         ("east", "primary", [(0, 1510), (200, 1510)]),  # two sides of one road
         ("west", "secondary", [(0, 1488), (200, 1488)]),
+        ("slip", "tertiary_link", [(0, 1486), (200, 1486)]),  # the same name, but a ramp
     )
-    links["name"] = ["Main", "Main", "Cross", "Local", "I 1", "Below", "Broad", "Broad"]
+    links["name"] = ["Main", "Main", "Cross", "Local", "I 1", "Below", "Broad", "Broad", "Broad"]
     links["oneway"] = "yes"
     counts = _counts(
         (20000, [(-50, 1), (250, 1)]),
@@ -262,7 +263,7 @@ def test_a_side_street_does_not_take_the_bigger_road_beside_its_count() -> None:
     got = traffic.match_counts(links, counts).set_index("link_id").traffic_aadt
     assert got["main"] == 20000 and np.isnan(got["frontage"])
     assert got["local"] == 3000 and got["below"] == 9000
-    assert got[["east", "west"]].tolist() == [25000, 25000]
+    assert got[["east", "west"]].tolist() == [25000, 25000] and np.isnan(got["slip"])
 
 
 def test_counts_in_degrees_are_projected_and_bad_input_is_refused() -> None:

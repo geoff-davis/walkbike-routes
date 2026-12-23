@@ -309,9 +309,11 @@ travel time only.
   or below it. A freeway section (federal functional class 1 or 2) is taken
   only by motorways, trunk roads and ramps, so a street under a viaduct never
   gets the freeway's count. And a street does not take a section's count when
-  a street of a higher road class runs the same way nearer to that section,
-  unless both are main roads of the same name; frontage roads therefore fall
-  back to their road class. Only streets open to general traffic are matched (not service
+  a street of a higher road class runs the same way nearer to that section.
+  Two exceptions: a motorway does not rule out a surface section's count, and
+  two main roads (tertiary and up, not ramps) of the same name both keep it.
+  A street refused one section takes the next nearest that suits it; with
+  none, it falls back to their road class. Only streets open to general traffic are matched (not service
   roads, parking aisles, cycleways or footways). Counts are two-way totals;
   each carriageway of a divided road gets the road's total. Off the state
   highways many HPMS figures are older local counts that the state grows

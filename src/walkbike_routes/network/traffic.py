@@ -55,6 +55,7 @@ _CLASS_ORDER = (
     "trunk", "motorway",
 )  # fmt: skip
 _LOCAL_RANK = 2  # living, residential and unclassified streets rank alike
+_MAIN_RANK = 3  # tertiary: main roads are this and up, their ramps below it
 
 
 def _class_rank(highway: str) -> float:
@@ -144,7 +145,7 @@ def match_counts(links: gpd.GeoDataFrame, counts: gpd.GeoDataFrame) -> gpd.GeoDa
     tree = shapely.STRtree(shapes)
     for index, found in candidates.items():
         rank = _class_rank(highways[index])
-        name = named[index] if rank > _LOCAL_RANK else ""
+        name = named[index] if rank >= _MAIN_RANK else ""
         for distance, line_index, along in sorted(found):
             line = lines.geometry.iloc[line_index]
             at = line.interpolate(along)

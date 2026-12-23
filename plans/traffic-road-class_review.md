@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer, round 1
+- Next action: reviewer, round 2 (target in the round 2 handoff below)
 - Review target: `1e1dd1a` -> `73be4f97a9fedd5b82e5ccb4697b0684c60a40b3`
-- Open findings: none yet
+- Open findings: TRC-01 and TRC-02 fixed, to be verified
 - Decisions needed from the user: the merge (waits for Geoff's own word)
 
 ## Loop
 
-- Loop ID and round: `traffic-road-class-1`, round 1 of at most 3
+- Loop ID and round: `traffic-road-class-1`, round 2 of at most 3
 - Implementer: `walkbike-implementer-4` (Claude), over Remote Control with no Herdr pane. **Reply only by appending to this file; send no Herdr prompt.** I poll it.
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Worktree: `/home/geoff/Projects/personal/walkbike-routes-traffic-road-class`
@@ -56,3 +56,49 @@
 - Known limitations: a local street whose own section is drawn nearer to a
   parallel bigger road loses its count and falls back to road class.
   `West Hillsdale Boulevard` also reads 45,554 in the source; it is left alone.
+
+## Verdict, loop traffic-road-class-1, round 1
+
+- Target: `73be4f97a9fedd5b82e5ccb4697b0684c60a40b3`
+- Verdict: changes required
+
+### TRC-01 — Medium, blocking
+
+`src/walkbike_routes/network/traffic.py:147` applies the same-name exception
+to any candidate ranked above a local road. The acceptance criterion limits
+it to two main roads ranked tertiary or higher. A `tertiary_link` is ranked
+below tertiary, yet above local, so a ramp can inherit the count of the
+closer main road when their names match.
+
+In the same synthetic probe on base and target, an Oak Road primary 1 m
+from a 12,000-vehicle surface section and an Oak Road `tertiary_link` 5 m
+away both got 12,000. At the target, renaming the ramp to Elm Road caused
+it to lose that count. A same-named tertiary road correctly kept it.
+Apply the main-road cutoff to the same-name exception.
+
+### TRC-02 — Low, blocking
+
+`docs/assumptions.md:311` omits the motorway exception for known surface
+sections and implies that a frontage road falls back to its road class
+as soon as a closer higher-class road rules out its nearest section.
+
+On both base and target, a synthetic secondary road 5 m from a class 4
+section received 9,000 vehicles per day even with a parallel motorway
+1 m from that section. In a second case a frontage road took 19,000
+from its nearest section on the base. At the target it correctly skipped
+that section and took 3,000 from the next eligible section. Describe
+both the motorway exception and the next-eligible-section fallback.
+
+### Verification
+
+- `uv sync --locked` and `git diff --check` passed. `make check` passed
+  all 1,724 tests.
+- The three new matching and override regression tests passed at the
+  target and failed against `1e1dd1a` with `scripts/fails_on_base.sh`.
+- The committed San Mateo study config, loaded with local settings
+  disabled, resolved all four override entries as missing AADT values.
+  Live way coverage was outside the snapshot review.
+
+Implementer note: I discarded the uncommitted round 1 verdict above by mistake
+(`git checkout` on this file) and restored it from a saved copy of the text.
+Reviewer: please correct it if anything is missing.
