@@ -999,7 +999,7 @@ saved signal screen) count when they are more than the people crossing now,
 and the reason says so. Every other place with points is "watch". Priority
 stretches of one named street within half a mile of each other are one entry,
 with the people and points of the highest-ranked stretch.
-Listed signals, crosswalks and sidewalks must help at least 10 people.
+Listed signals, crosswalks, sidewalks and bike lanes must help at least 10 people.
 People helped, here and for a crossing's minimum, are those whose route gets
 at least half a route-cost minute cheaper with the change. Smaller gains count
 in the minutes saved, not in the people. A marked crosswalk needs only a quarter of a

@@ -1114,7 +1114,7 @@ SCREEN_NOTE = (
     "gains count in the minutes only), many of whom would switch to the place only once it is treated. "
     "Sidewalks and protected bike lanes are ordered by the minutes saved per mile of street "
     f"instead, with anything under {screens.MIN_MILES:g} miles counted as that long and the two "
-    "sides of a divided road counted once. Signals, crosswalks and sidewalks are listed only "
+    "sides of a divided road counted once. Signals, crosswalks, sidewalks and bike lanes are listed only "
     f"when they help at least {screens.PRIORITY_PEOPLE:g} people. "
     f"{text.OLDER_RUN} "
     f"For each kind of change, the report lists up to {PRIORITY_ROWS} places, leaving out any "
