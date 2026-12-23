@@ -21,14 +21,14 @@ import pandas as pd
 
 from walkbike_routes.analysis.exposure_crossings import nearest_road
 from walkbike_routes.analysis.exposure_lists import has_count, text_of
-from walkbike_routes.analysis.places import JUNCTION, way_of
+from walkbike_routes.analysis.places import JUNCTION
 from walkbike_routes.network.broach import traffic_band
 from walkbike_routes.network.broach_walk import BUSY_HIGHWAYS
 
 CROSSING_CHANGES = frozenset({"signal", "crosswalk"})
-NEEDED = ("osm_way_id", "u", "v", "highway", "car_allowed", "geometry")
+NEEDED = ("link_id", "u", "v", "highway", "car_allowed", "geometry")
 LINK_COLUMNS = [
-    "osm_way_id", "u", "v", "highway", "lanes", "car_allowed", "crossed_road", "crossing_road",
+    "link_id", "u", "v", "highway", "lanes", "car_allowed", "crossed_road", "crossing_road",
     "traffic_aadt", "geometry",
 ]  # fmt: skip
 
@@ -40,7 +40,7 @@ def quiet_turning_road(highway: object, lanes: object, aadt: object) -> bool:
 
 
 class Streets:
-    """What a run's walks cross, by mapped way and by junction."""
+    """What a run's walks cross, by mapped crossing and by junction."""
 
     def __init__(self, links: gpd.GeoDataFrame) -> None:
         links = links.reindex(columns=[c for c in LINK_COLUMNS if c in links]).copy()
@@ -50,12 +50,15 @@ class Streets:
             if column not in links:
                 links[column] = float("nan")
         crossed = links.crossed_road.where(links.crossed_road.ne(""), links.crossing_road)
-        ways = links.osm_way_id.map(lambda w: f"w{w}")
-        self.crossed: dict[str, str] = dict(
-            zip(ways[crossed.ne("")], crossed[crossed.ne("")], strict=True)
-        )
+        self.crossed: dict[str, str] = dict(zip(links.link_id.astype(str), crossed, strict=True))
         self.roads = links[links.car_allowed.fillna(False).astype(bool)]
-        busy = self.roads[self.roads.highway.isin(BUSY_HIGHWAYS)]
+        band = [
+            traffic_band(r.highway, r.lanes, r.traffic_aadt)
+            for r in self.roads.itertuples(index=False)
+        ]
+        # Busy by its class, as the walking model charges it, or by its traffic, as the
+        # danger lists score it: a freeway ramp is only the second.
+        busy = self.roads[self.roads.highway.isin(BUSY_HIGHWAYS) | (pd.Series(band) > 0).to_numpy()]
         self.meeting: dict[str, list[Any]] = {}
         for road in busy.itertuples(index=False):
             for node in {str(road.u), str(road.v)}:
@@ -74,7 +77,7 @@ class Streets:
             return bool(met) and all(
                 quiet_turning_road(r.highway, r.lanes, r.traffic_aadt) for r in met
             )
-        classes = {self.crossed.get(way_of(i), "") for i in ids}
+        classes = {self.crossed.get(i, "") for i in ids}
         if not classes or not all(c.endswith("_link") for c in classes):
             return False
         at = place["geometry"].centroid
@@ -99,7 +102,8 @@ def read_screen(out: Path, path: Path) -> gpd.GeoDataFrame:
     """A destination's saved screen, without walking signals and crosswalks that
     only cross uncounted turning roads assumed to be quiet."""
     screen = gpd.read_parquet(path)
-    walking = any(p.startswith("walk-") for p in path.relative_to(out).parts)
+    # <destination>/<mode>-<preset>/..., and a destination may itself be called "walk-...".
+    walking = any(p.startswith("walk-") for p in path.relative_to(out).parts[1:2])
     links = out / "links.parquet"
     if screen.empty or not walking or not links.is_file():
         return screen

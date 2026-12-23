@@ -515,7 +515,7 @@ def test_a_walk_signal_across_only_an_uncounted_turning_road_is_not_exported(
 ) -> None:
     lines = [LineString([(0, -5), (0, 5)]), LineString([(-50, 0), (50, 0)])]
     links = {
-        "osm_way_id": [1, 2], "u": ["a", "t"], "v": ["b", "s"],
+        "link_id": ["w1-0", "w2-0"], "u": ["a", "t"], "v": ["b", "s"],
         "highway": ["footway", "primary_link"], "car_allowed": [False, True],
         "crossed_road": ["primary_link", ""],
     }  # fmt: skip

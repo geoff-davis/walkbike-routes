@@ -26,7 +26,7 @@ def _links(link_count: float = NAN, link_class: str = "primary_link") -> gpd.Geo
     ]
     return gpd.GeoDataFrame(
         {
-            "osm_way_id": [r[0] for r in rows], "u": [r[1] for r in rows],
+            "link_id": [f"w{r[0]}-0" for r in rows], "u": [r[1] for r in rows],
             "v": [r[2] for r in rows], "highway": [r[3] for r in rows], "lanes": NAN,
             "car_allowed": [r[4] for r in rows], "crossed_road": [r[5] for r in rows],
             "crossing_road": "", "traffic_aadt": [r[6] for r in rows],
@@ -35,16 +35,19 @@ def _links(link_count: float = NAN, link_class: str = "primary_link") -> gpd.Geo
     )  # fmt: skip
 
 
-def _kept(tmp_path: Path, links: gpd.GeoDataFrame, run: str = "walk-x", kind: str = "signal"):
+def _kept(
+    tmp_path: Path, links: gpd.GeoDataFrame, run: str = "walk-x", kind: str = "signal",
+    school: str = "school",
+) -> list[str]:  # fmt: skip
     places = {
-        "w1-0;w1-1": LineString([(0, -5), (0, 5)]),
+        "w1-0": LineString([(0, -5), (0, 5)]),
         "w3-0": LineString([(200, -5), (200, 5)]),
         "J:t": Point(-50, 0),
         "J:m": Point(50, 0),
         "J:t;J:m": MultiPoint([(-50, 0), (50, 0)]),
         "J:s": Point(-50, 60),
     }
-    folder = tmp_path / "school" / run
+    folder = tmp_path / school / run
     folder.mkdir(parents=True)
     links.to_parquet(tmp_path / "links.parquet")
     gpd.GeoDataFrame(
@@ -54,7 +57,7 @@ def _kept(tmp_path: Path, links: gpd.GeoDataFrame, run: str = "walk-x", kind: st
     return list(read_screen(tmp_path, folder / "screen.parquet").physical_edge_ids)
 
 
-ALL = ["w1-0;w1-1", "w3-0", "J:t", "J:m", "J:t;J:m", "J:s"]
+ALL = ["w1-0", "w3-0", "J:t", "J:m", "J:t;J:m", "J:s"]
 WITHOUT_TURNINGS = ["w3-0", "J:m", "J:t;J:m", "J:s"]
 
 
@@ -77,6 +80,28 @@ def test_a_freeway_ramp_stays_as_the_danger_lists_assume_it_is_busy(tmp_path: Pa
 @pytest.mark.parametrize(("run", "kind"), [("bike-x", "signal"), ("walk-x", "sidewalk")])
 def test_other_changes_are_not_touched(tmp_path: Path, run: str, kind: str) -> None:
     assert _kept(tmp_path, _links(), run, kind) == ALL
+
+
+def test_a_destination_named_like_a_walking_run_keeps_its_bike_signals(tmp_path: Path) -> None:
+    assert _kept(tmp_path, _links(), "bike-x", school="walk-campus") == ALL
+
+
+@pytest.mark.parametrize(
+    ("highway", "count"), [("motorway_link", NAN), ("motorway", NAN), ("residential", 11_000.0)]
+)
+def test_a_junction_with_another_busy_road_of_any_class_stays(
+    tmp_path: Path, highway: str, count: float
+) -> None:
+    links = _links()
+    # Way 5 meets the turning road at t.
+    links.at[4, "highway"] = highway
+    links.at[4, "traffic_aadt"] = count
+    assert "J:t" in _kept(tmp_path, links)
+
+
+def test_a_street_with_no_osm_id_does_not_change_what_is_left_out(tmp_path: Path) -> None:
+    links = _links().assign(osm_way_id=[1.0, 2.0, 3.0, 4.0, NAN])
+    assert _kept(tmp_path, links) == WITHOUT_TURNINGS
 
 
 def test_a_turning_road_is_quiet_by_the_danger_lists_own_assumption() -> None:
