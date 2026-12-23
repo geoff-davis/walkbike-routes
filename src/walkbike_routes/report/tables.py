@@ -1107,7 +1107,7 @@ def screen_table(
 SCREEN_TERMS = (
     "Each change is tried on its own. Helped: those whose route gets at least "
     f"{screens.HELPED_MINUTES:g} route-cost minutes cheaper "
-    f"({text.CROSSWALK_BAR}). {text.OLDER_RUN} "
+    f"({text.LOWER_BAR}). {text.OLDER_RUN} "
     f"{text.ROUTE_COST_SAVED}: the drop in route cost over everyone, smaller gains too. {text.ROUTE_COST}."
 )
 
@@ -1116,7 +1116,7 @@ SCREEN_NOTE = (
     "Barriers (where a change would open new routes): each change is tried on its own, and "
     "ranked within its kind by the route-cost minutes it saves, added up over everyone: the route model's cost (often called generalized cost), in minutes, which "
     "counts stress and crossings as well as clock time. Helped: those "
-    f"whose route gets at least {screens.HELPED_MINUTES:g} route-cost minutes cheaper ({text.CROSSWALK_BAR}; smaller "
+    f"whose route gets at least {screens.HELPED_MINUTES:g} route-cost minutes cheaper ({text.LOWER_BAR}; smaller "
     "gains count in the minutes only), many of whom would switch to the place only once it is treated. "
     "Sidewalks and protected bike lanes are ordered by the minutes saved per mile of street "
     f"instead, with anything under {screens.MIN_MILES:g} miles counted as that long and the two "

@@ -162,7 +162,7 @@ local_layers:
 - `changes`: the listed signals, crosswalks, sidewalks and bike lanes, every
   destination added up, with the route-cost minutes each saves in all and how
   many people it helps: those it saves half a route-cost minute or more, or a
-  quarter for a crosswalk; a run saved without that figure counts everyone
+  quarter for a signal, crosswalk or bike lane; a run saved without that figure counts everyone
   whose route gets cheaper
   (`people_helped`; `signal_helps` under `priority` counts the same). `change` is `signal`, `crosswalk`, `sidewalk`
   or `bike_lane`, each ranked on its own. Sidewalks and bike lanes are ranked
