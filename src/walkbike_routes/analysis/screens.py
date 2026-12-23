@@ -157,8 +157,9 @@ SHARE_TOLERANCE = 1e-9  # relative
 # which is a fixed number of seconds.  In the adult models a signal saves a rider crossing
 # a road of 10,000-20,000 vehicles a day at most 23 seconds, and marking the crossing of
 # one tertiary street saves a walker 21, so neither could reach half a minute there.
+# A bike lane saves so much per mile, so a short one has the same trouble.
 HELPED_MINUTES = 0.5
-HELPED_MINUTES_BY_KIND = {"signal": 0.25, "crosswalk": 0.25}
+HELPED_MINUTES_BY_KIND = {"signal": 0.25, "crosswalk": 0.25, "bike_lane": 0.25}
 # The screen saves the people helped by each of these, so a run can be listed again
 # with another of them without the search.
 SAVED_MINUTES = (0.25, 0.5)

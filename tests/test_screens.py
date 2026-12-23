@@ -829,14 +829,21 @@ def test_the_screen_saves_the_people_helped_by_the_minimum(
     assert joined.helped_0p5_min.tolist() == [10.0] and joined.benefiting_weight.tolist() == [30.0]
 
 
-def test_signals_and_crosswalks_help_at_a_quarter_minute_and_ten_split_people_are_ten() -> None:
-    rows = _kinds([(k, 5.0, 40.0, _road(500)) for k in ("crosswalk", "signal", "sidewalk")])
-    rows = rows.assign(helped_0p25_min=20.0, helped_0p5_min=[4.0, 4.0, sum([0.1] * 100)])
-    assert screens.people_helped(rows).tolist()[:2] == [20.0, 20.0]
-    assert set(screens.priorities(rows).treatment) == {"crosswalk", "signal", "sidewalk"}
+def test_all_but_sidewalks_help_at_a_quarter_minute_and_ten_split_people_are_ten() -> None:
+    rows = _kinds(
+        [(k, 5.0, 40.0, _road(500)) for k in ("crosswalk", "signal", "bike_lane", "sidewalk")]
+    )
+    rows = rows.assign(helped_0p25_min=20.0, helped_0p5_min=[4.0, 4.0, 4.0, sum([0.1] * 100)])
+    assert screens.people_helped(rows).tolist()[:3] == [20.0, 20.0, 20.0]
+    assert set(screens.priorities(rows).treatment) == {
+        "crosswalk",
+        "signal",
+        "bike_lane",
+        "sidewalk",
+    }
     # As a crossing's minimum compares them: just under ten is not ten.
     under = screens.priorities(rows.assign(helped_0p5_min=9.999999995))
-    assert set(under.treatment) == {"crosswalk", "signal"}
+    assert set(under.treatment) == {"crosswalk", "signal", "bike_lane"}
 
 
 def test_a_signal_on_a_middling_road_can_pass_its_minimum_in_the_adult_model() -> None:
@@ -876,9 +883,11 @@ def test_a_crosswalk_junction_with_two_crossings_can_pass_either_minimum() -> No
 
 
 def test_the_words_match_the_minimum_for_each_kind() -> None:
-    # Change text.CROSSING_BAR, map.html and the docs along with these.
+    # Change text.LOWER_BAR, map.html and the docs along with these.
     assert screens.HELPED_MINUTES == 0.5
-    assert {"signal": 0.25, "crosswalk": 0.25} == screens.HELPED_MINUTES_BY_KIND
+    assert screens.HELPED_MINUTES_BY_KIND == {
+        "signal": 0.25, "crosswalk": 0.25, "bike_lane": 0.25
+    }  # fmt: skip
     assert {screens.HELPED_MINUTES, *screens.HELPED_MINUTES_BY_KIND.values()} <= set(
         screens.SAVED_MINUTES
     )
@@ -886,4 +895,4 @@ def test_the_words_match_the_minimum_for_each_kind() -> None:
 
 def test_the_helped_heading_explains_a_run_saved_without_the_figure() -> None:
     (tip,) = text.tips(("People helped",), "People")
-    assert text.CROSSING_BAR in tip and tip.endswith(text.OLDER_RUN)
+    assert text.LOWER_BAR in tip and tip.endswith(text.OLDER_RUN)
