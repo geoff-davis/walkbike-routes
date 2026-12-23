@@ -100,7 +100,7 @@ local_layers:
   "draft": true,
   "synthetic": false,
   "destinations": [
-    {"id": "high", "name": "Example High School", "kind": "school"}
+    {"id": "high", "name": "Example High School", "kind": "school", "nearest": "high"}
   ],
   "priority": [
     {
@@ -140,6 +140,10 @@ local_layers:
   made-up inputs such as the demo town; never present those as a real place.
 - `destinations`: each destination's `id` and `name`. `kind` is its
   `category` in the config (school, downtown, library, and so on), or null.
+  `nearest` is its nearest group in the config, or null. Each home goes to
+  only one destination of a group, so in one mode their trips can be added up
+  without counting anyone twice. Trips to other destinations, or in the other
+  mode, may be the same people.
 - `priority`: the places where routes meet traffic danger that are marked
   priority,
   under each mode's first route model, walking first, then cycling, each
