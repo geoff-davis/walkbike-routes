@@ -146,7 +146,7 @@ def export_site(
         "draft": True,
         "synthetic": bool(manifest.get("synthetic")),
         "destinations": destinations,
-        "priority": priority(out, summary, scored),
+        "priority": priority(out, summary, scored, exposure_factors.wording(manifest)),
         "changes": changes(out, summary),
         # The crash layers the maps draw: any of "forecast", "recorded" and "unusual".
         "crash_layers": list(crash_credits),
@@ -279,7 +279,12 @@ def changes(out: Path, summary: pd.DataFrame) -> list[dict[str, Any]]:
     return found
 
 
-def priority(out: Path, summary: pd.DataFrame, scored: Scored) -> list[dict[str, Any]]:
+def priority(
+    out: Path,
+    summary: pd.DataFrame,
+    scored: Scored,
+    said: exposure_factors.Wording = exposure_factors.PLAIN,
+) -> list[dict[str, Any]]:
     """The priority places of each mode's main route model, worst first.
 
     With several destinations these are the joint lists, every destination's
@@ -310,7 +315,7 @@ def priority(out: Path, summary: pd.DataFrame, scored: Scored) -> list[dict[str,
                             "mode": mode,
                             "tag": text.tag(kind, int(row["rank"])),
                             "where": text.place_name(str(row["label"])),
-                            "why": exposure_factors.reasons(row),
+                            "why": exposure_factors.reasons(row, said),
                             "people": round(float(row["people"])),
                             "points": float(row["risk_points"]),
                             # People a new signal would help, for a crossing the screen tried.

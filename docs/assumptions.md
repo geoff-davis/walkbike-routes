@@ -992,8 +992,8 @@ that road, a crossing way or a crosswalk node on it, is mapped marked within
 crossing way counts as marked unless tagged unmarked. A crosswalk node
 mapped on the road with no crossing way is kept as a node of the network for
 this (issue #182). With nothing mapped
-within 20 m, the crossing still takes the point, worded "crosswalk unknown
-(none on the map)" (issue #178). At a junction of a divided road, the
+within 20 m, the crossing still takes the point, worded "no crosswalk
+recorded on the map (check on site)" (issue #178). At a junction of a divided road, the
 lanes of the one-way carriageways crossed are added up. A junction is
 signalized when it lies within a signal's footprint, as the route models
 find it, so a signal mapped on the approaches counts. At a junction, a
