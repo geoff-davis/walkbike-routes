@@ -15,6 +15,7 @@ from shapely.geometry import LineString, MultiLineString, Point
 
 from walkbike_routes.analysis import places, screens
 from walkbike_routes.models import Mode
+from walkbike_routes.report import text
 from walkbike_routes.routing.costs import CostComponents
 from walkbike_routes.routing.turns import Transition, sink, state
 
@@ -791,3 +792,86 @@ def test_one_street_cut_differently_for_each_destination_is_one_row() -> None:
     assert street.section_count == 5 and street.place_kind == "street"
     assert street.geometry.length == pytest.approx(400) and street.length_m == pytest.approx(400)
     assert both.iloc[1].section_id == "N7"
+
+
+def test_people_helped_are_those_who_save_half_a_minute() -> None:
+    rows = _kinds([("signal", 50.0, 60.0, _road(1)), ("signal", 40.0, 30.0, _road(1))])
+    # Most of the first signal's 60 people save only seconds.
+    kept = screens.priorities(rows.assign(helped_0p5_min=[9.0, 12.0]))
+    assert kept.helped_0p5_min.tolist() == [12.0] and kept["rank"].tolist() == [1]
+    assert screens.helped(kept.iloc[0].to_dict()) == 12.0
+    # A run saved without the figure counts everyone helped at all.
+    assert len(screens.priorities(rows)) == 2 and screens.helped(rows.iloc[0].to_dict()) == 60.0
+    assert screens.helped(rows.assign(helped_0p5_min=math.nan).iloc[0].to_dict()) == 60.0
+
+
+def test_the_screen_saves_the_people_helped_by_the_minimum(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def main_street() -> pd.DataFrame:
+        return screens.improvement_screen(
+            _graph(), ["D"], ORIGINS, improved=frozenset({"l:m1", "l:m2"}), edges=EDGES,
+            mode=Mode.BICYCLE, candidates=5, time_limit_min=None,
+        ).head(1)  # fmt: skip
+
+    # Both blocks treated save each of the 10 people 3 1/3 minutes.
+    assert main_street().helped_0p5_min.tolist() == [10.0]
+    monkeypatch.setattr(screens, "HELPED_COLUMNS", {0.25: "helped_0p25_min", 3.5: "helped_0p5_min"})
+    monkeypatch.setattr(screens, "SAVED_MINUTES", (0.25, 3.5))
+    few = main_street()
+    assert few.helped_0p5_min.tolist() == [0.0] and few.benefiting_weight.tolist() == [10.0]
+    assert few.weighted_generalized_minutes_saved.tolist() == pytest.approx([10 * 200 / 60])
+    # Added up over destinations as the minutes are; an older run counts everyone.
+    joined = screens.combined(
+        {"a": few, "b": few, "c": few.drop(columns=[*screens.HELPED_COLUMNS.values()])}
+    )
+    assert joined.helped_0p5_min.tolist() == [10.0] and joined.benefiting_weight.tolist() == [30.0]
+
+
+def test_a_crosswalk_helps_at_a_quarter_minute_and_ten_split_people_are_ten() -> None:
+    rows = _kinds([(k, 5.0, 40.0, _road(500)) for k in ("crosswalk", "signal", "sidewalk")])
+    rows = rows.assign(helped_0p25_min=20.0, helped_0p5_min=[4.0, 4.0, sum([0.1] * 100)])
+    assert screens.people_helped(rows).tolist()[:2] == [20.0, 4.0]
+    assert set(screens.priorities(rows).treatment) == {"crosswalk", "sidewalk"}
+    # As a crossing's minimum compares them: just under ten is not ten.
+    under = screens.priorities(rows.assign(helped_0p5_min=9.999999995))
+    assert set(under.treatment) == {"crosswalk"}
+
+
+def test_a_crosswalk_junction_with_two_crossings_can_pass_either_minimum() -> None:
+    # Marking the crossings at m saves 21 s to those who cross one road there, as in the
+    # adult walking model, and 42 s to those who cross two.
+    graph: nx.DiGraph[str] = nx.DiGraph()
+    for edge, u, v in [("h", "H", "m"), ("k", "K", "m"), ("d", "m", "D")]:
+        graph.add_edge(u, v, routable_link_id=f"l:{edge}", physical_edge_id=edge,
+                       generalized_cost_s=100, treated_cost_s=100, travel_time_s=100,
+                       physical_length_m=100, baseline_available=True)  # fmt: skip
+    seconds = {("H", "m", "D"): 21.0, ("K", "m", "D"): 42.0}
+    result = screens.improvement_screen(
+        graph, ["D"],
+        pd.DataFrame({"node_id": ["H", "K"], "weight": [30.0, 12.0], "snap_travel_time_s": 0.0}),
+        improved=frozenset(),
+        edges=_edges([{"physical_edge_id": e, "name": n, "u": u, "v": v} for e, n, u, v in
+                      [("h", "Elm", "H", "m"), ("k", "Oak", "K", "m"), ("d", "Main", "m", "D")]]),
+        mode=Mode.PEDESTRIAN, candidates=5, time_limit_min=None, treatment=screens.CROSSWALK,
+        movements=lambda *t: CostComponents(crossing_cost_s=seconds.get(t, 0.0)),
+        junction=lambda *t: 0.0 if t in seconds else None,
+    )  # fmt: skip
+    assert len(result) == 1
+    row = result.iloc[0]
+    assert (row.helped_0p25_min, row.helped_0p5_min) == (42.0, 12.0)
+    assert screens.helped(row.to_dict()) == 42.0
+    assert row.weighted_generalized_minutes_saved == pytest.approx((30 * 21 + 12 * 42) / 60)
+
+
+def test_the_words_match_the_minimum_for_each_kind() -> None:
+    # Change text.CROSSWALK_BAR, map.html and the docs along with these.
+    assert screens.HELPED_MINUTES == 0.5 and {"crosswalk": 0.25} == screens.HELPED_MINUTES_BY_KIND
+    assert {screens.HELPED_MINUTES, *screens.HELPED_MINUTES_BY_KIND.values()} <= set(
+        screens.SAVED_MINUTES
+    )
+
+
+def test_the_helped_heading_explains_a_run_saved_without_the_figure() -> None:
+    (tip,) = text.tips(("People helped",), "People")
+    assert text.CROSSWALK_BAR in tip and tip.endswith(text.OLDER_RUN)

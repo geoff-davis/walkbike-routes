@@ -27,7 +27,7 @@ from typing import Any
 import geopandas as gpd
 import pandas as pd
 
-from walkbike_routes.analysis import exposure
+from walkbike_routes.analysis import exposure, screens
 from walkbike_routes.analysis.exposure_rules import ExposureRules, decayed, flow_noun, unit_words
 from walkbike_routes.analysis.overlap import overlap
 from walkbike_routes.config import parse_exposure
@@ -244,14 +244,15 @@ def _main_rows(out: Path, main: Mapping[str, str]) -> dict[tuple[str, str], tupl
 
 
 def _signal_helps(folder: Path) -> dict[str, float]:
-    """The people the run's saved screen says a signal would help, by crossing or junction id."""
+    """The people the run's saved screen says a signal would help, by crossing or junction id
+    (``screens.people_helped``)."""
     path = folder / "screen.parquet"
     if not path.is_file():
         return {}
-    screen = pd.read_parquet(path, columns=["treatment", "physical_edge_ids", "benefiting_weight"])
+    screen = pd.read_parquet(path)
     signals = screen[screen.treatment.astype(str).eq("signal")]
     helped: dict[str, float] = {}
-    for ids, people in zip(signals.physical_edge_ids, signals.benefiting_weight, strict=True):
+    for ids, people in zip(signals.physical_edge_ids, screens.people_helped(signals), strict=True):
         for place in str(ids).split(";"):
             helped[place] = max(helped.get(place, 0.0), float(people))
     return helped
