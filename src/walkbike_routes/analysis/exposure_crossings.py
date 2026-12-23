@@ -51,6 +51,8 @@ from walkbike_routes.analysis.places import (
 from walkbike_routes.network.broach import traffic_band
 from walkbike_routes.network.broach_walk import signalised_crossing
 from walkbike_routes.network.crosswalks import NearbyCrosswalks, way_unmarked
+from walkbike_routes.network.pedestrian import COLLECTOR_HIGHWAYS
+from walkbike_routes.network.road_sides import EITHER, side_joined, side_left
 
 # Risk points and the priority rule are settings (analysis/exposure_rules.py),
 # hand-set by default and changeable under ``exposure`` in a study's config.
@@ -200,6 +202,11 @@ class _Network:
             if self.edges[p].motor
         )
 
+    def ways_met(self, node: str) -> int:
+        """How many ways, paths too, meet at ``node``, as the walking routes count them."""
+        return len({self.edges[p].u for p in self.at.get(node, [])}
+                   | {self.edges[p].v for p in self.at.get(node, [])}) - 1  # fmt: skip
+
     def _one_road(self, node: str, legs: Mapping[str, list[str]]) -> dict[str, list[str]]:
         """``legs`` with a road that changes name at ``node`` joined into one road.
 
@@ -265,6 +272,23 @@ def _crosses(net: _Network, a: str, b: str, node: str, road: str, legs: list[str
     return _between(came, r1, r2) != _between(going, r1, r2)
 
 
+def _side_at(
+    net: _Network, node: str, legs: list[str], *, along: str, link: str, leaving: bool
+) -> str:
+    """The side of the road of ``legs`` that ``link`` is on, for a walker on its leg ``along``."""
+    others = [net.bearing(p, node) for p in legs if p != along]
+    find = side_left if leaving else side_joined
+    return find(net.bearing(link, node), net.bearing(along, node), others)
+
+
+def _crossed_free(net: _Network, node: str, legs: list[str]) -> bool:
+    """Whether the walking routes cross the road of ``legs`` at ``node`` at no cost."""
+    if str(net.control.get(node, "")) == "signal":
+        return True
+    classes = {net.edges[p].highway for p in legs}
+    return classes <= COLLECTOR_HIGHWAYS and net.crosswalk(node, legs) == "marked"
+
+
 def _only_road_of(net: _Network, node: str, highway: str) -> str | None:
     """The one road of class ``highway`` through ``node``; None when none or several."""
     found = [
@@ -326,9 +350,12 @@ class _Tables:
     records: dict[str, dict[str, object]]
     across: frozenset[str]
     groups: Mapping[str, list[str]]
-    # Each route's crossings (place, detail, kind), by its links as written: the
-    # same route comes back in each shorter limit and in the lists added up.
-    crossed: dict[str, tuple[tuple[str, str, str], ...]] = field(default_factory=dict)
+    # Each route's crossings (place, detail, kind), by its links as written and whether
+    # it is walked: the same route comes back in each shorter limit and in the lists
+    # added up.
+    crossed: dict[tuple[str, bool, frozenset[str]], tuple[tuple[str, str, str], ...]] = field(
+        default_factory=dict
+    )
 
 
 # The last network's tables, with the edges and nodes they came from (held, so the
@@ -373,21 +400,30 @@ def crossing_events(
     shares: pd.DataFrame,
     edges: gpd.GeoDataFrame,
     nodes: gpd.GeoDataFrame,
+    mode: str = "bike",
+    signal_nodes: frozenset[str] = frozenset(),
 ) -> pd.DataFrame:
     """Each route's crossings: one row per route and crossing place.
 
     A route crosses at a mapped crossing way (keyed by its crossing group), or
     at a junction (``J:<node>``) where it goes straight across a named road of
-    band 1+ or turns left onto or off it.  Each route counts once per place.
+    band 1+.  Someone cycling keeps right, so they also cross where they turn
+    left onto or off it.  Someone walking along it keeps to the side they joined
+    it on (``network.road_sides``), and crosses once if they leave it on the
+    other: at the last place on the way where crossing is free in the routing (a
+    signal, or a marked crosswalk of a tertiary road), else where they leave.
+    ``signal_nodes`` are the nodes inside a signal's footprint, as the routing
+    takes them.  Each route counts once per place.
     """
+    walk = mode == "walk"
     tables = _tables(edges, nodes)
     rows: list[dict[str, object]] = []
     for route, (ids, weight) in enumerate(
         zip(shares.physical_edge_ids, shares.assigned_weight, strict=True)
     ):
-        key = str(ids)
+        key = (str(ids), walk, signal_nodes)
         if key not in tables.crossed:
-            tables.crossed[key] = _route_crossings(tables, key)
+            tables.crossed[key] = _route_crossings(tables, *key)
         for place, detail, kind in tables.crossed[key]:
             rows.append(
                 {"route": route, "place": place, "kind": kind, "detail": detail,
@@ -396,7 +432,9 @@ def crossing_events(
     return pd.DataFrame(rows, columns=["route", "place", "kind", "detail", "weight"])
 
 
-def _route_crossings(tables: _Tables, ids: str) -> tuple[tuple[str, str, str], ...]:
+def _route_crossings(
+    tables: _Tables, ids: str, walk: bool, signal_nodes: frozenset[str]
+) -> tuple[tuple[str, str, str], ...]:
     """One route's crossings, as (place, detail, kind), each place once, in route order."""
     net, places, across, groups = tables.net, tables.places, tables.across, tables.groups
     path = [p for p in ids.split(";") if p]
@@ -405,7 +443,10 @@ def _route_crossings(tables: _Tables, ids: str) -> tuple[tuple[str, str, str], .
         group = places.crossing_of.get(pid, pid)
         if pid in across and not any(k[0] == group for k in seen):
             seen[(group, pid)] = "way"
+    side = EITHER  # of the road being walked along
+    free: tuple[str, str] | None = None  # where it could last be crossed for free
     for a, b, node in _turns(net, path):
+        was, side = side, (side if net.edges[a].name == net.edges[b].name else EITHER)
         # A mapped crossing that passes over a road at this node is counted once,
         # as the crossing; another road there is still a junction crossing.
         ways = [p for p in (a, b) if p in net.crosses]
@@ -420,8 +461,27 @@ def _route_crossings(tables: _Tables, ids: str) -> tuple[tuple[str, str, str], .
                 _only_road_of(net, node, net.crosses[p]) == road for p in ways
             ):
                 continue
-            if _crosses(net, a, b, node, road, legs):
-                seen[(JUNCTION + node, road)] = "junction"
+            on_a, on_b = (p in legs or net.edges[p].name == road for p in (a, b))
+            if not walk or not (on_a or on_b):
+                if _crosses(net, a, b, node, road, legs):
+                    seen[(JUNCTION + node, road)] = "junction"
+                continue
+            here = (JUNCTION + node, road)
+            at_no_cost = node in signal_nodes or _crossed_free(net, node, legs)
+            if on_a and on_b:
+                side = was
+            elif ways or net.ways_met(node) < 3:
+                continue  # by a mapped crossing, or where two roads meet end to end
+            elif on_a:
+                left = _side_at(net, node, legs, along=a, link=b, leaving=True)
+                if was and left and left != was:
+                    seen[here if at_no_cost or free is None else free] = "junction"
+                continue
+            else:
+                side = _side_at(net, node, legs, along=b, link=a, leaving=False)
+                free = None
+            if at_no_cost:
+                free = here
     return tuple((place, detail, kind) for (place, detail), kind in seen.items())
 
 

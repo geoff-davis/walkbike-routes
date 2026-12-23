@@ -343,10 +343,10 @@ def test_only_homes_within_the_limit_propose_candidates(monkeypatch: pytest.Monk
     real = screens.treated_flows
 
     def spy(
-        graph: nx.DiGraph[str], destinations: list[str], origins: pd.DataFrame
+        graph: nx.DiGraph[str], destinations: list[str], origins: pd.DataFrame, junction: None
     ) -> dict[str, float]:
         seen.append(sorted(origins.node_id))
-        return real(graph, destinations, origins)
+        return real(graph, destinations, origins, junction)
 
     monkeypatch.setattr(screens, "treated_flows", spy)
     origins = pd.DataFrame({"node_id": ["H", "m"], "weight": [10.0, 500.0],

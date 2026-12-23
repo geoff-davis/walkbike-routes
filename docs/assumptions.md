@@ -667,8 +667,15 @@ Mapping to OpenStreetMap, all assumptions:
   without a signal, walking on across a road of a third name crosses it,
   unmarked unless a marked crossing of that road is mapped within 20 m of
   the node, as for the ranked crossings (#180). A crossing way
-  that crosses two separate roads charges one crossing of the busier. Turning onto a road is taken as walking along it, on the near
-  side.
+  that crosses two separate roads charges one crossing of the busier.
+- **Sides of a busy road.** Turning onto a tertiary or busier road is taken
+  as walking along its near side. Leaving it on the other side crosses it,
+  so it is charged as a crossing there, once however far the walk went along
+  it. It is free when the walk passed a place where crossing is free: a
+  signal, or, on a tertiary road, a marked crosswalk. A walk that starts or
+  ends on the road, or that joined it by a mapped crossing, may leave on
+  either side. A divided road's carriageway charges half where a short link
+  leads to the other one, which must run the other way. Until December 2026 every such crossing was free.
 - **Turns** are found from geometry at nodes where three or more ways meet.
   A sidewalk takes its street's name; an unnamed way is a street of its
   own, so a sharp bend where unnamed paths meet is a turn, except that
@@ -955,9 +962,12 @@ crossings are ranked separately:
   "people" is its busiest link's flow.
 - **Crossings:** a route crosses at a mapped crossing way, or at a junction
   where it goes straight across a named road with 5,000 or more vehicles a
-  day (band 1 or more), or turns left onto or off one (a turn of more than
-  30°; traffic keeps right). Going along the road or turning right is not a
-  crossing, and neither is a bend where two roads meet end to end. A road
+  day (band 1 or more). A cycling route also crosses where it turns left
+  onto or off one (a turn of more than 30°; traffic keeps right); turning
+  right is not a crossing. A walking route along the road stays on the side
+  it joined, and crosses once if it leaves on the other: at the last signal
+  (or, on a tertiary road, marked crosswalk) it passed, else where it leaves.
+  Going along the road is not a crossing, and neither is a bend where two roads meet end to end. A road
   that changes name at a junction is one road there, called by both names:
   two roads with one leg each, within 30° of opposite ways. A crossing way that ends on the road it
   crosses counts once, as the crossing. Nodes within 60 m are one junction
