@@ -58,6 +58,7 @@ from shapely.geometry.base import BaseGeometry
 from shapely.ops import unary_union
 
 from walkbike_routes.analysis.barriers import barrier_sections
+from walkbike_routes.analysis.exposure_rules import tidy
 from walkbike_routes.analysis.interventions import generalized_cost_reduction_screen
 from walkbike_routes.analysis.places import (
     JUNCTION,
@@ -812,7 +813,7 @@ def priorities(
         name = str(kind.treatment.iloc[0])
         ranked = kind.sort_values("rank").assign(miles=math.nan, minutes_per_mile=math.nan)
         if name in PEOPLE_KINDS:
-            ranked = ranked[people_helped(ranked) >= PRIORITY_PEOPLE * (1 - SHARE_TOLERANCE)]
+            ranked = ranked[people_helped(ranked).map(tidy) >= PRIORITY_PEOPLE]
         saved = ranked.weighted_generalized_minutes_saved.astype(float)
         if name in PER_MILE_KINDS and len(ranked):
             sides = ranked.get("oneway_streets", pd.Series(None, index=ranked.index, dtype=object))

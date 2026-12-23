@@ -15,6 +15,7 @@ from shapely.geometry import LineString, MultiLineString, Point
 
 from walkbike_routes.analysis import places, screens
 from walkbike_routes.models import Mode
+from walkbike_routes.report import text
 from walkbike_routes.routing.costs import CostComponents
 from walkbike_routes.routing.turns import Transition, sink, state
 
@@ -832,6 +833,9 @@ def test_a_crosswalk_helps_at_a_quarter_minute_and_ten_split_people_are_ten() ->
     rows = rows.assign(helped_0p25_min=20.0, helped_0p5_min=[4.0, 4.0, sum([0.1] * 100)])
     assert screens.people_helped(rows).tolist()[:2] == [20.0, 4.0]
     assert set(screens.priorities(rows).treatment) == {"crosswalk", "sidewalk"}
+    # As a crossing's minimum compares them: just under ten is not ten.
+    under = screens.priorities(rows.assign(helped_0p5_min=9.999999995))
+    assert set(under.treatment) == {"crosswalk"}
 
 
 def test_a_crosswalk_junction_with_two_crossings_can_pass_either_minimum() -> None:
@@ -866,3 +870,8 @@ def test_the_words_match_the_minimum_for_each_kind() -> None:
     assert {screens.HELPED_MINUTES, *screens.HELPED_MINUTES_BY_KIND.values()} <= set(
         screens.SAVED_MINUTES
     )
+
+
+def test_the_helped_heading_explains_a_run_saved_without_the_figure() -> None:
+    (tip,) = text.tips(("People helped",), "People")
+    assert text.CROSSWALK_BAR in tip and tip.endswith(text.OLDER_RUN)

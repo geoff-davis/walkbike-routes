@@ -534,6 +534,7 @@ def tips(
         known[f"{flow} helped"] = (
             f"The {counted} whose route gets at least half a route-cost minute cheaper "
             f"({CROSSWALK_BAR}) with the "
-            "change: shorter, calmer or with easier crossings. Many would use this place only once it is changed."
+            "change: shorter, calmer or with easier crossings. Many would use this place only once it is changed. "
+            f"{OLDER_RUN}"
         )
     return tuple(known.get(h, "") for h in header)
