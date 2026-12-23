@@ -2,9 +2,9 @@
 
 ## Current state
 
-- Status: waiting for review, round 2
+- Status: accepted at `4da7f1a` in round 2
 - Review target: `4da7f1a1f43fabe312fc2d2f91b96bba81ad7a39` (fixes CF-01 on `81ba032`)
-- Open findings: none yet
+- Open findings: none
 - Decisions needed from the user: none; Geoff approved this merge on 2026-12-23
 
 ## Loop
@@ -54,3 +54,17 @@ passed. `make check` passed all 1,742 tests.
   the `changes` bullet; no words changed. `make check` passed.
 - The three stacked branches keep the old position until they merge
   origin/main after this one lands; git then takes this fix without a conflict.
+
+## Verdict, loop combine-four-1, round 2
+
+- Target: `4da7f1a1f43fabe312fc2d2f91b96bba81ad7a39`
+- Verdict: accepted
+- CF-01: fixed. No open findings at this target.
+
+In the source parent `4d93297` the `nearest` paragraph belongs to
+`destinations`. The same check places it under `changes` at
+`81ba032` and back under `destinations` at this target. The fix
+moves the paragraph intact before the `changes` bullet.
+
+`uv sync --locked`, `git diff --check` and `make check` passed.
+All 1,742 tests passed.
