@@ -87,7 +87,15 @@ def test_a_destination_named_like_a_walking_run_keeps_its_bike_signals(tmp_path:
 
 
 @pytest.mark.parametrize(
-    ("highway", "count"), [("motorway_link", NAN), ("motorway", NAN), ("residential", 11_000.0)]
+    ("highway", "count"),
+    [
+        ("motorway_link", NAN),
+        ("motorway", NAN),
+        ("motorway_link", 900.0),
+        ("motorway", 900.0),
+        ("tertiary_link", 900.0),
+        ("residential", 11_000.0),
+    ],
 )
 def test_a_junction_with_another_busy_road_of_any_class_stays(
     tmp_path: Path, highway: str, count: float

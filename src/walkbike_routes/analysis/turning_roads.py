@@ -56,9 +56,17 @@ class Streets:
             traffic_band(r.highway, r.lanes, r.traffic_aadt)
             for r in self.roads.itertuples(index=False)
         ]
-        # Busy by its class, as the walking model charges it, or by its traffic, as the
-        # danger lists score it: a freeway ramp is only the second.
-        busy = self.roads[self.roads.highway.isin(BUSY_HIGHWAYS) | (pd.Series(band) > 0).to_numpy()]
+        # Every road that decides whether a junction crosses only quiet turning roads: busy
+        # by its class, as the walking model charges it, or by its traffic, as the danger lists
+        # score it, and every freeway and ramp, whose count alone may keep the place.
+        kind = self.roads.highway
+        matters = (
+            kind.isin(BUSY_HIGHWAYS)
+            | kind.str.endswith("_link")
+            | kind.eq("motorway")
+            | (pd.Series(band, dtype=float) > 0).to_numpy()
+        )
+        busy = self.roads[matters]
         self.meeting: dict[str, list[Any]] = {}
         for road in busy.itertuples(index=False):
             for node in {str(road.u), str(road.v)}:
