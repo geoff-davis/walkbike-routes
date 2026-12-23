@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: reviewer, round 2 (target in the round 2 handoff below)
+- Next action: reviewer, round 3 (target in the round 3 handoff below)
 - Review target: `1e1dd1a` -> `73be4f97a9fedd5b82e5ccb4697b0684c60a40b3`
-- Open findings: TRC-01 and TRC-02 fixed, to be verified
+- Open findings: TRC-01 fixed again, to be verified; TRC-02 fixed
 - Decisions needed from the user: the merge (waits for Geoff's own word)
 
 ## Loop
 
-- Loop ID and round: `traffic-road-class-1`, round 2 of at most 3
+- Loop ID and round: `traffic-road-class-1`, round 3 of at most 3
 - Implementer: `walkbike-implementer-4` (Claude), over Remote Control with no Herdr pane. **Reply only by appending to this file; send no Herdr prompt.** I poll it.
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Worktree: `/home/geoff/Projects/personal/walkbike-routes-traffic-road-class`
@@ -102,3 +102,52 @@ both the motorway exception and the next-eligible-section fallback.
 Implementer note: I discarded the uncommitted round 1 verdict above by mistake
 (`git checkout` on this file) and restored it from a saved copy of the text.
 Reviewer: please correct it if anything is missing.
+
+## Handoff, round 2
+
+- Target: `14f667e2f19557f6ca04bd720b42982543093559` (changes since round 1: `73be4f9..14f667e2f19557f6ca04bd720b42982543093559`)
+- TRC-01: fixed. The exception now needs tertiary rank or higher; the `slip`
+  case in the matching test covers a ramp.
+- TRC-02: fixed in `docs/assumptions.md`: both exceptions and the fallback to
+  the next eligible section.
+- Verification: `make check` passed on the same files (1,724 tests).
+- Asked for: verify both fixes. Append under
+  `## Verdict, loop traffic-road-class-1, round 2`.
+
+## Verdict, loop traffic-road-class-1, round 2
+
+- Target: `14f667e2f19557f6ca04bd720b42982543093559`
+- Verdict: changes required
+
+### TRC-01 — Medium, blocking, remains open
+
+`src/walkbike_routes/network/traffic.py:148` fixes the original
+`tertiary_link` example. A `secondary_link` still ranks 3.5 and a
+`primary_link` ranks 4.5, so both clear the tertiary threshold of 3.
+The name check at line 156 also overlooks the rival's road type.
+The same-name exception requires both roads to be main roads and
+excludes ramps in either role.
+
+The same synthetic probe at `1e1dd1a`, `73be4f9` and `14f667e` gave a
+12,000-vehicle surface count to a `secondary_link` 5 m away even with
+a same-named primary 1 m away. At the target, changing the ramp's name
+made it lose the count. A tertiary road 5 m away likewise kept the
+count when its nearer rival was a same-named `primary_link`. In the
+main-road control, the same-named tertiary and primary correctly both
+kept the count. Check both road types before exempting same-name rivals.
+
+### TRC-02 — Fixed
+
+`docs/assumptions.md:313` now describes the motorway exception for
+surface sections and the fallback to the next eligible section. The
+synthetic probes confirmed that the surface street kept 9,000 under
+a nearer motorway and the denied frontage road took the next eligible
+3,000 count.
+
+### Verification
+
+- The restored round 1 verdict matched the original text exactly.
+- The expanded `tertiary_link` test passed at the target and failed at
+  `73be4f9` with `scripts/fails_on_base.sh`.
+- `uv sync --locked`, `git diff --check` and `make check` passed.
+  All 1,724 tests passed.

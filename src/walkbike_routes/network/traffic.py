@@ -55,7 +55,7 @@ _CLASS_ORDER = (
     "trunk", "motorway",
 )  # fmt: skip
 _LOCAL_RANK = 2  # living, residential and unclassified streets rank alike
-_MAIN_RANK = 3  # tertiary: main roads are this and up, their ramps below it
+_MAIN_RANK = 3  # tertiary: main roads are this and up
 
 
 def _class_rank(highway: str) -> float:
@@ -63,6 +63,11 @@ def _class_rank(highway: str) -> float:
     name = highway.removesuffix("_link")
     rank = float(max(_CLASS_ORDER.index(name), _LOCAL_RANK)) if name in _CLASS_ORDER else 0.0
     return rank - 0.5 if highway.endswith("_link") else rank
+
+
+def _is_main_road(highway: str) -> bool:
+    """Tertiary and up, but never a ramp."""
+    return not highway.endswith("_link") and _class_rank(highway) >= _MAIN_RANK
 
 
 def _may_be_freeway(highway: str) -> bool:
@@ -141,11 +146,12 @@ def match_counts(links: gpd.GeoDataFrame, counts: gpd.GeoDataFrame) -> gpd.GeoDa
     motorway = roads.highway.astype(str).str.startswith("motorway").to_numpy()
     surface = pd.to_numeric(systems, errors="coerce").gt(max(FREEWAY_CLASSES)).to_numpy()
     ranks = roads.highway.astype(str).map(_class_rank).to_numpy()
+    main = roads.highway.astype(str).map(_is_main_road).to_numpy()
     shapes = roads.geometry.to_numpy()
     tree = shapely.STRtree(shapes)
     for index, found in candidates.items():
         rank = _class_rank(highways[index])
-        name = named[index] if rank >= _MAIN_RANK else ""
+        name = named[index] if _is_main_road(highways[index]) else ""
         for distance, line_index, along in sorted(found):
             line = lines.geometry.iloc[line_index]
             at = line.interpolate(along)
@@ -153,7 +159,7 @@ def match_counts(links: gpd.GeoDataFrame, counts: gpd.GeoDataFrame) -> gpd.GeoDa
             if any(
                 ranks[i] > rank
                 and not (surface[line_index] and motorway[i])
-                and not (name and names[i] == name)
+                and not (name and main[i] and names[i] == name)
                 and shapes[i].distance(at) < distance
                 and _angle_between(_bearing(shapes[i], shapes[i].project(at), 10.0), heading)
                 <= MAX_ANGLE_DEG

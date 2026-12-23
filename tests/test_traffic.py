@@ -266,6 +266,24 @@ def test_a_side_street_does_not_take_the_bigger_road_beside_its_count() -> None:
     assert got[["east", "west"]].tolist() == [25000, 25000] and np.isnan(got["slip"])
 
 
+@pytest.mark.parametrize(
+    ("street", "rival", "kept"),
+    [
+        ("tertiary", "primary", True),  # two parts of one main road
+        ("tertiary_link", "primary", False),  # a ramp is never part of it, on either side
+        ("secondary_link", "primary", False),
+        ("tertiary", "primary_link", False),
+    ],
+)
+def test_a_ramp_does_not_share_its_main_roads_count(street: str, rival: str, kept: bool) -> None:
+    links = _links(("street", street, [(0, 5), (200, 5)]), ("rival", rival, [(0, -1), (200, -1)]))
+    links["name"] = "Broad"
+    counts = _counts((12000, [(-50, 0), (250, 0)]))
+    counts["f_system"] = [3]
+    got = traffic.match_counts(links, counts).set_index("link_id").traffic_aadt
+    assert (got["street"] == 12000) if kept else np.isnan(got["street"])
+
+
 def test_counts_in_degrees_are_projected_and_bad_input_is_refused() -> None:
     links = _links(("road", "primary", [(500_000, 4_430_000), (500_200, 4_430_000)]))
     counts = _counts((12000, [(499_900, 4_430_003), (500_300, 4_430_003)])).to_crs(4326)
