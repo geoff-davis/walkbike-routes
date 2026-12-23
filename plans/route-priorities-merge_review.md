@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Status: waiting for review, round 1
-- Review target: merge commit `81ba0329565d5b96f904f97d8ba31da772dcf129` (parents `8ce7ec2` and `4d93297`)
+- Status: waiting for review, round 2
+- Review target: `4da7f1a1f43fabe312fc2d2f91b96bba81ad7a39` (fixes CF-01 on `81ba032`)
 - Open findings: none yet
 - Decisions needed from the user: none; Geoff approved this merge on 2026-12-23
 
@@ -46,3 +46,11 @@ paragraph under `destinations`, before the `changes` bullet.
 The resolved site-export tests preserve both parents' changed test
 bodies. `uv sync --locked` and both parent-to-merge whitespace checks
 passed. `make check` passed all 1,742 tests.
+
+## Handoff, round 2
+
+- Target: `4da7f1a1f43fabe312fc2d2f91b96bba81ad7a39`
+- CF-01 fixed: the `nearest` paragraph is back under `destinations`, before
+  the `changes` bullet; no words changed. `make check` passed.
+- The three stacked branches keep the old position until they merge
+  origin/main after this one lands; git then takes this fix without a conflict.
