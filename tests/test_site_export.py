@@ -508,3 +508,36 @@ def test_every_list_words_a_study_with_its_own_sidewalks_alike(tmp_path: Path) -
     for name, page in shown.items():
         assert "no sidewalk on record (check on site)" in page, name
         assert "no sidewalk recorded on the map" not in page, name
+
+
+def test_a_walk_signal_across_only_an_uncounted_turning_road_is_not_exported(
+    tmp_path: Path,
+) -> None:
+    lines = [LineString([(0, -5), (0, 5)]), LineString([(-50, 0), (50, 0)])]
+    links = {
+        "osm_way_id": [1, 2], "u": ["a", "t"], "v": ["b", "s"],
+        "highway": ["footway", "primary_link"], "car_allowed": [False, True],
+        "crossed_road": ["primary_link", ""],
+    }  # fmt: skip
+    gpd.GeoDataFrame(links, geometry=lines, crs=26910).to_parquet(tmp_path / "links.parquet")
+    summary = pd.DataFrame({"mode": ["walk"], "preset": ["x"], "destination_id": ["school"]})
+    folder = tmp_path / "school" / "walk-x"
+    folder.mkdir(parents=True)
+    gpd.GeoDataFrame(
+        {
+            "rank": [1, 2], "section_id": ["X:w1", "J:n9"], "place_kind": ["crossing", "junction"],
+            "place_streets": [["Ramp"], ["1st", "Elm"]], "place_near": ["", ""],
+            "section_count": [0, 0], "treatment": ["signal", "signal"], "length_m": [0.0, 0.0],
+            "treated_flow": [30.0, 20.0], "benefiting_weight": [30.0, 20.0],
+            "analyzed_weight": [100.0, 100.0], "weighted_generalized_minutes_saved": [40.0, 25.0],
+            "mean_generalized_minutes_saved_benefiting": [1.3, 1.3],
+            "maximum_generalized_minutes_saved": [2.0, 2.0],
+            "best_part_id": ["", ""], "best_part_kind": ["", ""],
+            "best_part_streets": [[], []], "best_part_near": ["", ""],
+            "best_part_section_count": [0, 0], "best_part_minutes_saved": [float("nan")] * 2,
+            "physical_edge_ids": ["w1-0", "J:n9"],
+        },
+        geometry=[lines[0], Point(500, 0)], crs=26910,
+    ).to_parquet(folder / "screen.parquet")  # fmt: skip
+    listed = site_export.changes(tmp_path, summary)
+    assert [(c["rank"], c["where"]) for c in listed] == [(1, "1st and Elm")]
