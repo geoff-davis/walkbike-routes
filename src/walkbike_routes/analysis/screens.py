@@ -149,9 +149,14 @@ PIECE_M = 20.0  # streets are measured in pieces about this long
 ONE_WAY = frozenset({"yes", "-1", "true", "1"})  # each side of a divided road is one of these
 SHARE_TOLERANCE = 1e-9  # relative
 
+# People helped are those whose trip gets at least this many route-cost minutes
+# cheaper; a smaller gain counts in the minutes saved, not in the people.
+HELPED_MINUTES = 0.5
+HELPED = "helped_weight"  # their weight, a column of the saved screen
+
 SCREEN_COLUMNS = [
     "rank", "section_id", *PLACE_COLUMNS, "treatment", "length_m", "treated_flow",
-    "benefiting_weight", "weighted_generalized_minutes_saved",
+    "benefiting_weight", HELPED, "weighted_generalized_minutes_saved",
     "mean_generalized_minutes_saved_benefiting", "maximum_generalized_minutes_saved",
     "analyzed_weight", "best_part_id", *PART_COLUMNS, "best_part_minutes_saved",
     "physical_edge_ids", "oneway_streets", "geometry",
@@ -725,6 +730,9 @@ def improvement_screen(
         origin_access_time_field="snap_travel_time_s",
         physical_time_limits_minutes=(time_limit_min,) if time_limit_min else (),
         baseline_available_field="baseline_available",
+        minute_thresholds=(HELPED_MINUTES,),
+    ).rename(
+        columns={f"weight_saving_at_least_{HELPED_MINUTES:g}_minutes".replace(".", "p"): HELPED}
     )
     table = top.merge(result, left_on="section_id", right_on="intervention_id")
     # On a tie the bigger place goes first, so a whole street saving no more
@@ -795,7 +803,7 @@ def priorities(
         name = str(kind.treatment.iloc[0])
         ranked = kind.sort_values("rank").assign(miles=math.nan, minutes_per_mile=math.nan)
         if name in PEOPLE_KINDS:
-            ranked = ranked[ranked.benefiting_weight.astype(float) >= PRIORITY_PEOPLE]
+            ranked = ranked[people_helped(ranked) >= PRIORITY_PEOPLE]
         saved = ranked.weighted_generalized_minutes_saved.astype(float)
         if name in PER_MILE_KINDS and len(ranked):
             sides = ranked.get("oneway_streets", pd.Series(None, index=ranked.index, dtype=object))
@@ -817,6 +825,20 @@ def priorities(
 def _shape(saved: object) -> BaseGeometry | None:
     """A saved ``oneway_streets`` value's shape; None for a run saved without it."""
     return wkb.loads(saved) if isinstance(saved, bytes) else None
+
+
+def people_helped(screen: pd.DataFrame) -> pd.Series:
+    """The people each saved place helps by :data:`HELPED_MINUTES` or more.
+
+    A run saved before that was kept has only those helped at all.
+    """
+    anyone = screen.benefiting_weight.astype(float)
+    return screen[HELPED].astype(float).fillna(anyone) if HELPED in screen else anyone
+
+
+def helped(row: Mapping[Any, Any]) -> float:
+    """:func:`people_helped` for one row."""
+    return float(people_helped(pd.DataFrame([dict(row)])).iloc[0])
 
 
 def street_miles(geometry: BaseGeometry, oneway: BaseGeometry | None = None) -> float:
@@ -951,6 +973,7 @@ def combined(screens_by_destination: Mapping[str, pd.DataFrame]) -> pd.DataFrame
         first.update(
             weighted_generalized_minutes_saved=float(saved.sum()),
             benefiting_weight=float(counted.benefiting_weight.astype(float).sum()),
+            helped_weight=float(people_helped(counted).sum()),
             analyzed_weight=float("nan"),
             best_part_minutes_saved=float("nan"),
             by_destination=pairs,

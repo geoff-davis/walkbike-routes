@@ -156,8 +156,9 @@ local_layers:
 - `destinations`: each destination's `id` and `name`. `kind` is its
   `category` in the config (school, downtown, library, and so on), or null.
 - `changes`: the listed signals, crosswalks, sidewalks and bike lanes, every
-  destination added up, with how many people each helps and the route-cost
-  minutes it saves them in all. `change` is `signal`, `crosswalk`, `sidewalk`
+  destination added up, with the route-cost minutes each saves in all and how
+  many people it helps: those it saves half a route-cost minute or more
+  (`people_helped`; `signal_helps` under `priority` counts the same). `change` is `signal`, `crosswalk`, `sidewalk`
   or `bike_lane`, each ranked on its own. Sidewalks and bike lanes are ranked
   by `minutes_per_mile`, where a street under a quarter mile counts as a
   quarter; `miles` and `minutes_per_mile` are null for the other two.

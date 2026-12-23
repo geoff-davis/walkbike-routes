@@ -502,7 +502,7 @@ def tips(
         "Change": "The kind of change tried at this place, on its own.",
         "Share of those counted": f"Helped, as a share of all the {counted} to this "
         "destination by this mode.",
-        ROUTE_COST_SAVED: "The drop in route cost, added up over everyone helped, in "
+        ROUTE_COST_SAVED: "The drop in route cost, added up over everyone, in "
         f"minutes. {ROUTE_COST}, so it can fall with no change in clock time. Places are "
         "ranked by it within each kind of change.",
         "Peak flow": "The flow on the street's busiest link.",
@@ -529,7 +529,7 @@ def tips(
             flow, f"The {counted} whose routes use the place, at its busiest point. Not a count."
         )
         known[f"{flow} helped"] = (
-            f"The {counted} whose route gets cheaper with the change: shorter, calmer or "
-            "with easier crossings. Many would use this place only once it is changed."
+            f"The {counted} whose route gets at least half a route-cost minute cheaper with the "
+            "change: shorter, calmer or with easier crossings. Many would use this place only once it is changed."
         )
     return tuple(known.get(h, "") for h in header)

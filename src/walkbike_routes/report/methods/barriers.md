@@ -55,8 +55,9 @@ can save route-cost minutes without saving any clock time, by making the
 route calmer.
 
 **Who counts:** each home counts as its weighted trips, as on the map.
-Those *helped* are everyone whose best route gets cheaper, including people
-who do not use the place today but would switch to it once it is changed.
+Those *helped* are everyone whose best route gets at least half a
+route-cost minute cheaper: a smaller gain is within what the model can tell
+apart. It still counts in the minutes saved. They include people who do not use the place today but would switch to it once it is changed.
 Only homes within the longest trip counted count. Where a map offers a
 shorter longest trip, the search is run again for the homes within it, so
 each choice has its own list: a change that helps only people farther away

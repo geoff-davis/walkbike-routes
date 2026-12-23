@@ -1070,7 +1070,7 @@ def screen_table(
     rows = []
     for _, best in priorities(screen, n).groupby("treatment", sort=False):
         for r, spot in zip(best.to_dict("records"), _spots(best), strict=True):
-            helped, counted = float(r["benefiting_weight"]), _float(r.get("analyzed_weight"))
+            helped, counted = screens.helped(r), _float(r.get("analyzed_weight"))
             share = text.percent(helped / counted) if counted else "–"
             if labels is not None:
                 share = ", ".join(
@@ -1099,17 +1099,18 @@ def screen_table(
 
 
 SCREEN_TERMS = (
-    "Each change is tried on its own. Helped: those whose route gets cheaper. "
-    f"{text.ROUTE_COST_SAVED}: the drop in route cost over everyone helped. {text.ROUTE_COST}."
+    "Each change is tried on its own. Helped: those whose route gets at least "
+    f"{screens.HELPED_MINUTES:g} route-cost minutes cheaper. "
+    f"{text.ROUTE_COST_SAVED}: the drop in route cost over everyone, smaller gains too. {text.ROUTE_COST}."
 )
 
 
 SCREEN_NOTE = (
     "Barriers (where a change would open new routes): each change is tried on its own, and "
-    "ranked within its kind by the route-cost minutes it saves, added up over everyone "
-    "helped: the route model's cost (often called generalized cost), in minutes, which "
+    "ranked within its kind by the route-cost minutes it saves, added up over everyone: the route model's cost (often called generalized cost), in minutes, which "
     "counts stress and crossings as well as clock time. Helped: those "
-    "whose route gets cheaper, many of whom would switch to the place only once it is treated. "
+    f"whose route gets at least {screens.HELPED_MINUTES:g} route-cost minutes cheaper (smaller "
+    "gains count in the minutes only), many of whom would switch to the place only once it is treated. "
     "Sidewalks and protected bike lanes are ordered by the minutes saved per mile of street "
     f"instead, with anything under {screens.MIN_MILES:g} miles counted as that long and the two "
     "sides of a divided road counted once. Signals, crosswalks and sidewalks are listed only "

@@ -791,3 +791,34 @@ def test_one_street_cut_differently_for_each_destination_is_one_row() -> None:
     assert street.section_count == 5 and street.place_kind == "street"
     assert street.geometry.length == pytest.approx(400) and street.length_m == pytest.approx(400)
     assert both.iloc[1].section_id == "N7"
+
+
+def test_people_helped_are_those_who_save_half_a_minute() -> None:
+    rows = _kinds([("signal", 50.0, 60.0, _road(1)), ("signal", 40.0, 30.0, _road(1))])
+    # Most of the first signal's 60 people save only seconds.
+    kept = screens.priorities(rows.assign(helped_weight=[9.0, 12.0]))
+    assert kept.helped_weight.tolist() == [12.0] and kept["rank"].tolist() == [1]
+    assert screens.helped(kept.iloc[0].to_dict()) == 12.0
+    # A run saved without the figure counts everyone helped at all.
+    assert len(screens.priorities(rows)) == 2 and screens.helped(rows.iloc[0].to_dict()) == 60.0
+    assert screens.helped(rows.assign(helped_weight=math.nan).iloc[0].to_dict()) == 60.0
+
+
+def test_the_screen_saves_the_people_helped_by_the_minimum(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def main_street() -> pd.DataFrame:
+        return screens.improvement_screen(
+            _graph(), ["D"], ORIGINS, improved=frozenset({"l:m1", "l:m2"}), edges=EDGES,
+            mode=Mode.BICYCLE, candidates=5, time_limit_min=None,
+        ).head(1)  # fmt: skip
+
+    # Both blocks treated save each of the 10 people 3 1/3 minutes.
+    assert main_street().helped_weight.tolist() == [10.0]
+    monkeypatch.setattr(screens, "HELPED_MINUTES", 3.5)
+    few = main_street()
+    assert few.helped_weight.tolist() == [0.0] and few.benefiting_weight.tolist() == [10.0]
+    assert few.weighted_generalized_minutes_saved.tolist() == pytest.approx([10 * 200 / 60])
+    # Added up over destinations as the minutes are; an older run counts everyone.
+    joined = screens.combined({"a": few, "b": few, "c": few.drop(columns="helped_weight")})
+    assert joined.helped_weight.tolist() == [10.0] and joined.benefiting_weight.tolist() == [30.0]
