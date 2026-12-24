@@ -103,6 +103,7 @@ def test_the_nearest_parallel_feature_gives_the_value(tmp_path: Path) -> None:
 
 def test_bikeway_classes_map_to_facilities_and_a_filter_drops_rows(tmp_path: Path) -> None:
     links, nodes = _streets()
+    links.loc[2, "highway"] = "cycleway"
     path = _write(
         tmp_path, "bikeways.gpkg",
         [{"CLASS": "Class II", "STATUS": "built"}, {"CLASS": "Class IV", "STATUS": "planned"},
@@ -120,6 +121,108 @@ def test_bikeway_classes_map_to_facilities_and_a_filter_drops_rows(tmp_path: Pat
     unmapped = _layer("bikeways", path, column="CLASS", values={"Class I": "path"})
     with pytest.raises(config.ConfigError, match="'Class II', which values does not map"):
         local_layers.apply(links, nodes, [unmapped])
+
+
+def _bikeways(tmp_path: Path, name: str, value: str, **extra: Any) -> config.LocalLayer:
+    path = _write(tmp_path, f"{name}.gpkg", [{"CLASS": "x"}], [LineString([(0, 2), (200, 2)])])
+    return _layer("bikeways", path, column="CLASS", name=name, values={"x": value}, **extra)
+
+
+@pytest.mark.parametrize(
+    ("osm", "layer", "expected"),
+    [
+        ("none", "lane", "lane"), ("none", "boulevard", "boulevard"), ("lane", "track", "track"),
+        ("track", "lane", "track"), ("lane", "none", "lane"), ("boulevard", "none", "boulevard"),
+("boulevard", "lane", "boulevard"), ("lane", "boulevard", "lane"),
+        ("lane", "lane", "lane"),
+    ],
+)  # fmt: skip
+def test_a_bikeways_layer_replaces_only_a_weaker_facility(
+    tmp_path: Path, osm: str, layer: str, expected: str
+) -> None:
+    links, nodes = _streets()
+    links["bike_facility"] = osm
+    new, _, counts = local_layers.apply(links, nodes, [_bikeways(tmp_path, "VTA", layer)])
+    used = expected != osm
+    assert new.bike_facility.tolist() == [expected, expected, osm]
+    # The source names the layer only where the layer's value is the one used.
+    source = "VTA" if used else local_layers.OSM
+    assert new.bike_facility_source.tolist() == [source, source, local_layers.OSM]
+    assert counts == {"VTA": 2 if used else 0}
+
+
+def test_a_path_beside_a_road_does_not_make_the_road_a_path(tmp_path: Path) -> None:
+    links, nodes = _streets()
+    links = pd.concat([links] * 3, ignore_index=True)
+    links["highway"] = ["secondary"] * 3 + ["cycleway"] * 3 + ["footway"] * 3
+    links["bike_allowed"] = [True] * 6 + [False] * 3
+    # A path 1 m away and a painted lane 4 m away, both along Main.
+    file = _write(
+        tmp_path, "both.gpkg", [{"CLASS": "I"}, {"CLASS": "II"}],
+        [LineString([(0, 1), (200, 1)]), LineString([(0, 4), (200, 4)])],
+    )  # fmt: skip
+    layer = _layer("bikeways", file, column="CLASS", values={"I": "path", "II": "lane"})
+    new, _, counts = local_layers.apply(links, nodes, [layer])
+    road, path, footway = (new.bike_facility.tolist()[i : i + 3] for i in (0, 3, 6))
+    assert road == ["lane", "lane", "none"]  # its own line, though the path is nearer
+    assert path == ["path", "path", "none"]
+    assert footway == ["none"] * 3
+    assert counts == {"both.gpkg": 4}
+
+
+def test_a_bikeways_layer_may_lower_a_facility_when_told_to(tmp_path: Path) -> None:
+    links, nodes = _streets()
+    links["bike_facility"] = "track"
+    layer = _bikeways(tmp_path, "City", "none", can_lower=True)
+    new, _, counts = local_layers.apply(links, nodes, [layer])
+    assert new.bike_facility.tolist() == ["none", "none", "track"]
+    assert new.bike_facility_source.tolist() == ["City", "City", local_layers.OSM]
+    assert counts == {"City": 2}
+
+
+def test_the_stronger_of_two_bikeways_layers_wins_in_either_order(tmp_path: Path) -> None:
+    links, nodes = _streets()
+    pair = [_bikeways(tmp_path, "City", "track"), _bikeways(tmp_path, "County", "lane")]
+    for layers in (pair, pair[::-1]):
+        new, _, counts = local_layers.apply(links, nodes, layers)
+        assert new.bike_facility.tolist() == ["track", "track", "none"]
+        assert new.bike_facility_source.tolist() == ["City", "City", local_layers.OSM]
+        assert counts == {"City": 2, "County": 0}  # the values used, in either order
+
+
+def test_a_layer_counts_its_own_streets_whatever_its_name(tmp_path: Path) -> None:
+    links, nodes = _streets()
+    named_osm = _bikeways(tmp_path, local_layers.OSM, "lane")
+    assert local_layers.apply(links, nodes, [named_osm])[2] == {local_layers.OSM: 2}
+    file = _write(tmp_path, "speeds.gpkg", [{"MPH": 25}], [LineString([(0, 1), (100, 1)])])
+    speeds = _layer("speeds", file, column="MPH", name="County")
+    layers = [_bikeways(tmp_path, "County", "lane"), speeds]
+    assert local_layers.apply(links, nodes, layers)[2] == {"County": 1}  # the later layer's
+
+
+@pytest.mark.parametrize("why", ["far", "filtered", "closed"])
+def test_a_bikeways_layer_that_matches_nothing_changes_nothing(tmp_path: Path, why: str) -> None:
+    links, nodes = _streets()
+    links["bike_allowed"] = why != "closed"
+    y = 120 if why == "far" else 2
+    file = _write(tmp_path, "b.gpkg", [{"CLASS": "x"}], [LineString([(0, y), (200, y)])])
+    where = {"where": {"CLASS": ["y"]}} if why == "filtered" else {}
+    layer = _layer("bikeways", file, column="CLASS", values={"x": "lane"}, **where)
+    new, _, counts = local_layers.apply(links, nodes, [layer])
+    assert new.bike_facility.tolist() == ["none"] * 3
+    assert counts == {"b.gpkg": 0}
+
+
+def test_without_access_tags_the_road_class_says_where_bicycles_may_go(tmp_path: Path) -> None:
+    links, nodes = _streets()
+    links["highway"] = ["motorway", "residential", "footway"]
+    lane, path = _bikeways(tmp_path, "Lane", "lane"), _bikeways(tmp_path, "Path", "path")
+    new, _, counts = local_layers.apply(links, nodes, [lane, path])
+    assert new.bike_facility.tolist() == ["none", "lane", "none"]
+    links["highway"] = ["footway", "residential", "residential"]
+    new, _, counts = local_layers.apply(links, nodes, [path])
+    assert new.bike_facility.tolist() == ["none"] * 3
+    assert counts == {"Path": 0}
 
 
 def test_a_signal_goes_to_the_nearest_intersection_only(tmp_path: Path) -> None:
@@ -154,6 +257,7 @@ def test_an_empty_layer_changes_nothing(tmp_path: Path) -> None:
         ({"kind": "sidewalks", "file": "x", "column": "W"}, "sidewalks takes no column"),
         ({"kind": "bikeways", "file": "x", "column": "C"}, "are needed for bikeways"),
         ({"kind": "signals", "file": "x", "values": {"a": "lane"}}, "apply only to bikeways"),
+        ({"kind": "signals", "file": "x", "can_lower": True}, "can_lower applies only to bikeways"),
         ({"kind": "bikeways", "file": "x", "column": "C", "values": {"a": "sharrow"}}, "'sharrow'"),
         ({"kind": "signals", "file": "x", "match_m": 0}, "match_m: expected a positive"),
         ({"kind": "signals"}, "missing setting 'file'"),

@@ -877,8 +877,18 @@ destinations at once, for comparing modeled flows with street counts.
 
 ## Local data and corrections
 
-- **Local layers.** A city's sidewalks, signals, speeds or bikeways replace
-  OSM values on matching streets.
+- **Local layers.** A city's sidewalks, signals or speeds replace OSM values
+  on matching streets.
+  - **Bikeways** replace OSM's facility only where the layer's is stronger:
+    none, then boulevard or lane, then track or path. At equal strength OSM's
+    stays. Boulevard and lane are equal because the cycling models favor a
+    boulevard on a quiet street and a lane on a busy one. The assumption is
+    that a facility on either map exists; a layer with `can_lower: true` has
+    the last word instead, for a city whose own record is better.
+  - **Paths and streets are matched apart.** A bikeway layer's path applies
+    only to links the map has as paths open to bicycles, and its other values
+    only to streets. A path the map lacks altogether is not added; that needs
+    a hand correction.
   - **Matching distance:** sidewalks 18 m, signals 22 m, speeds 18 m,
     bikeways 14 m from the street. A line must also run within 30° of the
     street's direction.

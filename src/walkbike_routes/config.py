@@ -529,6 +529,9 @@ def _layer(raw: Mapping[str, Any], base: Path, index: int) -> LocalLayer:
             f"{where}: values (facility types to none, lane, track, path or boulevard) "
             + ("are needed for bikeways" if kind == "bikeways" else "apply only to bikeways")
         )
+    can_lower = checks.flag(top.get("can_lower", False), f"{where}.can_lower")
+    if can_lower and kind != "bikeways":
+        raise ConfigError(f"{where}: can_lower applies only to bikeways")
     return LocalLayer(
         kind=kind,
         file=path,
@@ -538,6 +541,7 @@ def _layer(raw: Mapping[str, Any], base: Path, index: int) -> LocalLayer:
         where=filters,
         name=None if top.get("name") is None else checks.text(top["name"], f"{where}.name"),
         credit=None if top.get("credit") is None else checks.text(top["credit"], f"{where}.credit"),
+        can_lower=can_lower,
     )
 
 

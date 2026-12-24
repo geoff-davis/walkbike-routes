@@ -158,6 +158,7 @@ class LocalLayer:
     ``kind`` is ``sidewalks`` (lines), ``signals`` (points), ``speeds``
     (lines; ``column`` holds mph) or ``bikeways`` (lines; ``column`` holds a
     facility type and ``values`` maps each to none, lane, track, path or boulevard).
+    A bikeways layer replaces only a weaker facility, unless ``can_lower``.
     ``where`` keeps only features whose columns have one of the given values;
     ``match_m`` is how far a feature may be from its street (0: the kind's
     default in ``LAYER_KINDS``); ``name`` labels
@@ -174,6 +175,7 @@ class LocalLayer:
     where: dict[str, tuple[str, ...]] = field(default_factory=dict)
     name: str | None = None
     credit: str | None = None
+    can_lower: bool = False
 
 
 @dataclass(frozen=True)

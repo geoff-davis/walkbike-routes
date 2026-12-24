@@ -81,8 +81,8 @@ to look, then go and look.
   in it that look like homes (Overture Maps footprints).
 - **Streets:** OpenStreetMap, with traffic counts from the federal Highway
   Performance Monitoring System and hills from USGS elevation. A city's own
-  sidewalk, signal, speed or bikeway layers can replace OSM's, and hand
-  corrections fix what neither has.
+  sidewalk, signal and speed layers can replace OSM's, a bikeway layer can
+  add to it, and hand corrections fix what neither has.
 - **Route choice:** published models of how people choose routes (Broach and
   colleagues' Portland models for walking and cycling, and Furth's traffic
   stress criteria), shortest-distance baselines to compare them with, and
@@ -482,7 +482,8 @@ keep one point per block, and `area.overture_release` to pin a release.
 
 OpenStreetMap is often missing sidewalks, signals and posted speeds. If a
 city or county publishes its own, list them under `local_layers` and each
-one replaces the OSM value on the streets it matches:
+one sets that value on the streets it matches. Sidewalks, signals and speeds
+replace OSM's value; a bikeway layer replaces only a weaker one (below):
 
 ```yaml
 local_layers:
@@ -507,6 +508,15 @@ the street it meets. `name` labels the source; each changed street records it
 in `sidewalk_source`, `speed_source` or `bike_facility_source`. Any file
 GeoPandas reads works if it has a coordinate system. Check the license before
 sharing outputs made from a local layer.
+
+A bikeway layer replaces OSM's facility only where its own is stronger: none,
+then boulevard or lane, then track or path. A path in the layer applies only
+to paths on the map, never to the road beside it, and a lane only to streets,
+never to the path or footway beside them. At equal strength OSM's stays, and
+so does its source. This keeps an older layer from turning a new protected
+lane back into a painted one. If your layer is the better record even where it
+shows less, for example after a lane was removed, set `can_lower: true` on it
+and it replaces OSM's value on every street it matches.
 
 A layer you may use but not publish belongs in a private file beside the
 config: for `study.yaml`, list it under `local_layers` in `study.local.yaml`.

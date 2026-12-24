@@ -2,7 +2,7 @@
 
 Cities often keep better records than OpenStreetMap of sidewalks, traffic
 signals, posted speeds and bikeways.  Each layer in a study's
-``local_layers`` replaces one OSM attribute where it matches a street:
+``local_layers`` sets one OSM attribute where it matches a street:
 
 - ``sidewalks`` (lines): a street with a sidewalk line alongside it gets
   sidewalk evidence (``sidewalk = local``), which counts as a sidewalk even
@@ -10,7 +10,11 @@ signals, posted speeds and bikeways.  Each layer in a study's
 - ``signals`` (points): the nearest intersection gets a traffic signal;
 - ``speeds`` (lines): the layer's speed in mph replaces OSM's ``maxspeed``;
 - ``bikeways`` (lines): the layer's facility type, turned into ``none``,
-  ``lane``, ``track`` or ``path`` by the config's ``values``, replaces OSM's.
+  ``lane``, ``track``, ``path`` or ``boulevard`` by the config's ``values``,
+  replaces OSM's only where it is stronger (``FACILITY_RANK``), because an
+  older layer can miss a lane that has since been protected.  A layer with
+  ``can_lower: true`` replaces OSM's value whatever it is.  A ``path`` feature
+  applies only to paths, and the others only to streets.
 
 A line feature matches a street when it lies within ``match_m`` of the
 street's midpoint and runs within 30 degrees of the same direction, so a
@@ -29,25 +33,38 @@ import numpy as np
 import pandas as pd
 import shapely
 
+from walkbike_routes.attributes import NO_CYCLING, NONMOTOR_HIGHWAYS
 from walkbike_routes.config import LAYER_KINDS, ConfigError, LocalLayer
 
 OSM = "OpenStreetMap"
 MAXIMUM_ANGLE_DEG = 30.0
 SOURCES = {"sidewalk": "sidewalk_source", "speed_mph": "speed_source",
            "bike_facility": "bike_facility_source"}  # fmt: skip
+# How strong a facility is, for a bikeways layer against the value a street
+# has.  Equal ranks keep the street's value.  Boulevard and lane are equal as
+# neither is always better: the cycling models favor a boulevard on a quiet
+# street and a lane on a busy one.  So are track and path: both rate the lowest
+# traffic stress and take away the whole cost of the traffic alongside.
+FACILITY_RANK = {"none": 0, "boulevard": 1, "lane": 1, "track": 2, "path": 2}
 INTERSECTION_DEGREE = 3  # links meeting at a node for it to count as an intersection
 
 
 def apply(
     links: gpd.GeoDataFrame, nodes: gpd.GeoDataFrame, layers: Sequence[LocalLayer]
 ) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame, dict[str, int]]:
-    """The street and node tables with each layer applied, and the matches per layer."""
+    """The street and node tables with each layer applied, and how many each layer set.
+
+    A bikeways layer counts only the streets whose final value it gave.
+    """
     links, nodes = links.copy(), nodes.copy()
     counts: dict[str, int] = {}
-    for layer in layers:
+    counted_by: dict[str, int] = {}  # the last layer to count under each name
+    supplier = pd.Series(-1, index=links.index)  # the layer each link's facility came from
+    for number, layer in enumerate(layers):
         features = read(layer, links.crs)
         match_m = layer.match_m or LAYER_KINDS[layer.kind]  # 0: the kind's default
         label = layer.name or layer.file.name
+        counted_by[label] = number
         if layer.kind == "signals":
             hit = _signal_nodes(nodes, links, features, match_m)
             nodes["control_source"] = nodes.get("control_source", pd.Series(OSM, nodes.index))
@@ -55,8 +72,14 @@ def apply(
             nodes.loc[hit, "control_source"] = label
             counts[label] = int(hit.sum())
             continue
-        rows = match_lines(links, features, match_m).dropna().astype(int)
+        if layer.kind == "bikeways":
+            rows = _match_bikeways(links, features, layer, match_m)
+        else:
+            rows = match_lines(links, features, match_m).dropna().astype(int)
         column, values = _values(layer, features, rows)
+        if layer.kind == "bikeways" and not layer.can_lower:
+            now = links.loc[values.index, column]
+            values = values[_rank(values).to_numpy() > _rank(now).to_numpy()]
         source = SOURCES[column]
         if source not in links:
             links[source] = OSM
@@ -64,7 +87,46 @@ def apply(
         links.loc[values.index, column] = values
         links.loc[values.index, source] = label
         counts[label] = len(values)
+        if layer.kind == "bikeways":
+            supplier[values.index] = number
+    # A later layer may have replaced an earlier one's facility.
+    for label, number in counted_by.items():
+        if layers[number].kind == "bikeways":
+            counts[label] = int(supplier.eq(number).sum())
     return links, nodes, counts
+
+
+def _rank(facilities: pd.Series) -> pd.Series:
+    """Each facility's strength, as numbers even when there are none."""
+    return facilities.map(FACILITY_RANK).astype(float).fillna(0.0)
+
+
+def _match_bikeways(
+    links: gpd.GeoDataFrame, features: gpd.GeoDataFrame, layer: LocalLayer, match_m: float
+) -> pd.Series:
+    """The row of the bikeway each link takes: paths for paths, the rest for streets.
+
+    A path drawn beside a road does not make the road a path, and a lane on a
+    road does not make the path or footway beside it a lane.  So each link is
+    matched only to the features of its own sort, and links closed to bicycles
+    to none.
+    """
+    is_path = links.highway.isin(NONMOTOR_HIGHWAYS)
+    # As in network.prepare: access tags decide where the table has them, else the road class.
+    cyclable = (
+        links.bike_allowed.astype(bool)
+        if "bike_allowed" in links
+        else ~links.highway.isin(NO_CYCLING)
+    )
+    path_feature = _facilities(features, layer).eq("path")
+    parts = []
+    for mine, theirs in ((is_path, path_feature), (~is_path, ~path_feature)):
+        positions = np.flatnonzero(theirs)
+        found = match_lines(
+            links[mine & cyclable], features.iloc[positions].reset_index(drop=True), match_m
+        ).dropna()
+        parts.append(pd.Series(positions[found.astype(int)], index=found.index, dtype=int))
+    return pd.concat(parts)
 
 
 def _values(
@@ -207,7 +269,7 @@ def _facilities(features: gpd.GeoDataFrame, layer: LocalLayer) -> pd.Series:
 
 def describe(counts: dict[str, int]) -> str:
     """One line for the log."""
-    return ", ".join(f"{name}: {n} matched" for name, n in counts.items()) if counts else "none"
+    return ", ".join(f"{name}: {n} set" for name, n in counts.items()) if counts else "none"
 
 
 __all__ = ["apply", "describe", "match_lines", "read"]
