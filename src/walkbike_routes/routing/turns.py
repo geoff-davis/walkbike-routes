@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import math
 import operator
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import geopandas as gpd
@@ -260,7 +260,7 @@ def heading_from(line: object, point: BaseGeometry | None) -> float:
     return math.degrees(math.atan2(end.y - start.y, end.x - start.x))
 
 
-def headings_from(lines: list[LineString], points: list[BaseGeometry]) -> list[float]:
+def headings_from(lines: Sequence[LineString], points: Sequence[BaseGeometry]) -> list[float]:
     """:func:`heading_from` for each line, of some length, and its point."""
     if not lines:
         return []
