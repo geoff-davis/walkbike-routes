@@ -51,6 +51,7 @@ from typing import Any, cast
 
 import geopandas as gpd
 import networkx as nx
+import numpy as np
 import pandas as pd
 from shapely import wkb
 from shapely.geometry import LineString, Point
@@ -84,6 +85,7 @@ from walkbike_routes.network.broach_walk import (
 from walkbike_routes.network.road_sides import LEFT, RIGHT
 from walkbike_routes.network.traffic import _bearing
 from walkbike_routes.routing import local
+from walkbike_routes.routing.cost_search import CostSearch
 from walkbike_routes.routing.turns import SINK, STATE, Transition, arrival, sink, state, turn_graph
 
 
@@ -531,13 +533,12 @@ def _check_near(
     present = [t for t in targets if t in search]
     costs: Mapping[str, float] = {}
     if present:
-        costs = nx.multi_source_dijkstra_path_length(
-            search.reverse(copy=False),
-            present,
-            weight=lambda _u, _v, a: (
-                float(a["generalized_cost_s"]) if a.get("baseline_available", True) else None
-            ),
-        )
+        back = search.reverse(copy=False)
+        today = [
+            float(a["generalized_cost_s"]) if a.get("baseline_available", True) else math.inf
+            for _, _, a in back.edges(data=True)
+        ]
+        costs = CostSearch(back).reached(present, np.array(today, dtype=float))
     ok, needed = local.exact_homes(near, costs, origins.node_id.astype(str), reachable)
     if not ok:
         raise NotExact(needed)
@@ -764,6 +765,7 @@ def improvement_screen(
     junction: JunctionCost | None = None,
     near: local.Near | None = None,
     reachable: set[str] | None = None,
+    searched: nx.DiGraph[str] | None = None,
 ) -> gpd.GeoDataFrame:
     """Rank the places where ``treatment`` saves the most route-cost minutes (generalized cost).
 
@@ -798,6 +800,11 @@ def improvement_screen(
     the radius asked for.  ``reachable`` (street nodes that reach the
     destination on the whole network, by :func:`~walkbike_routes.routing.local.reaches`)
     lets an origin that reaches nothing anywhere pass.
+
+    ``searched`` is the movement graph of ``near``'s streets (of ``graph`` without
+    it), from :func:`movement_screen_graph` with the same ``movements`` and
+    ``junction``.  It is only read, so screens that differ just in whose routes
+    count (as at each time limit) can share one; it is built here when not given.
     """
     treatment = treatment or treatments(mode)[0]
     destinations = [str(n) for n in destination_nodes]  # read once; it may be an iterator
@@ -806,7 +813,9 @@ def improvement_screen(
     routed = graph if near is None else cast("nx.DiGraph[str]", near.graph)
     search, targets = routed, [n for n in destinations if n in routed]
     if movements is not None:
-        search = movement_screen_graph(routed, movements, junction)
+        search = (
+            searched if searched is not None else movement_screen_graph(routed, movements, junction)
+        )
         targets = [sink(n) for n in destinations if n in routed]
     if near is not None:
         _check_near(near, search, targets, origins, reachable)

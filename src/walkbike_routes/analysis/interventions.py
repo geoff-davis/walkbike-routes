@@ -11,6 +11,8 @@ import networkx as nx
 import numpy as np
 import pandas as pd
 
+from walkbike_routes.routing.cost_search import CostSearch
+
 InterventionCost = Callable[[Mapping[str, Any]], float]
 EdgeIdentity = Callable[[str], str]
 TransitionCost = Callable[[str, str, str], float]
@@ -227,36 +229,29 @@ def generalized_cost_reduction_screen(
 
     rows: list[dict[str, object]] = []
     known = _graph_edge_ids(graph, edge_identity)
+    links = list(search.edges(data=True))  # in the order CostSearch numbers them
+    costs_only = CostSearch(search)
+    today = np.array(
+        [math.inf if c is None else c for c in (baseline_weight(u, v, a) for u, v, a in links)],
+        dtype=float,
+    )
+    links_of: dict[str, list[int]] = {}
+    for number, (_, _, attrs) in enumerate(links):
+        links_of.setdefault(edge_identity(_edge_key(attrs)), []).append(number)
+    origins_at = [costs_only.position[str(node)] for node in eligible.node_id]
     for intervention_id, raw_edge_ids in intervention_edges.items():
         edge_ids = frozenset(map(str, raw_edge_ids))
         _require_known(str(intervention_id), edge_ids, known)
 
-        def counterfactual_weight(
-            _u: str,
-            _v: str,
-            attrs: Mapping[str, Any],
-            edge_ids: frozenset[str] = edge_ids,
-        ) -> float | None:
-            edge_id = edge_identity(_edge_key(attrs))
-            baseline_value = baseline_weight(_u, _v, attrs)
-            if edge_id not in edge_ids:
-                return baseline_value
-            value = float(improved_cost(attrs))
+        changed = today.copy()
+        for number in (n for edge_id in edge_ids for n in links_of.get(edge_id, ())):
+            value = float(improved_cost(links[number][2]))
             if value < 0 or not math.isfinite(value):
                 raise ValueError("improved intervention cost must be nonnegative and finite")
-            if baseline_value is not None and value > baseline_value + 1e-9:
+            if value > today[number] + 1e-9:  # a link not there today is infinite
                 raise ValueError("an intervention cannot increase generalized edge cost")
-            return value if baseline_value is None else min(value, baseline_value)
-
-        counterfactual = cast(
-            "dict[str, float]",
-            nx.multi_source_dijkstra_path_length(
-                search,
-                destinations,
-                weight=counterfactual_weight,
-            ),
-        )
-        new_costs = eligible.node_id.map(counterfactual).to_numpy(float)
+            changed[number] = min(value, today[number])
+        new_costs = costs_only.costs(destinations, changed)[origins_at]
         rows.extend(
             _benefit_rows(
                 str(intervention_id),
