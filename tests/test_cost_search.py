@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import networkx as nx
 import numpy as np
@@ -44,10 +45,42 @@ def test_costs_equal_networkx(seed: int, kind: str) -> None:
 
 
 @pytest.mark.parametrize("bad", [-1.0, math.nan])
-def test_a_cost_that_is_not_one_is_refused(bad: float) -> None:
-    graph: nx.DiGraph[str] = nx.DiGraph([("a", "b"), ("b", "c")])
+def test_a_cost_that_is_not_one_is_refused_on_a_link_the_search_tries(bad: float) -> None:
+    search = CostSearch(nx.DiGraph([("a", "b"), ("b", "c")]))
+    costs = np.array([1.0, bad])
     with pytest.raises(ValueError, match="nonnegative"):
-        CostSearch(graph).costs(["a"], np.array([1.0, bad]))
+        search.costs(["a"], costs)
+    assert search.reached(["c"], costs) == {"c": 0.0}
+
+
+@pytest.mark.parametrize(
+    ("cost", "treated_cost", "error", "message"),
+    [
+        (pd.NA, 1.0, TypeError, "NAType"),
+        (-1.0, 1.0, ValueError, "route_cost_m must be nonnegative"),
+        (60.0, 90.0, ValueError, "cannot increase"),
+        (60.0, -1.0, ValueError, "improved intervention cost"),
+    ],
+)
+def test_a_screen_refuses_a_cost_only_on_a_link_its_search_tries(
+    cost: Any, treated_cost: float, error: type[Exception], message: str
+) -> None:
+    def screen(near: str) -> pd.DataFrame:
+        road: nx.DiGraph[str] = nx.DiGraph()
+        road.add_edge("home", "school", physical_edge_id="block", route_cost_m=60.0)
+        road.add_edge("far", near, physical_edge_id="lane", route_cost_m=cost)
+        return generalized_cost_reduction_screen(
+            road,
+            ["school"],
+            pd.DataFrame({"node_id": ["home"], "weight": [10.0]}),
+            {"candidate": ["lane"]},
+            lambda attrs: treated_cost,
+            cost_units_per_minute=60,
+        )
+
+    assert screen("island").weighted_generalized_minutes_saved.tolist() == [0.0]
+    with pytest.raises(error, match=message):
+        screen("home")
 
 
 @pytest.mark.parametrize(
