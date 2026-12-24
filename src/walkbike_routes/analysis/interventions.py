@@ -229,8 +229,8 @@ def generalized_cost_reduction_screen(
 
     rows: list[dict[str, object]] = []
     known = _graph_edge_ids(graph, edge_identity)
-    links = list(search.edges(data=True))  # in the order CostSearch numbers them
     costs_only = CostSearch(search)
+    links = costs_only.links
     today = np.array(
         [math.inf if c is None else c for c in (baseline_weight(u, v, a) for u, v, a in links)],
         dtype=float,

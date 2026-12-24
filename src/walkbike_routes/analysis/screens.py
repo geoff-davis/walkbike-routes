@@ -533,12 +533,12 @@ def _check_near(
     present = [t for t in targets if t in search]
     costs: Mapping[str, float] = {}
     if present:
-        back = search.reverse(copy=False)
+        back = CostSearch(search.reverse(copy=False))
         today = [
             float(a["generalized_cost_s"]) if a.get("baseline_available", True) else math.inf
-            for _, _, a in back.edges(data=True)
+            for _, _, a in back.links
         ]
-        costs = CostSearch(back).reached(present, np.array(today, dtype=float))
+        costs = back.reached(present, np.array(today, dtype=float))
     ok, needed = local.exact_homes(near, costs, origins.node_id.astype(str), reachable)
     if not ok:
         raise NotExact(needed)

@@ -10,6 +10,8 @@ are used stays with NetworkX.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
+from typing import Any
 
 import networkx as nx
 import numpy as np
@@ -18,25 +20,26 @@ from scipy.sparse.csgraph import dijkstra
 
 
 class CostSearch:
-    """A graph's links in the order ``graph.edges`` gives them, to search with any costs.
+    """A graph's links, to search with any costs.
 
-    Costs are arrays in that order; an infinite one hides its link.
+    ``links`` holds them as (from, to, attributes): a directed graph's in the
+    order ``graph.edges`` gives them, an undirected one's once from each end,
+    since a view of a directed graph can hold a different cost each way.  Costs
+    are arrays in the order of ``links``; an infinite one hides its link.
     """
 
     def __init__(self, graph: nx.Graph[str]) -> None:
         self.position = {str(node): i for i, node in enumerate(graph)}
-        links = [(self.position[str(u)], self.position[str(v)]) for u, v in graph.edges]
-        ends = np.array(links, dtype=np.int32).reshape(-1, 2)
-        number = np.arange(len(ends))
+        self.links: list[tuple[str, str, Mapping[str, Any]]] = [
+            (str(u), str(v), attrs) for u, near in graph.adjacency() for v, attrs in near.items()
+        ]
+        ends = np.array(
+            [(self.position[u], self.position[v]) for u, v, _ in self.links], dtype=np.int32
+        ).reshape(-1, 2)
         tail, head = ends[:, 0], ends[:, 1]
-        if not graph.is_directed():  # each link both ways, but a loop only once
-            back = tail != head
-            tail, head = np.concatenate([tail, head[back]]), np.concatenate([head, tail[back]])
-            number = np.concatenate([number, number[back]])
-        order = np.lexsort((head, tail))
-        self._link = number[order]
-        self._heads = head[order]
-        self._starts = np.searchsorted(tail[order], np.arange(len(self.position) + 1))
+        self._link = np.lexsort((head, tail))
+        self._heads = head[self._link]
+        self._starts = np.searchsorted(tail[self._link], np.arange(len(self.position) + 1))
 
     def costs(self, sources: list[str], link_costs: np.ndarray) -> np.ndarray:
         """The least cost from any of ``sources`` to each node (infinite where none reaches)."""

@@ -6,8 +6,10 @@ import math
 
 import networkx as nx
 import numpy as np
+import pandas as pd
 import pytest
 
+from walkbike_routes.analysis import generalized_cost_reduction_screen
 from walkbike_routes.routing.cost_search import CostSearch
 
 
@@ -22,16 +24,18 @@ def _network(seed: int, directed: bool) -> nx.Graph[str]:
     return graph
 
 
-@pytest.mark.parametrize("directed", [True, False])
+@pytest.mark.parametrize("kind", ["directed", "undirected", "undirected view"])
 @pytest.mark.parametrize("seed", range(8))
-def test_costs_equal_networkx(seed: int, directed: bool) -> None:
-    graph = _network(seed, directed)
+def test_costs_equal_networkx(seed: int, kind: str) -> None:
+    graph = _network(seed, directed=kind != "undirected")
+    if kind == "undirected view":  # whose links can cost a different amount each way
+        graph = graph.to_undirected(as_view=True)
     sources = ["n0", "n7", "n7", "n31"]
     expected = nx.multi_source_dijkstra_path_length(
         graph, set(sources), weight=lambda _u, _v, a: None if a["hidden"] else a["cost"]
     )
-    costs = np.array([math.inf if a["hidden"] else a["cost"] for _, _, a in graph.edges(data=True)])
     search = CostSearch(graph)
+    costs = np.array([math.inf if a["hidden"] else a["cost"] for _, _, a in search.links])
     assert search.reached(sources, costs) == expected
     everywhere = search.costs(sources, costs)
     unreached = set(graph) - set(expected)
@@ -44,3 +48,24 @@ def test_a_cost_that_is_not_one_is_refused(bad: float) -> None:
     graph: nx.DiGraph[str] = nx.DiGraph([("a", "b"), ("b", "c")])
     with pytest.raises(ValueError, match="nonnegative"):
         CostSearch(graph).costs(["a"], np.array([1.0, bad]))
+
+
+@pytest.mark.parametrize(
+    ("to_school", "from_school", "treated", "saved"),
+    [(60.0, 120.0, [], 0.0), (120.0, 60.0, ["block"], 5.0)],
+)
+def test_a_screen_keeps_the_two_costs_of_an_undirected_views_link(
+    to_school: float, from_school: float, treated: list[str], saved: float
+) -> None:
+    road: nx.DiGraph[str] = nx.DiGraph()
+    road.add_edge("home", "school", physical_edge_id="block", route_cost_m=to_school)
+    road.add_edge("school", "home", physical_edge_id="block", route_cost_m=from_school)
+    result = generalized_cost_reduction_screen(
+        road.to_undirected(as_view=True),
+        ["school"],
+        pd.DataFrame({"node_id": ["home"], "weight": [10.0]}),
+        {"candidate": treated},
+        lambda attrs: float(attrs["route_cost_m"]) / 2,
+        cost_units_per_minute=60,
+    )
+    assert result.weighted_generalized_minutes_saved.tolist() == [saved]
