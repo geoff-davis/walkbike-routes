@@ -764,6 +764,7 @@ def improvement_screen(
     junction: JunctionCost | None = None,
     near: local.Near | None = None,
     reachable: set[str] | None = None,
+    searched: nx.DiGraph[str] | None = None,
 ) -> gpd.GeoDataFrame:
     """Rank the places where ``treatment`` saves the most route-cost minutes (generalized cost).
 
@@ -798,6 +799,11 @@ def improvement_screen(
     the radius asked for.  ``reachable`` (street nodes that reach the
     destination on the whole network, by :func:`~walkbike_routes.routing.local.reaches`)
     lets an origin that reaches nothing anywhere pass.
+
+    ``searched`` is the movement graph of ``near``'s streets (of ``graph`` without
+    it), from :func:`movement_screen_graph` with the same ``movements`` and
+    ``junction``.  It is only read, so screens that differ just in whose routes
+    count (as at each time limit) can share one; it is built here when not given.
     """
     treatment = treatment or treatments(mode)[0]
     destinations = [str(n) for n in destination_nodes]  # read once; it may be an iterator
@@ -806,7 +812,9 @@ def improvement_screen(
     routed = graph if near is None else cast("nx.DiGraph[str]", near.graph)
     search, targets = routed, [n for n in destinations if n in routed]
     if movements is not None:
-        search = movement_screen_graph(routed, movements, junction)
+        search = (
+            searched if searched is not None else movement_screen_graph(routed, movements, junction)
+        )
         targets = [sink(n) for n in destinations if n in routed]
     if near is not None:
         _check_near(near, search, targets, origins, reachable)

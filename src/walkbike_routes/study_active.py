@@ -8,6 +8,7 @@ import logging
 import math
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Any, cast
 
 import geopandas as gpd
 import networkx as nx
@@ -140,26 +141,31 @@ def active_run(
     screened = bool(
         screen and context.study.screen_candidates and preset.objective == "generalized_cost_s"
     )
+    limits = [m for m in context.study.shorter_limits_min if m < cap]
+    # The same routes as if the limit were each shorter one.
+    cuts = {limit: _cut(result.routes, limit, curve) for limit in limits}
+    screen_at: dict[float, gpd.GeoDataFrame] = {}
     if screened:
-        # Weighted at today's route length.  Only homes within the limit today count.
-        decayed = routes.assign(demand_weight=routes.demand_weight * routes.decay_factor)
-        frames["screen"] = _screen(
-            context, preset, links, decayed, access, core_mode, cap, built.nodes,
-            label=f"{destination.id} by {mode} ({preset.name})",
-        )  # fmt: skip
+        name = f"{destination.id} by {mode} ({preset.name})"
+        # Weighted at today's route length.  Only homes within the limit today count, so
+        # a shorter limit's list has no change that helps only homes past it.
+        cohorts = [
+            _Cohort(limit, r.assign(demand_weight=r.demand_weight * r.decay_factor), label)
+            for limit, r, label in [
+                (cap, routes, name),
+                *((m, cuts[m], f"{name}, {m:g} min") for m in limits),
+            ]
+        ]
+        tables = _screens(context, preset, links, cohorts, access, core_mode, built.nodes)
+        screen_at = {c.limit_min: t for c, t in zip(cohorts, tables, strict=True)}
+        frames["screen"] = screen_at[cap]
     files = write(folder, **frames)
     row = summary(context, destination, mode, preset.name, routes, shares, cap)
     row["decay_curve"] = curve_name or settings.NO_DECAY
     row["expected_weight"] = float(routes.expected_weight.sum())
-    for limit in (m for m in context.study.shorter_limits_min if m < cap):
-        # The same routes, split again as if the limit were shorter: a route
-        # over it is dropped and the next near-best one may take its place.
-        within = result.routes.route_reachable.astype(bool) & (
-            result.routes.total_travel_time_s.astype(float) <= limit * 60.0 + 1e-9
-        )
-        cut = decay.apply(
-            result.routes.assign(within_time_limit=within, time_limit_min=limit), curve
-        )
+    for limit, cut in cuts.items():
+        # Split again: a route over the limit is dropped and the next near-best one
+        # may take its place.
         cut_shares = split_routes(
             cut.assign(demand_weight=cut.expected_weight), alternatives, settings=choice,
             edge_lengths=lengths,
@@ -175,15 +181,17 @@ def active_run(
             "route_shares": cut_shares, "flows": shared_route_flows(cut_shares, context.edges)
         }  # fmt: skip
         if screened:
-            # The limit's own barriers: only the homes within it today count, so a
-            # change that helps only homes past it is not listed.
-            near = cut.assign(demand_weight=cut.demand_weight * cut.decay_factor)
-            cut_frames["screen"] = _screen(
-                context, preset, links, near, access, core_mode, limit, built.nodes,
-                label=f"{destination.id} by {mode} ({preset.name}), {limit:g} min",
-            )  # fmt: skip
+            cut_frames["screen"] = screen_at[limit]
         files += [*write(sub, **cut_frames), sub / "summary.csv"]
     return files, [row], flows.set_index("physical_edge_id").potential_flow
+
+
+def _cut(routes: pd.DataFrame, limit: float, curve: decay.DecayCurve | None) -> pd.DataFrame:
+    """The routes as if the time limit were ``limit`` minutes, with their decay."""
+    within = routes.route_reachable.astype(bool) & (
+        routes.total_travel_time_s.astype(float) <= limit * 60.0 + 1e-9
+    )
+    return decay.apply(routes.assign(within_time_limit=within, time_limit_min=limit), curve)
 
 
 def _positions(nodes: gpd.GeoDataFrame) -> dict[str, tuple[float, float]]:
@@ -265,40 +273,36 @@ def _nearby(
     return route(search)
 
 
-def _screen(
+@dataclasses.dataclass(frozen=True)
+class _Cohort:
+    """Whose routes one improvement list counts: those within ``limit_min`` today."""
+
+    limit_min: float
+    routes: pd.DataFrame  # demand_weight already decayed
+    label: str
+
+
+def _screens(
     context: Context,
     preset: presets.Preset,
     links: gpd.GeoDataFrame,
-    routes: pd.DataFrame,
+    cohorts: list[_Cohort],
     access: gpd.GeoDataFrame,
     mode: Mode,
-    cap: float,
     nodes: gpd.GeoDataFrame,
-    label: str = "",
-) -> gpd.GeoDataFrame:
-    """Where each of the mode's treatments would save the most time, one table.
+) -> list[gpd.GeoDataFrame]:
+    """Where each of the mode's treatments would save the most time: a table per cohort.
 
-    Each screen searches the streets near the destination when that provably
-    gives the whole network's result (:func:`screens.improvement_screen`),
-    widening as :func:`_nearby` does.
+    A treatment's networks do not depend on the cohort, so they are built once and
+    let go before the next treatment's.  Each screen searches the streets near the
+    destination when that provably gives the whole network's result
+    (:func:`screens.improvement_screen`), widening as :func:`_nearby` does.
     """
-    attached = routes[routes.attached_node_id.notna()]
-    origins = pd.DataFrame(
-        {
-            "node_id": attached.attached_node_id.astype(str),
-            "weight": attached.demand_weight.astype(float),
-            "snap_travel_time_s": attached.snap_travel_time_s.astype(float),
-            "within_limit": attached.within_time_limit.astype(bool),
-        }
-    )
     profile = preset.profile()
     xy = _positions(nodes)
     entrances = sorted(set(access.node_id.astype(str)))
     away = local.distances(xy, entrances)
-    # Today's route costs give the first circle each screen's check asks for.
-    costs = attached.generalized_cost_s.astype(float).to_numpy()
-    spans = [away.get(n, math.inf) for n in origins.node_id]
-    tables = []
+    found: list[list[gpd.GeoDataFrame]] = [[] for _ in cohorts]
     for treatment in screens.treatments(mode):
         # The walking model as printed has no sidewalk term, so a sidewalk
         # has nothing to show unless the profile adds one.
@@ -306,45 +310,106 @@ def _screen(
             isinstance(profile, WalkBroachProfile) and not profile.values_sidewalks
         ):
             continue
-        edges = screens.treat_edges(context.edges, treatment)
-        treated = preset_links(edges, context.nodes, preset)
-        if treatment is screens.WALK_SIGNAL:
-            wait = float(getattr(profile, "signal_wait_s", 0.0))
-            # Broach's walking model has no signal-delay term: waits stay in time only.
-            in_cost = not isinstance(profile, WalkBroachProfile)
-            treated = screens.add_signal_wait(treated, context.edges, edges, wait, in_cost)
-        graph, improved = screens.screen_graph(links, treated, preferred_cost=preset.objective)
-        movements = turn_costs(context, preset, graph)  # from the whole network's junctions
+        screen = _treatment_screen(context, preset, links, treatment, mode, xy, entrances, away)
+        for tables, cohort in zip(found, cohorts, strict=True):
+            tables.append(screen(cohort))
+        del screen  # and the networks it holds, before the next treatment builds its own
+    return [_joined(tables, context.edges.crs) for tables in found]
 
-        screen = functools.partial(
+
+def _joined(tables: list[gpd.GeoDataFrame], crs: Any) -> gpd.GeoDataFrame:
+    """The treatments' tables as one."""
+    tables = [t for t in tables if not t.empty]
+    if not tables:
+        return gpd.GeoDataFrame(columns=screens.SCREEN_COLUMNS, geometry="geometry", crs=crs)
+    return gpd.GeoDataFrame(pd.concat(tables, ignore_index=True), crs=crs)
+
+
+def _treatment_screen(
+    context: Context,
+    preset: presets.Preset,
+    links: gpd.GeoDataFrame,
+    treatment: screens.Treatment,
+    mode: Mode,
+    xy: dict[str, tuple[float, float]],
+    entrances: list[str],
+    away: dict[str, float],
+) -> Callable[[_Cohort], gpd.GeoDataFrame]:
+    """One treatment's screen, to run for each cohort on the same networks."""
+    profile = preset.profile()
+    edges = screens.treat_edges(context.edges, treatment)
+    treated = preset_links(edges, context.nodes, preset)
+    if treatment is screens.WALK_SIGNAL:
+        wait = float(getattr(profile, "signal_wait_s", 0.0))
+        # Broach's walking model has no signal-delay term: waits stay in time only.
+        in_cost = not isinstance(profile, WalkBroachProfile)
+        treated = screens.add_signal_wait(treated, context.edges, edges, wait, in_cost)
+    graph, improved = screens.screen_graph(links, treated, preferred_cost=preset.objective)
+    movements = turn_costs(context, preset, graph)  # from the whole network's junctions
+    junction = screens.junction_cost(movements, treatment)
+    per_m = screens.screen_cost_per_metre(graph, xy)
+
+    # The last circle searched (infinite: the whole network), its streets and movement
+    # graph.  Cohorts mostly ask for the same circle in turn; one is held at a time.
+    held: dict[float, tuple[local.Near | None, nx.DiGraph[str] | None]] = {}
+
+    def searched(radius: float) -> tuple[local.Near | None, nx.DiGraph[str] | None]:
+        if radius in held:
+            return held[radius]
+        cut = local.near(graph, away, per_m, radius) if math.isfinite(radius) else None
+        if cut is None and math.inf in held:
+            return held[math.inf]
+        held.clear()
+        streets = graph if cut is None else cast("nx.DiGraph[str]", cut.graph)
+        expanded = (
+            None
+            if movements is None
+            else screens.movement_screen_graph(streets, movements, junction)
+        )
+        held[math.inf if cut is None else radius] = cut, expanded
+        return cut, expanded
+
+    @functools.cache
+    def reaches() -> set[str]:
+        return local.reaches(graph, entrances)
+
+    def screen(cohort: _Cohort) -> gpd.GeoDataFrame:
+        attached = cohort.routes[cohort.routes.attached_node_id.notna()]
+        origins = pd.DataFrame(
+            {
+                "node_id": attached.attached_node_id.astype(str),
+                "weight": attached.demand_weight.astype(float),
+                "snap_travel_time_s": attached.snap_travel_time_s.astype(float),
+                "within_limit": attached.within_time_limit.astype(bool),
+            }
+        )
+        run = functools.partial(
             screens.improvement_screen, graph, entrances, origins, improved=improved,
             edges=context.edges, mode=mode, candidates=context.study.screen_candidates,
-            time_limit_min=cap, movements=movements, treatment=treatment,
-            junction=screens.junction_cost(movements, treatment),
+            time_limit_min=cohort.limit_min, movements=movements, treatment=treatment,
+            junction=junction,
         )  # fmt: skip
-
-        per_m = screens.screen_cost_per_metre(graph, xy)
-        radius, reachable, table = _first_circle(costs, spans, per_m), None, None
+        # Today's route costs give the first circle each screen's check asks for.
+        costs = attached.generalized_cost_s.astype(float).to_numpy()
+        spans = [away.get(n, math.inf) for n in origins.node_id]
+        radius, reachable = _first_circle(costs, spans, per_m), None
         for _ in range(TRIES):
-            cut = local.near(graph, away, per_m, radius) if math.isfinite(radius) else None
+            cut, movement_graph = searched(radius)
             if cut is None:
                 break
             try:
-                table = screen(near=cut, reachable=reachable)
+                table = run(near=cut, reachable=reachable, searched=movement_graph)
             except screens.NotExact as failed:
                 if math.isinf(failed.radius_m) and reachable is None:
-                    reachable = local.reaches(graph, entrances)
+                    reachable = reaches()
                 else:
                     radius = failed.radius_m
                 continue
             logging.info(
                 "%s: %s screened within %.1f km of the entrances",
-                label, treatment.key, radius / 1000,
+                cohort.label, treatment.key, radius / 1000,
             )  # fmt: skip
-            break
-        tables.append(table if table is not None else screen())
-    tables = [t for t in tables if not t.empty]
-    if not tables:
-        return gpd.GeoDataFrame(columns=screens.SCREEN_COLUMNS, geometry="geometry",
-                                crs=context.edges.crs)  # fmt: skip
-    return gpd.GeoDataFrame(pd.concat(tables, ignore_index=True), crs=context.edges.crs)
+            return table
+        return run(searched=searched(math.inf)[1])
+
+    return screen
