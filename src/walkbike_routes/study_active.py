@@ -39,7 +39,12 @@ from walkbike_routes.study_context import (
     write,
 )
 from walkbike_routes.study_entrances import access_points
-from walkbike_routes.study_networks import ModeNetwork, mode_network, preset_links, turn_costs
+from walkbike_routes.study_networks import (
+    ModeNetwork,
+    TreatedNetwork,
+    mode_network,
+    treated_network,
+)
 
 log = logging.getLogger(__name__)
 
@@ -156,7 +161,7 @@ def active_run(
                 *((m, cuts[m], f"{name}, {m:g} min") for m in limits),
             ]
         ]
-        tables = _screens(context, preset, links, cohorts, access, core_mode, built.nodes)
+        tables = _screens(context, preset, built, cohorts, access, core_mode)
         screen_at = {c.limit_min: t for c, t in zip(cohorts, tables, strict=True)}
         frames["screen"] = screen_at[cap]
     files = write(folder, **frames)
@@ -285,21 +290,21 @@ class _Cohort:
 def _screens(
     context: Context,
     preset: presets.Preset,
-    links: gpd.GeoDataFrame,
+    network: ModeNetwork,
     cohorts: list[_Cohort],
     access: gpd.GeoDataFrame,
     mode: Mode,
-    nodes: gpd.GeoDataFrame,
 ) -> list[gpd.GeoDataFrame]:
     """Where each of the mode's treatments would save the most time: a table per cohort.
 
-    A treatment's networks do not depend on the cohort, so they are built once and
-    let go before the next treatment's.  Each screen searches the streets near the
+    A treatment's network does not depend on the cohort or the destination.  Where
+    ``network`` keeps them (``treated``), each is built for the first destination and
+    used again for the rest; otherwise it is let go before the next is built.  Each screen searches the streets near the
     destination when that provably gives the whole network's result
     (:func:`screens.improvement_screen`), widening as :func:`_nearby` does.
     """
     profile = preset.profile()
-    xy = _positions(nodes)
+    xy = _positions(network.nodes)
     entrances = sorted(set(access.node_id.astype(str)))
     away = local.distances(xy, entrances)
     found: list[list[gpd.GeoDataFrame]] = [[] for _ in cohorts]
@@ -310,10 +315,15 @@ def _screens(
             isinstance(profile, WalkBroachProfile) and not profile.values_sidewalks
         ):
             continue
-        screen = _treatment_screen(context, preset, links, treatment, mode, xy, entrances, away)
+        built = None if network.treated is None else network.treated.get(treatment.key)
+        if built is None:
+            built = treated_network(context, preset, network.links, treatment, xy)
+            if network.treated is not None:
+                network.treated[treatment.key] = built
+        screen = _treatment_screen(context, preset, built, mode, entrances, away)
         for tables, cohort in zip(found, cohorts, strict=True):
             tables.append(screen(cohort))
-        del screen  # and the networks it holds, before the next treatment builds its own
+        del screen, built  # and the network, unless kept, before the next is built
     return [_joined(tables, context.edges.crs) for tables in found]
 
 
@@ -328,26 +338,14 @@ def _joined(tables: list[gpd.GeoDataFrame], crs: Any) -> gpd.GeoDataFrame:
 def _treatment_screen(
     context: Context,
     preset: presets.Preset,
-    links: gpd.GeoDataFrame,
-    treatment: screens.Treatment,
+    built: TreatedNetwork,
     mode: Mode,
-    xy: dict[str, tuple[float, float]],
     entrances: list[str],
     away: dict[str, float],
 ) -> Callable[[_Cohort], gpd.GeoDataFrame]:
-    """One treatment's screen, to run for each cohort on the same networks."""
-    profile = preset.profile()
-    edges = screens.treat_edges(context.edges, treatment)
-    treated = preset_links(edges, context.nodes, preset)
-    if treatment is screens.WALK_SIGNAL:
-        wait = float(getattr(profile, "signal_wait_s", 0.0))
-        # Broach's walking model has no signal-delay term: waits stay in time only.
-        in_cost = not isinstance(profile, WalkBroachProfile)
-        treated = screens.add_signal_wait(treated, context.edges, edges, wait, in_cost)
-    graph, improved = screens.screen_graph(links, treated, preferred_cost=preset.objective)
-    movements = turn_costs(context, preset, graph)  # from the whole network's junctions
-    junction = screens.junction_cost(movements, treatment)
-    per_m = screens.screen_cost_per_metre(graph, xy)
+    """One treatment's screen of one destination, to run for each cohort."""
+    treatment, graph, improved = built.treatment, built.graph, built.improved
+    movements, junction, per_m = built.movements, built.junction, built.per_m
 
     # The last circle searched (infinite: the whole network), its streets and movement
     # graph.  Cohorts mostly ask for the same circle in turn; one is held at a time.

@@ -239,8 +239,9 @@ def _routed(
     ran: dict[str, Ran] = {}
     for context, destination in first:
         files, rows, network = _run(
-            context, destination, case.mode, case.name, network, main=case.main
-        )
+            context, destination, case.mode, case.name, network,
+            main=case.main, more=bool(rest),
+        )  # fmt: skip
         ran[destination.id] = (files, rows)
         finished(destination)
     results = _each(rest, case.mode, case.name, network, case.main, workers, finished)
@@ -339,9 +340,10 @@ def _run(
     network: Network | None = None,
     *,
     main: bool,
+    more: bool = False,
 ) -> tuple[list[Path], list[dict[str, object]], Network]:
     """One run's files and summary rows, and the network it used: pass that back in
-    for the next destination."""
+    for the next destination.  ``more`` says there will be one."""
     preset = presets.load(mode, name)
     folder = context.out / destination.id / f"{mode}-{name}"
     folder.mkdir(parents=True, exist_ok=True)
@@ -354,7 +356,7 @@ def _run(
         files, rows, _ = car_run(context, destination, name, profile, folder, roads)
         return files, rows, roads
     assert network is None or isinstance(network, ModeNetwork)
-    built = mode_network(context, mode, preset, like=network)
+    built = mode_network(context, mode, preset, like=network, keep_treated=more)
     files, rows, _ = active_run(
         context, destination, mode, preset, folder, screen=main, network=built
     )
