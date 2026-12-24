@@ -92,15 +92,40 @@ class Tree:
     order: np.ndarray  # the nodes reached, nearest first
 
 
-def cheapest(links: Links, sources: Iterable[str], costs: np.ndarray) -> Tree:
+type Refuse = Callable[[int], object]  # may raise a better error for a link's bad cost
+
+
+def usable(costs: np.ndarray) -> np.ndarray:
+    """``costs`` with the links whose cost is NaN or negative hidden, to search with.
+
+    Then call :func:`refuse_tried`.
+    """
+    return np.where(costs >= 0, costs, math.inf)
+
+
+def refuse_tried(links: Links, costs: np.ndarray, found: np.ndarray, refuse: Refuse | None) -> None:
+    """Raise if a search that ``found`` these costs by node tried a link of no good cost.
+
+    One it never tries doesn't matter, as in a search that asks for each cost as it goes.
+    """
+    tried = np.flatnonzero(~(costs >= 0) & np.isfinite(found[links.tails]))
+    if len(tried):
+        if refuse is not None:
+            refuse(int(tried[np.argmin(found[links.tails[tried]])]))
+        raise ValueError("link costs must be nonnegative numbers")
+
+
+def cheapest(
+    links: Links, sources: Iterable[str], costs: np.ndarray, refuse: Refuse | None = None
+) -> Tree:
     """The routes ``networkx.multi_source_dijkstra`` finds, ties included.
 
-    ``costs`` is by link; an infinite one hides it.
+    ``costs`` is by link; an infinite one hides it (see :func:`refuse_tried`).
     """
-    if np.isnan(costs).any() or (costs < 0).any():
-        raise ValueError("link costs must be nonnegative numbers")
     first = links.at(dict.fromkeys(sources))
-    return Tree(*link_loops.cheapest(links.starts, links.heads, costs, first))
+    tree = Tree(*link_loops.cheapest(links.starts, links.heads, usable(costs), first))
+    refuse_tried(links, costs, tree.cost, refuse)
+    return tree
 
 
 def total_from_source(links: Links, tree: Tree, values: np.ndarray) -> np.ndarray:
@@ -126,5 +151,8 @@ def add_along(route_links: np.ndarray, bounds: np.ndarray, values: np.ndarray) -
 
 def finite_or_nan(value: Any) -> float:
     """A cost or length as a number; NaN for one that is missing, below zero or not finite."""
-    number = math.nan if value is None else float(value)
+    try:
+        number = float(value)
+    except TypeError, ValueError, OverflowError:
+        return math.nan
     return number if 0 <= number < math.inf else math.nan
