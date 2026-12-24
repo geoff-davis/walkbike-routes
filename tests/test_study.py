@@ -332,21 +332,28 @@ def test_each_destination_says_whose_homes_it_counts() -> None:
 def test_a_presets_network_is_built_once_for_all_destinations(
     town: demo.Town, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from walkbike_routes import study_networks
+    from walkbike_routes import study_active, study_networks
     from walkbike_routes.network import cars
 
     built: list[str] = []
-    links, roads = study_networks.preset_links, cars.build
+    treated: list[tuple[str, str]] = []
+    network, roads = study_networks._movement_graph, cars.build
+    with_treatment = study_active.treated_network
 
-    def count_links(edges: Any, nodes: Any, preset: Any, signals: Any = None) -> Any:
+    def count_networks(context: Any, preset: Any, graph: Any) -> Any:
         built.append(preset.name)
-        return links(edges, nodes, preset, signals)
+        return network(context, preset, graph)
+
+    def count_treated(context: Any, preset: Any, links: Any, treatment: Any, xy: Any) -> Any:
+        treated.append((preset.name, treatment.key))
+        return with_treatment(context, preset, links, treatment, xy)
 
     def count_roads(*args: Any, **kwargs: Any) -> Any:
         built.append("car")
         return roads(*args, **kwargs)
 
-    monkeypatch.setattr(study_networks, "preset_links", count_links)
+    monkeypatch.setattr(study_networks, "_movement_graph", count_networks)
+    monkeypatch.setattr(study_active, "treated_network", count_treated)
     monkeypatch.setattr(cars, "build", count_roads)
     settings = _study()
     assert len(settings.destinations) == 2
@@ -354,6 +361,9 @@ def test_a_presets_network_is_built_once_for_all_destinations(
     assert sorted(built) == sorted(
         ["car", *(name for mode in ("walk", "bike") for name in settings.presets[mode])]
     )
+    # So is each main preset's network with each treatment, for the screens.
+    assert {name for name, _ in treated} == {settings.presets[m][0] for m in ("walk", "bike")}
+    assert len(treated) == len(set(treated))
     # Rows stay in the order of destinations, then modes, then presets.
     summary = pd.read_csv(tmp_path / "summary.csv")
     assert summary.destination_id.tolist() == sorted(
