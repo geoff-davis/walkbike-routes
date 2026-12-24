@@ -55,7 +55,11 @@ def _edge_weight(graph: nx.Graph[str], u: str, v: str, weight: str) -> float:
 
 
 def _cost_or_nan(value: Any) -> float:
-    return math.nan if value is None else float(value)
+    """A link's cost, or NaN for one :func:`_edge_weight` refuses if a search tries the link."""
+    try:
+        return float(value)
+    except TypeError, ValueError, OverflowError:
+        return math.nan
 
 
 def multi_source_paths(
@@ -183,24 +187,27 @@ def multi_source_k_paths(
     for access_id, node_id in valid:
         entrance_at.setdefault(node_id, access_id)
     entrances = sorted(set(entrance_at.values()))
-    cost, entrance, at, back, kept, count, bad = near_best.search(
+    cost, entrance, at, back, kept, bad = near_best.search(
         np.array(starts, dtype=np.int64),
         np.array(heads, dtype=np.int32),
         np.array(costs, dtype=np.float64),
         np.array([places.setdefault(where(name), len(places)) for name in names], dtype=np.int32),
         np.array([entrances.index(a) for a in entrance_at.values()], dtype=np.int32),
         np.array([number[n] for n in entrance_at], dtype=np.int32),
-        maximum_paths,
+        min(maximum_paths, np.iinfo(np.int64).max),
         maximum_cost_gap,
     )
     if bad >= 0:  # raises, saying what is wrong with it
         u = names[int(np.searchsorted(starts, bad, side="right")) - 1]
         _edge_weight(search, u, names[heads[bad]], weight)
+    wanted = None if nodes is None else set(nodes)
+    kept_at: dict[str, list[int]] = {}  # nodes in the order the search reached them
+    for label in kept.tolist():
+        node = names[at[label]]
+        if wanted is None or node in wanted:
+            kept_at.setdefault(node, []).append(label)
     result: dict[str, tuple[PathAlternative, ...]] = {}
-    for node in names if nodes is None else sorted(set(nodes) & number.keys()):
-        labels = kept[number[node], : count[number[node]]].tolist()
-        if not labels:
-            continue
+    for node, labels in kept_at.items():
         limit = float(cost[labels[0]]) * maximum_cost_ratio
         converted: list[PathAlternative] = []
         for label in labels:

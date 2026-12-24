@@ -170,8 +170,32 @@ def generalized_cost_reduction_screen(
             raise ValueError(f"{cost_field} must be nonnegative and finite")
         return value
 
-    today_by_kind = np.array([baseline_weight(attrs) for attrs in links.attributes], dtype=float)
-    baseline = cheapest(links, destinations, today_by_kind[links.kind])
+    def cost_with(treated: Container[int], kind: int) -> float:
+        """The cost of the links of one kind with some kinds treated; infinite if hidden."""
+        attrs = links.attributes[kind]
+        baseline_value = baseline_weight(attrs)
+        if kind not in treated:
+            return baseline_value
+        value = float(improved_cost(attrs))
+        if value < 0 or not math.isfinite(value):
+            raise ValueError("improved intervention cost must be nonnegative and finite")
+        if value > baseline_value + 1e-9:
+            raise ValueError("an intervention cannot increase generalized edge cost")
+        return min(value, baseline_value)
+
+    def cost_or_nan(treated: Container[int], kind: int) -> float:
+        try:
+            return cost_with(treated, kind)
+        except Exception:  # noqa: BLE001 - raised by refusing if a search tries such a link
+            return math.nan
+
+    def refusing(treated: Container[int]) -> Callable[[int], float]:
+        return lambda link: cost_with(treated, int(links.kind[link]))
+
+    today_by_kind = np.array(
+        [cost_or_nan((), kind) for kind in range(len(links.attributes))], dtype=float
+    )
+    baseline = cheapest(links, destinations, today_by_kind[links.kind], refusing(()))
     reached = {links.names[i] for i in baseline.order.tolist()}
     eligible = origins.copy()
     eligible["node_id"] = eligible.node_id.map(_text)
@@ -210,15 +234,12 @@ def generalized_cost_reduction_screen(
         edge_ids = frozenset(map(str, raw_edge_ids))
         _require_known(str(intervention_id), edge_ids, kinds_of)
 
+        treated = {k for edge_id in edge_ids for k in kinds_of.get(edge_id, ())}
         changed = today_by_kind.copy()
-        for kind in (k for edge_id in edge_ids for k in kinds_of.get(edge_id, ())):
-            value = float(improved_cost(links.attributes[kind]))
-            if value < 0 or not math.isfinite(value):
-                raise ValueError("improved intervention cost must be nonnegative and finite")
-            if value > today_by_kind[kind] + 1e-9:  # a link not there today is infinite
-                raise ValueError("an intervention cannot increase generalized edge cost")
-            changed[kind] = min(value, today_by_kind[kind])
-        new_costs = least_costs(links, destinations, changed[links.kind])[origins_at]
+        for kind in treated:
+            changed[kind] = cost_or_nan(treated, kind)
+        new_costs = least_costs(links, destinations, changed[links.kind], refusing(treated))
+        new_costs = new_costs[origins_at]
         rows.extend(
             _benefit_rows(
                 str(intervention_id),

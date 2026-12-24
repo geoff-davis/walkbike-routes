@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import itertools
 import math
+from typing import Any
 
 import networkx as nx
 import numpy as np
+import pandas as pd
 import pytest
 
+from walkbike_routes.analysis import generalized_cost_reduction_screen
 from walkbike_routes.routing.cost_search import least_costs
 from walkbike_routes.routing.links import (
     Links,
@@ -35,10 +38,13 @@ def _network(seed: int, directed: bool) -> nx.Graph[str]:
 
 
 @pytest.mark.parametrize("backward", [False, True])
-@pytest.mark.parametrize("directed", [True, False])
+@pytest.mark.parametrize("kind", ["directed", "undirected", "undirected view"])
 @pytest.mark.parametrize("seed", range(8))
-def test_costs_and_routes_equal_networkx(seed: int, directed: bool, backward: bool) -> None:
-    graph = _network(seed, directed)
+def test_costs_and_routes_equal_networkx(seed: int, kind: str, backward: bool) -> None:
+    directed = kind == "directed"
+    graph = _network(seed, directed=kind != "undirected")
+    if kind == "undirected view":  # whose links can cost a different amount each way
+        graph = graph.to_undirected(as_view=True)
     searched = graph.reverse(copy=False) if backward and directed else graph  # type: ignore[attr-defined]
     distance, paths = nx.multi_source_dijkstra(
         searched, list(dict.fromkeys(SOURCES)),
@@ -86,3 +92,54 @@ def test_a_cost_that_is_not_one_is_refused(bad: float, search: object) -> None:
     with pytest.raises(ValueError, match="nonnegative"):
         search(Links(graph), ["a"], np.array([1.0, bad]))  # type: ignore[operator]
     assert math.isnan(finite_or_nan(bad)) and math.isnan(finite_or_nan(None))
+
+
+@pytest.mark.parametrize(
+    ("cost", "treated_cost", "error", "message"),
+    [
+        (pd.NA, 1.0, TypeError, "NAType"),
+        (-1.0, 1.0, ValueError, "route_cost_m must be nonnegative"),
+        (60.0, 90.0, ValueError, "cannot increase"),
+        (60.0, -1.0, ValueError, "improved intervention cost"),
+    ],
+)
+def test_a_screen_refuses_a_cost_only_on_a_link_its_search_tries(
+    cost: Any, treated_cost: float, error: type[Exception], message: str
+) -> None:
+    def screen(near: str) -> pd.DataFrame:
+        road: nx.DiGraph[str] = nx.DiGraph()
+        road.add_edge("home", "school", physical_edge_id="block", route_cost_m=60.0)
+        road.add_edge("far", near, physical_edge_id="lane", route_cost_m=cost)
+        return generalized_cost_reduction_screen(
+            road,
+            ["school"],
+            pd.DataFrame({"node_id": ["home"], "weight": [10.0]}),
+            {"candidate": ["lane"]},
+            lambda attrs: treated_cost,
+            cost_units_per_minute=60,
+        )
+
+    assert screen("island").weighted_generalized_minutes_saved.tolist() == [0.0]
+    with pytest.raises(error, match=message):
+        screen("home")
+
+
+@pytest.mark.parametrize(
+    ("to_school", "from_school", "treated", "saved"),
+    [(60.0, 120.0, [], 0.0), (120.0, 60.0, ["block"], 5.0)],
+)
+def test_a_screen_keeps_the_two_costs_of_an_undirected_views_link(
+    to_school: float, from_school: float, treated: list[str], saved: float
+) -> None:
+    road: nx.DiGraph[str] = nx.DiGraph()
+    road.add_edge("home", "school", physical_edge_id="block", route_cost_m=to_school)
+    road.add_edge("school", "home", physical_edge_id="block", route_cost_m=from_school)
+    result = generalized_cost_reduction_screen(
+        road.to_undirected(as_view=True),
+        ["school"],
+        pd.DataFrame({"node_id": ["home"], "weight": [10.0]}),
+        {"candidate": treated},
+        lambda attrs: float(attrs["route_cost_m"]) / 2,
+        cost_units_per_minute=60,
+    )
+    assert result.weighted_generalized_minutes_saved.tolist() == [saved]
