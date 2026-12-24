@@ -28,10 +28,11 @@ from __future__ import annotations
 import logging
 import multiprocessing
 import time
-from collections.abc import Callable
-from dataclasses import replace
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 import geopandas as gpd
 import pandas as pd
@@ -114,9 +115,10 @@ def origins_for(
 def analyze(study: settings.Study, town: Town, out: Path, *, workers: int = 1) -> list[Path]:
     """Run every destination, mode and preset; return the files written.
 
-    With ``workers`` above 1, each preset's network is built once and its
-    destinations are routed in that many forked processes, which share it.
-    The results are the same as with one.
+    ``workers`` above 1 is how many forked processes route at once.  With enough
+    destinations to fill them, each preset's network is built once and its
+    destinations are shared out; with few (a single downtown, say), whole
+    presets are (:func:`_by_preset`).  The results are the same as with one.
 
     Each run is logged as it finishes, with how many of the study's runs are
     done and, while some are left, the clock time all should be done by at the
@@ -138,8 +140,6 @@ def analyze(study: settings.Study, town: Town, out: Path, *, workers: int = 1) -
         shared, study.destinations, [origins_for(study, d, homes) for d in study.destinations]
     )
     contexts = [replace(shared, origins=o) for o in origins]
-    # Each preset's network is built once and used for every destination, then let go
-    # before the next is built, so only one is held at a time.
     ran: dict[tuple[str, str, str], Ran] = {}
     total = len(study.destinations) * sum(len(study.presets[mode]) for mode in study.modes)
     started, done = time.monotonic(), 0
@@ -152,23 +152,32 @@ def analyze(study: settings.Study, town: Town, out: Path, *, workers: int = 1) -
             study.study, destination.id, mode, name, done, total, eta(started, done, total),
         )  # fmt: skip
 
-    for mode in study.modes:
-        for index, name in enumerate(study.presets[mode]):
-            network: Network | None = None
-            # The first preset is the mode's main case: it gets the screen, and the report's lists.
-            first, rest = _order(list(zip(contexts, study.destinations, strict=True)))
-            for context, destination in first:
-                files, rows, network = _run(
-                    context, destination, mode, name, network, main=index == 0
-                )
-                ran[destination.id, mode, name] = (files, rows)
-                finished(destination, mode, name)
-            results = _each(
-                rest, mode, name, network, index == 0, workers,
-                partial(finished, mode=mode, name=name),
-            )  # fmt: skip
-            for (_, destination), result in zip(rest, results, strict=True):
-                ran[destination.id, mode, name] = result
+    pairs: list[Pair] = list(zip(contexts, study.destinations, strict=True))
+    cases = [
+        Case(mode, name, main=index == 0)
+        for mode in study.modes
+        for index, name in enumerate(study.presets[mode])
+    ]
+    if _by_preset(len(cases), len(pairs), workers):
+        # The main cases take longest, for their screens, so they start first.
+        cases.sort(key=lambda case: not case.main)
+
+        def preset_finished(i: int) -> None:
+            for destination in study.destinations:
+                finished(destination, cases[i].mode, cases[i].name)
+
+        tasks = [partial(_routed, pairs, case) for case in cases]
+        results = _forked(tasks, workers, preset_finished)
+        for case, by_destination in zip(cases, results, strict=True):
+            for destination, result in zip(study.destinations, by_destination, strict=True):
+                ran[destination.id, case.mode, case.name] = result
+    else:
+        # Each preset's network is built once and used for every destination, then let go
+        # before the next is built, so only one is held at a time.
+        for case in cases:
+            each = _routed(pairs, case, workers, partial(finished, mode=case.mode, name=case.name))
+            for destination, result in zip(study.destinations, each, strict=True):
+                ran[destination.id, case.mode, case.name] = result
     written: list[Path] = []
     summary: list[dict[str, object]] = []
     for destination in study.destinations:
@@ -188,6 +197,48 @@ type Ran = tuple[list[Path], list[dict[str, object]]]  # a run's files and summa
 type Pair = tuple[Context, settings.Destination]
 
 
+@dataclass(frozen=True)
+class Case:
+    """One mode and preset, routed to every destination."""
+
+    mode: settings.Mode
+    name: str
+    main: bool  # the mode's first preset: it gets the screen, and the report's lists
+
+
+def _by_preset(presets: int, destinations: int, workers: int) -> bool:
+    """Whether to share out whole presets among the workers, not each preset's destinations.
+
+    Only where that keeps more of them busy: the first destination is routed
+    alone, while the network is built, so a preset's others can fill at most
+    one worker fewer than there are destinations.  Each worker then holds a
+    network of its own, so a tie goes to sharing one.
+    """
+    return min(workers, presets) > max(1, min(workers, destinations - 1))
+
+
+def _routed(
+    pairs: list[Pair],
+    case: Case,
+    workers: int = 1,
+    finished: Callable[[settings.Destination], object] = lambda destination: None,
+) -> list[Ran]:
+    """One case's run for each destination, in the order given, on one network."""
+    first, rest = _order(pairs)
+    network: Network | None = None
+    ran: dict[str, Ran] = {}
+    for context, destination in first:
+        files, rows, network = _run(
+            context, destination, case.mode, case.name, network, main=case.main
+        )
+        ran[destination.id] = (files, rows)
+        finished(destination)
+    results = _each(rest, case.mode, case.name, network, case.main, workers, finished)
+    for (_, destination), result in zip(rest, results, strict=True):
+        ran[destination.id] = result
+    return [ran[destination.id] for _, destination in pairs]
+
+
 def _order(pairs: list[Pair]) -> tuple[list[Pair], list[Pair]]:
     """The destination that builds a preset's network, and the rest, in running order.
 
@@ -203,60 +254,71 @@ def _order(pairs: list[Pair]) -> tuple[list[Pair], list[Pair]]:
     return [pairs[smallest]], rest
 
 
-# What forked workers read: set just before the pool starts, so they inherit it.
-_SHARED: tuple[list[tuple[Context, settings.Destination]], settings.Mode, str, Network | None,
-               bool] | None = None  # fmt: skip
-
-
 def _each(
-    pairs: list[tuple[Context, settings.Destination]],
+    pairs: list[Pair],
     mode: settings.Mode,
     name: str,
     network: Network | None,
     main: bool,
     workers: int,
-    finished: Callable[[settings.Destination], None] = lambda destination: None,
+    finished: Callable[[settings.Destination], object] = lambda destination: None,
 ) -> list[Ran]:
     """Each destination's run on one network, in order: in ``workers`` forked processes if > 1.
 
     ``finished(destination)`` is called here as each destination's run finishes.
     """
-    global _SHARED
+
+    def run(context: Context, destination: settings.Destination) -> Ran:
+        return _run(context, destination, mode, name, network, main=main)[:2]
+
     if workers <= 1 or not pairs:
         results = []
-        for c, d in pairs:
-            results.append(_run(c, d, mode, name, network, main=main)[:2])
-            finished(d)
+        for context, destination in pairs:
+            results.append(run(context, destination))
+            finished(destination)
         return results
-    _SHARED = (pairs, mode, name, network, main)
-    found: dict[int, Ran] = {}
+    return _forked(
+        [partial(run, *pair) for pair in pairs], workers, lambda i: finished(pairs[i][1])
+    )
+
+
+# What forked workers run: set just before the pool starts, so they inherit it.
+_TASKS: Sequence[Callable[[], object]] = ()
+
+
+def _forked[T](
+    tasks: Sequence[Callable[[], T]], workers: int, finished: Callable[[int], object]
+) -> list[T]:
+    """Each task's result, in order, worked out in ``workers`` forked processes.
+
+    ``finished(i)`` is called here as task ``i`` finishes.
+    """
+    global _TASKS
+    _TASKS = tasks
+    found: dict[int, T] = {}
     error: Exception | None = None
     try:
-        with multiprocessing.get_context("fork").Pool(min(workers, len(pairs))) as pool:
-            runs = pool.imap_unordered(_shared_run, range(len(pairs)), chunksize=1)
+        with multiprocessing.get_context("fork").Pool(min(workers, len(tasks))) as pool:
+            runs = pool.imap_unordered(_task, range(len(tasks)), chunksize=1)
             # A run's error is raised only once every other run has finished, as
             # pool.map did: leaving the pool early would kill a worker mid-write.
-            for _ in pairs:
+            for _ in tasks:
                 try:
                     i, result = next(runs)
                 except Exception as e:  # noqa: BLE001 - raised below, after the rest
                     error = error or e
                     continue
                 found[i] = result
-                finished(pairs[i][1])
+                finished(i)
     finally:
-        _SHARED = None
+        _TASKS = ()
     if error is not None:
         raise error
-    return [found[i] for i in range(len(pairs))]
+    return [found[i] for i in range(len(tasks))]
 
 
-def _shared_run(i: int) -> tuple[int, Ran]:
-    assert _SHARED is not None
-    pairs, mode, name, network, main = _SHARED
-    context, destination = pairs[i]
-    files, rows, _ = _run(context, destination, mode, name, network, main=main)
-    return i, (files, rows)
+def _task(i: int) -> tuple[int, Any]:
+    return i, _TASKS[i]()
 
 
 def _run(
