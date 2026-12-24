@@ -1199,3 +1199,5 @@ map:  # the view each map opens on
   limit_min: 10
 demand:
   weight: residents
+
+overrides: overrides/oakland.yaml  # a ramp count from Caltrans

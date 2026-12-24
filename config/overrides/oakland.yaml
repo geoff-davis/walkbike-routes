@@ -1,0 +1,12 @@
+# Hand corrections for the Oakland schools study.
+
+- id: oakland-count-moraga-ramp
+  reason: >-
+    The ramp from CA-13 south to eastbound Moraga Avenue has no federal (HPMS) count, so
+    its road class put it at 10,000 to 20,000 vehicles a day. Caltrans counts it at 6,600
+    (2012, its latest count; 5,000 in 2009). The way starts where the off-ramp divides, so
+    this is the count of that branch, not of the whole off-ramp (9,100).
+  source: Caltrans Traffic Census, District 4 ramp volumes 2008-2017 (ALA 13, postmile 8.433, "SEG SB OFF TO EB MORAGA")
+  change:
+    ways: [19691984]
+    set: {traffic_aadt: 6600}
