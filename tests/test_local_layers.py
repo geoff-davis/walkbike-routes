@@ -190,6 +190,16 @@ def test_the_stronger_of_two_bikeways_layers_wins_in_either_order(tmp_path: Path
         assert counts == {"City": 2, "County": 0}  # the values used, in either order
 
 
+def test_a_layer_counts_its_own_streets_whatever_its_name(tmp_path: Path) -> None:
+    links, nodes = _streets()
+    named_osm = _bikeways(tmp_path, local_layers.OSM, "lane")
+    assert local_layers.apply(links, nodes, [named_osm])[2] == {local_layers.OSM: 2}
+    file = _write(tmp_path, "speeds.gpkg", [{"MPH": 25}], [LineString([(0, 1), (100, 1)])])
+    speeds = _layer("speeds", file, column="MPH", name="County")
+    layers = [_bikeways(tmp_path, "County", "lane"), speeds]
+    assert local_layers.apply(links, nodes, layers)[2] == {"County": 1}  # the later layer's
+
+
 @pytest.mark.parametrize("why", ["far", "filtered", "closed"])
 def test_a_bikeways_layer_that_matches_nothing_changes_nothing(tmp_path: Path, why: str) -> None:
     links, nodes = _streets()

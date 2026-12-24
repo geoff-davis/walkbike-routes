@@ -58,10 +58,13 @@ def apply(
     """
     links, nodes = links.copy(), nodes.copy()
     counts: dict[str, int] = {}
-    for layer in layers:
+    counted_by: dict[str, int] = {}  # the last layer to count under each name
+    supplier = pd.Series(-1, index=links.index)  # the layer each link's facility came from
+    for number, layer in enumerate(layers):
         features = read(layer, links.crs)
         match_m = layer.match_m or LAYER_KINDS[layer.kind]  # 0: the kind's default
         label = layer.name or layer.file.name
+        counted_by[label] = number
         if layer.kind == "signals":
             hit = _signal_nodes(nodes, links, features, match_m)
             nodes["control_source"] = nodes.get("control_source", pd.Series(OSM, nodes.index))
@@ -84,11 +87,12 @@ def apply(
         links.loc[values.index, column] = values
         links.loc[values.index, source] = label
         counts[label] = len(values)
-    # A later layer may have replaced an earlier one's facility.
-    for layer in layers:
         if layer.kind == "bikeways":
-            label = layer.name or layer.file.name
-            counts[label] = int(links.bike_facility_source.eq(label).sum())
+            supplier[values.index] = number
+    # A later layer may have replaced an earlier one's facility.
+    for label, number in counted_by.items():
+        if layers[number].kind == "bikeways":
+            counts[label] = int(supplier.eq(number).sum())
     return links, nodes, counts
 
 
