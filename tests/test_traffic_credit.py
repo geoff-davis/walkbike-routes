@@ -56,6 +56,14 @@ def test_no_study_s_corrections_show_their_ids(path: Path) -> None:
     assert not [o.id for o in corrections if o.id in text]
 
 
+def test_a_saved_credit_of_corrections_alone_names_no_agency() -> None:
+    line = "Traffic counts: override town-a, override town-b (each state DOT, via FHWA)"
+    assert credits({"sources": [line]}) == [
+        "Traffic counts: corrected by hand at 2 places, "
+        "to another published count or an estimate from the type of road"
+    ]
+
+
 def test_a_saved_run_s_ids_reach_no_page_or_site_file(tmp_path: Path) -> None:
     config = yaml.safe_load(DEMO.read_text())
     config["site"] = {"publish": True, "city": "Demo Town"}

@@ -248,10 +248,13 @@ def _reworded(line: str) -> str:
     plain, n = re.subn(r"(?:, )?\boverride [A-Za-z0-9_-]+", "", line)
     if not n or not line.startswith("Traffic counts: "):
         return line
-    return (
-        f"{plain.replace(': , ', ': ')}; corrected by hand at {n} place{'' if n == 1 else 's'}, "
+    by_hand = (
+        f"corrected by hand at {n} place{'' if n == 1 else 's'}, "
         "to another published count or an estimate from the type of road"
     )
+    if re.match(r"Traffic counts:\s*\(", plain):  # no published source was used besides
+        return f"Traffic counts: {by_hand}"
+    return f"{plain.replace(': , ', ': ')}; {by_hand}"
 
 
 # The credit of each crash layer a map draws, by the layer's name in a site export.
