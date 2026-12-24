@@ -51,7 +51,6 @@ from typing import Any, cast
 
 import geopandas as gpd
 import networkx as nx
-import numpy as np
 import pandas as pd
 from shapely import wkb
 from shapely.geometry import LineString, Point
@@ -85,8 +84,18 @@ from walkbike_routes.network.broach_walk import (
 from walkbike_routes.network.road_sides import LEFT, RIGHT
 from walkbike_routes.network.traffic import _bearing
 from walkbike_routes.routing import local
-from walkbike_routes.routing.cost_search import CostSearch
-from walkbike_routes.routing.turns import SINK, STATE, Transition, arrival, sink, state, turn_graph
+from walkbike_routes.routing.cost_search import least_costs
+from walkbike_routes.routing.links import Links, cheapest, links_of, number_or_nan, route_links
+from walkbike_routes.routing.turns import (
+    SINK,
+    STATE,
+    Transition,
+    arrival,
+    join,
+    sink,
+    state,
+    turn_graph,
+)
 
 
 @dataclass(frozen=True)
@@ -460,9 +469,20 @@ def movement_screen_graph(
     """
     expanded = turn_graph(graph, transition, also=("treated_cost_s",))
     step = getattr(junction, "step", None)
-    for a, b, attrs in list(expanded.edges(data=True)):
+    # turn_graph gives links alike in every way one dictionary, so a link's is replaced
+    # by another here, never changed.  Those alike before and after share one again.
+    before = list(expanded.edges(data=True))  # keeps each alive, so its id stays its own
+    made: dict[tuple[object, ...], dict[str, Any]] = {}
+
+    def put(a: str, b: str, attrs: dict[str, Any], **changes: Any) -> None:
+        key = (id(attrs), *changes.items())
+        if key not in made:
+            made[key] = {**attrs, **changes}
+        join(expanded, a, b, made[key])
+
+    for a, b, attrs in before:
         if attrs.get("virtual"):
-            attrs["baseline_available"] = True
+            put(a, b, attrs, baseline_available=True)
             continue
         if junction is None or a.startswith(SINK) or a.count(STATE) != 1 or b.count(STATE) != 1:
             continue  # a start node, or a state that is no plain arrival u-v
@@ -487,12 +507,12 @@ def movement_screen_graph(
         if link_treated < link - 1e-9:
             continue
         if treated_after != after:
-            moved = {**attrs, "treated_cost_s": link + new, "intervention_key": JUNCTION + v}
-            moved["baseline_available"] = False
-            expanded.add_edge(a, state(v, w, treated_after), **moved)
+            put(
+                a, state(v, w, treated_after), attrs, treated_cost_s=link + new,
+                intervention_key=JUNCTION + v, baseline_available=False,
+            )  # fmt: skip
             continue
-        attrs["treated_cost_s"] = link + new
-        attrs["intervention_key"] = JUNCTION + v
+        put(a, b, attrs, treated_cost_s=link + new, intervention_key=JUNCTION + v)
     return expanded
 
 
@@ -522,6 +542,11 @@ def screen_cost_per_metre(graph: nx.DiGraph[str], xy: Mapping[str, tuple[float, 
     return least
 
 
+def _refusing(links: Links, field: str) -> Callable[[int], float]:
+    """Raises the error of a link's cost that is no number, once a search tries the link."""
+    return lambda link: float(links.attributes[links.kind[link]][field])
+
+
 def _check_near(
     near: local.Near,
     search: nx.DiGraph[str],
@@ -533,12 +558,16 @@ def _check_near(
     present = [t for t in targets if t in search]
     costs: Mapping[str, float] = {}
     if present:
-        back = CostSearch(search.reverse(copy=False))
-        today = [
-            float(a["generalized_cost_s"]) if a.get("baseline_available", True) else math.inf
-            for _, _, a in back.links
-        ]
-        costs = back.reached(present, np.array(today, dtype=float))
+        links = links_of(search, backward=True)
+        today = links.values(
+            lambda a: (
+                number_or_nan(a["generalized_cost_s"])
+                if a.get("baseline_available", True)
+                else math.inf
+            )
+        )
+        least = least_costs(links, present, today, _refusing(links, "generalized_cost_s")).tolist()
+        costs = {n: least[i] for n, i in links.position.items() if math.isfinite(least[i])}
     ok, needed = local.exact_homes(near, costs, origins.node_id.astype(str), reachable)
     if not ok:
         raise NotExact(needed)
@@ -550,6 +579,17 @@ def _movements(path: Iterable[str]) -> Iterable[tuple[str, str, str]]:
         if a.count(STATE) == 1 and b.count(STATE) == 1 and not a.startswith(SINK):
             u, v, _ = arrival(a)
             yield u, v, arrival(b)[1]
+
+
+def _walked(links: Links, path: list[int], home: str) -> list[str]:
+    """The nodes of a route found from its destination, as walked from ``home``."""
+    return [home, *(links.names[links.tails[number]] for number in reversed(path))]
+
+
+def _treated_cost(attrs: Mapping[str, Any]) -> float:
+    """A link's treated cost as NetworkX reads a weight: 1 without one, closed if ``None``."""
+    cost = attrs.get("treated_cost_s", 1.0)
+    return math.inf if cost is None else number_or_nan(cost)
 
 
 def treated_flows(
@@ -567,21 +607,20 @@ def treated_flows(
     destinations = [str(n) for n in destination_nodes if str(n) in graph]
     if not destinations:
         return {}
-    search = graph.reverse(copy=False)
-    _, paths = cast(
-        "tuple[dict[str, float], dict[str, list[str]]]",
-        nx.multi_source_dijkstra(search, destinations, weight="treated_cost_s"),
-    )
+    links = links_of(graph, backward=True)
+    treated = links.values(_treated_cost)
+    tree = cheapest(links, destinations, treated, _refusing(links, "treated_cost_s"))
+    reached = {links.names[i] for i in tree.order.tolist()}
     totals: defaultdict[str, float] = defaultdict(float)
     could_use = getattr(junction, "could_use", None)
     # Only what the movement graph can try: a bend or a split of a road is no junction.
-    can_try = {attrs.get("intervention_key") for _, _, attrs in graph.edges(data=True)}
+    can_try = {attrs.get("intervention_key") for attrs in links.attributes}
     weights = origins.groupby(origins.node_id.astype(str)).weight.sum()
     for node, weight in weights.items():
-        path = paths.get(str(node))
-        if path is None:
+        if str(node) not in reached:
             continue
-        steps = [search[a][b] for a, b in itertools.pairwise(path)]
+        path = route_links(links, tree, str(node))
+        steps = [links.attributes[links.kind[number]] for number in path]
         keys = set()
         for attrs in steps:
             if edge := attrs.get("physical_edge_id"):  # not a movement graph's virtual link
@@ -592,7 +631,7 @@ def treated_flows(
                 totals[str(key)] += float(weight)
                 keys.add(str(key))
         if could_use is not None:
-            for other in (could_use(_movements(reversed(path))) & can_try) - keys:
+            for other in (could_use(_movements(_walked(links, path, str(node)))) & can_try) - keys:
                 totals[other] += float(weight)
     return dict(totals)
 

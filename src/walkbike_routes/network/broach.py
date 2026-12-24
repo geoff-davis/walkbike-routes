@@ -446,6 +446,9 @@ class BroachMovements:
         self.profile = profile
         self.mile_s = METRES_PER_MILE / mph_to_mps(profile.speed_mph)
         self.junctions = Junctions(graph, physical_edges, nodes)
+        self.edge_at = {
+            (u, v): str(attrs["physical_edge_id"]) for u, v, attrs in graph.edges(data=True)
+        }
         self.bands_at = _bands_by_node(physical_edges)
         self.signalised = set(signal_wait_inventory.cluster_by_node)
         # A signal drawn as several nodes is one junction for turns (routing.turns).
@@ -511,8 +514,8 @@ class BroachMovements:
         if not self._junction(v):
             return CostComponents()
         kind = self.movement(u, v, w)
-        ridden = str(self.graph[u][v]["physical_edge_id"])
-        onto = str(self.graph[v][w]["physical_edge_id"])
+        ridden = self.edge_at[u, v]
+        onto = self.edge_at[v, w]
         own, road, own_signal = self.edges[ridden]
         turn = self.profile.ratio("turns_per_mi") if kind != "through" else 0.0
         crossing = 0.0
