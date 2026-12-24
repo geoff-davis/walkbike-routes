@@ -204,6 +204,7 @@ def near_best_alternatives(
         maximum_cost_gap=settings.maximum_cost_gap_s * weight_per_second,
         maximum_cost_ratio=settings.maximum_cost_ratio,
         place=place,
+        nodes=nodes,
     )
     result: dict[str, tuple[Alternative, ...]] = {}
     for node in sorted(nodes):
