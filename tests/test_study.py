@@ -332,13 +332,13 @@ def test_each_destination_says_whose_homes_it_counts() -> None:
 def test_a_presets_network_is_built_once_for_all_destinations(
     town: demo.Town, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from walkbike_routes import study_active, study_networks
+    from walkbike_routes import study_networks
     from walkbike_routes.network import cars
 
     built: list[str] = []
     treated: list[tuple[str, str]] = []
     network, roads = study_networks._movement_graph, cars.build
-    with_treatment = study_active.treated_network
+    with_treatment = study_networks.treated_network
 
     def count_networks(context: Any, preset: Any, graph: Any) -> Any:
         built.append(preset.name)
@@ -353,7 +353,7 @@ def test_a_presets_network_is_built_once_for_all_destinations(
         return roads(*args, **kwargs)
 
     monkeypatch.setattr(study_networks, "_movement_graph", count_networks)
-    monkeypatch.setattr(study_active, "treated_network", count_treated)
+    monkeypatch.setattr("walkbike_routes.study_active.treated_network", count_treated)
     monkeypatch.setattr(cars, "build", count_roads)
     settings = _study()
     assert len(settings.destinations) == 2
