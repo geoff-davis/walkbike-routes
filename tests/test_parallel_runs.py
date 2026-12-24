@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import multiprocessing
 import os
 import re
 import time
@@ -180,3 +181,25 @@ def test_presets_are_shared_out_only_where_that_keeps_more_workers_busy(
     presets: int, destinations: int, workers: int, expected: bool
 ) -> None:
     assert study_module._by_preset(presets, destinations, workers) is expected
+
+
+def test_one_destination_runs_where_workers_cannot_be_forked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    get_context = multiprocessing.get_context
+
+    def only_spawn(method: str | None = None) -> Any:
+        if method == "fork":
+            raise ValueError("cannot find context for 'fork'")
+        return get_context(method)
+
+    monkeypatch.setattr(multiprocessing, "get_context", only_spawn)
+    study = _study()
+    study = dataclasses.replace(study, destinations=study.destinations[:1])
+    alone, asked_for_three = tmp_path / "alone", tmp_path / "three"
+    for out, workers in ((alone, 1), (asked_for_three, 3)):
+        cli.build(study, out, workers=workers)
+    tables = sorted(p.relative_to(alone) for p in alone.rglob("*.parquet"))
+    assert tables
+    for table in tables:
+        assert (asked_for_three / table).read_bytes() == (alone / table).read_bytes()

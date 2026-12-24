@@ -120,9 +120,10 @@ def analyze(study: settings.Study, town: Town, out: Path, *, workers: int = 1) -
     destinations are shared out; with few (a single downtown, say), whole
     presets are (:func:`_by_preset`).  The results are the same as with one.
 
-    Each run is logged as it finishes, with how many of the study's runs are
-    done and, while some are left, the clock time all should be done by at the
-    pace so far ("ETA 14:05").
+    Each run is logged as it finishes (a preset's all together, where whole
+    presets are shared out), with how many of the
+    study's runs are done and, while some are left, the clock time all should be
+    done by at the pace so far ("ETA 14:05").
     """
     homes = town.homes.rename(columns={"home_id": "origin_id"})
     edges = prepare.physical_edges(town.links, town.nodes)
@@ -158,7 +159,7 @@ def analyze(study: settings.Study, town: Town, out: Path, *, workers: int = 1) -
         for mode in study.modes
         for index, name in enumerate(study.presets[mode])
     ]
-    if _by_preset(len(cases), len(pairs), workers):
+    if _can_fork() and _by_preset(len(cases), len(pairs), workers):
         # The main cases take longest, for their screens, so they start first.
         cases.sort(key=lambda case: not case.main)
 
@@ -204,6 +205,15 @@ class Case:
     mode: settings.Mode
     name: str
     main: bool  # the mode's first preset: it gets the screen, and the report's lists
+
+
+def _can_fork() -> bool:
+    """Whether this system can fork workers (Windows can't: a lone destination runs without)."""
+    try:
+        multiprocessing.get_context("fork")
+    except ValueError:
+        return False
+    return True
 
 
 def _by_preset(presets: int, destinations: int, workers: int) -> bool:
