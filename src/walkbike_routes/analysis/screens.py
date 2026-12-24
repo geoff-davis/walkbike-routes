@@ -51,6 +51,7 @@ from typing import Any, cast
 
 import geopandas as gpd
 import networkx as nx
+import numpy as np
 import pandas as pd
 from shapely import wkb
 from shapely.geometry import LineString, Point
@@ -84,6 +85,7 @@ from walkbike_routes.network.broach_walk import (
 from walkbike_routes.network.road_sides import LEFT, RIGHT
 from walkbike_routes.network.traffic import _bearing
 from walkbike_routes.routing import local
+from walkbike_routes.routing.cost_search import CostSearch
 from walkbike_routes.routing.turns import SINK, STATE, Transition, arrival, sink, state, turn_graph
 
 
@@ -531,13 +533,12 @@ def _check_near(
     present = [t for t in targets if t in search]
     costs: Mapping[str, float] = {}
     if present:
-        costs = nx.multi_source_dijkstra_path_length(
-            search.reverse(copy=False),
-            present,
-            weight=lambda _u, _v, a: (
-                float(a["generalized_cost_s"]) if a.get("baseline_available", True) else None
-            ),
-        )
+        back = CostSearch(search.reverse(copy=False))
+        today = [
+            float(a["generalized_cost_s"]) if a.get("baseline_available", True) else math.inf
+            for _, _, a in back.links
+        ]
+        costs = back.reached(present, np.array(today, dtype=float))
     ok, needed = local.exact_homes(near, costs, origins.node_id.astype(str), reachable)
     if not ok:
         raise NotExact(needed)

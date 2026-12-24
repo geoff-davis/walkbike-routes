@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping
+from functools import partial
 from typing import Any, cast
 
 import networkx as nx
 import numpy as np
 import pandas as pd
+
+from walkbike_routes.routing.cost_search import CostSearch
 
 InterventionCost = Callable[[Mapping[str, Any]], float]
 EdgeIdentity = Callable[[str], str]
@@ -227,36 +230,43 @@ def generalized_cost_reduction_screen(
 
     rows: list[dict[str, object]] = []
     known = _graph_edge_ids(graph, edge_identity)
+    costs_only = CostSearch(search)
+    links = costs_only.links
+
+    def cost_with(treated: Container[int], number: int) -> float:
+        """A link's cost with some links treated; infinite for one that is hidden."""
+        u, v, attrs = links[number]
+        baseline_value = baseline_weight(u, v, attrs)
+        if number not in treated:
+            return math.inf if baseline_value is None else baseline_value
+        value = float(improved_cost(attrs))
+        if value < 0 or not math.isfinite(value):
+            raise ValueError("improved intervention cost must be nonnegative and finite")
+        if baseline_value is not None and value > baseline_value + 1e-9:
+            raise ValueError("an intervention cannot increase generalized edge cost")
+        return value if baseline_value is None else min(value, baseline_value)
+
+    def cost_or_nan(treated: Container[int], number: int) -> float:
+        try:
+            return cost_with(treated, number)
+        except Exception:  # noqa: BLE001 - raised below if a search tries the link
+            return math.nan
+
+    today = np.array([cost_or_nan((), number) for number in range(len(links))], dtype=float)
+    links_of: dict[str, list[int]] = {}
+    for number, (_, _, attrs) in enumerate(links):
+        links_of.setdefault(edge_identity(_edge_key(attrs)), []).append(number)
+    origins_at = [costs_only.position[str(node)] for node in eligible.node_id]
     for intervention_id, raw_edge_ids in intervention_edges.items():
         edge_ids = frozenset(map(str, raw_edge_ids))
         _require_known(str(intervention_id), edge_ids, known)
 
-        def counterfactual_weight(
-            _u: str,
-            _v: str,
-            attrs: Mapping[str, Any],
-            edge_ids: frozenset[str] = edge_ids,
-        ) -> float | None:
-            edge_id = edge_identity(_edge_key(attrs))
-            baseline_value = baseline_weight(_u, _v, attrs)
-            if edge_id not in edge_ids:
-                return baseline_value
-            value = float(improved_cost(attrs))
-            if value < 0 or not math.isfinite(value):
-                raise ValueError("improved intervention cost must be nonnegative and finite")
-            if baseline_value is not None and value > baseline_value + 1e-9:
-                raise ValueError("an intervention cannot increase generalized edge cost")
-            return value if baseline_value is None else min(value, baseline_value)
-
-        counterfactual = cast(
-            "dict[str, float]",
-            nx.multi_source_dijkstra_path_length(
-                search,
-                destinations,
-                weight=counterfactual_weight,
-            ),
-        )
-        new_costs = eligible.node_id.map(counterfactual).to_numpy(float)
+        treated = {n for edge_id in edge_ids for n in links_of.get(edge_id, ())}
+        changed = today.copy()
+        for number in treated:
+            changed[number] = cost_or_nan(treated, number)
+        new_costs = costs_only.costs(destinations, changed, partial(cost_with, treated))
+        new_costs = new_costs[origins_at]
         rows.extend(
             _benefit_rows(
                 str(intervention_id),
