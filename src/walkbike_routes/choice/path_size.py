@@ -26,6 +26,7 @@ path-size logit (Broach, Dill and Gliebe 2012) supply their own values.
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections import Counter
 from collections.abc import Callable, Mapping
@@ -38,7 +39,7 @@ import pandas as pd
 from walkbike_routes.exceptions import AccessibilityError
 from walkbike_routes.models import TravelDirection
 from walkbike_routes.routing.paths import multi_source_k_paths
-from walkbike_routes.routing.routes import measure_path
+from walkbike_routes.routing.routes import measure_paths
 
 
 @dataclass(frozen=True)
@@ -137,8 +138,22 @@ def path_size_probabilities(
     ``access_cost_s``, the cost of reaching the network, is common to every
     route; it cancels in the difference form but not in the ratio form.
     """
-    if not alternatives:
-        return (), ()
+    sizes = path_sizes(alternatives, edge_lengths)
+    shares = _shares(
+        alternatives,
+        sizes,
+        logit_scale_s=logit_scale_s,
+        path_size_exponent=path_size_exponent,
+        log_cost_exponent=log_cost_exponent,
+        access_cost_s=access_cost_s,
+    )
+    return shares, sizes
+
+
+def path_sizes(
+    alternatives: tuple[Alternative, ...], edge_lengths: Mapping[str, float]
+) -> tuple[float, ...]:
+    """Each route's path size among ``alternatives``."""
     usage = Counter(e for a in alternatives for e in set(a.physical_edge_ids))
     sizes: list[float] = []
     for alternative in alternatives:
@@ -153,6 +168,21 @@ def path_size_probabilities(
             for e in set(alternative.physical_edge_ids)
         )
         sizes.append(min(max(size, 1e-9), 1.0))
+    return tuple(sizes)
+
+
+def _shares(
+    alternatives: tuple[Alternative, ...],
+    sizes: tuple[float, ...],
+    *,
+    logit_scale_s: float,
+    path_size_exponent: float,
+    log_cost_exponent: float | None,
+    access_cost_s: float,
+) -> tuple[float, ...]:
+    """Each route's share of the trips, given the routes' path sizes."""
+    if not alternatives:
+        return ()
     if not math.isfinite(access_cost_s):
         raise AccessibilityError("the cost of reaching the network must be finite")
     best = min(a.cost_s for a in alternatives)
@@ -172,7 +202,7 @@ def path_size_probabilities(
             for a, size in zip(alternatives, sizes, strict=True)
         ]
     total = sum(raw)
-    return tuple(value / total for value in raw), tuple(sizes)
+    return tuple(value / total for value in raw)
 
 
 def near_best_alternatives(
@@ -206,18 +236,19 @@ def near_best_alternatives(
         place=place,
         nodes=nodes,
     )
+    found = {node: tree.alternatives_by_node.get(node, ()) for node in sorted(nodes)}
+    paths = [alternative.path for kept in found.values() for alternative in kept]
+    measures = iter(measure_paths(graph, paths))
     result: dict[str, tuple[Alternative, ...]] = {}
-    for node in sorted(nodes):
+    for node, kept in found.items():
         measured = []
-        for found in tree.alternatives_by_node.get(node, ()):
-            path = list(found.path)
-            if len(path) == 1:  # the origin is at the destination
-                measured.append(Alternative(found.access_point_id, (), 0.0, 0.0, 0.0))
+        for alternative, m in zip(kept, itertools.islice(measures, len(kept)), strict=True):
+            if len(alternative.path) == 1:  # the origin is at the destination
+                measured.append(Alternative(alternative.access_point_id, (), 0.0, 0.0, 0.0))
                 continue
-            m = measure_path(graph, path)
             measured.append(
                 Alternative(
-                    found.access_point_id,
+                    alternative.access_point_id,
                     m.physical_edge_ids,
                     m.physical_length_m,
                     m.travel_time_s,
@@ -256,6 +287,32 @@ def bound_to_best(
     return out
 
 
+def _thinned(
+    best: Alternative,
+    others: tuple[Alternative, ...],
+    *,
+    settings: ChoiceSettings,
+    edge_lengths: Mapping[str, float],
+) -> tuple[Alternative, ...]:
+    """The best route, first, and the others kept beside it."""
+    seen = {best.physical_edge_ids}
+    different = []
+    for other in others:
+        if other.physical_edge_ids in seen:
+            continue  # the same streets again
+        seen.add(other.physical_edge_ids)
+        different.append(other)
+    chosen = select_diverse(
+        (best, *different),
+        routes=settings.routes,
+        maximum_shared_length_ratio=settings.maximum_shared_length_ratio,
+        edge_lengths=edge_lengths,
+    )
+    if chosen[0] is not best:  # the search found the same cost by another path
+        chosen = (best, *(a for a in chosen if a is not best))[: settings.routes]
+    return chosen
+
+
 def split_routes(
     routes: pd.DataFrame,
     alternatives: Mapping[str, tuple[Alternative, ...]],
@@ -275,6 +332,11 @@ def split_routes(
     as the alternatives from :func:`near_best_alternatives` do.
     """
     rows: list[dict[str, object]] = []
+    # What each set of routes comes to: those kept, their path sizes and their links.
+    thinned: dict[
+        tuple[Alternative, tuple[int, ...]],
+        tuple[tuple[Alternative, ...], tuple[float, ...], tuple[str, ...]],
+    ] = {}
     eligible = routes[routes.route_reachable.astype(bool) & routes.within_time_limit.astype(bool)]
     for origin in eligible.itertuples(index=False):
         snap_s = float(str(origin.snap_travel_time_s))
@@ -290,32 +352,26 @@ def split_routes(
             if length_speed_mps is None
             else float(str(origin.physical_length_m)) / length_speed_mps,
         )
-        seen = {best.physical_edge_ids}
-        others = []
-        for a in alternatives.get(str(origin.attached_node_id), ()):
-            if a.travel_time_s + snap_s > cap_s or a.physical_edge_ids in seen:
-                continue  # over the limit, or the same streets again
-            seen.add(a.physical_edge_ids)
-            others.append(a)
-        chosen = select_diverse(
-            (best, *others),
-            routes=settings.routes,
-            maximum_shared_length_ratio=settings.maximum_shared_length_ratio,
-            edge_lengths=edge_lengths,
-        )
-        if chosen[0] is not best:  # the search found the same cost by another path
-            chosen = (best, *(a for a in chosen if a is not best))[: settings.routes]
-        shares, sizes = path_size_probabilities(
+        # Homes at one node mostly have the same routes to choose from: thin them once.
+        at_node = alternatives.get(str(origin.attached_node_id), ())
+        within = tuple(a for a in at_node if a.travel_time_s + snap_s <= cap_s)
+        key = (best, tuple(map(id, within)))  # ``alternatives`` keeps each alive
+        if key not in thinned:
+            kept = _thinned(best, within, settings=settings, edge_lengths=edge_lengths)
+            names = tuple(";".join(a.physical_edge_ids) for a in kept)
+            thinned[key] = kept, path_sizes(kept, edge_lengths), names
+        chosen, sizes, links = thinned[key]
+        shares = _shares(
             chosen,
-            edge_lengths=edge_lengths,
+            sizes,
             logit_scale_s=settings.logit_scale_s,
             path_size_exponent=settings.path_size_exponent,
             log_cost_exponent=settings.log_cost_exponent,
             access_cost_s=snap_s,
         )
         weight = float(str(origin.demand_weight))
-        for rank, (alternative, share, size) in enumerate(
-            zip(chosen, shares, sizes, strict=True), start=1
+        for rank, (alternative, share, size, ids) in enumerate(
+            zip(chosen, shares, sizes, links, strict=True), start=1
         ):
             rows.append(
                 {
@@ -329,7 +385,7 @@ def split_routes(
                     "physical_length_m": alternative.physical_length_m,
                     "total_travel_time_s": alternative.travel_time_s + snap_s,
                     "generalized_cost_s": alternative.generalized_cost_s,
-                    "physical_edge_ids": ";".join(alternative.physical_edge_ids),
+                    "physical_edge_ids": ids,
                 }
             )
     columns = [

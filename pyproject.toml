@@ -98,7 +98,7 @@ ignore_missing_imports = true
 
 # Numba compiles its functions for the types they are called with.
 [[tool.mypy.overrides]]
-module = ["walkbike_routes.routing.near_best"]
+module = ["walkbike_routes.routing.link_loops", "walkbike_routes.routing.near_best"]
 disallow_untyped_defs = false
 disallow_untyped_decorators = false
 disallow_untyped_calls = false
