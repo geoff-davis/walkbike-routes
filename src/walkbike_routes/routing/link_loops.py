@@ -52,7 +52,10 @@ def total(tails, link, order, values):  # pragma: no cover
 @numba.njit(cache=True)
 def links_along(starts, heads, nodes, ends):  # pragma: no cover
     paths = len(ends) - 1
-    links = np.full(max(len(nodes) - paths, 0), -1, np.int64)
+    room = 0
+    for path in range(paths):  # an empty path has no links, not one fewer than none
+        room += max(ends[path + 1] - ends[path] - 1, 0)
+    links = np.full(room, -1, np.int64)
     bounds = np.zeros(paths + 1, np.int64)
     count = 0
     for path in range(paths):

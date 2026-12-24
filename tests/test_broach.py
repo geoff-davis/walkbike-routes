@@ -621,3 +621,10 @@ def test_a_signal_at_an_unsignalised_crossing_trades_its_penalty_for_the_signal_
     nodes.loc[nodes.node_id == "c", ["control", "highway"]] = ["signal", "traffic_signals"]
     lit = junction_cost(_moves(edges, nodes), BIKE_SIGNAL)
     assert lit is not None and lit("b", "c", "d") is None  # it has one already
+
+
+def test_a_junction_with_no_point_turns_nobody() -> None:
+    edges, nodes = _net()
+    assert _moves(edges, nodes).movement("b", "c", "n") != "through"
+    nodes.loc[nodes.node_id == "c", "geometry"] = None
+    assert _moves(edges, nodes).movement("b", "c", "n") == "through"

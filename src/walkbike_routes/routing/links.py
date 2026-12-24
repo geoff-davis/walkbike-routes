@@ -149,10 +149,15 @@ def add_along(route_links: np.ndarray, bounds: np.ndarray, values: np.ndarray) -
     return np.asarray(link_loops.add_along(route_links, bounds, values), dtype=float)
 
 
-def finite_or_nan(value: Any) -> float:
-    """A cost or length as a number; NaN for one that is missing, below zero or not finite."""
+def number_or_nan(value: Any) -> float:
+    """A cost as a number; NaN for one that ``float`` refuses."""
     try:
-        number = float(value)
+        return float(value)
     except TypeError, ValueError, OverflowError:
         return math.nan
+
+
+def finite_or_nan(value: Any) -> float:
+    """A cost or length as a number; NaN for one that is missing, below zero or not finite."""
+    number = number_or_nan(value)
     return number if 0 <= number < math.inf else math.nan

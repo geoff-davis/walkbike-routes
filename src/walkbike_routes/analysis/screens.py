@@ -85,7 +85,7 @@ from walkbike_routes.network.road_sides import LEFT, RIGHT
 from walkbike_routes.network.traffic import _bearing
 from walkbike_routes.routing import local
 from walkbike_routes.routing.cost_search import least_costs
-from walkbike_routes.routing.links import Links, cheapest, links_of, route_links
+from walkbike_routes.routing.links import Links, cheapest, links_of, number_or_nan, route_links
 from walkbike_routes.routing.turns import (
     SINK,
     STATE,
@@ -542,6 +542,11 @@ def screen_cost_per_metre(graph: nx.DiGraph[str], xy: Mapping[str, tuple[float, 
     return least
 
 
+def _refusing(links: Links, field: str) -> Callable[[int], float]:
+    """Raises the error of a link's cost that is no number, once a search tries the link."""
+    return lambda link: float(links.attributes[links.kind[link]][field])
+
+
 def _check_near(
     near: local.Near,
     search: nx.DiGraph[str],
@@ -556,10 +561,12 @@ def _check_near(
         links = links_of(search, backward=True)
         today = links.values(
             lambda a: (
-                float(a["generalized_cost_s"]) if a.get("baseline_available", True) else math.inf
+                number_or_nan(a["generalized_cost_s"])
+                if a.get("baseline_available", True)
+                else math.inf
             )
         )
-        least = least_costs(links, present, today).tolist()
+        least = least_costs(links, present, today, _refusing(links, "generalized_cost_s")).tolist()
         costs = {n: least[i] for n, i in links.position.items() if math.isfinite(least[i])}
     ok, needed = local.exact_homes(near, costs, origins.node_id.astype(str), reachable)
     if not ok:
@@ -595,8 +602,8 @@ def treated_flows(
     if not destinations:
         return {}
     links = links_of(graph, backward=True)
-    treated = links.values(lambda attrs: float(attrs["treated_cost_s"]))
-    tree = cheapest(links, destinations, treated)
+    treated = links.values(lambda attrs: number_or_nan(attrs["treated_cost_s"]))
+    tree = cheapest(links, destinations, treated, _refusing(links, "treated_cost_s"))
     reached = {links.names[i] for i in tree.order.tolist()}
     totals: defaultdict[str, float] = defaultdict(float)
     could_use = getattr(junction, "could_use", None)

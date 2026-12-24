@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import copy
+import math
 import random
 
 import networkx as nx
+import pandas as pd
 import pytest
 from shapely.geometry import LineString, Point
 
+from walkbike_routes.analysis.screens import treated_flows
 from walkbike_routes.exceptions import AccessibilityError
 from walkbike_routes.routing.costs import CostComponents
+from walkbike_routes.routing.links import Links
 from walkbike_routes.routing.routes import COMPONENT_FIELDS, measure_path, measure_paths
 from walkbike_routes.routing.turns import heading_from, headings_from, sink, state, turn_graph
 
@@ -78,3 +82,33 @@ def test_headings_worked_out_together_are_those_worked_out_alone() -> None:
         heading_from(line, point) for line, point in zip(lines, points, strict=True)
     ]
     assert headings_from([], []) == []
+
+
+def test_a_heading_from_a_missing_point_is_unknown() -> None:
+    line = LineString([(0, 0), (100, 0)])
+    placed, missing = headings_from([line, line], [Point(0, 0), None])
+    assert placed == heading_from(line, Point(0, 0)) == 0.0
+    assert math.isnan(missing) and math.isnan(heading_from(line, None))
+
+
+def test_an_empty_path_among_others_is_measured_as_alone() -> None:
+    graph: nx.DiGraph[str] = nx.DiGraph()
+    for u, v in (("a", "b"), ("b", "z")):
+        graph.add_edge(u, v, edge_id=u + v, travel_time_s=1.0, physical_length_m=5.0)
+    links, bounds = Links(graph).along([[], ["a", "b", "z"], [], ["b", "z"], ["z"]])
+    assert len(links) == 3  # room for each link: the loop checks no bounds
+    assert bounds.tolist() == [0, 0, 2, 2, 3, 3]
+    paths = [["a", "b", "z"], [], ["b", "z"]]
+    assert measure_paths(graph, paths) == [measure_path(graph, path) for path in paths]
+
+
+def test_flows_refuse_a_cost_that_is_no_number_only_on_a_link_the_search_tries() -> None:
+    graph: nx.DiGraph[str] = nx.DiGraph()
+    graph.add_edge("a", "z", physical_edge_id="az", treated_cost_s=1.0, generalized_cost_s=1.0)
+    graph.add_edge("x", "y", physical_edge_id="xy", treated_cost_s=pd.NA, generalized_cost_s=1.0)
+    origins = pd.DataFrame({"node_id": ["a"], "weight": [5.0]})
+    assert treated_flows(graph, ["z"], origins) == {"az": 5.0}
+    reached = nx.DiGraph(graph)
+    reached.add_edge("y", "z", physical_edge_id="yz", treated_cost_s=1.0, generalized_cost_s=1.0)
+    with pytest.raises(TypeError, match="NAType"):
+        treated_flows(reached, ["z"], origins)
