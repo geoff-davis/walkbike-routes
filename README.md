@@ -18,7 +18,7 @@ street.
 
 ### Where trips would go
 
-![Cycling to Claremont High School: line width shows how many teenagers' routes use each street; green shading shows the ride time from each area](docs/images/claremont-trips.png)
+![Cycling to Claremont High School: wider, darker green lines show more teenagers' routes; tan shading shows the ride time from each area, darkest where it is shortest](docs/images/claremont-trips.png)
 
 Every home within reach is routed to the destination over the street network.
 The routes come from models fitted to real walkers' and cyclists' GPS traces,
@@ -29,7 +29,7 @@ shows how long the trip takes from each area.
 
 ### Where routes meet traffic danger
 
-![The priority list for both Claremont schools together, with one street's popup explaining its rank](docs/images/claremont-traffic-today.png)
+![Cycling to both Claremont schools: priority streets in dark ink and streets to watch in amber over green trip lines, with the top street's popup explaining its points](docs/images/claremont-traffic-today.png)
 
 Each street and crossing on those routes gets traffic danger points from
 factors in published safety guides: traffic volume, speed, lanes to cross,
@@ -37,14 +37,15 @@ missing sidewalks and drop-off traffic. Where many people's routes meet much
 traffic danger, the place is marked
 **priority** (dark ink); the rest with points are **watch**
 (amber). Every place says why in plain words. In the picture, the top
-street has 6 traffic danger points for very heavy traffic and drop-off cars, and about
-189 riders' routes use it: 88% heading to the intermediate school and 12% to
-the high school. With several destinations, their routes are added up, and
+street has 6 traffic danger points: 5 for very high traffic stress for cycling
+and 1 for being among the busiest streets for car trips such as school
+drop-off. About 189 weighted trips use it: 88% to the intermediate school and
+12% to the high school. With several destinations, their routes are added up, and
 each place shows how much comes from each.
 
 ### Where a change would open new routes
 
-![The improvement screen for cycling to Claremont High: protected bike lanes as dotted lines, signals and crossing beacons as red circles](docs/images/claremont-barriers.png)
+![The improvement screen for cycling to Claremont High: protected bike lanes as black dotted lines and signals or crossing beacons as red circles, both numbered by rank](docs/images/claremont-barriers.png)
 
 Some homes are close by but cut off by a road nobody would choose to cross.
 The improvement screen tries each kind of change on the routes: a protected
@@ -538,7 +539,7 @@ lane back into a painted one. If your layer is the better record even where it
 shows less, for example after a lane was removed, set `can_lower: true` on it
 and it replaces OSM's value on every street it matches.
 
-#### The private file
+### The private file
 
 A layer you may use but not publish belongs in a private file beside the
 config: for `study.yaml`, list it under `local_layers` in `study.local.yaml`.
