@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import functools
 from pathlib import Path
+from typing import Any
 
 import geopandas as gpd
 import pandas as pd
@@ -12,6 +13,7 @@ import pytest
 
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config
+from walkbike_routes.analysis import screens
 from walkbike_routes.report import scoring
 
 DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
@@ -104,3 +106,27 @@ def test_the_full_limit_is_unchanged_by_a_shorter_one(
                 _table(with_short / "school" / run / f"{name}.parquet"),
                 _table(plain / "school" / run / f"{name}.parquet"),
             )
+
+
+def test_each_treatments_networks_are_built_once_for_every_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The limits differ only in whose routes count, so their lists share the networks."""
+    built: list[int] = []
+    build = screens.movement_screen_graph
+
+    def counted(*args: Any, **kwargs: Any) -> Any:
+        built.append(1)
+        return build(*args, **kwargs)
+
+    monkeypatch.setattr(screens, "movement_screen_graph", counted)
+    study = config.load(DEMO)
+    counts = []
+    for limits in ((), (SHORT, 10.0)):
+        built.clear()
+        cli.build(
+            dataclasses.replace(study, shorter_limits_min=limits), tmp_path / str(len(limits))
+        )
+        counts.append(len(built))
+    assert counts[0] > 0
+    assert counts[1] == counts[0]
