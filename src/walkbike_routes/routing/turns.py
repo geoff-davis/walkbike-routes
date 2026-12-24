@@ -260,7 +260,9 @@ def heading_from(line: object, point: BaseGeometry | None) -> float:
     return math.degrees(math.atan2(end.y - start.y, end.x - start.x))
 
 
-def headings_from(lines: Sequence[LineString], points: Sequence[BaseGeometry]) -> list[float]:
+def headings_from(
+    lines: Sequence[LineString], points: Sequence[BaseGeometry | None]
+) -> list[float]:
     """:func:`heading_from` for each line, of some length, and its point."""
     if not lines:
         return []
@@ -274,8 +276,8 @@ def headings_from(lines: Sequence[LineString], points: Sequence[BaseGeometry]) -
     east = (shapely.get_x(end) - shapely.get_x(start)).tolist()
     north = (shapely.get_y(end) - shapely.get_y(start)).tolist()
     return [
-        math.degrees(math.atan2(y, x)) if x or y else math.nan
-        for x, y in zip(east, north, strict=True)
+        math.degrees(math.atan2(y, x)) if at is not None and (x or y) else math.nan
+        for x, y, at in zip(east, north, points, strict=True)
     ]
 
 
