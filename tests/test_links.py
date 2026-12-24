@@ -112,3 +112,26 @@ def test_flows_refuse_a_cost_that_is_no_number_only_on_a_link_the_search_tries()
     reached.add_edge("y", "z", physical_edge_id="yz", treated_cost_s=1.0, generalized_cost_s=1.0)
     with pytest.raises(TypeError, match="NAType"):
         treated_flows(reached, ["z"], origins)
+
+
+def _priced(*edges: tuple[str, str, dict[str, float | None]]) -> nx.DiGraph[str]:
+    """A graph of links that cost 1 today, with the treated cost given, if any."""
+    graph: nx.DiGraph[str] = nx.DiGraph()
+    for u, v, treated in edges:
+        graph.add_edge(u, v, physical_edge_id=u + v, generalized_cost_s=1.0, **treated)
+    return graph
+
+
+@pytest.mark.parametrize(
+    ("unpriced", "expected"),
+    [({}, {"ab": 5.0, "bz": 5.0}), ({"treated_cost_s": None}, {"az": 5.0})],
+)
+def test_flows_read_an_absent_treated_cost_as_networkx_does(
+    unpriced: dict[str, float | None], expected: dict[str, float]
+) -> None:
+    origins = pd.DataFrame({"node_id": ["a"], "weight": [5.0]})
+    apart = _priced(("a", "z", {"treated_cost_s": 1.0}), ("x", "y", unpriced))
+    assert treated_flows(apart, ["z"], origins) == {"az": 5.0}
+    direct, first = {"treated_cost_s": 3.0}, {"treated_cost_s": 1.0}
+    reached = _priced(("a", "z", {**direct}), ("a", "b", {**first}), ("b", "z", unpriced))
+    assert treated_flows(reached, ["z"], origins) == expected

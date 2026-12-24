@@ -586,6 +586,12 @@ def _walked(links: Links, path: list[int], home: str) -> list[str]:
     return [home, *(links.names[links.tails[number]] for number in reversed(path))]
 
 
+def _treated_cost(attrs: Mapping[str, Any]) -> float:
+    """A link's treated cost as NetworkX reads a weight: 1 without one, closed if ``None``."""
+    cost = attrs.get("treated_cost_s", 1.0)
+    return math.inf if cost is None else number_or_nan(cost)
+
+
 def treated_flows(
     graph: nx.DiGraph[str],
     destination_nodes: Iterable[str],
@@ -602,7 +608,7 @@ def treated_flows(
     if not destinations:
         return {}
     links = links_of(graph, backward=True)
-    treated = links.values(lambda attrs: number_or_nan(attrs["treated_cost_s"]))
+    treated = links.values(_treated_cost)
     tree = cheapest(links, destinations, treated, _refusing(links, "treated_cost_s"))
     reached = {links.names[i] for i in tree.order.tolist()}
     totals: defaultdict[str, float] = defaultdict(float)
