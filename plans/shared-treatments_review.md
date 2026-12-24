@@ -2,15 +2,15 @@
 
 ## Current state
 
-- Status: accepted at `84cd2092eda0187bd98e43b0ef1b578d433a190b`, round 2
-- Next action: pull request; the merge waits for the user
-- Review target: `3e6a93f6fee8e944942d25624968c6b785383a25` -> `84cd2092eda0187bd98e43b0ef1b578d433a190b`
-- Open findings: none blocking
+- Status: accepted at `ad2868e7eae493ff49c58213cecd334d5f762801`, round 3
+- Next action: the merge waits for the user
+- Review target: `e0c211ad96a29b0d9a018f52b43ba78f28519526` -> `ad2868e7eae493ff49c58213cecd334d5f762801`
+- Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `shared-treatments-1`, round 2 of at most 3
+- Loop ID and round: `shared-treatments-1`, round 3 of at most 3
 - Implementer: a remote Claude session with no Herdr pane. It polls this file; send no prompt when done.
 - Reviewer: `walkbike-reviewer-2` (Codex), pane `wG:p5`
 - Authorized scope: review requests and replies only
@@ -46,6 +46,7 @@
 
 | ID | Severity | Blocking | Location | Status | Evidence, fix commit, test |
 | --- | --- | --- | --- | --- | --- |
+| none | - | - | - | - | Round 2 had no findings |
 | none | - | - | - | - | Round 1 had no findings |
 
 ## Verdict, loop shared-treatments-1, round 1
@@ -83,8 +84,31 @@ synthetic runs. Three destinations required four treatment builds instead
 of twelve, both serially and with forked workers. `make check` passed all
 1,945 tests.
 
+## Handoff, round 3
+
+- Target: `ddd7ce676f825149392f4b5846611d88387c9170` -> `ad2868e7eae493ff49c58213cecd334d5f762801`
+- Since round 2 the branch gained its own review record and a merge of compact-networks at
+  `e0c211a`, accepted there in round 3 (CNET-03: an absent or `None` treated cost). Git merged
+  it without conflicts. What this branch adds, `git diff e0c211a..HEAD -- src tests`, is as you
+  accepted it. Please confirm the new head.
+- `make check` passed (1,947 tests), and downtown Los Altos on this head matches the original
+  code's run: 57 files are the same bytes, and `manifest.json` differs only in its time,
+  commit, numba version and `git_dirty`.
+
+## Verdict, loop shared-treatments-1, round 3
+
+**Accepted** at `ad2868e7eae493ff49c58213cecd334d5f762801` (Standard).
+No findings. The tree matches Git's automatic merge. The source and test
+diff against `e0c211a` is identical to the accepted round 2 diff.
+
+Both new CNET-03 cases failed at `84cd209` and passed at the target.
+On 240 synthetic graphs, flows matched NetworkX with absent costs defaulting
+to one and `None` closing the link. All 110 tables matched `e0c211a`
+byte for byte. Three destinations needed four treatment builds instead of
+twelve in both serial and forked runs. `make check` passed all 1,947 tests.
+
 ## After the review
 
 - Downtown Los Altos on this head, 3 workers, against the original code's run: 57 files are
-  the same bytes, and `manifest.json` differs only in its time, commit and numba version.
+  the same bytes, and `manifest.json` differs only in its time, commit, numba version and `git_dirty`.
   No site export was made.
