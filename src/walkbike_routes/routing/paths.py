@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import heapq
 import math
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
-from typing import cast
+from typing import Any, cast
 
 import networkx as nx
+import numpy as np
 
 from walkbike_routes.exceptions import AccessibilityError
 from walkbike_routes.models import TravelDirection
 from walkbike_routes.numeric import require_finite
+from walkbike_routes.routing import near_best
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,10 @@ def _edge_weight(graph: nx.Graph[str], u: str, v: str, weight: str) -> float:
     if not math.isfinite(result) or result < 0:
         raise AccessibilityError(f"edge {u!r}->{v!r} has invalid {weight!r} cost {value!r}")
     return result
+
+
+def _cost_or_nan(value: Any) -> float:
+    return math.nan if value is None else float(value)
 
 
 def multi_source_paths(
@@ -125,6 +131,7 @@ def multi_source_k_paths(
     maximum_cost_gap: float,
     maximum_cost_ratio: float,
     place: Callable[[str], str] | None = None,
+    nodes: Collection[str] | None = None,
 ) -> MultiPathTree:
     """Build a bounded multi-label set of near-best loopless paths for every node.
 
@@ -135,7 +142,11 @@ def multi_source_k_paths(
     best.  A path
     may not visit a place twice; ``place`` maps a graph node to its place (for
     a movement graph, :func:`walkbike_routes.routing.turns.place`), and by
-    default each node is its own.
+    default each node is its own.  With ``nodes``, only their alternatives are
+    returned; the search is the same.
+
+    Ties are resolved by access-point ID and then by the lexical node path, read
+    from the access point.
     """
     if direction is TravelDirection.BOTH:
         raise AccessibilityError("multi-path trees require one direction, not 'both'")
@@ -157,46 +168,53 @@ def multi_source_k_paths(
         search = cast("nx.DiGraph[str]", graph).reverse(copy=False)
     else:
         search = graph
+    names = sorted(map(str, search))
+    number = {name: i for i, name in enumerate(names)}
+    starts, heads, costs = [0], [], []
+    for name in names:
+        for neighbor, attrs in sorted(search.adj[name].items()):
+            heads.append(number[neighbor])
+            costs.append(_cost_or_nan(attrs.get(weight)))
+        starts.append(len(heads))
     where = place or str
-    accepted: dict[str, list[tuple[float, str, tuple[str, ...]]]] = {}
-    queue: list[tuple[float, str, tuple[str, ...], str, frozenset[str]]] = []
+    places: dict[str, int] = {}
+    # Of entrances at one node the first by name is used: the rest only repeat its paths.
+    entrance_at: dict[str, str] = {}
     for access_id, node_id in valid:
-        heapq.heappush(queue, (0.0, access_id, (node_id,), node_id, frozenset({where(node_id)})))
-    while queue:
-        cost, access_id, search_path, node, visited = heapq.heappop(queue)
-        alternatives = accepted.setdefault(node, [])
-        if len(alternatives) >= maximum_paths:
-            continue
-        # Only the gap prunes here.  The ratio bound belongs to the whole trip:
-        # a detour near the destination is a small share of a long trip's cost
-        # though a large share of what remains from this node.
-        if alternatives and cost > alternatives[0][0] + maximum_cost_gap:
-            continue
-        if any(existing[2] == search_path for existing in alternatives):
-            continue
-        alternatives.append((cost, access_id, search_path))
-        for neighbor_raw in sorted(search.neighbors(node), key=str):
-            neighbor = str(neighbor_raw)
-            at = where(neighbor)
-            if at in visited:
-                continue
-            edge_cost = _edge_weight(search, node, neighbor, weight)
-            heapq.heappush(
-                queue,
-                (cost + edge_cost, access_id, (*search_path, neighbor), neighbor, visited | {at}),
-            )
+        entrance_at.setdefault(node_id, access_id)
+    entrances = sorted(set(entrance_at.values()))
+    cost, entrance, at, back, kept, count, bad = near_best.search(
+        np.array(starts, dtype=np.int64),
+        np.array(heads, dtype=np.int32),
+        np.array(costs, dtype=np.float64),
+        np.array([places.setdefault(where(name), len(places)) for name in names], dtype=np.int32),
+        np.array([entrances.index(a) for a in entrance_at.values()], dtype=np.int32),
+        np.array([number[n] for n in entrance_at], dtype=np.int32),
+        maximum_paths,
+        maximum_cost_gap,
+    )
+    if bad >= 0:  # raises, saying what is wrong with it
+        u = names[int(np.searchsorted(starts, bad, side="right")) - 1]
+        _edge_weight(search, u, names[heads[bad]], weight)
     result: dict[str, tuple[PathAlternative, ...]] = {}
-    for node, alternatives in accepted.items():
+    for node in names if nodes is None else sorted(set(nodes) & number.keys()):
+        labels = kept[number[node], : count[number[node]]].tolist()
+        if not labels:
+            continue
+        limit = float(cost[labels[0]]) * maximum_cost_ratio
         converted: list[PathAlternative] = []
-        limit = alternatives[0][0] * maximum_cost_ratio
-        for cost, access_id, search_path in alternatives:
-            if cost > limit:
+        for label in labels:
+            if cost[label] > limit:
                 continue
-            path = (
-                tuple(reversed(search_path))
-                if direction is TravelDirection.TO_DESTINATION
-                else search_path
+            path = []  # from the node back to its access point
+            step = label
+            while step >= 0:
+                path.append(names[at[step]])
+                step = back[step]
+            if direction is not TravelDirection.TO_DESTINATION:
+                path.reverse()
+            converted.append(
+                PathAlternative(float(cost[label]), entrances[entrance[label]], tuple(path))
             )
-            converted.append(PathAlternative(cost, access_id, path))
         result[node] = tuple(converted)
     return MultiPathTree(direction, result)
