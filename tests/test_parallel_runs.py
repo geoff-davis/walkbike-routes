@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import multiprocessing
 import os
 import re
 import time
 import types
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -21,9 +23,21 @@ DEMO = Path(__file__).resolve().parents[1] / "config" / "demo.yaml"
 
 
 def _study() -> config.Study:
-    """The demo town, with a shorter limit: the first destination is routed in this
-    process, the second in a worker."""
+    """The demo town, with a shorter limit."""
     return dataclasses.replace(config.load(DEMO), shorter_limits_min=(5.0,))
+
+
+def _shared_out(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """How many tasks each pool of workers is given, from now on."""
+    sizes: list[int] = []
+    forked = study_module._forked
+
+    def counted(tasks: Any, *args: Any) -> Any:
+        sizes.append(len(tasks))
+        return forked(tasks, *args)
+
+    monkeypatch.setattr(study_module, "_forked", counted)
+    return sizes
 
 
 def _progress(caplog: pytest.LogCaptureFixture) -> list[tuple[str, int, int, bool]]:
@@ -38,9 +52,18 @@ def _progress(caplog: pytest.LogCaptureFixture) -> list[tuple[str, int, int, boo
     return found
 
 
+@pytest.mark.parametrize("by_preset", [True, False], ids=["presets", "destinations"])
 def test_parallel_workers_write_the_same_outputs(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    by_preset: bool,
 ) -> None:
+    """With two workers and two destinations, whole presets are shared out; when that is
+    turned off, the first destination is routed in this process and the second in a worker."""
+    if not by_preset:
+        monkeypatch.setattr(study_module, "_by_preset", lambda *counts: False)
+    sizes = _shared_out(monkeypatch)
     alone, together = tmp_path / "alone", tmp_path / "together"
     study = _study()
     runs = {
@@ -61,6 +84,8 @@ def test_parallel_workers_write_the_same_outputs(
             (n, len(runs)) for n in range(1, len(runs) + 1)
         ]
         assert [eta for *_, eta in lines] == [True] * (len(runs) - 1) + [False]
+    presets = sum(len(study.presets[mode]) for mode in study.modes)
+    assert sizes == ([presets] if by_preset else [1] * presets)
     found = sorted(p.relative_to(alone) for p in alone.rglob("*.parquet"))
     assert found == sorted(p.relative_to(together) for p in together.rglob("*.parquet"))
     assert {p.parts[0] for p in found} >= {"school", "downtown"}
@@ -137,3 +162,44 @@ def test_runs_route_three_destinations_at_once_by_default(
     monkeypatch.setattr(cli, "_write_reports", lambda *args, **kw: [], raising=False)
     cli.main(["run", "--config", str(DEMO), "--out", str(tmp_path), "--no-map"])
     assert seen["workers"] == cli.DEFAULT_JOBS == min(3, os.cpu_count() or 1)
+
+
+@pytest.mark.parametrize(
+    ("presets", "destinations", "workers", "expected"),
+    [
+        (6, 1, 3, True),  # one destination has nothing else to share out
+        (6, 1, 1, False),
+        (1, 1, 3, False),
+        (6, 2, 2, True),  # the first destination is routed alone, so one is left
+        (6, 3, 2, False),  # two are left for two workers, on one network
+        (6, 3, 8, True),
+        (6, 8, 8, False),  # seven at once beats six
+        (6, 20, 3, False),
+    ],
+)
+def test_presets_are_shared_out_only_where_that_keeps_more_workers_busy(
+    presets: int, destinations: int, workers: int, expected: bool
+) -> None:
+    assert study_module._by_preset(presets, destinations, workers) is expected
+
+
+def test_one_destination_runs_where_workers_cannot_be_forked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    get_context = multiprocessing.get_context
+
+    def only_spawn(method: str | None = None) -> Any:
+        if method == "fork":
+            raise ValueError("cannot find context for 'fork'")
+        return get_context(method)
+
+    monkeypatch.setattr(multiprocessing, "get_context", only_spawn)
+    study = _study()
+    study = dataclasses.replace(study, destinations=study.destinations[:1])
+    alone, asked_for_three = tmp_path / "alone", tmp_path / "three"
+    for out, workers in ((alone, 1), (asked_for_three, 3)):
+        cli.build(study, out, workers=workers)
+    tables = sorted(p.relative_to(alone) for p in alone.rglob("*.parquet"))
+    assert tables
+    for table in tables:
+        assert (asked_for_three / table).read_bytes() == (alone / table).read_bytes()

@@ -106,7 +106,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         "--jobs",
         type=int,
         default=DEFAULT_JOBS,
-        help="destinations routed at once, in separate processes (each needs its own memory);"
+        help="destinations, or presets when there are few destinations, routed at once in "
+        "separate processes (each needs its own memory);"
         f" {DEFAULT_JOBS} by default",
     )
     report = commands.add_parser("report", help="write the maps and report from a finished run")
