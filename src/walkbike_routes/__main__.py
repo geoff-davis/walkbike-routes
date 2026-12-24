@@ -30,7 +30,7 @@ import shapely
 from shapely.geometry import box
 from shapely.geometry.base import BaseGeometry
 
-from walkbike_routes import __version__, demo, layers, network_flows
+from walkbike_routes import __version__, demo, layers, network_flows, overrides
 from walkbike_routes import config as settings
 from walkbike_routes import study as study_runs
 from walkbike_routes.demo import Town
@@ -567,9 +567,8 @@ def sources(study: settings.Study, town: Town) -> list[str]:
                 "contributors, Overture Maps Foundation (ODbL)"
             )
     if "traffic_aadt_source" in town.links:
-        counts = sorted({str(s) for s in town.links.traffic_aadt_source.dropna() if str(s)})
-        if counts:
-            found.append(f"Traffic counts: {', '.join(counts)} (each state DOT, via FHWA)")
+        corrections = overrides.load(study.overrides) if study.overrides is not None else ()
+        found += overrides.traffic_credits(town.links, corrections)
     if town.jobs is not None:
         found.append(LODES_CREDIT)
     if "elevation_m" in town.nodes and town.nodes.elevation_m.notna().any():

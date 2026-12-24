@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -295,6 +295,42 @@ def _set_signal(nodes: gpd.GeoDataFrame, override: Override) -> gpd.GeoDataFrame
         if key in override.values:  # a value not given is left as it was
             nodes.loc[chosen, key] = override.values[key]
     return nodes
+
+
+def traffic_credits(links: gpd.GeoDataFrame, corrections: Sequence[Override]) -> list[str]:
+    """Credit lines for the traffic counts used, in words for readers.
+
+    A corrected count is credited to its own source, up to the first comma: what
+    follows is detail for whoever checks it.  A count set aside is said to be
+    an estimate.  An override's id is an internal name and is never given.
+    """
+    if "traffic_aadt_source" not in links:
+        return []
+    text = links.traffic_aadt_source.dropna().astype(str)
+    used = set(text[text != ""])
+    made = [o for o in corrections if f"override {o.id}" in used]
+    counts = sorted(s for s in used if not s.startswith("override "))
+    found = [f"Traffic counts: {', '.join(counts)} (each state DOT, via FHWA)"] if counts else []
+    given = [o for o in made if not _set_aside(o)]
+    for source in sorted({o.source.split(",")[0].strip() for o in given}):
+        places = sum(o.source.split(",")[0].strip() == source for o in given)
+        found.append(f"Traffic count corrected at {_places(places)}: {source}")
+    if aside := len(made) - len(given):
+        found.append(
+            f"Traffic estimated from the type of road at {_places(aside)}, "
+            "where the published count did not fit the road"
+        )
+    return found
+
+
+def _set_aside(override: Override) -> bool:
+    """Whether the correction drops a count without giving another."""
+    value = override.values.get("traffic_aadt")
+    return value is None or value == UNKNOWN or bool(pd.isna(value))
+
+
+def _places(n: int) -> str:
+    return f"{n} place{'' if n == 1 else 's'}"
 
 
 def _sources(links: gpd.GeoDataFrame, chosen: Any, override: Override) -> gpd.GeoDataFrame:
