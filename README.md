@@ -219,9 +219,11 @@ Optional settings, each with a default that suits most studies:
 
 On the command line, `--data` says where downloads are kept (by default
 `data/raw/<study>`), and `--refresh-osm` downloads OpenStreetMap again
-instead of using the saved copy. With several destinations, `--jobs N`
-routes N of them at once, in separate processes sharing each preset's
-network; the outputs are the same as with one. It is 3 by default (fewer on
+instead of using the saved copy. `--jobs N` routes N destinations at once,
+in separate processes sharing each preset's network. With too few
+destinations to fill them (a single downtown, say) it routes N presets at
+once instead, each process with its own network. The outputs are the same as
+with one. It is 3 by default (fewer on
 a machine with fewer cores). Each process needs memory of its own, so on a
 large area watch it, and use `--jobs 1` if memory runs short.
 
