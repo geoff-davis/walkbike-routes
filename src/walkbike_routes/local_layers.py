@@ -33,8 +33,8 @@ import numpy as np
 import pandas as pd
 import shapely
 
+from walkbike_routes.attributes import NO_CYCLING, NONMOTOR_HIGHWAYS
 from walkbike_routes.config import LAYER_KINDS, ConfigError, LocalLayer
-from walkbike_routes.network.osm_streets import PATHS
 
 OSM = "OpenStreetMap"
 MAXIMUM_ANGLE_DEG = 30.0
@@ -54,7 +54,7 @@ def apply(
 ) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame, dict[str, int]]:
     """The street and node tables with each layer applied, and how many each layer set.
 
-    A bikeways layer counts only the streets whose value it gave.
+    A bikeways layer counts only the streets whose final value it gave.
     """
     links, nodes = links.copy(), nodes.copy()
     counts: dict[str, int] = {}
@@ -75,8 +75,8 @@ def apply(
             rows = match_lines(links, features, match_m).dropna().astype(int)
         column, values = _values(layer, features, rows)
         if layer.kind == "bikeways" and not layer.can_lower:
-            now = links.loc[values.index, column].map(FACILITY_RANK).fillna(0)
-            values = values[values.map(FACILITY_RANK) > now]
+            now = links.loc[values.index, column]
+            values = values[_rank(values).to_numpy() > _rank(now).to_numpy()]
         source = SOURCES[column]
         if source not in links:
             links[source] = OSM
@@ -84,7 +84,17 @@ def apply(
         links.loc[values.index, column] = values
         links.loc[values.index, source] = label
         counts[label] = len(values)
+    # A later layer may have replaced an earlier one's facility.
+    for layer in layers:
+        if layer.kind == "bikeways":
+            label = layer.name or layer.file.name
+            counts[label] = int(links.bike_facility_source.eq(label).sum())
     return links, nodes, counts
+
+
+def _rank(facilities: pd.Series) -> pd.Series:
+    """Each facility's strength, as numbers even when there are none."""
+    return facilities.map(FACILITY_RANK).astype(float).fillna(0.0)
 
 
 def _match_bikeways(
@@ -97,8 +107,13 @@ def _match_bikeways(
     matched only to the features of its own sort, and links closed to bicycles
     to none.
     """
-    is_path = links.highway.isin(PATHS)
-    cyclable = links.get("bike_allowed", pd.Series(True, links.index)).fillna(True).astype(bool)
+    is_path = links.highway.isin(NONMOTOR_HIGHWAYS)
+    # As in network.prepare: access tags decide where the table has them, else the road class.
+    cyclable = (
+        links.bike_allowed.astype(bool)
+        if "bike_allowed" in links
+        else ~links.highway.isin(NO_CYCLING)
+    )
     path_feature = _facilities(features, layer).eq("path")
     parts = []
     for mine, theirs in ((is_path, path_feature), (~is_path, ~path_feature)):

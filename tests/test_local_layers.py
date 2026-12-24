@@ -184,9 +184,35 @@ def test_the_stronger_of_two_bikeways_layers_wins_in_either_order(tmp_path: Path
     links, nodes = _streets()
     pair = [_bikeways(tmp_path, "City", "track"), _bikeways(tmp_path, "County", "lane")]
     for layers in (pair, pair[::-1]):
-        new, _, _ = local_layers.apply(links, nodes, layers)
+        new, _, counts = local_layers.apply(links, nodes, layers)
         assert new.bike_facility.tolist() == ["track", "track", "none"]
         assert new.bike_facility_source.tolist() == ["City", "City", local_layers.OSM]
+        assert counts == {"City": 2, "County": 0}  # the values used, in either order
+
+
+@pytest.mark.parametrize("why", ["far", "filtered", "closed"])
+def test_a_bikeways_layer_that_matches_nothing_changes_nothing(tmp_path: Path, why: str) -> None:
+    links, nodes = _streets()
+    links["bike_allowed"] = why != "closed"
+    y = 120 if why == "far" else 2
+    file = _write(tmp_path, "b.gpkg", [{"CLASS": "x"}], [LineString([(0, y), (200, y)])])
+    where = {"where": {"CLASS": ["y"]}} if why == "filtered" else {}
+    layer = _layer("bikeways", file, column="CLASS", values={"x": "lane"}, **where)
+    new, _, counts = local_layers.apply(links, nodes, [layer])
+    assert new.bike_facility.tolist() == ["none"] * 3
+    assert counts == {"b.gpkg": 0}
+
+
+def test_without_access_tags_the_road_class_says_where_bicycles_may_go(tmp_path: Path) -> None:
+    links, nodes = _streets()
+    links["highway"] = ["motorway", "residential", "footway"]
+    lane, path = _bikeways(tmp_path, "Lane", "lane"), _bikeways(tmp_path, "Path", "path")
+    new, _, counts = local_layers.apply(links, nodes, [lane, path])
+    assert new.bike_facility.tolist() == ["none", "lane", "none"]
+    links["highway"] = ["footway", "residential", "residential"]
+    new, _, counts = local_layers.apply(links, nodes, [path])
+    assert new.bike_facility.tolist() == ["none"] * 3
+    assert counts == {"Path": 0}
 
 
 def test_a_signal_goes_to_the_nearest_intersection_only(tmp_path: Path) -> None:

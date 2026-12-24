@@ -15,7 +15,7 @@ models have been checked, and what is left out.
 | Elevation | U.S. Geological Survey, 3D Elevation Program | hills: slower travel and climbing costs |
 | How far people walk and cycle | Federal Highway Administration, 2017 National Household Travel Survey | weighting homes by trip length (weighted trips) |
 | Route preferences | published GPS studies of route choice (Broach 2016; Broach, Gliebe and Dill 2011) | the route models |
-| Local layers | the city or school district, where they publish them: sidewalk inventories, signals, speed limits, bikeways, school attendance areas | replacing or filling in the map; bikeways only where they show a stronger facility than the map |
+| Local layers | the city or school district, where they publish them: sidewalk inventories, signals, speed limits, bikeways, school attendance areas | replacing or filling in the map; bikeways, by default, only where they show a stronger facility than the map |
 
 Each map lists its own sources under "All sources", and each report under
 its notes.
