@@ -424,6 +424,9 @@ class WalkBroachMovements:
         self.graph = graph
         self.profile = profile
         self.junctions = Junctions(graph, physical_edges, nodes)
+        self.edge_at = {
+            (u, v): str(attrs["physical_edge_id"]) for u, v, attrs in graph.edges(data=True)
+        }
         self.signalised = set(signal_wait_inventory.cluster_by_node)
         legs = frozenset(signal_wait_inventory.crossing_leg_edges)
         if "control" in nodes:
@@ -432,6 +435,7 @@ class WalkBroachMovements:
             )
         # A junction's crosswalk, read from the crossings mapped beside it (#180).
         self.crosswalks = NearbyCrosswalks(physical_edges, nodes)
+        self._charges: dict[tuple[bool, str, bool], CostComponents] = {}
         self._paint: dict[tuple[str, str], str] = {}
         # The pieces of each named busy road, and of each OSM way, for its crosswalks.
         self.named_pieces: dict[str, list[str]] = {}
@@ -488,16 +492,16 @@ class WalkBroachMovements:
         """Whether walking u-v then v-w is a turn, in the model's sense."""
         if not self.junctions.junction(v):
             return False
-        here, crossing_here, _ = self.edges[str(self.graph[u][v]["physical_edge_id"])]
-        onto, crossing_onto, _ = self.edges[str(self.graph[v][w]["physical_edge_id"])]
+        here, crossing_here, _ = self.edges[self.edge_at[u, v]]
+        onto, crossing_onto, _ = self.edges[self.edge_at[v, w]]
         if crossing_here or crossing_onto or here == onto:
             return False
         return abs(self.junctions.change(u, v, w)) >= TURN_DEG  # NaN is no turn
 
     def crossed(self, u: str, v: str, w: str) -> str:
         """The busiest road crossed at ``v`` without a signal, or ``""``."""
-        here, crossing_here, signal_here = self.edges[str(self.graph[u][v]["physical_edge_id"])]
-        onto, crossing_onto, signal_onto = self.edges[str(self.graph[v][w]["physical_edge_id"])]
+        here, crossing_here, signal_here = self.edges[self.edge_at[u, v]]
+        onto, crossing_onto, signal_onto = self.edges[self.edge_at[v, w]]
         if crossing_here or crossing_onto or v in self.signalised or signal_here or signal_onto:
             return ""
         if not self.junctions.junction(v):
@@ -545,8 +549,8 @@ class WalkBroachMovements:
         however a route passes its two nodes.
         """
         classes = ARTERIAL_HIGHWAYS if kind == "arterial" else COLLECTOR_HIGHWAYS
-        here = self.edges[str(self.graph[u][v]["physical_edge_id"])][0]
-        onto = self.edges[str(self.graph[v][w]["physical_edge_id"])][0]
+        here = self.edges[self.edge_at[u, v]][0]
+        onto = self.edges[self.edge_at[v, w]][0]
         crossed = {
             road
             for highway, road in self.roads_at.get(v, [])
@@ -554,7 +558,7 @@ class WalkBroachMovements:
         }
         across: set[str] = set()
         for node, a, b in ((u, u, v), (w, v, w)):
-            if str(self.graph[a][b]["physical_edge_id"]) in self.median_links:
+            if self.edge_at[a, b] in self.median_links:
                 across |= {road for _, road in self.roads_at.get(node, [])}
         return bool(crossed) and crossed <= across
 
@@ -591,7 +595,7 @@ class WalkBroachMovements:
         if not here:
             return False
         for near in self.graph[node]:
-            link = str(self.graph[node][near]["physical_edge_id"])
+            link = self.edge_at[node, near]
             if link in self.median_links and self.edges[link][0] != road:
                 there = self._traffic(near, road)
                 if there and all(math.cos(math.radians(a - b)) < 0 for a in here for b in there):
@@ -608,7 +612,7 @@ class WalkBroachMovements:
 
         The side is kept only on a busy road's own line (see the module notes).
         """
-        came, goes = (str(self.graph[a][b]["physical_edge_id"]) for a, b in ((u, v), (v, w)))
+        came, goes = (self.edge_at[a, b] for a, b in ((u, v), (v, w)))
         here, crossing_here, signal_here = self.edges[came]
         onto, crossing_onto, signal_onto = self.edges[goes]
         along, joins = came in self.lines, goes in self.lines
@@ -644,8 +648,14 @@ class WalkBroachMovements:
         return self.step("", u, v, w)[0]
 
     def _costs(self, u: str, v: str, w: str, kind: str, half: bool) -> CostComponents:
+        turned = self.turns(u, v, w)
+        if (turned, kind, half) not in self._charges:  # few differ, and every movement has one
+            self._charges[turned, kind, half] = self._charge(turned, kind, half)
+        return self._charges[turned, kind, half]
+
+    def _charge(self, turned: bool, kind: str, half: bool) -> CostComponents:
         metres_s = 1.0 / self.profile.speed_mps
-        turn = self.profile.metres("turns") if self.turns(u, v, w) else 0.0
+        turn = self.profile.metres("turns") if turned else 0.0
         crossing = (
             self.profile.metres("unsignalised_arterial_crossings")
             if kind == "arterial"

@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import itertools
 import math
-from collections.abc import Callable, Iterable, Mapping
-from typing import Any, cast
+from collections.abc import Callable, Container, Iterable, Mapping
+from typing import Any
 
 import networkx as nx
 import numpy as np
 import pandas as pd
 
-from walkbike_routes.routing.cost_search import CostSearch
+from walkbike_routes.routing.cost_search import least_costs
+from walkbike_routes.routing.links import cheapest, finite_or_nan, links_of, total_from_source
 
 InterventionCost = Callable[[Mapping[str, Any]], float]
 EdgeIdentity = Callable[[str], str]
@@ -46,31 +46,10 @@ def _edge_key(attrs: Mapping[str, Any]) -> str:
     )
 
 
-def _graph_edge_ids(graph: nx.Graph[str], edge_identity: EdgeIdentity) -> frozenset[str]:
-    return frozenset(edge_identity(_edge_key(attrs)) for _, _, attrs in graph.edges(data=True))
-
-
-def _require_known(intervention_id: str, edge_ids: frozenset[str], known: frozenset[str]) -> None:
+def _require_known(intervention_id: str, edge_ids: frozenset[str], known: Container[str]) -> None:
     """Refuse an intervention none of whose edges are in the graph: it would save nothing."""
-    if edge_ids and not edge_ids & known:
+    if edge_ids and not any(edge_id in known for edge_id in edge_ids):
         raise ValueError(f"intervention {intervention_id!r} names no edge in the graph")
-
-
-def _toward_destinations(graph: nx.Graph[str]) -> nx.Graph[str]:
-    if isinstance(graph, nx.DiGraph):
-        return cast("nx.Graph[str]", graph.reverse(copy=False))
-    return graph
-
-
-def _dijkstra(
-    graph: nx.Graph[str],
-    sources: list[str],
-    weight: Callable[[str, str, Mapping[str, Any]], float | None],
-) -> tuple[dict[str, float], dict[str, list[str]]]:
-    return cast(
-        "tuple[dict[str, float], dict[str, list[str]]]",
-        nx.multi_source_dijkstra(graph, sources, weight=weight),
-    )
 
 
 def _benefit_rows(
@@ -179,46 +158,41 @@ def generalized_cost_reduction_screen(
     destinations = [str(node) for node in destination_nodes if str(node) in graph]
     if not destinations:
         raise ValueError("no destination node is present in the graph")
-    search = _toward_destinations(graph)
+    links = links_of(graph, backward=True)
 
-    def baseline_weight(_u: str, _v: str, attrs: Mapping[str, Any]) -> float | None:
+    def baseline_weight(attrs: Mapping[str, Any]) -> float:
         if baseline_available_field is not None and not bool(
             attrs.get(baseline_available_field, False)
         ):
-            return None
+            return math.inf  # hidden
         value = float(attrs[cost_field])
         if value < 0 or not math.isfinite(value):
             raise ValueError(f"{cost_field} must be nonnegative and finite")
         return value
 
-    baseline, baseline_paths = _dijkstra(search, destinations, baseline_weight)
+    today_by_kind = np.array([baseline_weight(attrs) for attrs in links.attributes], dtype=float)
+    baseline = cheapest(links, destinations, today_by_kind[links.kind])
+    reached = {links.names[i] for i in baseline.order.tolist()}
     eligible = origins.copy()
     eligible["node_id"] = eligible.node_id.map(_text)
     eligible["weight"] = eligible.weight.map(_number)
-    eligible = eligible[eligible.node_id.isin(baseline)].copy()
-    baseline_costs = eligible.node_id.map(baseline).to_numpy(float)
+    eligible = eligible[eligible.node_id.isin(reached)].copy()
+    origins_at = links.at(eligible.node_id)
+    baseline_costs = baseline.cost[origins_at]
     baseline_physical_times = np.zeros(len(eligible), dtype=float)
     if physical_time_limits_minutes:
         assert physical_time_field is not None
         assert origin_access_time_field is not None
 
-        def path_physical_time(node: str) -> float:
-            path = baseline_paths[node]
-            total = 0.0
-            for u, v in itertools.pairwise(path):
-                value = float(search[u][v][physical_time_field])
-                if value < 0 or not math.isfinite(value):
-                    raise ValueError(f"{physical_time_field} must be nonnegative and finite")
-                total += value
-            return total
+        # Added up from the destination, as the route is found.
+        times = links.values(lambda attrs: finite_or_nan(attrs.get(physical_time_field)))
+        baseline_physical_times = total_from_source(links, baseline, times)[origins_at]
+        if np.isnan(baseline_physical_times).any():
+            raise ValueError(f"{physical_time_field} must be nonnegative and finite")
 
         access_times = eligible[origin_access_time_field].map(_number).to_numpy(float)
         if np.any(~np.isfinite(access_times)) or np.any(access_times < 0):
             raise ValueError("origin access times must be nonnegative and finite")
-        baseline_physical_times = np.array(
-            [path_physical_time(str(node)) for node in eligible.node_id],
-            dtype=float,
-        )
         baseline_physical_times += access_times
 
     limits: tuple[float | None, ...] = (
@@ -228,30 +202,23 @@ def generalized_cost_reduction_screen(
     )
 
     rows: list[dict[str, object]] = []
-    known = _graph_edge_ids(graph, edge_identity)
-    links = list(search.edges(data=True))  # in the order CostSearch numbers them
-    costs_only = CostSearch(search)
-    today = np.array(
-        [math.inf if c is None else c for c in (baseline_weight(u, v, a) for u, v, a in links)],
-        dtype=float,
-    )
-    links_of: dict[str, list[int]] = {}
-    for number, (_, _, attrs) in enumerate(links):
-        links_of.setdefault(edge_identity(_edge_key(attrs)), []).append(number)
-    origins_at = [costs_only.position[str(node)] for node in eligible.node_id]
+    # Edge id -> which of the distinct attributes in ``links`` are its links'.
+    kinds_of: dict[str, list[int]] = {}
+    for kind, attrs in enumerate(links.attributes):
+        kinds_of.setdefault(edge_identity(_edge_key(attrs)), []).append(kind)
     for intervention_id, raw_edge_ids in intervention_edges.items():
         edge_ids = frozenset(map(str, raw_edge_ids))
-        _require_known(str(intervention_id), edge_ids, known)
+        _require_known(str(intervention_id), edge_ids, kinds_of)
 
-        changed = today.copy()
-        for number in (n for edge_id in edge_ids for n in links_of.get(edge_id, ())):
-            value = float(improved_cost(links[number][2]))
+        changed = today_by_kind.copy()
+        for kind in (k for edge_id in edge_ids for k in kinds_of.get(edge_id, ())):
+            value = float(improved_cost(links.attributes[kind]))
             if value < 0 or not math.isfinite(value):
                 raise ValueError("improved intervention cost must be nonnegative and finite")
-            if value > today[number] + 1e-9:  # a link not there today is infinite
+            if value > today_by_kind[kind] + 1e-9:  # a link not there today is infinite
                 raise ValueError("an intervention cannot increase generalized edge cost")
-            changed[number] = min(value, today[number])
-        new_costs = costs_only.costs(destinations, changed)[origins_at]
+            changed[kind] = min(value, today_by_kind[kind])
+        new_costs = least_costs(links, destinations, changed[links.kind])[origins_at]
         rows.extend(
             _benefit_rows(
                 str(intervention_id),

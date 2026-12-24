@@ -5,16 +5,18 @@ from __future__ import annotations
 import hashlib
 import itertools
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import networkx as nx
+import numpy as np
 import pandas as pd
 
 from walkbike_routes.attributes import text_or_none
 from walkbike_routes.exceptions import AccessibilityError
 from walkbike_routes.models import Mode, TravelDirection
 from walkbike_routes.numeric import require_finite
+from walkbike_routes.routing.links import add_along, links_of
 from walkbike_routes.routing.paths import PathTree
 
 COMPONENT_FIELDS = (
@@ -90,6 +92,53 @@ def measure_path(graph: nx.Graph[str], path: list[str]) -> PathMeasures:
         tuple(physical_ids),
         components,
     )
+
+
+def measure_paths(graph: nx.Graph[str], paths: Sequence[Sequence[str]]) -> list[PathMeasures]:
+    """:func:`measure_path` of each path, reading each link they use once."""
+    links = links_of(graph)
+    along, bounds = links.along(paths)
+    kinds, row = np.unique(links.kind[along], return_inverse=True)
+    values = np.zeros((len(kinds), 3 + len(COMPONENT_FIELDS)))
+    routable: list[str | None] = []  # by kind; None for a virtual link
+    physical: list[str | None] = []
+    for i, kind in enumerate(kinds.tolist()):
+        attrs = links.attributes[kind]
+        if attrs.get("virtual"):
+            routable.append(None)
+            physical.append(None)
+            continue
+        link_id = attrs.get("routable_link_id", attrs.get("edge_id"))
+        time = attrs.get("travel_time_s")
+        if link_id is None or time is None:  # named by its nodes, or refused
+            return [measure_path(graph, list(path)) for path in paths]
+        values[i] = [
+            float(attrs.get("physical_length_m", attrs.get("length_m", 0.0))),
+            float(time),
+            float(attrs.get("generalized_cost_s", attrs.get("route_cost_m", time))),
+            *(float(attrs.get(field, 0.0)) for field in COMPONENT_FIELDS),
+        ]
+        if not (np.isfinite(values[i, :3]).all() and (values[i, :3] >= 0).all()):  # refused
+            return [measure_path(graph, list(path)) for path in paths]
+        routable.append(str(link_id))
+        physical_id = attrs.get("physical_edge_id", attrs.get("edge_id"))
+        physical.append(None if physical_id is None or pd.isna(physical_id) else str(physical_id))
+    totals = add_along(row, bounds, values).tolist()
+    steps, ends = row.tolist(), bounds.tolist()
+    found = []
+    for path, (length, time_s, cost, *components) in enumerate(totals):
+        taken = steps[ends[path] : ends[path + 1]]
+        found.append(
+            PathMeasures(
+                length,
+                time_s,
+                cost,
+                tuple([name for i in taken if (name := routable[i]) is not None]),
+                tuple([name for i in taken if (name := physical[i]) is not None]),
+                dict(zip(COMPONENT_FIELDS, components, strict=True)),
+            )
+        )
+    return found
 
 
 def _as_bool(value: object) -> bool:
@@ -232,6 +281,10 @@ def trace_routes(
         str(row.origin_id): _start(tree.cost_by_node, row, to_destination=to_destination)
         for row in selected_attachments.itertuples(index=False)
     }
+    starts = sorted({start for on, start, _ in lookup.values() if on} & tree.path_by_node.keys())
+    measured = dict(
+        zip(starts, measure_paths(graph, [tree.path_by_node[n] for n in starts]), strict=True)
+    )
     rows: list[dict[str, object]] = []
     for origin in origins.itertuples(index=False):
         origin_id = str(origin.origin_id)
@@ -239,9 +292,8 @@ def trace_routes(
         network_attached = attachment[0] if attachment is not None else False
         node_id = attachment[1] if attachment is not None and network_attached else ""
         snap_distance = attachment[2] if attachment is not None else math.nan
-        path = tree.path_by_node.get(node_id) if network_attached else None
-        route_reachable = path is not None
-        measures = measure_path(graph, path) if path is not None else None
+        measures = measured.get(node_id) if network_attached else None
+        route_reachable = measures is not None
         snap_time = snap_distance / snap_speed_mps if route_reachable else math.nan
         total_time = measures.travel_time_s + snap_time if measures is not None else math.nan
         within_limit = bool(

@@ -33,10 +33,14 @@ still has one path through the states.
 from __future__ import annotations
 
 import math
+import operator
 from collections.abc import Callable
+from typing import Any
 
 import geopandas as gpd
 import networkx as nx
+import numpy as np
+import shapely
 from shapely.geometry import LineString, MultiLineString, Point
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import linemerge
@@ -77,6 +81,22 @@ def sink(node: str) -> str:
     return f"{SINK}{node}"
 
 
+_movement_costs = operator.attrgetter(*MOVEMENT_FIELDS)
+
+
+def join(graph: nx.DiGraph[str], u: str, v: str, attrs: dict[str, Any]) -> None:
+    """Link ``u`` to ``v`` with ``attrs`` itself, in place of any attributes it had.
+
+    ``add_edge`` copies the attributes into a dictionary of the link's own, which
+    for a movement graph's many links takes most of its memory.
+    """
+    for node in (u, v):
+        if node not in graph:
+            graph.add_node(node)
+    graph._succ[u][v] = attrs  # type: ignore[attr-defined]
+    graph._pred[v][u] = attrs  # type: ignore[attr-defined]
+
+
 def turn_graph(
     graph: nx.DiGraph[str], transition: Transition, *, also: tuple[str, ...] = ()
 ) -> nx.DiGraph[str]:
@@ -86,21 +106,26 @@ def turn_graph(
     for that movement, and to its ``generalized_cost_s`` and any cost fields
     named in ``also`` (such as a screen's treated cost).  Physical time is
     not changed: a turn cost is a preference, not a delay.
+
+    Links alike in every attribute share one dictionary, with each other and with
+    ``graph`` where nothing is charged, so the attributes are only to be read;
+    :func:`join` gives a link others.
     """
     expanded: nx.DiGraph[str] = nx.DiGraph()
     zero = dict.fromkeys(
         ("physical_length_m", "travel_time_s", "movement_time_s", "generalized_cost_s", *also),
         0.0,
     )
+    virtual: dict[str, Any] = {"virtual": True, **zero}
     for node in graph.nodes:
         expanded.add_node(node)
         expanded.add_node(sink(node), virtual=True)
-        expanded.add_edge(node, sink(node), virtual=True, **zero)
+        join(expanded, node, sink(node), virtual)
     for u, v, attrs in graph.edges(data=True):
         here = state(u, v)
         expanded.add_node(here, virtual=True)
-        expanded.add_edge(u, here, **attrs)
-        expanded.add_edge(here, sink(v), virtual=True, **zero)
+        join(expanded, u, here, attrs)
+        join(expanded, here, sink(v), virtual)
     clusters: dict[str, str] = dict(getattr(transition, "clusters", None) or {})
     through: Callable[[str, str, str, str], CostComponents] | None = getattr(
         transition, "through", None
@@ -113,19 +138,27 @@ def turn_graph(
     if clusters and step is not None:
         raise ValueError("a transition cannot have both clusters and a step method")
 
-    def charged(attrs: dict[str, object], costs: CostComponents, name: str) -> dict[str, object]:
+    made: dict[tuple[int, tuple[float, ...]], dict[str, Any]] = {}
+
+    def charged(attrs: dict[str, Any], costs: CostComponents, name: str) -> dict[str, Any]:
+        """``attrs`` (of ``graph``, which keeps it alive) with ``costs`` added."""
+        fields = _movement_costs(costs)
+        key = (id(attrs), fields)
+        if key in made:
+            return made[key]
         moved = dict(attrs)
         total = 0.0
-        for field in MOVEMENT_FIELDS:
-            added = float(getattr(costs, field))
+        for field, value in zip(MOVEMENT_FIELDS, fields, strict=True):
+            added = float(value)
             if not added >= 0.0:  # NaN fails too
                 raise ValueError(f"movement {name} has an invalid {field}: {added}")
             if added:
-                moved[field] = float(moved.get(field, 0.0)) + added  # type: ignore[arg-type]
+                moved[field] = float(moved.get(field, 0.0)) + added
                 total += added
-        moved["generalized_cost_s"] = float(attrs["generalized_cost_s"]) + total  # type: ignore[arg-type]
+        moved["generalized_cost_s"] = float(attrs["generalized_cost_s"]) + total
         for field in also:
-            moved[field] = float(attrs[field]) + total  # type: ignore[arg-type]
+            moved[field] = float(attrs[field]) + total
+        made[key] = moved
         return moved
 
     if step is not None:
@@ -135,13 +168,13 @@ def turn_graph(
             here = state(u, v, side)
             if side:
                 expanded.add_node(here, virtual=True)
-                expanded.add_edge(here, sink(v), virtual=True, **zero)
+                join(expanded, here, sink(v), virtual)
             for w, attrs in graph[v].items():
                 if w == u:
                     continue
                 costs, after = step(side, u, v, w)
                 moved = charged(attrs, costs, f"{u}-{v}-{w}")
-                expanded.add_edge(here, state(v, w, after), **moved)
+                join(expanded, here, state(v, w, after), moved)
                 if (v, w, after) not in seen:
                     seen.add((v, w, after))
                     found.append((v, w, after))
@@ -151,13 +184,13 @@ def turn_graph(
         junction = clusters.get(v)
         entering = junction is not None and clusters.get(u) != junction
         if entering:
-            _junction_states(expanded, graph, clusters, through, charged, u, v, zero)  # type: ignore[arg-type]
+            _junction_states(expanded, graph, clusters, through, charged, u, v, virtual)  # type: ignore[arg-type]
             continue
         for w, attrs in graph[v].items():
             if w == u:
                 continue
             moved = charged(attrs, transition(u, v, w), f"{u}-{v}-{w}")
-            expanded.add_edge(here, state(v, w), **moved)
+            join(expanded, here, state(v, w), moved)
     return expanded
 
 
@@ -166,10 +199,10 @@ def _junction_states(
     graph: nx.DiGraph[str],
     clusters: dict[str, str],
     through: Callable[[str, str, str, str], CostComponents],
-    charged: Callable[[dict[str, object], CostComponents, str], dict[str, object]],
+    charged: Callable[[dict[str, Any], CostComponents, str], dict[str, Any]],
     a: str,
     b: str,
-    zero: dict[str, float],
+    virtual: dict[str, Any],
 ) -> None:
     """The states of a route that entered a junction along ``a-b``, and its ways out."""
     junction = clusters[b]
@@ -180,18 +213,18 @@ def _junction_states(
         here = state(a, b) if x == b else inside(a, b, x)
         if x != b:
             expanded.add_node(here, virtual=True)
-            expanded.add_edge(here, sink(x), virtual=True, **zero)
+            join(expanded, here, sink(x), virtual)
         for w, attrs in graph[x].items():
             if x == b and w == a:  # straight back out along the link it came in by
                 continue
             if clusters.get(w) == junction:
-                expanded.add_edge(here, state(a, b) if w == b else inside(a, b, w), **attrs)
+                join(expanded, here, state(a, b) if w == b else inside(a, b, w), attrs)
                 if w not in seen:
                     seen.add(w)
                     queue.append(w)
                 continue
             moved = charged(attrs, through(a, b, x, w), f"{a}-{b}..{x}-{w}")
-            expanded.add_edge(here, state(x, w), **moved)
+            join(expanded, here, state(x, w), moved)
 
 
 def place(node: str) -> str:
@@ -227,6 +260,25 @@ def heading_from(line: object, point: BaseGeometry | None) -> float:
     return math.degrees(math.atan2(end.y - start.y, end.x - start.x))
 
 
+def headings_from(lines: list[LineString], points: list[BaseGeometry]) -> list[float]:
+    """:func:`heading_from` for each line, of some length, and its point."""
+    if not lines:
+        return []
+    line, point = np.array(lines, dtype=object), np.array(points, dtype=object)
+    first, last = shapely.get_point(line, 0), shapely.get_point(line, -1)
+    length = shapely.length(line)
+    reach = np.minimum(HEADING_M, length)
+    ahead = shapely.distance(first, point) <= shapely.distance(last, point)
+    start = np.where(ahead, first, last)
+    end = shapely.line_interpolate_point(line, np.where(ahead, reach, length - reach))
+    east = (shapely.get_x(end) - shapely.get_x(start)).tolist()
+    north = (shapely.get_y(end) - shapely.get_y(start)).tolist()
+    return [
+        math.degrees(math.atan2(y, x)) if x or y else math.nan
+        for x, y in zip(east, north, strict=True)
+    ]
+
+
 class Junctions:
     """Where ways meet, and how sharply a movement turns there.
 
@@ -248,7 +300,7 @@ class Junctions:
             ways.setdefault(a, set()).add(b)
             ways.setdefault(b, set()).add(a)
         self._junctions = {node: len(found) >= 3 for node, found in ways.items()}
-        self._headings: dict[tuple[str, str, str], float] = {}
+        self._headings: dict[tuple[str, str, str], float] | None = None
 
     def junction(self, node: str) -> bool:
         """Whether three or more ways, usable or not, meet at ``node``."""
@@ -256,12 +308,26 @@ class Junctions:
 
     def heading_away(self, u: str, v: str, node: str) -> float:
         """Degrees anticlockwise from east, leaving ``node`` along link ``u-v``."""
+        if self._headings is None:
+            self._headings = self._all_headings()
         key = (u, v, node)
-        if key not in self._headings:
+        if key not in self._headings:  # a shape headings_from leaves, or neither end
             self._headings[key] = heading_from(
                 self.graph[u][v].get("geometry"), self.points.get(node)
             )
         return self._headings[key]
+
+    def _all_headings(self) -> dict[tuple[str, str, str], float]:
+        """Every plain line's heading from each of its link's ends, worked out together."""
+        keys, lines, points = [], [], []
+        for u, v, attrs in self.graph.edges(data=True):
+            line = attrs.get("geometry")
+            if isinstance(line, LineString) and line.length > 0:
+                for node in (u, v):
+                    keys.append((u, v, node))
+                    lines.append(line)
+                    points.append(self.points[node])
+        return dict(zip(keys, headings_from(lines, points), strict=True))
 
     def change(self, u: str, v: str, w: str) -> float:
         """The change of heading moving u-v-w, in degrees: positive is left, NaN unknown."""
