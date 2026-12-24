@@ -97,15 +97,19 @@ class Repo:
         return git("ls-remote", "origin", "refs/heads/task")
 
 
-def _isolate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Git settings of our own, in an empty folder of the test's.
+def _forget_hook_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Drop what a git hook exports: pre-push runs this suite with GIT_DIR and the like set.
 
-    A git hook (pre-push runs this suite) exports GIT_DIR and the like. From a linked
-    worktree they name the real repository, so left in place they would send every git
-    call here, ``init --bare`` included, to it.
+    From a linked worktree they name the real repository, so left in place they would send
+    every git call here, ``init --bare`` included, to it.
     """
     for k in [k for k in os.environ if k.startswith("GIT_")]:
         monkeypatch.delenv(k)
+
+
+def _isolate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Git settings of our own, in an empty folder of the test's."""
+    _forget_hook_settings(monkeypatch)
     empty = tmp_path / "gitconfig"
     empty.write_text("")
     for k, v in {
@@ -135,6 +139,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
 def test_a_hooks_git_settings_never_reach_the_repository_they_name(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    _forget_hook_settings(monkeypatch)  # or this first init reaches the repository they name
     real = tmp_path / "real"
     subprocess.run(["git", "init", "--quiet", str(real)], check=True)
     monkeypatch.setenv("GIT_DIR", str(real / ".git"))
