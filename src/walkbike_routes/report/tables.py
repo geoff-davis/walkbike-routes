@@ -32,6 +32,7 @@ from walkbike_routes.analysis.screens import (
     PRIORITY_SHARE,
     priorities,
 )
+from walkbike_routes.analysis.turning_roads import read_screen
 from walkbike_routes.costs import presets
 from walkbike_routes.demand import decay
 from walkbike_routes.network.sidewalks import match_sidewalks
@@ -374,7 +375,7 @@ def destination_sections(
         path = folder / f"{r['mode']}-{r['preset']}" / "screen.parquet"
         if path not in listed:
             continue
-        screen = gpd.read_parquet(path)
+        screen = read_screen(folder.parent, path)
         if screen.empty:
             continue
         table = screen_table(
@@ -807,7 +808,7 @@ def _combined_screen(
     paths = {
         str(d): out / str(d) / run / "screen.parquet" for d in dict.fromkeys(summary.destination_id)
     }
-    both = screens.combined({d: gpd.read_parquet(p) for d, p in paths.items() if p in listed})
+    both = screens.combined({d: read_screen(out, p) for d, p in paths.items() if p in listed})
     if both.empty:
         return []
     mode = MODE_NAMES.get(run.partition("-")[0], run.partition("-")[0])

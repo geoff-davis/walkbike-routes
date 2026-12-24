@@ -239,7 +239,22 @@ _REWORDED_CREDITS = {
 
 def credits(manifest: dict[str, Any]) -> list[str]:
     """A run's stored credit lines, as readers see them now."""
-    return [_REWORDED_CREDITS.get(str(s), str(s)) for s in manifest.get("sources", [])]
+    return [_reworded(str(s)) for s in manifest.get("sources", [])]
+
+
+def _reworded(line: str) -> str:
+    """The line in today's words, without the ids of hand corrections older runs stored."""
+    line = _REWORDED_CREDITS.get(line, line)
+    plain, n = re.subn(r"(?:, )?\boverride [A-Za-z0-9_-]+", "", line)
+    if not n or not line.startswith("Traffic counts: "):
+        return line
+    by_hand = (
+        f"corrected by hand at {n} place{'' if n == 1 else 's'}, "
+        "to another published count or an estimate from the type of road"
+    )
+    if re.match(r"Traffic counts:\s*\(", plain):  # no published source was used besides
+        return f"Traffic counts: {by_hand}"
+    return f"{plain.replace(': , ', ': ')}; {by_hand}"
 
 
 # The credit of each crash layer a map draws, by the layer's name in a site export.

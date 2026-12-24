@@ -1018,6 +1018,12 @@ and the reason says so. Every other place with points is "watch". Priority
 stretches of one named street within half a mile of each other are one entry,
 with the people and points of the highest-ranked stretch.
 Listed signals, crosswalks, sidewalks and bike lanes must help at least 10 people.
+A walking signal or crosswalk is not listed where all it crosses is a turning road or
+ramp with no traffic count that is assumed to carry under 5,000 vehicles a day. The danger
+points give such a road none for traffic, but the walking model charges for crossing it by its
+class, like the main road it leaves, so the minutes saved there are not supported. It is
+listed once the turning road has a count. Making the walking model use the same assumption
+would change routes, so it waits for the next full rerun.
 People helped, here and for a crossing's minimum, are those whose route gets
 at least half a route-cost minute cheaper with the change. Smaller gains count
 in the minutes saved, not in the people. A signal, a marked crosswalk or a bike lane needs only
