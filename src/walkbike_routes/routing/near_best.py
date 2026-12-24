@@ -87,8 +87,8 @@ def search(
     ``starts`` and ``heads`` list each node's following nodes; ``place`` numbers
     the place each node stands at, which no path passes twice.  Returns the
     labels' cost, entrance, node and the label each came by (-1 at an entrance),
-    each node's kept labels, cheapest first, and how many it has; and the number
-    of a link met with an invalid cost, or -1.
+    the labels kept, in the order taken (so each node's come cheapest first); and
+    the number of a link met with an invalid cost, or -1.
     """
     nodes = len(starts) - 1
     room = max(FIRST_LABELS, 2 * len(source_node))
@@ -98,7 +98,7 @@ def search(
     back = np.empty(room, np.int64)
     steps = np.empty(room, np.int32)
     heap = np.empty(room, np.int64)
-    kept = np.full((nodes, maximum_paths), -1, np.int64)
+    kept = np.empty(room, np.int64)
     count = np.zeros(nodes, np.int64)
     best = np.full(nodes, np.inf)
     seen = np.zeros(nodes, np.int64)  # by place: the last label whose path passed it
@@ -124,7 +124,7 @@ def search(
             continue
         if count[at] == 0:
             best[at] = cost[label]
-        kept[at, count[at]] = label
+        kept[taken] = label
         count[at] += 1
         taken += 1
         passed = label
@@ -148,6 +148,7 @@ def search(
             if labels == len(cost):
                 cost, entrance, node = _double(cost), _double(entrance), _double(node)
                 back, steps, heap = _double(back), _double(steps), _double(heap)
+                kept = _double(kept)
             cost[labels] = total
             entrance[labels] = entrance[label]
             node[labels] = following
@@ -156,4 +157,4 @@ def search(
             _push(heap, queued, labels, cost, entrance, node, back, steps, path_a, path_b)
             labels += 1
             queued += 1
-    return cost[:labels], entrance[:labels], node[:labels], back[:labels], kept, count, bad
+    return cost[:labels], entrance[:labels], node[:labels], back[:labels], kept[:taken], bad

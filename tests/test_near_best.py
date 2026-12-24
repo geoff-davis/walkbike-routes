@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import heapq
 import random
+import sys
 from collections.abc import Callable, Mapping
-from typing import cast
+from typing import Any, cast
 
 import networkx as nx
+import pandas as pd
 import pytest
 
 from walkbike_routes.exceptions import AccessibilityError
@@ -128,7 +130,8 @@ def test_the_compiled_search_keeps_the_same_routes(
             )
             for search in (multi_source_k_paths, _one_at_a_time)
         )  # fmt: skip
-        assert found.alternatives_by_node == plain.alternatives_by_node
+        # The nodes come in the same order too: the one the search reached them in.
+        assert list(found.alternatives_by_node.items()) == list(plain.alternatives_by_node.items())
         assert max(map(len, plain.alternatives_by_node.values())) > (1 if paths > 1 else 0)
 
 
@@ -171,3 +174,36 @@ def test_a_link_with_no_usable_cost_is_named(cost: float | None, message: str) -
             graph, {"gate": "a"}, weight="cost", direction=TravelDirection.FROM_DESTINATION,
             maximum_paths=2, maximum_cost_gap=1.0, maximum_cost_ratio=2.0,
         )  # fmt: skip
+
+
+def _from_z(graph: nx.DiGraph[str], maximum_paths: int = 2) -> dict[str, Any]:
+    return dict(
+        multi_source_k_paths(
+            graph, {"gate": "z"}, weight="cost", direction=TravelDirection.FROM_DESTINATION,
+            maximum_paths=maximum_paths, maximum_cost_gap=1.0, maximum_cost_ratio=2.0,
+        ).alternatives_by_node
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize("unused", [("a", "z"), ("island", "remote")])
+def test_a_cost_that_is_no_number_matters_only_on_a_link_the_search_tries(
+    unused: tuple[str, str],
+) -> None:
+    graph: nx.DiGraph[str] = nx.DiGraph()
+    graph.add_edge("z", "a", cost=1.0)
+    graph.add_edge(*unused, cost=pd.NA)
+    found = _from_z(graph)
+    assert [(n, [a.path for a in ways]) for n, ways in found.items()] == [
+        ("z", [("z",)]),
+        ("a", [("z", "a")]),
+    ]
+    graph.add_edge("a", "b", cost=pd.NA)
+    with pytest.raises(TypeError, match="NAType"):
+        _from_z(graph)
+
+
+def test_a_loose_limit_on_paths_takes_no_room() -> None:
+    graph: nx.DiGraph[str] = nx.DiGraph()
+    graph.add_edge("z", "a", cost=1.0)
+    graph.add_edge("a", "b", cost=1.0)
+    assert _from_z(graph, sys.maxsize) == _from_z(graph, 10**30) == _from_z(graph)

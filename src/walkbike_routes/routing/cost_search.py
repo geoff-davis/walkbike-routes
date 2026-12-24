@@ -15,16 +15,18 @@ import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
 
-from walkbike_routes.routing.links import Links
+from walkbike_routes.routing.links import Links, Refuse, refuse_tried, usable
 
 
-def least_costs(links: Links, sources: Iterable[str], costs: np.ndarray) -> np.ndarray:
+def least_costs(
+    links: Links, sources: Iterable[str], costs: np.ndarray, refuse: Refuse | None = None
+) -> np.ndarray:
     """The least cost from any of ``sources`` to each node (infinite where none reaches).
 
-    ``costs`` is by link; an infinite one hides it.
+    ``costs`` is by link; an infinite one hides it (see :func:`~links.refuse_tried`).
     """
-    if np.isnan(costs).any() or (costs < 0).any():
-        raise ValueError("link costs must be nonnegative numbers")
     size = len(links.names)
-    matrix = csr_matrix((costs, links.heads, links.starts), shape=(size, size))
-    return np.asarray(dijkstra(matrix, indices=links.at(sources), min_only=True), dtype=float)
+    matrix = csr_matrix((usable(costs), links.heads, links.starts), shape=(size, size))
+    found = np.asarray(dijkstra(matrix, indices=links.at(sources), min_only=True), dtype=float)
+    refuse_tried(links, costs, found, refuse)
+    return found
