@@ -55,7 +55,8 @@ destination has a single map and no Destination menu.
 ![The demo school's map with trips and travel time on](images/guide/reading.png)
 
 - **Trips** (green lines): the wider and darker the line, the more people's routes
-  use that street. These are modeled potential trips, not counts: where
+  use that street. All the lines get thinner as you zoom out, so compare
+  streets at one zoom. These are modeled potential trips, not counts: where
   people's routes would go if they made the trip this way.
 - **Travel time** (sand shading): the middle (median) trip time from the homes in
   each area, deepest where the trip is shortest. Local streets inside the
@@ -160,12 +161,16 @@ along or across traffic.
 
 - **S** is a stretch of street and **C** is a crossing. They are numbered
   by rank, so S1 is the top street.
-- **Dark ink** is priority: enough traffic danger points and enough
-  people. **Amber** is watch: it has traffic danger points, but fewer points or fewer people.
-- **The label** beside each place's small white dot gives its rank, on a dark
-  pill for priority and an amber one for watch. A thin line joins a label
-  set a little away from its place, so labels in a crowd do not cover each
-  other.
+- **Dark crimson** is priority: enough traffic danger points and enough
+  people. **Pink** is watch: it has traffic danger points, but fewer points or
+  fewer people. A priority crossing is a filled circle and a watch crossing
+  a hollow one.
+- **A wider line or a larger circle** means more people. A street is drawn all
+  along at the width of its busiest point.
+- **The label** beside each place gives its rank, white on crimson for
+  priority and outlined in pink for watch. A thin line joins it to its
+  place, so labels in a crowd do not cover each other. Zoomed out, only the
+  top places of each kind have a label: zoom in to see more.
 - **Click a row in the list** to go to that place on the map. Its popup
   says why it is ranked. With a keyboard, Tab to a row and press Enter.
   When the lists are long, a **Jump to** line at their top goes straight

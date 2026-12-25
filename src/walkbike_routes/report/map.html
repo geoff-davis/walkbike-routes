@@ -8,7 +8,7 @@
 @font-face{font-family:'Public Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/public-sans-latin.woff2) format('woff2')}
 :root{--bg:#f3f5f3;--fg:#14202b;--muted:#55636e;--line:#d0d7d4;--hair:#e6eae8;--accent:#17643a;--accent-hover:#0f4a2a;--panel:#ffffff;--warn-bg:#fbeebf;--warn-fg:#5c4400;
 --font:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--card:0 2px 10px rgba(20,32,43,.14);
---walk:#7a3fb8;--bike:#c8342a;--car:#2563c9;--hi:#ffe066;--first:#14202b;--watch:#e39a12}
+--walk:#7a3fb8;--bike:#c8342a;--car:#2563c9;--hi:#ffe066;--first:#a8124f;--watch:#e07ba4}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{font:14px/1.45 var(--font);background:var(--panel);color:var(--fg);display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 a{color:var(--accent);text-underline-offset:3px}a:hover{color:var(--accent-hover)}
@@ -55,11 +55,11 @@ body.printing #banner{display:block}
 /* Area names, small and muted, inside each outline. */
 .ol span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:600 11px/1.2 var(--font);color:#7f8a91;letter-spacing:.02em;
   text-shadow:-1px -1px 0 #fbfbf9,1px -1px 0 #fbfbf9,-1px 1px 0 #fbfbf9,1px 1px 0 #fbfbf9,0 0 3px #fbfbf9;pointer-events:none}
-/* A danger place's label: a dot on the place, a leader, and a pill with its rank, set clear of the others. */
+/* A danger place's label: a dot on a street's place, a leader, and a pill with its rank, set clear of the others. */
 .rk{background:none;border:none;font-size:11px;font-weight:700;color:#fff;text-align:center;line-height:16px}
 .rk span{display:inline-block;min-width:16px;height:16px;border-radius:8px;background:#222;padding:0 4px;white-space:nowrap}
 .dk{background:none;border:none}.dk svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
-.dk .tm{position:absolute;box-sizing:border-box;height:16px;line-height:16px;text-align:center;box-shadow:0 0 0 1.3px #fff;cursor:pointer}
+.dk .tm{position:absolute;box-sizing:border-box;height:16px;line-height:16px;text-align:center;box-shadow:0 0 0 1.3px #fff;cursor:pointer}.dk .tm.wat{box-shadow:0 0 0 1.3px #fff,inset 0 0 0 1.5px var(--watch)}
 #panel{width:340px;overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:16px 18px;font-size:13.5px}
 #panel h2{font-size:15px;margin:18px 0 6px}#panel h2.pt{font-size:20px;line-height:1.25;margin:0}
 #panel table{border-collapse:collapse;width:100%}#panel td,#panel th{text-align:left;vertical-align:top;padding:4px 6px 4px 0;border-bottom:1px solid var(--hair)}
@@ -75,7 +75,7 @@ body.printing #banner{display:block}
 .figs{margin:2px 0 8px;border:1px solid var(--line);border-radius:6px}.fig{display:flex;gap:10px;align-items:baseline;padding:5px 10px;border-bottom:1px solid var(--line)}.fig:last-child{border-bottom:0}
 .fig b{flex:none;white-space:nowrap;font-size:20px;line-height:1.2;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}.fig span{color:var(--muted);line-height:1.3}
 .tm{display:inline-block;border-radius:8px;padding:0 5px;font-size:12px;font-weight:700;white-space:nowrap}
-.tm.pri{background:var(--first);color:#fff}.tm.wat{background:var(--watch);color:var(--first)}
+.tm.pri{background:var(--first);color:#fff}.tm.wat{background:#fff;color:var(--first);box-shadow:inset 0 0 0 1.5px var(--watch)}
 #pfoot,#pside,#pline,#psrc,#psee{display:none}
 .leaflet-control-layers{font-size:13px}
 /* The base map's button, folded on a phone, is named in words, apart from the map's own Layers. */
@@ -407,7 +407,16 @@ if(bar&&window.ResizeObserver)new ResizeObserver(()=>{document.documentElement.s
 // The study's own streets as a background.
 const STREETS=D.streets,LABELS=D.labels;
 // Gray streets on white: no yellow, which is kept for data.  Arterials (M) widest and darkest.
-const SW={P:[.8,"#c9ced1"],S:[1,"#dde1e3"],L:[2.6,"#dde1e3"],T:[3.6,"#c3cacf"],M:[5,"#a7b0b6"]},cv=L_.canvas({padding:.4,tolerance:4});
+const SW={P:[.8,"#c9ced1"],S:[1,"#dde1e3"],L:[2.6,"#dde1e3"],T:[3.6,"#c3cacf"],M:[5,"#a7b0b6"]},cv=L_.canvas({padding:.4,tolerance:matchMedia("(pointer:coarse)").matches?10:6});
+// A press on the canvas goes to the line nearest it, not the last drawn within reach, so a thin
+// line is as easy to open as a wide one; a square of travel time only where no line is in reach.
+// First of all it goes to a danger crossing within reach: those are small, zoomed out.
+// (Leaflet 1.9 renderer internals; the vendored copy is fixed.  Set before the canvas is made.)
+cv._onClick=function(e){const p=this._map.mouseEventToLayerPoint(e),press=e.type==="click"||e.type==="preclick";let hit=null,best=Infinity;
+  for(let o=this._drawFirst;o;o=o.next){const l=o.layer;if(!l.options.interactive||!l._containsPoint(p)||press&&this._map._draggableMoved(l))continue;
+    const c=l instanceof L_.Polygon?null:l.closestLayerPoint(p),d=c?Math.max(0,c.distance-l.options.weight/2):1e6;if(d<=best){best=d;hit=l;}}
+  const spot=press&&nearSpot(p,this.options.tolerance);if(spot&&!this._map._draggableMoved(spot))hit=spot;
+  this._fireEvent(hit?[hit]:false,e);};
 // Streets beyond any modeled trip (their class's key in lower case) are faded, not hidden.
 let whites=[];
 const FADED=.35,fadedAny=Object.keys(SW).some(k=>(STREETS[k.toLowerCase()]||[]).length);
@@ -438,7 +447,35 @@ L_.control.scale({position:"bottomleft"}).addTo(map);
 // A name reads left to right, or upward on a street that runs up the map: never upside down.
 // A street within 5 degrees of straight up reads upward whichever way it leans, so its names agree.
 const upright=a=>{a=((a%180)+180)%180;return a>85?a-180:a;};
-const streetW=k=>Math.max(.6,SW[k][0]*Math.max(.35,Math.min(6,Math.pow(2,map.getZoom()-16))));
+// Zoomed out, gray streets, boundaries and marks shrink, so the trips stay the darkest thing there.
+const markFit=()=>Math.min(1,Math.max(.45,1-(15-map.getZoom())*.2));
+const streetW=k=>Math.max(.5,SW[k][0]*(map.getZoom()<16?.6:1)*Math.max(.35,Math.min(6,Math.pow(2,map.getZoom()-16))));
+const outlineW=()=>Math.max(.7,2.5*markFit()**2);
+// A trip line's full width is 1 to 12 px, by the square root of its share of the busiest street's
+// trips (fullW).  Drawn that wide, a run that uses many streets close together fills in when zoomed
+// out, so every line narrows, busy ones less than quiet ones, until about INK of a crowded square
+// kilometer is covered, and never below THIN of its full width.  How crowded a run is comes from
+// the whole run, not from what is on screen: moving the map never changes a line.
+const INK=.09,THIN=.22,HAIR=.75;
+const fullW=t=>1+11*t;
+const M_LAT=111200,cosLat=la=>Math.cos(la*Math.PI/180),edgeLat=()=>D.edges.g.length?D.edges.g[0][0][0]:0;
+const metersOf=g=>{let m=0;for(let i=1;i<g.length;i++)m+=Math.hypot(g[i][0]-g[i-1][0],(g[i][1]-g[i-1][1])*cosLat(g[i][0]))*M_LAT;return m;};
+// The full width times length (px·m) in each square kilometer, at the square three quarters of
+// the way up when squares are ordered by it and counted by their length of street.
+function crowding(widths){const squares=new Map();
+  for(const [i,w] of widths){const g=D.edges.g[i],m=metersOf(g),[la,lo]=g[0],k=Math.floor(la*M_LAT/1000)+","+Math.floor(lo*cosLat(edgeLat())*M_LAT/1000),q=squares.get(k)||{ink:0,m:0};q.ink+=w*m;q.m+=m;squares.set(k,q);}
+  const all=[...squares.values()].sort((a,b)=>a.ink-b.ink),total=all.reduce((t,q)=>t+q.m,0);let m=0;
+  for(const q of all){m+=q.m;if(m>=.75*total)return q.ink||1;}return 1;}
+let CROWD=1;const CROWDS=new Map();
+const crowdOf=(r,widths)=>{if(!CROWDS.has(r.id))CROWDS.set(r.id,crowding(widths));return CROWDS.get(r.id);};
+const metersPerPx=()=>40075016.7*cosLat(edgeLat())/(256*2**map.getZoom());
+const tripK=()=>Math.min(1,Math.max(THIN,INK*1e6/(metersPerPx()*CROWD)));
+const tripW=w=>{const k=tripK();return Math.max(HAIR,k===1?w:w*(k+(1-k)*(w-1)/11*.55));};
+// What is drawn on a trip line follows it: the overlap band shows on both sides of it, and
+// agreement narrows as it does.  w is the street's full width, 0 where no trips are drawn.
+const bandW=w=>(w?tripW(w):1)+Math.max(3,8*tripK());
+const agreeW=w=>Math.max(2,7*tripW(w||1)/(w||1));
+const barrierW=()=>Math.max(2.5,4*markFit());
 // Street names, shorter: Road to Rd, Avenue to Ave, Expressway to Expwy.
 const ABBR={Road:"Rd",Avenue:"Ave",Expressway:"Expwy"};
 const shortName=nm=>String(nm).replace(/\b(Road|Avenue|Expressway)\b/g,w=>ABBR[w]);
@@ -449,23 +486,92 @@ const LABEL_ZOOM={M:13,T:14,L:16,S:17};
 const SAME_NAME_PX=320,ANY_NAME_PX=30,CITY_ZOOM=14,CITY_NAME_PX=260,CITY_SAME_NAME_PX=900;
 // Area names show from this zoom: at city zoom the outlines go unnamed.
 const AREA_NAME_ZOOM=15;
-function base(){const z=map.getZoom();
-  for(const [k,l] of [...lines,...whites])l.setStyle({weight:streetW(k)});
-  map.getContainer().classList.toggle("noareanames",z<AREA_NAME_ZOOM);
-  labs.clearLayers();if(!map.hasLayer(builtin))return;const b=map.getBounds().pad(.05);
+function streetWidths(){for(const [k,l] of [...lines,...whites])l.setStyle({weight:streetW(k)});
+  map.getContainer().classList.toggle("noareanames",map.getZoom()<AREA_NAME_ZOOM);}
+// Names go beside their street, not on it.  Every line on the map is indexed once, in pixels at
+// INDEX_ZOOM, by squares of CELL px; the widths are read when names are placed, as they change
+// with the zoom and the layers.  LINE_W: the full width and drawn width of each street with a
+// colored line on it (draw() fills it).
+const INDEX_ZOOM=16,CELL=128,worldPx=(la,lo)=>{const n=256*2**INDEX_ZOOM,f=Math.sin(la*Math.PI/180);return [(lo+180)/360*n,(.5-Math.log((1+f)/(1-f))/(4*Math.PI))*n];};
+const cellKey=(x,y)=>x*16777216+y;
+let LINE_W=new Map(),LINE_INDEX=null;
+function lineIndex(){if(LINE_INDEX)return LINE_INDEX;const at=[],of=[],cells=new Map();
+  const add=(g,who)=>{let p=null;for(const [la,lo] of g){const q=worldPx(la,lo);
+    if(p){const n=of.length;at.push(p[0],p[1],q[0],q[1]);of.push(who);
+      for(let x=Math.floor(Math.min(p[0],q[0])/CELL);x<=Math.floor(Math.max(p[0],q[0])/CELL);x++)for(let y=Math.floor(Math.min(p[1],q[1])/CELL);y<=Math.floor(Math.max(p[1],q[1])/CELL);y++){const k=cellKey(x,y),c=cells.get(k);if(c)c.push(n);else cells.set(k,[n]);}}
+    p=q;}};
+  for(const k of ["S","L","T","M"])for(const q of [k,k.toLowerCase()])for(const g of STREETS[q]||[])add(g,k);
+  D.edges.g.forEach((g,i)=>add(g,i));
+  return LINE_INDEX={at:Float64Array.from(at),of,cells,seen:new Uint32Array(of.length),turn:0};}
+// The text's half width, measured once a name.
+const nameFont=px=>`600 ${px}px ${getComputedStyle(document.body).fontFamily}`,NAME_H=6,NAME_GAP=7.5,textHalf=new Map();let nameMeasure=null;
+function nameHalf(s,px=11.5){const k=px+s;if(!textHalf.has(k)){nameMeasure=nameMeasure||document.createElement("canvas").getContext("2d");nameMeasure.font=nameFont(px);textHalf.set(k,nameMeasure.measureText(s).width/2);}return textHalf.get(k);}
+if(document.fonts)document.fonts.ready.then(()=>textHalf.clear());
+// Where a name may go: above its street first, else below; a little further off; slid along by a
+// share of its half width.  Each costs what it departs from the first, cheapest first.
+const NAME_SPOTS=[-1,1].flatMap(side=>[0,3,7].flatMap(out=>[0,-.7,.7].map(slide=>({side,out,slide,cost:(side>0?.6:0)+out*.12+(slide?.5:0)})))).sort((a,b)=>a.cost-b.cost);
+// Do two turned boxes ({x,y,c,s,hw,hh}: center, cosine and sine of the turn, half sizes) come within gap px?
+function boxesMeet(a,b,gap){const dx=b.x-a.x,dy=b.y-a.y,c=Math.abs(a.c*b.c+a.s*b.s),s=Math.abs(a.c*b.s-a.s*b.c);
+  return Math.abs(dx*a.c+dy*a.s)<a.hw+b.hw*c+b.hh*s+gap&&Math.abs(dy*a.c-dx*a.s)<a.hh+b.hw*s+b.hh*c+gap
+    &&Math.abs(dx*b.c+dy*b.s)<b.hw+a.hw*c+a.hh*s+gap&&Math.abs(dy*b.c-dx*b.s)<b.hh+a.hw*s+a.hh*c+gap;}
+let NAMES=new Map(); // the names on the map now, by what fixes each one's place
+function names(){const z=map.getZoom();
+  if(!map.hasLayer(builtin)){labs.clearLayers();NAMES=new Map();return;}
+  const b=map.getBounds().pad(.05),[south,west,north,east]=[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()];
   // The labels come most important first, so a busier street's name wins a crowded spot.
   const city=z<=CITY_ZOOM,apart=city?CITY_NAME_PX:ANY_NAME_PX,same=city?CITY_SAME_NAME_PX:SAME_NAME_PX;
-  const grid=new Map(),byName=new Map(),cell=apart,near=(p,q,d)=>(p.x-q.x)**2+(p.y-q.y)**2<d*d;
-  for(const [nm,la,lo,ang,k,far] of LABELS){if(z<(LABEL_ZOOM[k]??99)||!b.contains([la,lo]))continue;
-    const p=map.latLngToContainerPoint([la,lo]),gx=Math.floor(p.x/cell),gy=Math.floor(p.y/cell);let clash=false;
-    for(let dx=-1;dx<=1&&!clash;dx++)for(let dy=-1;dy<=1&&!clash;dy++)clash=(grid.get((gx+dx)+","+(gy+dy))||[]).some(q=>near(p,q,apart));
+  // All in pixels at this zoom, from the map's middle, so nothing depends on where the map was dragged from.
+  const scale=2**(z-INDEX_ZOOM),mid=worldPx(map.getCenter().lat,map.getCenter().lng),here=(la,lo)=>{const w=worldPx(la,lo);return [(w[0]-mid[0])*scale,(w[1]-mid[1])*scale];};
+  const near=(p,q,d)=>(p.x-q.x)**2+(p.y-q.y)**2<d*d,flat={c:1,s:0};
+  // What a name never covers: destinations, area names, then each name placed.
+  const placed=[],centers=[],edges=[],bars=[];
+  for(const o of D.places||[D.outline]){if(o.point){const [x,y]=here(...o.point),h=9*markFit()+2;placed.push({x,y,...flat,hw:h,hh:h});}
+    else for(const ring of o.rings||[]){let p=null;for(const [la,lo] of ring){const q=here(la,lo);if(p)edges.push([p,q]);p=q;}}}
+  if(z>=AREA_NAME_ZOOM&&map.hasLayer(outlineLayer))for(const o of D.outlines)if(o.at){const [x,y]=here(...o.at);placed.push({x,y,...flat,hw:nameHalf(o.name,11)+3,hh:7});}
+  // The danger lines lie over the names: one across a name counts against that spot.
+  for(const ln of DLINES){let p=null;for(const [la,lo] of ln){const q=here(la,lo);if(p)bars.push([p,q]);p=q;}}
+  const ix=lineIndex(),widthOf=who=>typeof who==="number"?LINE_W.get(who)||0:streetWs[who],streetWs={S:streetW("S"),L:streetW("L"),T:streetW("T"),M:streetW("M")};
+  const next=new Map();
+  for(const [nm,la,lo,ang,k,far] of LABELS){if(z<(LABEL_ZOOM[k]??99)||la<south||la>north||lo<west||lo>east)continue;
     // Spaced by the name as written, so two spellings shortened alike count as one.
-    const shown=shortName(nm);if(clash||(byName.get(shown)||[]).some(q=>near(p,q,same)))continue;
-    const key=gx+","+gy;grid.set(key,[...(grid.get(key)||[]),p]);byName.set(shown,[...(byName.get(shown)||[]),p]);
-    L_.marker([la,lo],{pane:"labels",interactive:false,keyboard:false,icon:L_.divIcon({className:far?"sl far":"sl",iconSize:[0,0],html:`<span style="transform:translate(-50%,-50%) rotate(${upright(ang)}deg)">${esc(shown)}</span>`})}).addTo(labs);}}
-map.on("zoomend moveend",base);base();
+    const shown=shortName(nm),[x,y]=here(la,lo),spaced=p=>!centers.some(q=>near(p,q,q.shown===shown?same:apart));
+    if(!spaced({x,y}))continue;
+    const deg=upright(ang),a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a),hw=nameHalf(shown);
+    // The lines close by that run its way, turned so the name lies flat: [u0,v0,u1,v1,half width].
+    const reach=hw*1.7+8,DEEP=30,wx=x/scale+mid[0],wy=y/scale+mid[1],RX=(Math.abs(c)*reach+Math.abs(s)*DEEP)/scale,RY=(Math.abs(s)*reach+Math.abs(c)*DEEP)/scale,ways=[];ix.turn++;let edge=0;
+    for(let cx=Math.floor((wx-RX)/CELL);cx<=Math.floor((wx+RX)/CELL);cx++)for(let cy=Math.floor((wy-RY)/CELL);cy<=Math.floor((wy+RY)/CELL);cy++)for(const n of ix.cells.get(cellKey(cx,cy))||[]){
+      if(ix.seen[n]===ix.turn)continue;ix.seen[n]=ix.turn;
+      const x0=(ix.at[4*n]-wx)*scale,y0=(ix.at[4*n+1]-wy)*scale,x1=(ix.at[4*n+2]-wx)*scale,y1=(ix.at[4*n+3]-wy)*scale;
+      const u0=x0*c+y0*s,v0=y0*c-x0*s,u1=x1*c+y1*s,v1=y1*c-x1*s,du=u1-u0,dv=v1-v0;
+      if(4*dv*dv>=du*du+dv*dv||Math.min(v0,v1)>DEEP||Math.max(v0,v1)<-DEEP||Math.min(u0,u1)>reach||Math.max(u0,u1)<-reach)continue;
+      const w=widthOf(ix.of[n]);if(!w)continue;const g=[u0,v0,u1,v1,w/2];ways.push(g);if(gapTo(g,0,0)<2)edge=Math.max(edge,w/2);}
+    const by=placed.filter(q=>near(q,{x,y},reach+DEEP+q.hw+q.hh));
+    const beside=segs=>segs.filter(([p,q])=>Math.min(p[0],q[0])<x+reach+DEEP&&Math.max(p[0],q[0])>x-reach-DEEP&&Math.min(p[1],q[1])<y+reach+DEEP&&Math.max(p[1],q[1])>y-reach-DEEP)
+      .map(e=>e.map(p=>({x:(p[0]-x)*c+(p[1]-y)*s,y:(p[1]-y)*c-(p[0]-x)*s})));
+    const cuts=beside(edges),over=beside(bars);
+    let best=null;const steps=Math.max(1,Math.ceil(2*hw/8));
+    for(const [i,at] of NAME_SPOTS.entries()){if(best&&at.cost>=best.cost)break;
+      const u=at.slide*hw,v=at.side*(edge+NAME_GAP+at.out),box={x:x+u*c-v*s,y:y+u*s+v*c,c,s,hw,hh:NAME_H};
+      if(by.some(q=>boxesMeet(box,q,3))||at.slide&&!spaced(box)||cuts.some(([p,q])=>segHits(p,q,u-hw-2,v-NAME_H-2,u+hw+2,v+NAME_H+2)))continue;
+      // Covering a street that runs the same way costs by how much of the name lies on it.
+      let cost=at.cost+(over.some(([p,q])=>segHits(p,q,u-hw,v-NAME_H,u+hw,v+NAME_H))?1.5:0);for(let j=0;j<=steps;j++){const uu=u-hw+2*hw*j/steps;let worst=0;for(const g of ways){const d=gapTo(g,uu,v);if(d<4.5)worst=Math.max(worst,(4.5-Math.max(0,d))/4.5*(g[4]>1?1:.5));}cost+=worst;}
+      if(!best||cost<best.cost)best={cost,box,i};}
+    if(!best||best.cost>1+(steps+1)*.3)continue;
+    placed.push(best.box);centers.push({x:best.box.x,y:best.box.y,shown});
+    // A name that stays where it is on the map keeps its element: a drag makes only the new ones.
+    const id=[z,shown,la,lo,best.i,edge.toFixed(2),far?1:0].join("|");let m=NAMES.get(id);
+    if(!m)m=L_.marker(map.unproject([best.box.x/scale+mid[0],best.box.y/scale+mid[1]],INDEX_ZOOM),{pane:"labels",interactive:false,keyboard:false,icon:L_.divIcon({className:far?"sl far":"sl",iconSize:[0,0],html:`<span style="transform:translate(-50%,-50%) rotate(${deg}deg)">${esc(shown)}</span>`})});
+    next.set(id,m);}
+  for(const [id,m] of NAMES)if(!next.has(id))labs.removeLayer(m);
+  for(const [id,m] of next)if(!labs.hasLayer(m))labs.addLayer(m);
+  NAMES=next;}
+// From a point to a line's painted edge: under 0 on it.
+function gapTo([u0,v0,u1,v1,half],u,v){const du=u1-u0,dv=v1-v0,t=Math.max(0,Math.min(1,((u-u0)*du+(v-v0)*dv)/(du*du+dv*dv||1)));return Math.hypot(u-u0-t*du,v-v0-t*dv)-half;}
+function base(){streetWidths();names();}
+// Leaflet ends every zoom with a move, so names are placed once for each; draw() places the first.
+map.on("zoomend",streetWidths);map.on("moveend",names);streetWidths();
 // Back on the built-in streets, which return on top: redraw the layers above them.
-map.on("baselayerchange",()=>{base();draw();});
+map.on("baselayerchange",()=>{streetWidths();draw();});
 // The background a link names.
 function showBackground(bg){if(!osm)return;const want=bg==="osm";if(want===map.hasLayer(osm))return;
   if(want){map.removeLayer(builtin);osm.addTo(map);}else{map.removeLayer(osm);builtin.addTo(map);}base();}
@@ -474,14 +580,14 @@ function showBackground(bg){if(!osm)return;const want=bg==="osm";if(want===map.h
 // under it, so nothing goes below it.  On it, bottom to top: travel-time squares,
 // streets, flows, then agreement and overlap, read against the flows.  The
 // destination and the screen's sections are drawn above it.
-for(const [p,z] of [["dcase",424],["exposure",426],["dlabels",470],["dest",430],["crash",440],["unusual",442],["crashes",445],["screen",460]])map.createPane(p).style.zIndex=z;
+for(const [p,z] of [["bounds",423],["dcase",424],["exposure",426],["dlabels",470],["dest",430],["crash",440],["unusual",442],["crashes",445],["screen",460]])map.createPane(p).style.zIndex=z;
 const cellR=cv,flowR=cv,overR=cv;
 const cellLayer=L_.layerGroup().addTo(map),agreeLayer=L_.layerGroup().addTo(map),overlapLayer=L_.layerGroup().addTo(map),flowLayer=L_.layerGroup().addTo(map),screenLayer=L_.layerGroup().addTo(map),exposureLayer=L_.layerGroup().addTo(map);
 // Outlines such as an attendance area: drawn under the destination, toggled as one.
 // More outlines than this are counted in the key, not listed one a line.
 const OUTLINES_BY_NAME=3,JUMP_ROWS=20;
 const OUTLINE_COL="#7f8a91",outlineLayer=L_.layerGroup().addTo(map);
-for(const o of D.outlines)for(const ring of o.rings)L_.polygon(ring,{pane:"dest",color:OUTLINE_COL,weight:2.5,opacity:1,fill:false,dashArray:o.served?null:"10 6",interactive:false}).addTo(outlineLayer);
+for(const o of D.outlines)for(const ring of o.rings)L_.polygon(ring,{pane:"bounds",color:OUTLINE_COL,weight:outlineW(),opacity:1,fill:false,dashArray:o.served?null:"10 6",interactive:false}).addTo(outlineLayer);
 // Each area's name, small and muted, at a point well inside it, under the markers.
 for(const o of D.outlines)if(o.at)L_.marker(o.at,{pane:"labels",interactive:false,keyboard:false,icon:L_.divIcon({className:"ol",iconSize:[0,0],html:`<span>${esc(o.name)}</span>`})}).addTo(outlineLayer);
 // One outline goes by its name; several by their count, the names under the key.
@@ -634,7 +740,18 @@ const DEST=(D.places||[D.outline]).map(o=>(o.point?L_.circleMarker(o.point,{...d
 // On the map of several destinations, a destination's pop-up opens its own map, as the Destination menu does.
 (D.places||[]).forEach((o,i)=>{const k=PAGES.findIndex(q=>q.id===o.id&&q.href);
   if(k>=0)DEST[i].bindPopup(()=>`<div class="pop"><b>${esc(o.name)}</b><div><a data-dest-page="${k}" href="${esc(pageLink(PAGES[k]))}">Open this destination’s map</a></div></div>`);});
-for(const e of D.entrances)L_.circleMarker(e,{pane:"dest",radius:4,color:"#111",weight:1.5,fillColor:"#ffe066",fillOpacity:1,interactive:false}).addTo(map);
+// Entrances show from this zoom; further out they would cover their own destination.
+const ENTRANCE_ZOOM=14,entranceLayer=L_.layerGroup(),entrancesShown=()=>D.entrances.length>0&&map.getZoom()>=ENTRANCE_ZOOM;
+for(const e of D.entrances)L_.circleMarker(e,{pane:"dest",radius:4,color:"#111",weight:1.5,fillColor:"#ffe066",fillOpacity:1,interactive:false}).addTo(entranceLayer);
+// Everything drawn to the zoom is set again when it changes, without drawing the layers anew.
+function fitMarks(){const f=markFit();
+  outlineLayer.eachLayer(l=>{if(l.setStyle)l.setStyle({weight:outlineW()});});
+  for(const l of DEST)if(l.setRadius){l.setRadius(9*f);l.setStyle({weight:2.5*f});}
+  entranceLayer.eachLayer(l=>l.setRadius(4*f));if(entrancesShown())entranceLayer.addTo(map);else entranceLayer.remove();}
+function fitLines(){for(const g of [overlapLayer,flowLayer,agreeLayer,screenLayer,exposureLayer])g.eachLayer(l=>{const o=l.options;if(o.wide)l.setStyle({weight:o.wide()});if(o.round)l.setRadius(o.round());});lineWidths();}
+// The widest colored line on each street, for the names beside it.
+function lineWidths(){LINE_W=new Map();for(const g of [overlapLayer,flowLayer,agreeLayer])g.eachLayer(l=>{const i=+l.options.key.slice(2);LINE_W.set(i,Math.max(LINE_W.get(i)||0,l.options.weight));});}
+map.on("zoomend",()=>{fitMarks();fitLines();});fitMarks();
 const FLOW=D.runs.map(r=>new Map(r.flow));
 function edgePopup(i){const rows=D.runs.map((r,k)=>limitKey(r)!==limitKey(run())?"":`<tr${r.id===run().id?' style="font-weight:700"':""}><td>${esc(MODE[r.mode]||r.mode)}, ${esc(r.label||r.preset)}</td><td class="n">${few(FLOW[k].get(i)||0,dec)}</td></tr>`).join("");
   return `<div class="pop"><h3>${esc(D.edges.n[i]||"Unnamed street or path")}</h3><div>Potential flow, ${esc(run().unit)}</div><table>${rows}</table></div>`;}
@@ -642,6 +759,8 @@ function edgePopup(i){const rows=D.runs.map((r,k)=>limitKey(r)!==limitKey(run())
 // square-root scale as the line's width.
 const TRIP_FEW=[143,199,161],TRIP_MANY=[18,82,48];
 const tripColour=t=>{t=Math.min(1,Math.max(0,t||0));return `rgb(${TRIP_FEW.map((v,j)=>Math.round(v+(TRIP_MANY[j]-v)*t)).join(",")})`;};
+// Beside the danger layer the trips step back.
+const tripFade=r=>$("showexposure").checked&&r.exposure.length?.5:.85;
 // Colors for the bands up to the trip limit; over it, its own color.
 const shownBands=(bands,cap)=>bands.filter(b=>cap===null||b<=cap);
 function band(min,bands,cap){if(min===null)return NEVER;if(cap!==null&&min>cap)return LATE;
@@ -673,17 +792,29 @@ function fit(){const m=$("map"),h=m.clientHeight,w=m.clientWidth,tall=s=>{const 
   // The open panel hangs below its row, outside the corner's own height.
   const right=Math.max(tall(".leaflet-top.leaflet-right"),lay&&LBOX.classList.contains("open")?top+lay.offsetHeight:0);
   m.style.setProperty("--key-max",Math.max(40,h-(tight?Math.max(tall(".leaflet-top.leaflet-left"),right):tall(".leaflet-top.leaflet-left"))-110)+"px");}
+// Where routes meet traffic danger: a street as wide as a trip line with its people would be, a
+// crossing's circle by its people too; places to watch are thinner, and their crossings hollow.
+const dangerW=(w,first)=>first?Math.max(2.4,tripW(w)*1.05):Math.max(1.6,tripW(w)*.7);
+const dangerR=(x,first)=>{const z=map.getZoom();return Math.max(2.6,x*(z>=16?1:z>=15?.95:z>=14?.8:z>=13?.62:.48)*(first?1:.8));};
+const CASING=1.5; // px of white each side of a danger line
+// The danger crossing whose edge is nearest a point of the map, within slop px of it.
+function nearSpot(p,slop){let hit=null,best=slop;exposureLayer.eachLayer(l=>{if(!l.getRadius)return;const d=map.latLngToLayerPoint(l.getLatLng()).distanceTo(p)-l.getRadius();if(d<=best){best=d;hit=l;}});return hit;}
 function draw(){
   const r=run(),col=modeColour(r.mode),cap=capOf(r),bands=shownBands(bandsOf(r.summary),cap);
   for(const k in PLACE)delete PLACE[k];BADGES.length=0;DLINES.length=0;DSPOTS.length=0;
   cellLayer.clearLayers();flowLayer.clearLayers();agreeLayer.clearLayers();overlapLayer.clearLayers();screenLayer.clearLayers();exposureLayer.clearLayers();
-  if($("showexposure").checked)for(const e of r.exposure){const first=e.tier==="priority",c=first?TIER_COL["priority"]:TIER_COL.watch,
+  let top=0;for(const [,f] of r.flow)top=Math.max(top,f);
+  const flowShare=new Map(r.flow.map(([i,f])=>[i,Math.sqrt(f/(top||1))])),flowWidth=new Map([...flowShare].map(([i,t])=>[i,fullW(t)]));
+  CROWD=crowdOf(r,flowWidth);
+  const danger=$("showexposure").checked&&r.exposure.length>0,topCrossing=Math.max(...r.exposure.map(e=>e.kind==="street"?0:e.count),0)||1;
+  // Crossings over streets, priority over watch, and the lower the rank the further under.
+  if(danger)for(const e of [...r.exposure].sort((a,b)=>(a.kind!=="street")-(b.kind!=="street")||(a.tier==="priority")-(b.tier==="priority")||b.rank-a.rank)){const first=e.tier==="priority",c=first?TIER_COL.priority:TIER_COL.watch,
     pop=`<div class="pop"><h3>${esc(e.tag)}. ${esc(e.label)}</h3><div>${e.kind==="street"?"Along the street":"Crossing"}: ${esc(e.people)} ${esc(r.flow_words)}${e.kind==="street"?` at the busiest point, over ${esc(e.length)}`:""}</div><div><b>${gl(e.reason||e.tier)}</b></div><div>${gl(`Why ${e.points} traffic danger points: ${e.factors}`)}</div>${e.from?`<div>From each destination: ${esc(e.from)}</div>`:""}${crashLink(e)}</div>`;
-    const drawn=[];
+    const drawn=[],w=fullW(Math.sqrt(Math.min(1,e.count/(top||1)))),wide=()=>dangerW(w,first),cased=()=>dangerW(w,first)+2*CASING,round=()=>dangerR(5+6*Math.sqrt(e.count/topCrossing),first);
     // A white casing, in its own pane under every line, keeps the lines apart from the trips beneath.
-    for(const ln of e.lines){L_.polyline(ln,{pane:"dcase",key:e.tag,color:"#fff",weight:12,opacity:1,lineCap:"round",interactive:false}).addTo(exposureLayer);
-      drawn.push(L_.polyline(ln,{pane:"exposure",key:e.tag,color:c,weight:6,opacity:1,lineCap:"round"}).bindPopup(pop).addTo(exposureLayer));DLINES.push(ln);}
-    for(const pt of e.spots){drawn.push(L_.circleMarker(pt,{pane:"exposure",key:e.tag,radius:8,color:"#fff",weight:2,fillColor:c,fillOpacity:.95}).bindPopup(pop).addTo(exposureLayer));DSPOTS.push(pt);}
+    for(const ln of e.lines){L_.polyline(ln,{pane:"dcase",key:e.tag,color:"#fff",wide:cased,weight:cased(),opacity:.9,lineCap:"round",interactive:false}).addTo(exposureLayer);
+      drawn.push(L_.polyline(ln,{pane:"exposure",key:e.tag,color:c,wide,weight:wide(),opacity:1,lineCap:"round"}).bindPopup(pop).addTo(exposureLayer));DLINES.push(ln);}
+    for(const pt of e.spots){drawn.push(L_.circleMarker(pt,{pane:"exposure",key:e.tag,round,radius:round(),color:first?"#fff":c,weight:first?1.3:1.6,fillColor:first?c:"#fff",fillOpacity:1}).bindPopup(pop).addTo(exposureLayer));DSPOTS.push([pt,round]);}
     const at=e.spots.length?e.spots[0]:e.lines.length?e.lines[0][Math.floor(e.lines[0].length/2)]:null;
     if(at)BADGES.push([e,at,pop]);
     if(drawn.length)PLACE[e.tag]={layer:drawn[0],at:at,box:L_.latLngBounds([...e.lines.flat(),...e.spots])};}
@@ -696,19 +827,18 @@ function draw(){
       .bindPopup(`<div class="pop"><b>${min===null?"Most homes here cannot get there":"Median "+dec(min)+" min"}</b><div>${num(w)} ${esc(r.unit)}</div></div>`).addTo(cellLayer).bringToBack();}
   whiten(shaded);
   for(const b of $("modesw").children)b.setAttribute("aria-pressed",String(b.dataset.mode===modeSel.value));
-  let top=0;for(const [,f] of r.flow)top=Math.max(top,f);
-  const flowShare=new Map(r.flow.map(([i,f])=>[i,Math.sqrt(f/(top||1))])),flowWidth=new Map([...flowShare].map(([i,t])=>[i,1+11*t]));
   // Overlap is a band in the car color around the trips line, wider than
   // it, so even the busiest walk or bike street cannot hide it.  Drawn first:
   // trips and overlap share a canvas, which paints in the order drawn.
-  if($("showoverlap").checked)for(const [i,t] of overlapOf(r))L_.polyline(D.edges.g[i],{renderer:overR,key:"e:"+i,color:OVERLAP[t]||"#999",weight:($("showflow").checked?flowWidth.get(i)||1:1)+8,opacity:.9,lineCap:"butt"}).bindPopup(()=>edgePopup(i)).addTo(overlapLayer);
-  if($("showflow").checked)for(const [i] of r.flow)L_.polyline(D.edges.g[i],{renderer:flowR,key:"e:"+i,color:tripColour(flowShare.get(i)),weight:flowWidth.get(i),opacity:.85,lineCap:"round"}).bindPopup(()=>edgePopup(i)).addTo(flowLayer);
+  const followed=wide=>({wide,weight:wide()});
+  if($("showoverlap").checked)for(const [i,t] of overlapOf(r))L_.polyline(D.edges.g[i],{renderer:overR,key:"e:"+i,color:OVERLAP[t]||"#999",...followed(()=>bandW($("showflow").checked?flowWidth.get(i):0)),opacity:.9,lineCap:"butt"}).bindPopup(()=>edgePopup(i)).addTo(overlapLayer);
+  if($("showflow").checked)for(const [i] of r.flow)L_.polyline(D.edges.g[i],{renderer:flowR,key:"e:"+i,color:tripColour(flowShare.get(i)),...followed(()=>tripW(flowWidth.get(i))),opacity:tripFade(r),lineCap:"round"}).bindPopup(()=>edgePopup(i)).addTo(flowLayer);
   const ag=D.agreement[r.agree||r.mode];
   if(ag&&$("showagree").checked){
-    for(const i of ag.some)L_.polyline(D.edges.g[i],{renderer:overR,key:"e:"+i,color:"#e08a1e",weight:7,opacity:.75,dashArray:"2 6",lineCap:"butt"}).bindPopup(()=>edgePopup(i)).addTo(agreeLayer);
-    for(const i of ag.every)L_.polyline(D.edges.g[i],{renderer:overR,key:"e:"+i,color:"#111",weight:7,opacity:.55}).bindPopup(()=>edgePopup(i)).addTo(agreeLayer);}
+    for(const i of ag.some)L_.polyline(D.edges.g[i],{renderer:overR,key:"e:"+i,color:"#e08a1e",...followed(()=>agreeW(flowWidth.get(i))),opacity:.75,dashArray:"2 6",lineCap:"butt"}).bindPopup(()=>edgePopup(i)).addTo(agreeLayer);
+    for(const i of ag.every)L_.polyline(D.edges.g[i],{renderer:overR,key:"e:"+i,color:"#111",...followed(()=>agreeW(flowWidth.get(i))),opacity:.55}).bindPopup(()=>edgePopup(i)).addTo(agreeLayer);}
   if($("showscreen").checked)for(const s of screenOf(r)){const c=treatColour(s.key),drawn=[],pop=`<div class="pop"><h3>${s.rank}. ${esc(s.label)}</h3><div>${esc(s.treatment)}; helps ${esc(s.helped_text)} ${esc(r.flow_words)}; ${dec(s.minutes)} weighted route-cost minutes saved</div>${s.today_text?`<div class="note">Busiest street here today: ${esc(s.today_text)} ${esc(r.flow_words)}. "Helps" also counts people who would switch to it, so the two differ.</div>`:""}${s.part?`<div class="note">${esc(s.part)}</div>`:""}${s.from?`<div class="note">From each destination: ${esc(s.from)}</div>`:""}</div>`;
-    for(const ln of s.lines)drawn.push(L_.polyline(ln,{pane:"screen",key:screenTag(s),color:c,weight:4,opacity:.9,dashArray:"1 6",lineCap:"round"}).bindPopup(pop).addTo(screenLayer));
+    for(const ln of s.lines)drawn.push(L_.polyline(ln,{pane:"screen",key:screenTag(s),color:c,...followed(barrierW),opacity:.9,dashArray:"1 6",lineCap:"round"}).bindPopup(pop).addTo(screenLayer));
     for(const pt of s.points)drawn.push(L_.circleMarker(pt,{pane:"screen",key:screenTag(s),radius:7,color:c,weight:3,fill:false}).bindPopup(pop).addTo(screenLayer));
     const mid=s.lines.length?s.lines[0][Math.floor(s.lines[0].length/2)]:s.points[0];if(!mid)continue;
     PLACE[screenTag(s)]={layer:drawn[0],at:mid,box:L_.latLngBounds([...s.lines.flat(),...s.points])};
@@ -728,13 +858,13 @@ function draw(){
   moreButton();
   for(const g of ["pick","layers"])$(g).style.display=[...$(g).children].some(c=>c.style.display!=="none")?"":"none";
   $("runnote").textContent=`Route model: the rules for choosing each route, such as how far people go to avoid busy streets, hills and crossings. In use: ${r.label||r.preset}${r.main&&runSel.options.length>1?", the study's main choice":""}.`;
-  badges();heading(r,col);panel(r,bandsOf(r.summary));legend(r,bands);remember();outlineNote();describe();helpBox();fit();
+  lineWidths();names();badges();heading(r,col);panel(r,bandsOf(r.summary));legend(r,bands);remember();outlineNote();describe();helpBox();fit();
 }
-// Name tags: zoomed out, only each list's top ten, so they do not bury the map.  Each sits in
+// Name tags: zoomed out, only each list's first few, so they do not bury the map.  Each sits in
 // the first of eight directions, at six distances, that covers no other tag, no other place
-// and no danger line, priority places first; a 1px leader joins it to a dot on its place.
-// A crossing's circle reaches SPOT_R px from its point: radius 8 and half its 2px rim.
-const BADGES=[],DLINES=[],DSPOTS=[],SPOT_R=9,BADGE_TOP=10,BADGE_ZOOM=15,badgeLayer=L_.layerGroup().addTo(map);
+// and no danger line, priority places first; a 1px leader joins it to a dot on
+// its street, or to its crossing's own circle, which a dot would make look hollow.
+const BADGES=[],DLINES=[],DSPOTS=[],BADGE_ZOOM=15,badgeTop=()=>{const z=map.getZoom();return z>=BADGE_ZOOM?Infinity:z>=14?10:5;},badgeLayer=L_.layerGroup().addTo(map);
 const TAG_H=16,TAG_PAD=10,TAG_GAP=[9,20,32,45,60,76],TAG_DIRS=[[1,0],[1,-1],[1,1],[0,-1],[0,1],[-1,0],[-1,-1],[-1,1]];
 let tagMeasure=null;
 function tagWidth(s){if(!tagMeasure){tagMeasure=document.createElement("canvas").getContext("2d");}
@@ -743,7 +873,7 @@ function tagWidth(s){if(!tagMeasure){tagMeasure=document.createElement("canvas")
 function segHits(a,b,x0,y0,x1,y1){let t0=0,t1=1;const dx=b.x-a.x,dy=b.y-a.y;
   for(const [p,q] of [[-dx,a.x-x0],[dx,x1-a.x],[-dy,a.y-y0],[dy,y1-a.y]]){if(p===0){if(q<0)return false;continue;}
     const r=q/p;if(p<0){if(r>t1)return false;if(r>t0)t0=r;}else{if(r<t0)return false;if(r<t1)t1=r;}}return true;}
-function placeTags(list){const pts=list.map(([e,at])=>map.latLngToLayerPoint(at)),segs=[],circles=DSPOTS.map(s=>map.latLngToLayerPoint(s));
+function placeTags(list){const pts=list.map(([e,at])=>map.latLngToLayerPoint(at)),segs=[],circles=DSPOTS.map(([s,round])=>Object.assign(map.latLngToLayerPoint(s),{r:round()+.8}));
   for(const ln of DLINES){let prev=null;for(const ll of ln){const q=map.latLngToLayerPoint(ll);if(prev)segs.push([prev,q]);prev=q;}}
   const boxes=[];
   return list.map(([e],i)=>{const p=pts[i],w=tagWidth(e.tag),near=segs.filter(([a,b])=>Math.min(a.x,b.x)<p.x+w+82&&Math.max(a.x,b.x)>p.x-w-82&&Math.min(a.y,b.y)<p.y+102&&Math.max(a.y,b.y)>p.y-102);
@@ -754,18 +884,19 @@ function placeTags(list){const pts=list.map(([e,at])=>map.latLngToLayerPoint(at)
       bad+=pts.filter((q,j)=>j!==i&&q.x>x0-4&&q.x<x1+4&&q.y>y0-4&&q.y<y1+4).length;
       bad+=near.filter(([a,b])=>segHits(a,b,x0-4,y0-4,x1+4,y1+4)).length;
       // Every crossing circle but the one the label belongs to, by its painted edge.
-      bad+=circles.filter(q=>(q.x!==p.x||q.y!==p.y)&&Math.hypot(Math.max(x0-q.x,0,q.x-x1),Math.max(y0-q.y,0,q.y-y1))<SPOT_R+1).length;
+      bad+=circles.filter(q=>(q.x!==p.x||q.y!==p.y)&&Math.hypot(Math.max(x0-q.x,0,q.x-x1),Math.max(y0-q.y,0,q.y-y1))<q.r+1).length;
       if(!best||bad<best.bad)best={bad,x0,y0,x1,y1};if(!bad)break;}
       if(best.bad===0)break;}
     boxes.push([best.x0,best.y0,best.x1,best.y1]);
     const lx=Math.max(best.x0,Math.min(p.x,best.x1)),ly=Math.max(best.y0,Math.min(p.y,best.y1));
     return {x:best.x0-p.x,y:best.y0-p.y,w,lx:lx-p.x,ly:ly-p.y,bad:best.bad};});}
-function badges(){badgeLayer.clearLayers();const near=map.getZoom()>=BADGE_ZOOM;
-  const list=BADGES.filter(([e])=>near||e.rank<=BADGE_TOP).sort(([a],[b])=>(b.tier==="priority")-(a.tier==="priority")||a.rank-b.rank);
+function badges(){badgeLayer.clearLayers();const top=badgeTop();
+  // The open place keeps its tag where its number would not show.
+  const list=BADGES.filter(([e])=>e.rank<=top||e.tag===FOCUS).sort(([a],[b])=>(b.tier==="priority")-(a.tier==="priority")||a.rank-b.rank);
   const spots=placeTags(list);
-  list.forEach(([e,at,pop],i)=>{const s=spots[i],ink=TIER_COL.priority;
+  list.forEach(([e,at,pop],i)=>{const s=spots[i],ink=e.tier==="priority"?TIER_COL.priority:TIER_COL.watch;
     L_.marker(at,{pane:"dlabels",key:e.tag,keyboard:false,icon:L_.divIcon({className:"dk",iconSize:[0,0],iconAnchor:[0,0],
-      html:`<svg width="1" height="1"><line x1="0" y1="0" x2="${s.lx}" y2="${s.ly}" stroke="${ink}" stroke-width="1"/><circle r="3" fill="#fff" stroke="${ink}" stroke-width="1.5"/></svg>`+
+      html:`<svg width="1" height="1"><line x1="0" y1="0" x2="${s.lx}" y2="${s.ly}" stroke="${ink}" stroke-width="1"/>${e.spots.length?"":`<circle r="3" fill="#fff" stroke="${ink}" stroke-width="1.5"/>`}</svg>`+
         tierMark(e).replace('<span class="tm','<span data-bad="'+s.bad+'" style="left:'+s.x+'px;top:'+s.y+'px;width:'+s.w+'px" class="tm')})}).bindPopup(pop).addTo(badgeLayer);});
   if(FOCUS)fade(FOCUS);}
 // A zoom redraws the tags, which closes a pop-up opened from one: it opens again on its place.
@@ -783,12 +914,15 @@ function fade(k){const on=!!FOCUS,dimOf=key=>on&&key!==FOCUS;
     if(dimOf(key)){if(!l._full)l._full={opacity:l.options.opacity,fillOpacity:l.options.fillOpacity};l.setStyle({opacity:l._full.opacity*FADE,fillOpacity:l._full.fillOpacity*FADE});}
     else if(l._full){l.setStyle(l._full);delete l._full;}
     if(!on||key===FOCUS)l.bringToFront();});}
-function focusOn(k){if(FOCUS){const was=FOCUS;FOCUS="";fade(was);}if(k&&PLACE[k]){FOCUS=k;fade(k);}}
+function focusOn(k){if(FOCUS){const was=FOCUS;FOCUS="";fade(was);}if(k&&PLACE[k]){FOCUS=k;
+  const tagged=badgeLayer.getLayers().some(l=>l.options.key===k);if(!tagged&&BADGES.some(([e])=>e.tag===k))badges();else fade(k);}
+  // A tag shown only for the place just closed goes, once a press on that same tag has had its turn.
+  setTimeout(()=>{const top=badgeTop(),over=new Set(BADGES.filter(([e])=>e.rank>top&&e.tag!==FOCUS).map(([e])=>e.tag));badgeLayer.eachLayer(l=>{if(over.has(l.options.key))badgeLayer.removeLayer(l);});});}
 map.on("popupopen",e=>{const s=e.popup._source;focusOn(s&&s.options.key);});
 map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===FOCUS)focusOn("");});
 // Each treatment in the screen has its own color; the list is ranked within each.
 // Keyed by the treatment's key, so new words for it keep its color.
-const TREAT={"bike_lane":"#111","sidewalk":"#111","crosswalk":"#6a3d9a","signal":"#b2182b"};
+const TREAT={"bike_lane":"#111","sidewalk":"#111","crosswalk":"#6a3d9a","signal":"#8c510a"};
 function treatColour(k){return TREAT[k]||"#444";}
 // Outside the modes' colors, so a place never reads as a flow: priority is black, watch amber.
 const TIER_COL={"priority":css("--first")||"#111111",watch:css("--watch")||"#f0a500"},PLACE={};
@@ -1001,7 +1135,7 @@ GRIP.addEventListener("click",e=>{const after=e.detail>0&&performance.now()-drag
 // The key: bottom left, above the scale bar; a phone's is a Key button that opens as a sheet.
 const lg=L_.control({position:"bottomleft"});
 function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h="";
-  if($("showflow").checked)h+=`<b>Trips: modeled potential trips, not counts</b><div><span class="sw" style="background:${tripColour(0)};height:2px"></span>Few</div><div><span class="sw" style="background:${tripColour(1)};height:9px"></span>Many</div>`;
+  if($("showflow").checked)h+=`<b>Trips: modeled potential trips, not counts</b><div><span class="sw" style="background:${tripColour(0)};opacity:${tripFade(r)};height:${tripW(fullW(0))}px"></span>Few</div><div><span class="sw" style="background:${tripColour(1)};opacity:${tripFade(r)};height:${tripW(fullW(1))}px"></span>Many</div>`;
   if(!ALL&&$("showcells").checked){h+="<b>Median travel time from homes</b>";let lo=0;bands.forEach((b,i)=>{h+=`<div><span class="sq" style="background:${SEQ[Math.min(i,SEQ.length-1)]}"></span>${lo?dec(lo)+"–":"up to "}${dec(b)} min</div>`;lo=b;});
     const cap=capOf(r);if(cap!==null&&cap>(bands[bands.length-1]||0))h+=`<div><span class="sq" style="background:${SEQ[Math.min(bands.length,SEQ.length-1)]}"></span>${dec(lo)}–${dec(cap)} min</div>`;
     if(cap!==null)h+=`<div class="note" style="color:#5d646c">Not shaded: areas over ${dec(cap)} min, and where no homes are counted.</div>`;
@@ -1009,13 +1143,13 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
   if(D.agreement[r.agree||r.mode]&&$("showagree").checked)h+=`<b>Model agreement: the busiest 10% of streets with trips</b><div><span class="sw" style="background:#111;opacity:.55;height:7px"></span>under every route model tested</div><div><span class="sw" style="background:#e08a1e;height:7px"></span>under only some of them</div><div class="note" style="color:#5d646c">Compares the ${D.runs.filter(x=>x.mode===r.mode&&limitKey(x)===limitKey(r)).length} route models tested for ${esc((MODE[r.mode]||r.mode).toLowerCase())}${limitKey(r)!==""?` within ${dec(r.limit)} minutes`:capOf(r)!==null?` within ${dec(capOf(r))} minutes, the longest trip counted`:""}.</div>`;
   if(overlapOf(run()).length&&$("showoverlap").checked)h+=`<b>Car and ${OVERLAP_WITH[run().mode]||"walk/bike"} overlap</b>${Object.entries(OVERLAP).map(([t,c])=>`<div><span class="sw" style="background:${c};height:9px"></span>${t}</div>`).join("")}<div class="note" style="color:#5d646c">A blue band around the trips line. Car trips are modeled trips to ${ALL?"these destinations":"this destination"} only, not all traffic. Where to look, not a measure of traffic danger.</div>`;
   if(r.exposure.length&&$("showexposure").checked){const one=t=>r.exposure.find(x=>(x.tier==="priority")===(t==="priority"))||{tag:t==="priority"?"S1":"C1",tier:t};
-    h+=`<b>Where routes meet traffic danger</b><div>${tierMark(one("priority"))} Priority</div><div>${tierMark(one("watch"))} Watch</div><div class="note" style="color:#5d646c">S: along a street. C: a crossing. Numbered by rank; zoom in to see every number.</div>`;}
+    h+=`<b>Where routes meet traffic danger</b>${["priority","watch"].map(t=>`<div><span class="sw" style="background:${TIER_COL[t]};height:${dangerW(fullW(1),t==="priority")}px"></span>${tierMark(one(t))} ${t==="priority"?"Priority":"Watch"}</div>`).join("")}<div class="note" style="color:#5d646c">Wider or larger: more people. A street is drawn all along at the width of its busiest point. S: along a street. C: a crossing, hollow for watch. Numbered by rank: zoom in to see more numbers.</div>`;}
   const LS=screenOf(r);
   if(LS.length&&$("showscreen").checked){h+=`<b>Barriers: where a change would open new routes</b>`;
     for(const t of treatments(LS)){const c=treatColour(LS.find(x=>x.treatment===t).key),at=LS.some(x=>x.treatment===t&&x.points.length);
       h+=`<div><span class="sw" style="${at?`border:3px solid ${c};border-radius:50%;width:8px;height:8px;background:none`:`background:repeating-linear-gradient(90deg,${c} 0 2px,transparent 2px 6px)`}"></span>${esc(t)}, numbered by rank</div>`;}}
   if(D.outlines.length&&$("showoutline").checked){h+="<b>Outlines</b>";
-    const line=served=>`<span class="sw" style="background:${served?OUTLINE_COL:`repeating-linear-gradient(90deg,${OUTLINE_COL} 0 8px,transparent 8px 12px)`};height:3px"></span>`;
+    const line=served=>`<span class="sw" style="background:${served?OUTLINE_COL:`repeating-linear-gradient(90deg,${OUTLINE_COL} 0 8px,transparent 8px 12px)`};height:${outlineW()}px"></span>`;
     if(D.outlines.length<=OUTLINES_BY_NAME)for(const o of D.outlines)h+=`<div>${line(o.served)}${esc(o.name)}</div>`;
     else{for(const served of [true,false]){const n=D.outlines.filter(o=>!o.served!==served).length;
         if(n)h+=`<div>${line(served)}Boundary: ${served?"only homes inside count":"drawn for reference"} (${n})</div>`;}
@@ -1037,7 +1171,7 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
   if(drawnAs.length>OUTLINES_BY_NAME)h+=`<div class="dests"><span class="sq" style="background:#fff;border:2px solid #111;border-radius:50%"></span>Destination (${drawnAs.length} on this map)</div>`;
   else h+=`<b>${drawnAs.length>1?"Destinations":"Destination"}</b>`;
   if(drawnAs.length<=OUTLINES_BY_NAME)drawnAs.forEach((o,i)=>{h+=`<div class="dest" data-dest="${i}" tabindex="0" role="button"><span class="${o.point?"sq":"sw"}" style="${o.point?"background:#fff;border:2px solid #111;border-radius:50%":"background:repeating-linear-gradient(90deg,#111 0 6px,transparent 6px 10px)"}"></span>${esc(o.name??D.name)}</div>`;});
-  if(D.entrances.length)h+=`<div><span class="sq" style="background:#ffe066;border-radius:50%"></span>entrance</div>`;
+  if(entrancesShown())h+=`<div><span class="sq" style="background:#ffe066;border-radius:50%"></span>entrance</div>`;
   if(fadedAny&&map.hasLayer(builtin))h+=`<div class="faded"><span class="sw" style="background:${SW.M[1]};opacity:${FADED};height:4px"></span>Faded: beyond any modeled trip</div>`;
   d.innerHTML=h;}
 lg.onAdd=()=>{const d=L_.DomUtil.create("div","legend");

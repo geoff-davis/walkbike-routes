@@ -694,9 +694,9 @@ if (!(lastBand >= 0 && lastBand < firstLine)) throw new Error("overlap painted o
 const r = run(), top = Math.max(...r.flow.map(f => f[1]));
 const width = new Map(r.flow.map(([i, f]) => [i, 1 + 11 * Math.sqrt(f / top)]));
 const [i] = overlapOf(r)[0];
-if (Math.abs(bands[0].options.weight - (width.get(i) + 8)) > 1e-9) throw new Error("band width");
+if (Math.abs(bands[0].options.weight - (tripW(width.get(i)) + Math.max(3, 8 * tripK()))) > 1e-9) throw new Error("band width");
 $("showflow").checked = false; draw();
-if (overlapLayer.getLayers()[0].options.weight !== 9) throw new Error("band width without trips");
+if (overlapLayer.getLayers()[0].options.weight !== 1 + Math.max(3, 8 * tripK())) throw new Error("band width without trips");
 """
 )
 
@@ -2432,7 +2432,7 @@ def test_a_tall_popup_narrowed_to_a_phone_keeps_clear_of_the_buttons_and_the_she
         inner.unlink()
 
 
-# The danger layer as the redesign draws it: ink and amber lines on a white casing, between
+# The danger layer: crimson and pink lines on a white casing, between
 # the trips and the destinations; rank-only pills beside a dot, clear of each other.
 DANGER = """
 const fail = why => { throw new Error(why); };
@@ -2440,13 +2440,14 @@ $("mode").value = "walk"; $("mode").dispatchEvent(new Event("change"));
 $("limit").value = ""; $("limit").dispatchEvent(new Event("change"));
 $("showexposure").checked = true; draw();
 const r = run(), cols = new Set(), cases = [];
-exposureLayer.eachLayer(l => { if (l.options.pane === "exposure" && l.getLatLngs) cols.add(l.options.color + "/" + l.options.opacity + "/" + l.options.weight);
-  if (l.options.pane === "dcase") cases.push(l.options); });
+const widths = new Map();
+exposureLayer.eachLayer(l => { if (l.options.pane === "exposure" && l.getLatLngs) { cols.add(l.options.color + "/" + l.options.opacity); widths.set(l.options.key, l.options.weight); } });
+exposureLayer.eachLayer(l => { if (l.options.pane === "dcase") cases.push(l.options); });
 if (r.exposure.some(e => e.lines.length) && !cases.length) fail("no casing under the lines");
-if (cases.some(o => o.color !== "#fff" || o.weight !== 12)) fail("the casing is not 3px of white each side");
-for (const c of cols) if (!["#14202b/1/6", "#e39a12/1/6"].includes(c)) fail("a danger line drawn as " + c);
+if (cases.some(o => o.color !== "#fff" || Math.abs(o.weight - widths.get(o.key) - 3) > 1e-9)) fail("the casing is not 1.5px of white each side");
+for (const c of cols) if (!["#a8124f/1", "#e07ba4/1"].includes(c)) fail("a danger line drawn as " + c);
 const z = p => +map.getPane(p).style.zIndex;
-if (!(z("dcase") < z("exposure") && z("exposure") < z("dest") && z("dest") < z("dlabels"))) fail("draw order: " + ["dcase", "exposure", "dest", "dlabels"].map(z));
+if (!(z("bounds") < z("dcase") && z("dcase") < z("exposure") && z("exposure") < z("dest") && z("dest") < z("dlabels"))) fail("draw order: " + ["dcase", "exposure", "dest", "dlabels"].map(z));
 if (z("exposure") <= 400) fail("the danger lines are under the trips");
 // At the zoom where every label shows, Main Street's places crowd together.
 map.setView(PLACE[r.exposure[0].tag].at, BADGE_ZOOM, {animate: false}); badges();
@@ -2456,23 +2457,25 @@ if (pills.length !== placed) fail("labels: " + pills.length + " of " + placed);
 for (const p of pills) {
   const s = getComputedStyle(p), e = r.exposure.find(x => x.tag === p.textContent);
   if (!e || p.textContent.includes("!")) fail("a label reads " + p.textContent);
-  const want = e.tier === "priority" ? ["rgb(20, 32, 43)", "rgb(255, 255, 255)"] : ["rgb(227, 154, 18)", "rgb(20, 32, 43)"];
+  const want = e.tier === "priority" ? ["rgb(168, 18, 79)", "rgb(255, 255, 255)"] : ["rgb(255, 255, 255)", "rgb(168, 18, 79)"];
   if (s.backgroundColor !== want[0] || s.color !== want[1]) fail(e.tag + " is " + s.backgroundColor + " on " + s.color);
-  if (s.fontSize !== "12px" || s.fontWeight !== "700" || !s.boxShadow.includes("1.3px")) fail(e.tag + "'s type or outline: " + s.fontSize + " " + s.fontWeight + " " + s.boxShadow);
+  if (s.fontSize !== "12px" || s.fontWeight !== "700" || !s.boxShadow.includes("1.3px") || e.tier !== "priority" && !s.boxShadow.includes("rgb(224, 123, 164)")) fail(e.tag + "'s type or outline: " + s.fontSize + " " + s.fontWeight + " " + s.boxShadow);
   const mark = p.parentElement.querySelector("svg"), dot = mark.querySelector("circle"), leader = mark.querySelector("line");
-  if (!dot || dot.getAttribute("fill") !== "#fff" || !leader || leader.getAttribute("stroke-width") !== "1") fail(e.tag + " has no dot or leader");
+  // A dot on a street; a crossing's own circle is its mark, and a dot would make it look hollow.
+  if (e.spots.length ? dot : !dot || dot.getAttribute("fill") !== "#fff") fail(e.tag + "'s dot");
+  if (!leader || leader.getAttribute("stroke-width") !== "1") fail(e.tag + " has no leader");
 }
 // Clear of each other and of the other places' dots.
-const boxes = pills.map(p => p.getBoundingClientRect()), dots = pills.map(p => p.parentElement.querySelector("circle").getBoundingClientRect());
+const boxes = pills.map(p => p.getBoundingClientRect()), dots = pills.map(p => { const b = p.parentElement.querySelector("svg").getBoundingClientRect(); return {left: b.left - 3, right: b.left + 3, top: b.top - 3, bottom: b.top + 3}; });
 const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 boxes.forEach((a, i) => { boxes.forEach((b, j) => { if (j > i && hit(a, b)) fail(pills[i].textContent + " covers " + pills[j].textContent); });
   dots.forEach((d, j) => { if (j !== i && hit(a, d)) fail(pills[i].textContent + " covers the place of " + pills[j].textContent); }); });
-// Clear of every crossing circle as painted (radius 8 and a 2px rim), but its own.
+// Clear of every crossing circle as painted, but its own.
 const origin = $("map").getBoundingClientRect();
 exposureLayer.eachLayer(l => { if (!l.getRadius) return; const c = map.latLngToContainerPoint(l.getLatLng()), x = c.x + origin.left, y = c.y + origin.top;
   pills.forEach((p, i) => { const b = boxes[i], own = dots[i], ox = (own.left + own.right) / 2, oy = (own.top + own.bottom) / 2;
     if (Math.hypot(x - ox, y - oy) < 1) return;
-    if (Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)) < 9) fail(p.textContent + " covers a crossing circle of " + l.options.key); }); });
+    if (Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)) < l.getRadius() + .6) fail(p.textContent + " covers a crossing circle of " + l.options.key); }); });
 // Barriers keep their own numbered pills.
 $("showscreen").checked = true; draw();
 for (const s of document.querySelectorAll(".leaflet-screen-pane .rk span")) { const c = getComputedStyle(s);
@@ -2491,10 +2494,149 @@ if (!document.querySelector("#panel .tm.pri") || [...document.querySelectorAll("
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
-def test_the_danger_layer_is_ink_and_amber_with_labels_set_clear(pages: list[Path]) -> None:
+def test_the_danger_layer_is_crimson_and_pink_with_labels_set_clear(pages: list[Path]) -> None:
     for page in pages:
         if page.parent.name != "downtown":
             assert _result(page, DANGER, size=(1280, 800)) == ['data-ok="ok"'], page.parent.name
+
+
+# A danger street is as wide as a trip line carrying its people, a crossing's circle grows
+# with its people, both follow the zoom, and an open place keeps its number and its width.
+DANGER_SIZES = """
+const fail = why => { throw new Error(why); }, close = (a, b) => Math.abs(a - b) < 1e-6;
+$("mode").value = "walk"; $("mode").dispatchEvent(new Event("change"));
+// The demo has few places, and no crossing here: made-up ones, of both tiers, one far down its list.
+const e0 = run().exposure[0], [la, lo] = e0.lines[0][0], made = (rank, tier, count, d) => ({...e0, kind: "crossing", tag: "C" + rank, rank, tier, count, lines: [], spots: [[la + d, lo + d]]});
+run().exposure = [{...e0, tier: "priority"}, ...run().exposure.slice(1), made(1, "priority", 50, .002), made(2, "watch", 40, .0022), made(12, "watch", 10, .004)];
+$("showexposure").checked = true; draw();
+const r = run(), top = Math.max(...r.flow.map(x => x[1])), at = map.getCenter();
+if (r.exposure.some(e => typeof e.count !== "number")) fail("people not a number");
+const crossings = r.exposure.filter(e => e.spots.length), most = Math.max(...crossings.map(e => e.count));
+const layers = () => exposureLayer.getLayers().filter(l => l.options.pane === "exposure"), first = layers();
+const spot = {12: .48, 13: .62, 14: .8, 15: .95, 16: 1};
+for (const z of [12, 13, 14, 15, 16]) { map.setView(at, z, {animate: false});
+  if (layers().some((l, i) => l !== first[i])) fail("the layer was drawn anew at zoom " + z);
+  for (const l of first) { const e = r.exposure.find(x => x.tag === l.options.key), pri = e.tier === "priority";
+    if (l.getRadius) { const want = Math.max(2.6, (5 + 6 * Math.sqrt(e.count / most)) * spot[z] * (pri ? 1 : .8)); if (!close(l.getRadius(), want)) fail(e.tag + " radius " + l.getRadius() + ", not " + want);
+      if ((l.options.fillColor === "#fff") === pri) fail(e.tag + ": hollow is for watch"); }
+    else { const w = tripW(1 + 11 * Math.sqrt(Math.min(1, e.count / top))), want = pri ? Math.max(2.4, w * 1.05) : Math.max(1.6, w * .7); if (!close(l.options.weight, want)) fail(e.tag + " width " + l.options.weight + ", not " + want); } }
+  const tags = new Set(badgeLayer.getLayers().map(l => l.options.key)), shown = z < 14 ? 5 : z === 14 ? 10 : Infinity;
+  for (const e of r.exposure) if (tags.has(e.tag) !== (e.rank <= shown)) fail(e.tag + "'s number at zoom " + z); }
+if (flowLayer.getLayers().some(l => l.options.opacity !== .5)) fail("trips not stepped back");
+// A place whose number is hidden at this zoom shows it while open, at its own width.
+map.setView(at, 13, {animate: false});
+const low = r.exposure.find(e => e.rank > 5), mark = PLACE[low.tag].layer, tagged = () => badgeLayer.getLayers().some(l => l.options.key === low.tag);
+const size = () => mark.getRadius ? mark.getRadius() : mark.options.weight, was = size();
+mark.openPopup(PLACE[low.tag].at);
+if (!tagged() || size() !== was || mark.options.opacity !== 1) fail("the open place");
+if (!first.some(l => l !== mark && l.options.opacity < 1)) fail("the others did not fade");
+map.closePopup(); await new Promise(f => setTimeout(f, 50));
+if (tagged() || size() !== was || first.some(l => l.options.opacity !== 1)) fail("not as before once closed");
+// A press on the map near a crossing opens the nearest one.
+const c = crossings[0], own = first.find(l => l.options.key === c.tag), p = map.latLngToContainerPoint(own.getLatLng()), box = $("map").getBoundingClientRect();
+const near = {clientX: box.left + p.x + own.getRadius() + 3, clientY: box.top + p.y, bubbles: true};
+const pt = map.mouseEventToLayerPoint(near), nearest = first.filter(l => l.getRadius).sort((a, b) => map.latLngToLayerPoint(a.getLatLng()).distanceTo(pt) - a.getRadius() - map.latLngToLayerPoint(b.getLatLng()).distanceTo(pt) + b.getRadius())[0];
+cv._container.dispatchEvent(new MouseEvent("click", near));
+if (FOCUS !== nearest.options.key) fail("a press near " + nearest.options.key + " opened " + FOCUS);
+map.closePopup(); $("showexposure").checked = false; draw();
+if (flowLayer.getLayers().some(l => l.options.opacity !== .85)) fail("trips still faint");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_danger_places_are_sized_by_their_people_at_every_zoom(pages: list[Path]) -> None:
+    page = next(p for p in pages if p.parent.name == "all-destinations")
+    assert _result(page, DANGER_SIZES, RUN_WAITING, size=(1280, 800)) == ['data-ok="ok"']
+
+
+# Trip lines narrow as the map zooms out, by how crowded the whole run is, without being
+# drawn anew; what is drawn on them, the marks and the key keep step.
+WIDTHS = """
+const fail = why => { throw new Error(why); }, close = (a, b) => Math.abs(a - b) < 1e-6;
+for (const b of ["showflow", "showoverlap", "showagree", "showoutline"]) $(b).checked = true;
+draw(); const r = run(), at = map.getCenter(), top = Math.max(...r.flow.map(x => x[1])), full = new Map(r.flow.map(([i, f]) => [i, 1 + 11 * Math.sqrt(f / top)]));
+// The rule, worked out here for a crowded and an open run.
+const lat = D.edges.g[0][0][0], real = CROWD;
+for (const crowd of [real, 60000, 1]) for (const z of [12, 14, 16]) { map.setView(at, z, {animate: false}); CROWD = crowd;
+  const mpp = 40075016.7 * Math.cos(lat * Math.PI / 180) / (256 * 2 ** z), k = Math.min(1, Math.max(.22, 90000 / (mpp * crowd)));
+  for (const t of [0, .3, 1]) { const w = 1 + 11 * t; if (!close(tripW(w), Math.max(.75, w * (k === 1 ? 1 : k + (1 - k) * t * .55)))) fail("width at " + z + " for " + t); } }
+CROWD = real;
+// Two streets in one square kilometer, 100 m and 300 m, and one alone in another: by hand.
+const saved = D.edges.g, line = (la, lo, m) => [[la, lo], [la + m / 111200, lo]];
+D.edges.g = [line(.001, .001, 100), line(.001, .002, 300), line(.021, .001, 200)];
+const crowd = crowding(new Map([[0, 2], [1, 4], [2, 1]])); D.edges.g = saved;
+if (Math.abs(crowd - 1400) > 1e-6) fail("crowding " + crowd);
+CROWD = 60000;  // as crowded as a city, so every rule below is at work
+const flows = flowLayer.getLayers();
+for (const z of [12, 13, 14, 15, 16]) { map.setView(at, z, {animate: false});
+  if (flowLayer.getLayers().some((l, i) => l !== flows[i])) fail("drawn anew at zoom " + z);
+  const width = new Map(flows.map(l => [l.options.key, l.options.weight]));
+  for (const [i, w] of full) if (!close(width.get("e:" + i), tripW(w))) fail("trip line at zoom " + z);
+  overlapLayer.eachLayer(l => { if (l.options.weight < (width.get(l.options.key) || 1) + 3 - 1e-9) fail("the band hides behind its trips at zoom " + z); });
+  agreeLayer.eachLayer(l => { const w = full.get(+l.options.key.slice(2)) || 1; if (!close(l.options.weight, Math.max(2, 7 * tripW(w) / w))) fail("agreement at zoom " + z); });
+  const text = document.querySelector(".legend .kb").textContent, on = map.hasLayer(entranceLayer);
+  if (on !== (D.entrances.length > 0 && z >= 14) || text.includes("entrance") !== on) fail("entrances at zoom " + z);
+  const f = Math.max(.45, Math.min(1, 1 - .2 * (15 - z)));
+  if (DEST.some(l => l.getRadius && !close(l.getRadius(), 9 * f))) fail("destinations at zoom " + z);
+  if (outlineLayer.getLayers().some(l => l.setStyle && !close(l.options.weight, Math.max(.7, 2.5 * f * f)))) fail("outlines at zoom " + z);
+  const many = [...document.querySelectorAll(".legend .kb .sw")][1]; if (Math.abs(parseFloat(many.style.height) - tripW(12)) > .01) fail("the key's widest line at zoom " + z); }
+// Moving the map changes no line.
+const before = flows.map(l => l.options.weight).join(); map.panBy([300, 200], {animate: false});
+if (flows.map(l => l.options.weight).join() !== before) fail("a move changed the lines");
+// A press a little off a thin line opens the line nearest it.
+for (const b of ["showoverlap", "showagree"]) $(b).checked = false; draw();
+const lines = flowLayer.getLayers(), thin = lines.find(l => l.options.weight < 3 && map.getBounds().contains(l.getBounds().getCenter()) && l._parts.length);
+const q = thin._parts[0], mid = L_.point((q[0].x + q[1].x) / 2 + 4, (q[0].y + q[1].y) / 2 + 3), by = l => { const n = l.closestLayerPoint(mid); return n ? Math.max(0, n.distance - l.options.weight / 2) : Infinity; };
+const view = map.layerPointToContainerPoint(mid), frame = $("map").getBoundingClientRect();
+cv._container.dispatchEvent(new MouseEvent("click", {clientX: frame.left + view.x, clientY: frame.top + view.y, bubbles: true}));
+const got = map._popup && map.hasLayer(map._popup) && map._popup._source;
+if (!got || by(got) > Math.min(...lines.map(by)) + 1.5) fail("a press beside a thin line opened " + (got && got.options.key));
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_lines_and_marks_narrow_with_the_zoom_and_the_key_follows(pages: list[Path]) -> None:
+    for page in pages:
+        assert _result(page, WIDTHS) == ['data-ok="ok"'], page.parent.name
+
+
+# Names sit beside their street, never on each other, an area's name or a destination.
+NAMES_BESIDE = """
+const fail = why => { throw new Error(why); };
+$("showflow").checked = true; $("showoutline").checked = true; draw();
+// A name's box on screen: its center, turn and half sizes, read from the page.
+const box = e => { const b = e.getBoundingClientRect(), a = +(/rotate\\((-?[\\d.]+)deg/.exec(e.style.transform) || [0, 0])[1] * Math.PI / 180;
+  return {x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2, c: Math.cos(a), s: Math.sin(a), hw: e.offsetWidth / 2, hh: e.offsetHeight / 2, say: e.textContent, deg: a * 180 / Math.PI}; };
+const corners = q => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [q.x + i * q.hw * q.c - j * q.hh * q.s, q.y + i * q.hw * q.s + j * q.hh * q.c]);
+const apart = (p, q) => [p, q].some(m => [[m.c, m.s], [-m.s, m.c]].some(([x, y]) => { const [a, b] = [p, q].map(t => corners(t).map(v => v[0] * x + v[1] * y)); return Math.max(...a) <= Math.min(...b) || Math.max(...b) <= Math.min(...a); }));
+let count = 0;
+for (const z of [13, 14, 15, 16, 17]) { map.setView(map.getCenter(), z, {animate: false});
+  const all = [...document.querySelectorAll(".sl span")].map(box); count += all.length;
+  all.forEach((p, i) => { if (p.deg > 85.01 || p.deg < -95) fail(p.say + " upside down"); all.forEach((q, j) => { if (j > i && !apart(p, q)) fail("zoom " + z + ": " + p.say + " on " + q.say); }); });
+  if (z >= AREA_NAME_ZOOM) for (const q of [...document.querySelectorAll(".ol span")].map(box)) for (const p of all) if (!apart(p, q)) fail(p.say + " on the area " + q.say);
+  const m = $("map").getBoundingClientRect();
+  for (const l of DEST) if (l.getRadius) { const c = map.latLngToContainerPoint(l.getLatLng()), h = l.getRadius() / Math.SQRT2, q = {x: c.x + m.left, y: c.y + m.top, c: 1, s: 0, hw: h, hh: h}; for (const p of all) if (!apart(p, q)) fail(p.say + " on a destination"); } }
+if (!count) fail("no names at all");
+// One level street alone: its name goes 7.5 px above the painted edge, and further with a wider line.
+const c = map.getCenter(); LABELS.length = 0; LABELS.push(["Alone Road", c.lat, c.lng, 0, "M", 0]);
+for (const k in STREETS) STREETS[k] = []; D.edges.g = [[[c.lat, c.lng - .01], [c.lat, c.lng + .01]]]; LINE_INDEX = null;
+for (const o of D.places || [D.outline]) { delete o.point; o.rings = []; }
+$("showoutline").checked = false; outlineLayer.remove();
+const above = w => { LINE_W = new Map([[0, w]]); names(); const ms = labs.getLayers(); if (ms.length !== 1) fail(ms.length + " names"); return map.latLngToContainerPoint(c).y - map.latLngToContainerPoint(ms[0].getLatLng()).y; };
+if (Math.abs(above(4) - 9.5) > 1.01 || Math.abs(above(12) - 13.5) > 1.01) fail("not beside: " + above(4) + ", " + above(12));
+// A second street just above it, the same way: the name goes below instead.
+D.edges.g.push(D.edges.g[0].map(([la, lo]) => [map.containerPointToLatLng(map.latLngToContainerPoint([la, lo]).subtract([0, 16])).lat, lo])); LINE_INDEX = null;
+LINE_W = new Map([[0, 4], [1, 12]]); names();
+const ms = labs.getLayers(); if (ms.length !== 1 || map.latLngToContainerPoint(ms[0].getLatLng()).y <= map.latLngToContainerPoint(c).y) fail("not below");
+// A drag keeps a name that stays: the same mark, in the same place.
+map.panBy([20, 10], {animate: false}); if (labs.getLayers()[0] !== ms[0]) fail("a drag made the name again");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_street_names_sit_beside_their_street_and_clear_of_each_other(pages: list[Path]) -> None:
+    for page in pages:
+        assert _result(page, NAMES_BESIDE, size=(1280, 800)) == ['data-ok="ok"'], page.parent.name
 
 
 # On the all-destinations map, each destination's pop-up links to its own map, keeping
