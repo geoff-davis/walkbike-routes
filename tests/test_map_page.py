@@ -2552,6 +2552,14 @@ const said = {"3 px off a danger street": [[30, 3], "S1"], "on the trip line by 
 for (const v of Object.values(said)) v[0] = by(v[0]);
 const barrier = by([20, -56]), dotted = row(-60, -60, 60);
 for (const [what, [where, want]] of Object.entries(said)) { const got = await press(where) || null; if (got !== want) fail(what + " opened " + got); }
+// A finger reaches a crossing before the line under it, but always the nearer of two crossings.
+const finger = FINGER; FINGER = 4;
+if (await press(by([0, 66])) !== "C1" || await press(by([30, 1])) !== "S1") fail("a finger near one mark");
+const pair = [[-5, "C5"], [7, "C7"]].map(([x, key]) => { PLACE[key] = {}; return says(L_.circleMarker(by([x, 120]), {...pane, key, radius: 2.6, weight: 1.6, fillOpacity: 1})); });
+const between = by([0, 120]);
+for (const order of [pair, [...pair].reverse()]) { for (const l of pair) l.remove(); for (const l of pair) exposureLayer.removeLayer(l); for (const l of order) l.addTo(exposureLayer);
+  if (await press(between) !== "C5") fail("a finger opened the farther crossing"); }
+FINGER = finger;
 // A barrier's dotted line is as easy to press.
 says(L_.polyline(dotted, {pane: "screen", key: "b:x", weight: 2.5})).addTo(screenLayer); PLACE["b:x"] = {};
 if (await press(barrier) !== "b:x") fail("beside a barrier line");

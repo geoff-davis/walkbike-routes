@@ -800,11 +800,13 @@ const CASING=1.5; // px of white each side of a danger line
 // The danger place or barrier whose painted edge is nearest a point of the map, within slop px and
 // no further than best, the nearest line of the canvas.  A crossing lies on a street, so a finger,
 // which covers FINGER px about its point, reaches the crossing before the line beneath it.
-const FINGER=matchMedia("(pointer:coarse)").matches?4:0;
-function nearMark(p,slop,best){let hit=null;best=Math.min(best,slop);for(const g of [exposureLayer,screenLayer])g.eachLayer(l=>{if(!l.options.interactive||!l.setStyle)return;let d;
-    if(l.getRadius)d=Math.max(0,map.latLngToLayerPoint(l.getLatLng()).distanceTo(p)-l.getRadius()-l.options.weight/2-FINGER);
-    else{const c=l.closestLayerPoint(p);if(!c)return;d=Math.max(0,c.distance-l.options.weight/2);}
-    if(d<=best){best=d;hit=l;}});return hit;}
+// Circles are ranked against each other by their true distance, the last drawn first where they overlap alike.
+let FINGER=matchMedia("(pointer:coarse)").matches?4:0;
+function nearMark(p,slop,best){let line=null,circle=null,toLine=Math.min(best,slop),toCircle=Infinity;
+  for(const g of [exposureLayer,screenLayer])g.eachLayer(l=>{if(!l.options.interactive||!l.setStyle)return;
+    if(l.getRadius){const d=map.latLngToLayerPoint(l.getLatLng()).distanceTo(p)-l.getRadius()-l.options.weight/2;if(d<=toCircle){toCircle=d;circle=l;}return;}
+    const c=l.closestLayerPoint(p);if(!c)return;const d=Math.max(0,c.distance-l.options.weight/2);if(d<=toLine){toLine=d;line=l;}});
+  return circle&&Math.max(0,toCircle-FINGER)<=toLine?circle:line;}
 function draw(){
   const r=run(),col=modeColour(r.mode),cap=capOf(r),bands=shownBands(bandsOf(r.summary),cap);
   for(const k in PLACE)delete PLACE[k];BADGES.length=0;DLINES.length=0;DSPOTS.length=0;
