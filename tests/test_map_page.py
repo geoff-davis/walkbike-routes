@@ -2532,12 +2532,30 @@ if (!tagged() || size() !== was || mark.options.opacity !== 1) fail("the open pl
 if (!first.some(l => l !== mark && l.options.opacity < 1)) fail("the others did not fade");
 map.closePopup(); await new Promise(f => setTimeout(f, 50));
 if (tagged() || size() !== was || first.some(l => l.options.opacity !== 1)) fail("not as before once closed");
-// A press on the map near a crossing opens the nearest one.
-const c = crossings[0], own = first.find(l => l.options.key === c.tag), p = map.latLngToContainerPoint(own.getLatLng()), box = $("map").getBoundingClientRect();
-const near = {clientX: box.left + p.x + own.getRadius() + 3, clientY: box.top + p.y, bubbles: true};
-const pt = map.mouseEventToLayerPoint(near), nearest = first.filter(l => l.getRadius).sort((a, b) => map.latLngToLayerPoint(a.getLatLng()).distanceTo(pt) - a.getRadius() - map.latLngToLayerPoint(b.getLatLng()).distanceTo(pt) + b.getRadius())[0];
-cv._container.dispatchEvent(new MouseEvent("click", near));
-if (FOCUS !== nearest.options.key) fail("a press near " + nearest.options.key + " opened " + FOCUS);
+// Presses go where the browser sends them, by what is under the point.
+const box = $("map").getBoundingClientRect();
+// A place on the map, as opening a pop-up may move the map; the last pop-up fades out first.
+const press = async where => { map.closePopup(); await new Promise(f => setTimeout(f, 400)); const q = map.latLngToContainerPoint(where), x = box.left + q.x, y = box.top + q.y; document.elementFromPoint(x, y).dispatchEvent(new MouseEvent("click", {clientX: x, clientY: y, bubbles: true})); return FOCUS || (map._popup && map.hasLayer(map._popup) && map._popup._source.options.key); };
+// One street, one crossing and one trip line, alone on the map, each apart from the others.
+for (const b of ["showflow", "showcells", "showscreen", "showoverlap", "showagree"]) $(b).checked = false;
+draw(); map.setView(at, 13, {animate: false}); badgeLayer.clearLayers(); BADGES.length = 0;
+const by = d => map.containerPointToLatLng(map.latLngToContainerPoint(at).add(d)), row = (dy, x0, x1) => [by([x0, dy]), by([x1, dy])].map(q => [q.lat, q.lng]);
+exposureLayer.clearLayers(); flowLayer.clearLayers();
+for (const g of [cellLayer, overlapLayer, agreeLayer]) g.clearLayers();
+for (const l of [...labs.getLayers(), ...DEST]) l.remove(); entranceLayer.remove();
+const pane = {pane: "exposure"}, says = l => l.bindPopup("x");
+says(L_.polyline(row(0, -60, 60), {...pane, key: "S1", weight: 1.6})).addTo(exposureLayer);
+says(L_.circleMarker(by([0, 60]), {...pane, key: "C1", radius: 3.6, weight: 1.6, fillOpacity: 1})).addTo(exposureLayer);
+says(L_.polyline(row(70, -60, 60), {renderer: cv, key: "e:1", weight: 2})).addTo(flowLayer);
+for (const k of ["S1", "C1"]) PLACE[k] = PLACE[k] || {};
+const said = {"3 px off a danger street": [[30, 3], "S1"], "on the trip line by a crossing": [[0, 70], "e:1"], "nearer the crossing": [[0, 66], "C1"], "on the crossing": [[0, 60], "C1"], "nothing in reach": [[0, 30], null]};
+for (const v of Object.values(said)) v[0] = by(v[0]);
+const barrier = by([20, -56]), dotted = row(-60, -60, 60);
+for (const [what, [where, want]] of Object.entries(said)) { const got = await press(where) || null; if (got !== want) fail(what + " opened " + got); }
+// A barrier's dotted line is as easy to press.
+says(L_.polyline(dotted, {pane: "screen", key: "b:x", weight: 2.5})).addTo(screenLayer); PLACE["b:x"] = {};
+if (await press(barrier) !== "b:x") fail("beside a barrier line");
+map.closePopup(); draw(); $("showflow").checked = true; draw();
 map.closePopup(); $("showexposure").checked = false; draw();
 if (flowLayer.getLayers().some(l => l.options.opacity !== .85)) fail("trips still faint");
 """
@@ -2579,7 +2597,11 @@ for (const z of [12, 13, 14, 15, 16]) { map.setView(at, z, {animate: false});
   const f = Math.max(.45, Math.min(1, 1 - .2 * (15 - z)));
   if (DEST.some(l => l.getRadius && !close(l.getRadius(), 9 * f))) fail("destinations at zoom " + z);
   if (outlineLayer.getLayers().some(l => l.setStyle && !close(l.options.weight, Math.max(.7, 2.5 * f * f)))) fail("outlines at zoom " + z);
-  const many = [...document.querySelectorAll(".legend .kb .sw")][1]; if (Math.abs(parseFloat(many.style.height) - tripW(12)) > .01) fail("the key's widest line at zoom " + z); }
+  const many = [...document.querySelectorAll(".legend .kb .sw")][1]; if (Math.abs(parseFloat(many.style.height) - tripW(12)) > .01) fail("the key's widest line at zoom " + z);
+  // Every other line in the key keeps step with the map's.
+  const seen = (label, want) => { const row = [...document.querySelectorAll(".legend .kb div")].find(d => d.textContent.trim() === label); if (row && Math.abs(parseFloat(row.querySelector(".sw").style.height) - want) > .01) fail(label + " in the key at zoom " + z); return !!row; };
+  if (D.agreement[r.agree || r.mode] && !(seen("under every route model tested", agreeW(12)) && seen("under only some of them", agreeW(12)))) fail("no agreement in the key");
+  if (overlapLayer.getLayers().length && !Object.keys(OVERLAP).some(t => seen(t, bandW(0)))) fail("no overlap in the key"); }
 // Moving the map changes no line.
 const before = flows.map(l => l.options.weight).join(); map.panBy([300, 200], {animate: false});
 if (flows.map(l => l.options.weight).join() !== before) fail("a move changed the lines");

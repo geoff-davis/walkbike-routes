@@ -410,12 +410,12 @@ const STREETS=D.streets,LABELS=D.labels;
 const SW={P:[.8,"#c9ced1"],S:[1,"#dde1e3"],L:[2.6,"#dde1e3"],T:[3.6,"#c3cacf"],M:[5,"#a7b0b6"]},cv=L_.canvas({padding:.4,tolerance:matchMedia("(pointer:coarse)").matches?10:6});
 // A press on the canvas goes to the line nearest it, not the last drawn within reach, so a thin
 // line is as easy to open as a wide one; a square of travel time only where no line is in reach.
-// First of all it goes to a danger crossing within reach: those are small, zoomed out.
+// The danger places and barriers, drawn above the canvas and thin when zoomed out, count too.
 // (Leaflet 1.9 renderer internals; the vendored copy is fixed.  Set before the canvas is made.)
 cv._onClick=function(e){const p=this._map.mouseEventToLayerPoint(e),press=e.type==="click"||e.type==="preclick";let hit=null,best=Infinity;
   for(let o=this._drawFirst;o;o=o.next){const l=o.layer;if(!l.options.interactive||!l._containsPoint(p)||press&&this._map._draggableMoved(l))continue;
     const c=l instanceof L_.Polygon?null:l.closestLayerPoint(p),d=c?Math.max(0,c.distance-l.options.weight/2):1e6;if(d<=best){best=d;hit=l;}}
-  const spot=press&&nearSpot(p,this.options.tolerance);if(spot&&!this._map._draggableMoved(spot))hit=spot;
+  const above=press&&nearMark(p,this.options.tolerance,best);if(above&&!this._map._draggableMoved(above))hit=above;
   this._fireEvent(hit?[hit]:false,e);};
 // Streets beyond any modeled trip (their class's key in lower case) are faded, not hidden.
 let whites=[];
@@ -797,8 +797,14 @@ function fit(){const m=$("map"),h=m.clientHeight,w=m.clientWidth,tall=s=>{const 
 const dangerW=(w,first)=>first?Math.max(2.4,tripW(w)*1.05):Math.max(1.6,tripW(w)*.7);
 const dangerR=(x,first)=>{const z=map.getZoom();return Math.max(2.6,x*(z>=16?1:z>=15?.95:z>=14?.8:z>=13?.62:.48)*(first?1:.8));};
 const CASING=1.5; // px of white each side of a danger line
-// The danger crossing whose edge is nearest a point of the map, within slop px of it.
-function nearSpot(p,slop){let hit=null,best=slop;exposureLayer.eachLayer(l=>{if(!l.getRadius)return;const d=map.latLngToLayerPoint(l.getLatLng()).distanceTo(p)-l.getRadius();if(d<=best){best=d;hit=l;}});return hit;}
+// The danger place or barrier whose painted edge is nearest a point of the map, within slop px and
+// no further than best, the nearest line of the canvas.  A crossing lies on a street, so a finger,
+// which covers FINGER px about its point, reaches the crossing before the line beneath it.
+const FINGER=matchMedia("(pointer:coarse)").matches?4:0;
+function nearMark(p,slop,best){let hit=null;best=Math.min(best,slop);for(const g of [exposureLayer,screenLayer])g.eachLayer(l=>{if(!l.options.interactive||!l.setStyle)return;let d;
+    if(l.getRadius)d=Math.max(0,map.latLngToLayerPoint(l.getLatLng()).distanceTo(p)-l.getRadius()-l.options.weight/2-FINGER);
+    else{const c=l.closestLayerPoint(p);if(!c)return;d=Math.max(0,c.distance-l.options.weight/2);}
+    if(d<=best){best=d;hit=l;}});return hit;}
 function draw(){
   const r=run(),col=modeColour(r.mode),cap=capOf(r),bands=shownBands(bandsOf(r.summary),cap);
   for(const k in PLACE)delete PLACE[k];BADGES.length=0;DLINES.length=0;DSPOTS.length=0;
@@ -1140,14 +1146,14 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
     const cap=capOf(r);if(cap!==null&&cap>(bands[bands.length-1]||0))h+=`<div><span class="sq" style="background:${SEQ[Math.min(bands.length,SEQ.length-1)]}"></span>${dec(lo)}–${dec(cap)} min</div>`;
     if(cap!==null)h+=`<div class="note" style="color:#5d646c">Not shaded: areas over ${dec(cap)} min, and where no homes are counted.</div>`;
     else{if(bands.length)h+=`<div><span class="sq" style="background:${SEQ[Math.min(bands.length,SEQ.length-1)]}"></span>over ${dec(lo)} min</div>`;h+=`<div><span class="sq" style="background:${NEVER}"></span>cannot get there</div><div class="note" style="color:#5d646c">Not shaded: where no homes are counted.</div>`;}}
-  if(D.agreement[r.agree||r.mode]&&$("showagree").checked)h+=`<b>Model agreement: the busiest 10% of streets with trips</b><div><span class="sw" style="background:#111;opacity:.55;height:7px"></span>under every route model tested</div><div><span class="sw" style="background:#e08a1e;height:7px"></span>under only some of them</div><div class="note" style="color:#5d646c">Compares the ${D.runs.filter(x=>x.mode===r.mode&&limitKey(x)===limitKey(r)).length} route models tested for ${esc((MODE[r.mode]||r.mode).toLowerCase())}${limitKey(r)!==""?` within ${dec(r.limit)} minutes`:capOf(r)!==null?` within ${dec(capOf(r))} minutes, the longest trip counted`:""}.</div>`;
-  if(overlapOf(run()).length&&$("showoverlap").checked)h+=`<b>Car and ${OVERLAP_WITH[run().mode]||"walk/bike"} overlap</b>${Object.entries(OVERLAP).map(([t,c])=>`<div><span class="sw" style="background:${c};height:9px"></span>${t}</div>`).join("")}<div class="note" style="color:#5d646c">A blue band around the trips line. Car trips are modeled trips to ${ALL?"these destinations":"this destination"} only, not all traffic. Where to look, not a measure of traffic danger.</div>`;
+  if(D.agreement[r.agree||r.mode]&&$("showagree").checked)h+=`<b>Model agreement: the busiest 10% of streets with trips</b><div><span class="sw" style="background:#111;opacity:.55;height:${agreeW(fullW(1))}px"></span>under every route model tested</div><div><span class="sw" style="background:#e08a1e;height:${agreeW(fullW(1))}px"></span>under only some of them</div><div class="note" style="color:#5d646c">Compares the ${D.runs.filter(x=>x.mode===r.mode&&limitKey(x)===limitKey(r)).length} route models tested for ${esc((MODE[r.mode]||r.mode).toLowerCase())}${limitKey(r)!==""?` within ${dec(r.limit)} minutes`:capOf(r)!==null?` within ${dec(capOf(r))} minutes, the longest trip counted`:""}.</div>`;
+  if(overlapOf(run()).length&&$("showoverlap").checked)h+=`<b>Car and ${OVERLAP_WITH[run().mode]||"walk/bike"} overlap</b>${Object.entries(OVERLAP).map(([t,c])=>`<div><span class="sw" style="background:${c};height:${bandW(0)}px"></span>${t}</div>`).join("")}<div class="note" style="color:#5d646c">A blue band around the trips line. Car trips are modeled trips to ${ALL?"these destinations":"this destination"} only, not all traffic. Where to look, not a measure of traffic danger.</div>`;
   if(r.exposure.length&&$("showexposure").checked){const one=t=>r.exposure.find(x=>(x.tier==="priority")===(t==="priority"))||{tag:t==="priority"?"S1":"C1",tier:t};
     h+=`<b>Where routes meet traffic danger</b>${["priority","watch"].map(t=>`<div><span class="sw" style="background:${TIER_COL[t]};height:${dangerW(fullW(1),t==="priority")}px"></span>${tierMark(one(t))} ${t==="priority"?"Priority":"Watch"}</div>`).join("")}<div class="note" style="color:#5d646c">Wider or larger: more people. A street is drawn all along at the width of its busiest point. S: along a street. C: a crossing, hollow for watch. Numbered by rank: zoom in to see more numbers.</div>`;}
   const LS=screenOf(r);
   if(LS.length&&$("showscreen").checked){h+=`<b>Barriers: where a change would open new routes</b>`;
     for(const t of treatments(LS)){const c=treatColour(LS.find(x=>x.treatment===t).key),at=LS.some(x=>x.treatment===t&&x.points.length);
-      h+=`<div><span class="sw" style="${at?`border:3px solid ${c};border-radius:50%;width:8px;height:8px;background:none`:`background:repeating-linear-gradient(90deg,${c} 0 2px,transparent 2px 6px)`}"></span>${esc(t)}, numbered by rank</div>`;}}
+      h+=`<div><span class="sw" style="${at?`border:3px solid ${c};border-radius:50%;width:8px;height:8px;background:none`:`background:repeating-linear-gradient(90deg,${c} 0 2px,transparent 2px 6px);height:${barrierW()}px`}"></span>${esc(t)}, numbered by rank</div>`;}}
   if(D.outlines.length&&$("showoutline").checked){h+="<b>Outlines</b>";
     const line=served=>`<span class="sw" style="background:${served?OUTLINE_COL:`repeating-linear-gradient(90deg,${OUTLINE_COL} 0 8px,transparent 8px 12px)`};height:${outlineW()}px"></span>`;
     if(D.outlines.length<=OUTLINES_BY_NAME)for(const o of D.outlines)h+=`<div>${line(o.served)}${esc(o.name)}</div>`;
