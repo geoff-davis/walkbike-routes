@@ -120,6 +120,9 @@ body.printing #banner{display:block}
 /* More options opens under its button, over the map, so the controls stay one row. */
 #more{position:absolute;z-index:1500;top:100%;margin-top:-4px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px 14px;max-width:min(30rem,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--card)}
 #more label{color:var(--fg)}
+/* On a laptop the row never breaks: the Destination menu gives way first, its name cut short, so the tools
+   stay where they are when the mode, the limits or a button's words change. */
+@media (min-width:1240px){#bar,#pick{flex-wrap:nowrap}#bar>*,#pick>*{flex:none}#bar>#pick,#pick>#destwrap{flex:0 1000 auto;min-width:0}#dest{flex:0 1 auto;min-width:5em;text-overflow:ellipsis}#bar>#tools{flex:0 1 auto;flex-wrap:nowrap}#copy{flex:0 1 auto}#print{flex:none}}
 /* The side panel and the parts only a phone shows: on a wide screen the panel stands beside the map. */
 #sheet{display:contents}#grip,.ph{display:none}
 /* Layers is a button on the map that opens its panel, closed at first on every screen so the map shows (bsc#223).

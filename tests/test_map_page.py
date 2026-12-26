@@ -2085,6 +2085,44 @@ def test_a_laptop_gets_one_row_of_controls_and_the_layers_and_key_on_the_map(
         tiled.unlink(missing_ok=True)
 
 
+# The tools stay in the row, at the right, whatever the mode, the limits and the buttons say:
+# a long destination's menu gives way to them.
+STAYS = """
+const fail = why => { throw new Error(why); };
+const box = e => e.getBoundingClientRect(), row = ["modesw", "dest", "limit", "morebtn", "guidelink", "copy", "print"].map($);
+const check = when => { const seen = row.filter(e => e.offsetParent);
+  if (Math.max(...seen.map(e => box(e).top)) >= Math.min(...seen.map(e => box(e).bottom))) fail(when + ": more than one row: " + seen.map(e => e.id + " " + Math.round(box(e).top)));
+  seen.forEach((e, i) => { if (i && box(e).left < box(seen[i - 1]).right) fail(when + ": " + e.id + " overlaps"); });
+  if (Math.abs(innerWidth - 16 - box($("print")).right) > 1) fail(when + ": Print is not at the right: " + box($("print")).right);
+  if (box($("dest")).width < 65) fail(when + ": the destination menu is " + box($("dest")).width + " px"); };
+if ($("modesw").children.length !== 3 || !$("guidelink").offsetParent) fail("the fullest row");
+for (const b of [...$("modesw").children, $("modesw").children[0]]) {
+  b.click();
+  for (const o of [...$("limit").options]) { $("limit").value = o.value; $("limit").dispatchEvent(new Event("change")); check(b.dataset.mode + " " + o.textContent); }
+  const words = $("copy").textContent;
+  for (const w of ["Link copied", "Copy the address from the address bar"]) { $("copy").textContent = w; check(b.dataset.mode + " " + w); }
+  $("copy").textContent = words;
+}
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("width", [1240, 1280, 1440])
+def test_the_tools_keep_their_place_beside_a_long_destination(
+    pages: list[Path], width: int
+) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    text = page.read_text().replace("Demo Elementary", LONG_NAME)
+    limit = "`${dec(+k)} min`;limitSel.appendChild"
+    assert LONG_NAME in text and text.count(limit) == 1
+    long = page.with_name("_long.html")
+    long.write_text(text.replace(limit, "`12.5 min`;limitSel.appendChild"))
+    try:
+        assert _result(long, STAYS, size=(width, 800)) == ['data-ok="ok"']
+    finally:
+        long.unlink(missing_ok=True)
+
+
 # A small window: the key, opened, still clears the background switch and the open Layers panel.
 SMALL_WINDOW = """
 const fail = why => { throw new Error(why); };
