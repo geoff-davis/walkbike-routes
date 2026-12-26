@@ -2094,6 +2094,12 @@ const check = when => { const seen = row.filter(e => e.offsetParent);
   if (Math.max(...seen.map(e => box(e).top)) >= Math.min(...seen.map(e => box(e).bottom))) fail(when + ": more than one row: " + seen.map(e => e.id + " " + Math.round(box(e).top)));
   seen.forEach((e, i) => { if (i && box(e).left < box(seen[i - 1]).right) fail(when + ": " + e.id + " overlaps"); });
   if (Math.abs(innerWidth - 16 - box($("print")).right) > 1) fail(when + ": Print is not at the right: " + box($("print")).right);
+  // Every control, with its label, has its own ground: a press on it reaches it.
+  const parts = [$("modewrap"), $("destwrap"), $("limitwrap"), ...row.slice(3)].filter(e => e.offsetParent);
+  parts.forEach((e, i) => { if (i && box(e).left < box(parts[i - 1]).right) fail(when + ": " + e.id + " covers " + parts[i - 1].id); });
+  for (const e of seen.slice(1)) for (const f of [.1, .5, .95]) { const r = box(e), hit = document.elementFromPoint(r.left + f * r.width, (r.top + r.bottom) / 2);
+    if (!hit || !e.contains(hit)) fail(when + ": a press on " + e.id + " reaches " + (hit && (hit.id || hit.tagName))); }
+  for (const e of [$("destwrap"), $("copy")]) if (e.scrollWidth > e.clientWidth + 1) fail(when + ": " + e.id + " spills over");
   if (box($("dest")).width < 65) fail(when + ": the destination menu is " + box($("dest")).width + " px"); };
 if ($("modesw").children.length !== 3 || !$("guidelink").offsetParent) fail("the fullest row");
 for (const b of [...$("modesw").children, $("modesw").children[0]]) {
