@@ -1086,7 +1086,7 @@ def page(data: dict[str, Any], manifest: dict[str, Any], *, offline: bool = Fals
     rules = run_rules(manifest)
     fills = {
         "/*TITLE*/": html.escape(_title(str(data["name"]), str(manifest.get("study", "")))),
-        "/*MODES*/": compact(text.MODE_NAMES),
+        "/*MODES*/": compact(text.MAP_MODE_NAMES),
         "/*WARN*/": html.escape(warn),
         "/*NOTCOUNTS*/": html.escape(NOT_COUNTS),
         "/*CREDITS*/": html.escape("; ".join(credits)),

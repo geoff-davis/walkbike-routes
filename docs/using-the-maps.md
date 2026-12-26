@@ -6,7 +6,7 @@ staff who want to find places worth a closer look. It answers three questions:
 - Where do many people's routes meet traffic danger?
 - Which single change, such as a crosswalk or a signal, would open better
   routes?
-- Where do walking or cycling routes share streets with cars going to the
+- Where do walking or biking routes share streets with cars going to the
   same place?
 
 The pictures are of the made-up demo town, so every street and number in
@@ -65,9 +65,10 @@ destination has a single map and no Destination menu.
   has, then how many people can get there within the limit and the middle
   trip time among them. Under them are the first few priority places and a
   link that lists them all.
-- **The row above the map** has the **Destination** menu, a switch between
-  **Walking** and **Cycling** (and **Driving**, where a study also models
-  car trips to the destination, such as school drop-off), the **Longest
+- **The row above the map** starts with a switch between **Biking** and
+  **Walking** (and **Driving**, where a study also models car trips to the
+  destination, such as school drop-off). The title names the choice. Then
+  come the **Destination** menu, the **Longest
   trip** menu, **More options**
   and **How to use this map**, which opens this guide. **Copy link** and
   **Print** are at its right.
@@ -118,8 +119,8 @@ button out.
 ![The demo school's map on a phone, with Where routes meet traffic danger on](images/guide/phone.png)
 
 On a narrow screen the map fills the screen under two rows of controls:
-the destination, **Longest trip** and **Filters**, then **Walking** and
-**Cycling** across the screen. A long destination name is cut short in
+**Biking** and **Walking** across the screen, then the destination,
+**Longest trip** and **Filters**. A long destination name is cut short in
 the menu; open it to read the names in full. **Filters**
 holds what **More options** holds on a wide screen, with the link to this
 guide, **Copy link** and **Print**.
@@ -206,7 +207,7 @@ Two terms:
 ![Blue bands on the streets near the school](images/guide/car-overlap.png)
 
 Tick **Car overlap**, under **More options**, to see where walking or
-cycling routes and car trips to the same place use the same streets. For a school, that is where
+biking routes and car trips to the same place use the same streets. For a school, that is where
 children's routes meet drop-off traffic.
 
 - **A blue band** around the trips line marks a street that is busy with
@@ -346,7 +347,8 @@ without them is not saying that the area has no crashes.
   far it is zoomed in, the layers you have ticked, the background, and the
   place whose pop-up is open, which opens again. The page's address is that
   same link, so copying the address does the same.
-- **Older links** still open. A link made before the layers were part of
+- **Older links** still open. A new link starts with `biking`, `walking` or
+  `driving`; one made before that opens the same view. A link made before the layers were part of
   it opens its view with the layers a map starts with; one made before the
   background was part of it opens on the built-in streets.
 - **Printing:** **Print** makes a landscape page on US Letter paper.
