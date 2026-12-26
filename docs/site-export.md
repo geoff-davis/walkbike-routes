@@ -48,9 +48,14 @@ The menu opens the next map on the same view, which it passes after the
 `#` of the address, and **Copy link** copies the page's own
 address with the view in it. So keep whatever follows the `#` when
 redirecting or rewriting a map's address. Its parts, separated by commas:
-latitude, longitude, zoom, the run (mode, route model and longest trip counted), a
+the mode in a word (`biking`, `walking` or `driving`), latitude, longitude,
+zoom, the run (mode, route model and longest trip counted), a
 place to open, and the layers that are on, joined by hyphens (`none` for
-none). A link with fewer parts, as older ones have, still opens.
+none). A link with fewer parts still opens, and so does an older one, which
+starts at the latitude. The word alone (`#walking`), or with a position
+(`#walking,37.38000,-122.11000,15`), opens that mode as the study opens it,
+at its chosen longest trip. Where the word and the run differ, the run is
+used.
 
 ## Publishing is opt-in
 
@@ -363,6 +368,11 @@ it. It puts a block of links in the site bar, as JSON:
 - `place` (optional) opens it on one place: `{lat}`, `{lng}` and `{zoom}`
   are filled in. A crossing opens on its point at zoom 18; a street opens on
   its stretch, at zoom 13 to 17.
+- `{mode}` (optional), in `area` or `place`, is filled in with `biking` or
+  `walking`, the way of getting there on show (`biking` when that is
+  driving), for a crash map whose addresses start with that word:
+  `"/city/crashes/#{mode}"` and `"/city/crashes/#{mode},{lat},{lng},{zoom}"`.
+  Addresses without it are used as they are.
 - `covers` (optional) is the south-west and north-east corners of the area
   the crash map covers. A place not wholly inside it links to `area`
   instead, saying that it is outside the crash map's area.

@@ -602,7 +602,8 @@ if ($("layers").scrollWidth > $("layers").clientWidth) flunk("a layer's name is 
 if (document.documentElement.scrollWidth > innerWidth) flunk("the page is " + document.documentElement.scrollWidth + " px wide");
 const notice = document.querySelector("#panel .pwarn").textContent.trim();
 if (!notice || /Made-up town/.test(notice)) flunk("the notice a real study's map has: " + notice);
-if (document.querySelector("#panel .pwarn").getBoundingClientRect().height > 24) flunk("the notice takes more than one line");
+const nb = document.querySelector("#panel .pwarn");
+if (nb.scrollWidth > nb.clientWidth || nb.getBoundingClientRect().height > 48) flunk("the notice is cut off, or takes more than two lines");
 """
 
 
@@ -674,7 +675,7 @@ for (const mode of [...$("mode").options].map(o => o.value)) {
   const own = ((D.overlap[mode] || {})[limitKey(run())] || []).map(x => x[0]).sort().join();
   if (overlapLayer.getLayers().length !== own.split(",").filter(Boolean).length)
     throw new Error(`${mode}: ${overlapLayer.getLayers().length} bands, ${own}`);
-  const word = {walk: "walking", bike: "cycling"}[mode];
+  const word = {walk: "walking", bike: "biking"}[mode];
   if (own && word && !lg.getContainer().textContent.includes(`Car and ${word} overlap`))
     throw new Error(`${mode}: key does not name ${word}`);
 }
@@ -929,7 +930,7 @@ sel.selectedIndex = %d; sel.dispatchEvent(new Event("change"));
 # map) keeps the choice with its checkbox hidden, so it is back on the next page.
 ARRIVED = """
 if (!location.pathname.endsWith("%s")) throw new Error("opened " + location.pathname);
-if (location.hash.startsWith("#,,,")) throw new Error("the address was not tidied: " + location.hash);
+if (location.hash.includes(",,,,")) throw new Error("the address was not tidied: " + location.hash);
 const sel = $("dest");
 if (sel.options[sel.selectedIndex].textContent !== "%s") throw new Error("chosen: " + sel.selectedIndex);
 if ($("mode").value !== "walk") throw new Error("mode: " + $("mode").value);
@@ -1062,6 +1063,12 @@ if (innerWidth !== %d) fail("the frame is " + innerWidth + " px wide");
 $("sheet").style.transition = "none";
 if (!$("more").hidden || $("morebtn").getAttribute("aria-expanded") !== "false") fail("Filters starts open");
 if ($("morebtn").textContent !== "Filters") fail("the button for the rest reads " + $("morebtn").textContent);
+const h1 = document.querySelector("h1"), sw = $("modesw"), word = $("titlemode");
+if (word.textContent !== {bike: "Biking", walk: "Walking"}[run().mode] + " routes") fail("the title: " + word.textContent);
+if (h1.scrollWidth > h1.clientWidth || word.getClientRects().length > 1 || box(word).right > innerWidth) fail("the title is cut off or broken");
+if (box(sw).top < box(h1).bottom || box(sw).top - box(h1).bottom > 12 || box(sw).bottom > box($("destwrap")).top) fail("the switch is not directly under the title");
+if (box(sw).width < innerWidth - 30 || shown($("mode"))) fail("the switch is not across the screen");
+for (const b of sw.children) if (box(b).height < 44 || b.scrollWidth > b.clientWidth || !shown(b.querySelector("svg"))) fail("a mode is cut off: " + b.textContent);
 if (document.querySelector(".legend details").open) fail("the key starts open");
 if (shown($("layers")) || $("laybtn").getAttribute("aria-expanded") !== "false") fail("the layers start open");
 if (getComputedStyle($("banner")).display !== "none") fail("the banner repeats the panel's title");
@@ -1085,12 +1092,12 @@ if (map.right - zoom.right > 20 || zoom.top - map.top > 20 || Math.abs(lb.top - 
 const key = box(document.querySelector(".legend"));
 if (key.left - map.left > 20 || key.bottom > sh.top || sh.top - key.bottom > 60) fail("the Key button is not at the bottom left, over the sheet (" + Math.round(sh.top - key.bottom) + " px)");
 if (box(document.querySelector(".leaflet-control-attribution")).bottom > sh.top + 0.5) fail("the credits are under the sheet");
-// The sheet's peek: the headline, the notice in one line, and the row that opens the lists.
+// The sheet's peek: the headline, the whole notice, and the row that opens the lists.
 if (Math.abs(sh.height - peekH()) > 1 || sh.bottom < innerHeight - 1) fail("the sheet's peek is " + sh.height + " px at " + sh.bottom);
 const warn = document.querySelector("#panel .pwarn");
 if (!warn || warn.textContent !== document.querySelector("#titlebar .warn").textContent.trim()) fail("the notice is not in the sheet");
 if (shown(document.querySelector("#titlebar .warn"))) fail("the notice is in the header as well");
-if (box(warn).height > 24) fail("the notice takes " + box(warn).height + " px");
+if (warn.scrollWidth > warn.clientWidth || warn.scrollHeight > warn.clientHeight + 1 || box(warn).bottom > innerHeight) fail("the notice is cut off");
 const tl = $("tolists");
 const listed = !!$("lists").children.length;
 if (listed !== !!tl || tl && (box(tl).bottom > innerHeight || box(tl).top < sh.top)) fail("the row for the lists is not in the peek: " + listed + " " + (tl && [box(tl).top, box(tl).bottom, sh.top, innerHeight]));
@@ -1182,7 +1189,7 @@ LONG_NAME = "Saint Bartholomew the Great Elementary and Middle School"
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
-@pytest.mark.parametrize("width", [320, 390, 760])
+@pytest.mark.parametrize("width", [320, 360, 390, 760])
 def test_the_map_fits_a_phone_and_opens_on_the_map(pages: list[Path], width: int) -> None:
     for page in pages:
         text = page.read_text().replace("Demo Elementary", LONG_NAME)
@@ -1430,7 +1437,7 @@ const r = run();
 if (!r.label || r.label === r.preset) fail("no short name for the route model: " + r.label);
 for (const said of ["Route model in use: " + r.label, r.title, "How this route model works", "Within 5 minutes",
     "Routes per starting point, on average", "a group of residents counted at one place", "(" + r.summary.decay_curve + ")",
-    "one route model for cycling"]) if (!text().includes(said)) fail("Model details lacks: " + said);
+    "one route model for biking"]) if (!text().includes(said)) fail("Model details lacks: " + said);
 if (text().includes("under each route model") || text().includes("Model agreement")) fail("a comparison with one model");
 if (document.querySelector("#panel > p:last-child").textContent.includes(r.label)) fail("the model is named outside Model details");
 details().open = true; details().dispatchEvent(new Event("toggle"));
@@ -1469,7 +1476,7 @@ if (!short.includes("Compares the 2 route models tested for walking within 5 min
 if (short.includes("longest trip counted")) fail("the key speaks of the full limit at a shorter one");
 $("mode").value = "bike"; $("mode").dispatchEvent(new Event("change"));
 if ($("agreewrap").style.display !== "none") fail("Model agreement offered for one model");
-if (!text().includes("one route model for cycling") || text().includes("Model agreement")) fail("cycling: " + text());
+if (!text().includes("one route model for biking") || text().includes("Model agreement")) fail("cycling: " + text());
 """
 
 # Every destination together has no figures of its own, but still names its route model.
@@ -1640,7 +1647,7 @@ def test_tiny_values_never_read_zero_in_the_key(pages: list[Path]) -> None:
 # kind, and the background. Closing the pop-up takes the place out of the address.
 OPEN_PLACE = """
 const fail = why => { throw new Error(why); };
-const slot = i => decodeURIComponent(location.hash.slice(1).split(",")[i] || "");
+const slot = i => decodeURIComponent(location.hash.slice(1).split(",")[i + 1] || "");
 const shown = async fragment => { const done = new Promise(ok => addEventListener("hashchange", ok, {once: true}));
   location.hash = fragment; await done; };
 if (slot(4) !== "%s") fail("the linked place is not in the address: " + location.hash);
@@ -1715,7 +1722,7 @@ def test_a_shared_link_keeps_the_background(pages: list[Path], fragment: str, ti
 # alone decides which pop-up is open: none when its place is empty or not on the map.
 COINCIDENT = """
 const fail = why => { throw new Error(why); };
-const slot = i => decodeURIComponent(location.hash.slice(1).split(",")[i] || "");
+const slot = i => decodeURIComponent(location.hash.slice(1).split(",")[i + 1] || "");
 const shown = async fragment => { const done = new Promise(ok => addEventListener("hashchange", ok, {once: true}));
   location.hash = fragment; await done; };
 const openOne = () => { let o = null; crashLayer.eachLayer(l => { if (l.isPopupOpen()) o = l; }); return o; };
@@ -1994,9 +2001,9 @@ LAYOUT = """
 const fail = why => { throw new Error(why); };
 const box = e => e.getBoundingClientRect(), seen = e => !!e && e.offsetParent !== null;
 const apart = (a, b) => { const p = box(a), q = box(b); return p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top; };
-// One row, in order: destination, the walking or cycling switch, the longest trip, More
+// One row, in order: the biking or walking switch, destination, the longest trip, More
 // options and the guide, then Copy link and Print at the right.
-const row = [$("dest"), $("modesw"), $("limit"), $("morebtn"), $("guidelink"), $("copy"), $("print")].filter(seen);
+const row = [$("modesw"), $("dest"), $("limit"), $("morebtn"), $("guidelink"), $("copy"), $("print")].filter(seen);
 if (row.length < 6) fail("controls missing from the row: " + row.map(e => e.id));
 if (Math.max(...row.map(e => box(e).top)) >= Math.min(...row.map(e => box(e).bottom))) fail("the controls take more than one row");
 row.forEach((e, i) => { if (i && box(e).left < box(row[i - 1]).right) fail(e.id + " is out of order"); });
@@ -2076,6 +2083,50 @@ def test_a_laptop_gets_one_row_of_controls_and_the_layers_and_key_on_the_map(
         assert _result(tiled, exercise, size=size) == ['data-ok="ok"']
     finally:
         tiled.unlink(missing_ok=True)
+
+
+# The tools stay in the row, at the right, whatever the mode, the limits and the buttons say:
+# a long destination's menu gives way to them.
+STAYS = """
+const fail = why => { throw new Error(why); };
+const box = e => e.getBoundingClientRect(), row = ["modesw", "dest", "limit", "morebtn", "guidelink", "copy", "print"].map($);
+const check = when => { const seen = row.filter(e => e.offsetParent);
+  if (Math.max(...seen.map(e => box(e).top)) >= Math.min(...seen.map(e => box(e).bottom))) fail(when + ": more than one row: " + seen.map(e => e.id + " " + Math.round(box(e).top)));
+  seen.forEach((e, i) => { if (i && box(e).left < box(seen[i - 1]).right) fail(when + ": " + e.id + " overlaps"); });
+  if (Math.abs(innerWidth - 16 - box($("print")).right) > 1) fail(when + ": Print is not at the right: " + box($("print")).right);
+  // Every control, with its label, has its own ground: a press on it reaches it.
+  const parts = [$("modewrap"), $("destwrap"), $("limitwrap"), ...row.slice(3)].filter(e => e.offsetParent);
+  parts.forEach((e, i) => { if (i && box(e).left < box(parts[i - 1]).right) fail(when + ": " + e.id + " covers " + parts[i - 1].id); });
+  for (const e of seen.slice(1)) for (const f of [.1, .5, .95]) { const r = box(e), hit = document.elementFromPoint(r.left + f * r.width, (r.top + r.bottom) / 2);
+    if (!hit || !e.contains(hit)) fail(when + ": a press on " + e.id + " reaches " + (hit && (hit.id || hit.tagName))); }
+  for (const e of [$("destwrap"), $("copy")]) if (e.scrollWidth > e.clientWidth + 1) fail(when + ": " + e.id + " spills over");
+  if (box($("dest")).width < 65) fail(when + ": the destination menu is " + box($("dest")).width + " px"); };
+if ($("modesw").children.length !== 3 || !$("guidelink").offsetParent) fail("the fullest row");
+for (const b of [...$("modesw").children, $("modesw").children[0]]) {
+  b.click();
+  for (const o of [...$("limit").options]) { $("limit").value = o.value; $("limit").dispatchEvent(new Event("change")); check(b.dataset.mode + " " + o.textContent); }
+  const words = $("copy").textContent;
+  for (const w of ["Link copied", "Copy the address from the address bar"]) { $("copy").textContent = w; check(b.dataset.mode + " " + w); }
+  $("copy").textContent = words;
+}
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("width", [1240, 1280, 1440])
+def test_the_tools_keep_their_place_beside_a_long_destination(
+    pages: list[Path], width: int
+) -> None:
+    page = next(p for p in pages if p.parent.name == "school")
+    text = page.read_text().replace("Demo Elementary", LONG_NAME)
+    limit = "`${dec(+k)} min`;limitSel.appendChild"
+    assert LONG_NAME in text and text.count(limit) == 1
+    long = page.with_name("_long.html")
+    long.write_text(text.replace(limit, "`12.5 min`;limitSel.appendChild"))
+    try:
+        assert _result(long, STAYS, size=(width, 800)) == ['data-ok="ok"']
+    finally:
+        long.unlink(missing_ok=True)
 
 
 # A small window: the key, opened, still clears the background switch and the open Layers panel.
@@ -2257,7 +2308,7 @@ RESIZE = r"""<script>window.addEventListener("load", () => setTimeout(async () =
     // A place's pop-up is open, and named in the link: crossing the width keeps both.
     $("showexposure").checked = true; draw();
     const row = document.querySelector('#panel tr[data-go^="S"]'), tag = row.dataset.go; row.click();
-    const kept = where => { if (!document.querySelector(".leaflet-popup") || decodeURIComponent(location.hash.split(",")[4] || "") !== tag)
+    const kept = where => { if (!document.querySelector(".leaflet-popup") || decodeURIComponent(location.hash.split(",")[5] || "") !== tag)
       throw new Error(where + ": the open place was lost: " + location.hash); };
     $("helpbtn").click(); $("helpclose").focus();
     // Rebuilding the help keeps a reader's place in it, so Enter still closes it (#126).
@@ -2683,7 +2734,7 @@ D.places.forEach((o, i) => {
   const a = [...document.querySelectorAll(".leaflet-popup-content a")].pop();
   if (!a || a.textContent !== "Open this destination’s map") fail("link: " + (a && a.textContent));
   if (a.getAttribute("href") !== pageLink(PAGES.find(p => p.id === o.id))) fail("href: " + a.getAttribute("href"));
-  if (!a.getAttribute("href").startsWith(want[o.id] + "#,,," + encodeURIComponent(run().id) + ",,")) fail("not kept: " + a.getAttribute("href"));
+  if (!a.getAttribute("href").startsWith(want[o.id] + "#" + WORD[run().mode] + ",,,," + encodeURIComponent(run().id) + ",,")) fail("not kept: " + a.getAttribute("href"));
   map.closePopup();
 });
 const rows = [...document.querySelectorAll(".legend [data-dest]")];
@@ -3003,7 +3054,7 @@ if (want === "none") {
     if (z < 17 && fits(z + 1)) fail("a street of " + d + " degrees opens further out than it needs: " + z);
   }
   // Back comes to the same view: the address holds the open place.
-  if (!location.hash.split(",")[4]) fail("the address does not hold the open place: " + location.hash);
+  if (!location.hash.split(",")[5]) fail("the address does not hold the open place: " + location.hash);
 }
 """
 
@@ -3209,7 +3260,7 @@ if (want !== "drawn") {
   if (a.href !== new URL("crash-map.html?view=unusual&corner=0.00030,0.00030", base).href) fail("href: " + a.href);
   if (a.getAttribute("target")) fail("the link leaves the tab");
   if (a.getBoundingClientRect().height < 44) fail("link too small to tap: " + a.getBoundingClientRect().height);
-  if (!decodeURIComponent(location.hash.split(",")[4]).startsWith("S:")) fail("the address does not hold the open mark: " + location.hash);
+  if (!decodeURIComponent(location.hash.split(",")[5]).startsWith("S:")) fail("the address does not hold the open mark: " + location.hash);
   // Words are text, and a link that is not a web address is left out.
   p = popText(unusualLayer, l => l.options.mark === "few");
   if (!p.querySelector("h3").textContent.startsWith("<img") || p.querySelector("img")) fail("title not escaped");
@@ -3300,3 +3351,111 @@ def test_a_phone_shows_the_crash_map_link_by_the_summary(
     hosted.write_text(school.read_text().replace('<div id="site-bar"></div>', slot, 1))
     exercise = "const fail = why => { throw new Error(why); };" + PHONE_LINK % json.dumps(phone)
     assert _result(hosted, exercise, size=size) == ['data-ok="ok"']
+
+
+# One switch, the same as on the site's crash map: biking first, whatever the study's order.
+SWITCH = r"""
+const fail = why => { throw new Error(why); };
+const sw = $("modesw"), all = [...sw.children], rgb = h => { const e = document.createElement("i"); e.style.color = h; return e.style.color; };
+const want = {bike: ["Biking", "#0b6560"], walk: ["Walking", "#7d4304"], car: ["Driving", "#2f4b7c"]};
+if (all.map(b => b.textContent).join() !== "Biking,Walking,Driving".split(",").slice(0, all.length).join() || all.length < 2) fail("order: " + all.map(b => b.textContent));
+if ([...$("mode").options].map(o => o.value).join() !== ["walk", "bike", "car"].slice(0, all.length).join()) fail("the study's own order changed");
+if (!sw.getAttribute("aria-label") || sw.getAttribute("role") !== "group") fail("the switch has no name");
+for (const b of all) {
+  b.focus(); b.click();
+  const m = b.dataset.mode, [name, color] = want[m];
+  if (run().mode !== m || all.filter(x => x.getAttribute("aria-pressed") === "true").join() !== [b].join() || b.getAttribute("aria-pressed") !== "true") fail("not chosen: " + m);
+  if (document.activeElement !== b) fail("the focus was lost: " + m);
+  if (getComputedStyle(b).backgroundColor !== rgb(color) || getComputedStyle(sw).borderTopColor !== rgb(color) || modeColour(m) !== color) fail("color: " + m);
+  if (!b.querySelector("svg[aria-hidden=true]")) fail("no picture: " + m);
+  if (!document.querySelector("h1").textContent.startsWith(name + " routes: ") || !document.querySelector("h1 svg")) fail("title: " + document.querySelector("h1").textContent);
+  if (!location.hash.startsWith("#" + name.toLowerCase() + ",")) fail("address: " + location.hash);
+  if (!document.querySelector("#panel h2.pt").textContent.startsWith(name + " to ")) fail("panel: " + document.querySelector("#panel h2.pt").textContent);
+}
+if (/cycl/i.test(document.querySelector("header").textContent + $("modewrap").title)) fail("cycling in the header");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_one_switch_picks_biking_or_walking(pages: list[Path]) -> None:
+    for page in pages:
+        assert _result(page, SWITCH) == ['data-ok="ok"'], page.parent.name
+
+
+# What each address opens: a mode in a word, alone or before a position; an older link, with
+# no word; and, where a word and a named run differ, the run.  The study opens on bike at 5.
+ADDRESSES = [
+    ("walking", "walk-broach-2016@5", None),
+    ("biking", "bike-broach-2011@5", None),
+    ("walking,39.75700,-104.99000,16", "walk-broach-2016@5", 16),
+    ("39.75700,-104.99000,16", "bike-broach-2011@5", 16),
+    ("39.75700,-104.99000,16,walk-broach-2016", "walk-broach-2016", 16),
+    ("biking,39.75700,-104.99000,16,walk-broach-2016,,trips", "walk-broach-2016", 16),
+    ("flying", "bike-broach-2011@5", None),
+]
+OPENED = """
+const fail = why => { throw new Error(why); };
+const check = when => { if (run().id !== %(run)s) fail(when + " run: " + run().id);
+  const zoom = %(zoom)s, c = map.getCenter(); if (zoom && (map.getZoom() !== zoom || Math.abs(c.lat - 39.757) > 1e-4 || Math.abs(c.lng + 104.99) > 1e-4)) fail(when + " view: " + [c.lat, c.lng, map.getZoom()]); };
+check("opened");
+// The address it writes opens the same view again.
+const link = location.hash; if (!/^#(biking|walking),-?[0-9.]+,-?[0-9.]+,/.test(link)) fail("address: " + link);
+$("mode").value = run().mode === "walk" ? "bike" : "walk"; $("mode").dispatchEvent(new Event("change"));
+history.replaceState(null, "", link); dispatchEvent(new HashChangeEvent("hashchange"));
+// A map settles on whole pixels, so its center may move by a hair.
+const rest = h => h.split(",").filter((x, i) => i !== 1 && i !== 2).join();
+check("reopened"); if (rest(location.hash) !== rest(link)) fail("changed: " + location.hash + " from " + link);
+// A word alone, pasted over the view, changes the mode and leaves the place; the mode on show keeps its limit.
+$("limit").value = ""; $("limit").dispatchEvent(new Event("change")); const kept = run().id, zoom = map.getZoom();
+history.replaceState(null, "", "#" + WORD[run().mode]); dispatchEvent(new HashChangeEvent("hashchange"));
+if (run().id !== kept) fail("the same mode's limit was lost: " + run().id);
+const other = run().mode === "walk" ? "bike" : "walk";
+history.replaceState(null, "", "#" + WORD[other]); dispatchEvent(new HashChangeEvent("hashchange"));
+if (run().mode !== other || map.getZoom() !== zoom) fail("a pasted word: " + run().id + " at " + map.getZoom());
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize(("fragment", "run", "zoom"), ADDRESSES)
+def test_an_address_may_start_with_the_mode(
+    pages: list[Path], fragment: str, run: str, zoom: int | None
+) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    exercise = OPENED % {"run": json.dumps(run), "zoom": json.dumps(zoom)}
+    assert _linked(school, fragment, exercise) == ['data-ok="ok"']
+
+
+# A host whose crash map knows the modes writes {mode} in its addresses; any other's are as written.
+PASSED = """
+const fail = why => { throw new Error(why); };
+const passes = %s;
+for (const b of [...$("modesw").children]) {
+  b.click(); const word = passes ? (b.dataset.mode === "walk" ? "walking" : "biking") : "";
+  const area = document.querySelector("#panel a[data-crash=area]").getAttribute("href");
+  if (area !== "/city/crashes/" + (word && "#" + word)) fail(b.dataset.mode + " area: " + area);
+  if (b.dataset.mode === "car") continue; // no danger places when driving
+  $("limit").value = ""; $("limit").dispatchEvent(new Event("change")); $("showexposure").checked = true; draw();
+  const p = PLACE[run().exposure[0].tag];
+  p.layer.openPopup(p.at || p.box.getCenter());
+  const place = map._popup.getElement().querySelector("a[data-crash=place]").getAttribute("href"); // the last one may still be fading
+  if (!new RegExp("^/city/crashes/#" + (word && word + ",") + "-?[0-9.]+,-?[0-9.]+,[0-9]+$").test(place)) fail(b.dataset.mode + " place: " + place);
+  map.closePopup();
+}
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("passes", [True, False])
+def test_links_to_a_crash_map_pass_the_mode_on_where_the_host_asks(
+    pages: list[Path], passes: bool
+) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    area = "/city/crashes/" + ("#{mode}" if passes else "")
+    place = "/city/crashes/#" + ("{mode}," if passes else "") + "{lat},{lng},{zoom}"
+    block = json.dumps({"crash_map": {"area": area, "place": place}})
+    slot = (
+        f'<div id="site-bar"><script type="application/json" id="host-links">{block}</script></div>'
+    )
+    hosted = school.with_name("_mode_host.html")
+    hosted.write_text(school.read_text().replace('<div id="site-bar"></div>', slot, 1))
+    assert _result(hosted, PASSED % json.dumps(passes)) == ['data-ok="ok"']

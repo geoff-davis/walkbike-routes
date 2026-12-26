@@ -52,6 +52,7 @@ DRAFT = "Draft: still being checked; treat every figure as provisional."
 
 MODES = ("walk", "bike", "car")  # the order modes are listed in, everywhere
 MODE_NAMES = {"walk": "Walking", "bike": "Cycling", "car": "Driving"}
+MAP_MODE_NAMES = {**MODE_NAMES, "bike": "Biking"}  # on the maps, as on the site's crash map
 MODE_VERBS = {"walk": "walk", "bike": "cycle", "car": "drive"}
 FIX_FIRST, WATCH = "priority", "watch"
 

@@ -8,7 +8,7 @@
 @font-face{font-family:'Public Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(/fonts/public-sans-latin.woff2) format('woff2')}
 :root{--bg:#f3f5f3;--fg:#14202b;--muted:#55636e;--line:#d0d7d4;--hair:#e6eae8;--accent:#17643a;--accent-hover:#0f4a2a;--panel:#ffffff;--warn-bg:#fbeebf;--warn-fg:#5c4400;
 --font:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--card:0 2px 10px rgba(20,32,43,.14);
---walk:#7a3fb8;--bike:#c8342a;--car:#2563c9;--hi:#ffe066;--first:#a8124f;--watch:#e07ba4}
+--bike:#0b6560;--walk:#7d4304;--car:#2f4b7c;--hi:#ffe066;--first:#a8124f;--watch:#e07ba4}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{font:14px/1.45 var(--font);background:var(--panel);color:var(--fg);display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 a{color:var(--accent);text-underline-offset:3px}a:hover{color:var(--accent-hover)}
@@ -21,6 +21,7 @@ header{flex:none;border-bottom:1px solid var(--line);background:var(--panel)}
 /* One line: a long notice wraps inside its badge rather than dropping under the title. */
 #titlebar{display:flex;gap:4px 12px;align-items:center;padding:5px 16px 0}
 h1{font-size:16px;line-height:1.4;margin:0;flex:0 1 auto;min-width:8em}
+h1 svg{width:20px;height:20px;vertical-align:-4px;margin-right:6px}
 .warn{background:var(--warn-bg);color:var(--warn-fg);border-radius:4px;padding:2px 8px;font-weight:600;font-size:13px;flex:0 1 auto;min-width:0;line-height:1.35}.warn:empty{display:none}
 /* One row of controls: where, how and how far, the settings fewer readers need, the guide, then the tools at the right. */
 #bar{position:relative;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:6px 16px}
@@ -38,11 +39,19 @@ select{padding:2px 6px;max-width:16em;min-width:0}
 button{padding:3px 12px;cursor:pointer}button:hover{background:var(--bg)}
 /* A button that reads as a link: it changes the page, not the address. */
 button.link{border:0;padding:0;background:none;color:var(--accent);text-decoration:underline;text-underline-offset:3px;text-align:left}button.link:hover{color:var(--accent-hover);background:none}
-/* Walking or cycling as a switch; a phone keeps the menu. */
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
-.seg button{border:0;border-radius:0;border-left:1px solid var(--line)}.seg button:first-child{border-left:0}
-.seg button[aria-pressed=true]{background:var(--accent);color:#fff;font-weight:600}
-#modesw{display:none}
+/* Biking, walking or driving: one switch, the same as on the site's crash map, on every screen.
+   Each mode's color is its alone: nothing else on the page is drawn in it. */
+.pic{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}.pic .s{fill:currentColor;stroke:none}
+#mode{display:none}
+#modesw{--on:var(--bike);display:inline-flex;border:2px solid var(--on);border-radius:9px;overflow:hidden;background:#fff}
+#modesw[data-on=walk]{--on:var(--walk)}#modesw[data-on=car]{--on:var(--car)}
+#modesw button{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;min-width:112px;min-height:40px;padding:0 14px;border:0;border-radius:0;background:#fff;color:var(--fg);font-size:16px;font-weight:600}
+#modesw button+button{border-left:2px solid var(--on)}#modesw .pic{width:26px;height:26px}
+/* Three ways of getting there are a little narrower, to keep a laptop's controls in one row. */
+#modesw:has(button:nth-child(3)) button{flex:1 1 auto;min-width:0;padding:0 7px;gap:5px;font-size:15px}#modesw:has(button:nth-child(3)) .pic{width:22px;height:22px}
+#modesw button[aria-pressed=true]{background:var(--on);color:#fff}
+#modesw button[aria-pressed=true] span{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+#modesw button:focus-visible{outline:3px solid currentColor;outline-offset:-6px}
 main{flex:1;display:flex;min-height:0}
 /* The title is the side panel's on a screen; a printed page has no panel beside the map, so it prints this one. */
 #banner{display:none;padding:6px 16px 7px 12px;border-bottom:1px solid var(--line);background:var(--panel);border-left:6px solid #444}#btitle{font-size:20px;font-weight:700;line-height:1.25}#bsub{font-size:13px;color:var(--muted)}
@@ -106,13 +115,14 @@ body.printing #banner{display:block}
 #crashlinktop{display:none}@media (max-width:760px){#crashlinktop{display:block}#crashlink{display:none}}
 /* Controls a finger can hit, and menus named by what they show, not by a label beside them. */
 #bar>button,#bar .grp>button,#bar select{min-height:44px;font-size:14px}#bar>button,#bar .grp>button{padding:0 14px}#bar select{padding:0 8px}
-#bar .seg button{min-height:42px;padding:0 14px;font-size:14px}
-#mode{display:none}#modesw{display:inline-flex}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #guidelink{padding:10px 4px}
 /* More options opens under its button, over the map, so the controls stay one row. */
 #more{position:absolute;z-index:1500;top:100%;margin-top:-4px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px 14px;max-width:min(30rem,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--card)}
 #more label{color:var(--fg)}
+/* On a laptop the row never breaks: the Destination menu gives way first, its name cut short, so the tools
+   stay where they are when the mode, the limits or a button's words change. */
+@media (min-width:1240px){#bar{flex-wrap:nowrap}#pick{display:contents}#bar>*,#pick>*,#destwrap .lab{flex:none}#pick>#destwrap{flex:0 1000 auto;min-width:11.5em}#dest{flex:0 1 auto;min-width:5em;text-overflow:ellipsis}#bar>#tools{flex:0 1 auto;flex-wrap:nowrap}#copy{flex:0 1 auto;line-height:1.2}#print{flex:none}}
 /* The side panel and the parts only a phone shows: on a wide screen the panel stands beside the map. */
 #sheet{display:contents}#grip,.ph{display:none}
 /* Layers is a button on the map that opens its panel, closed at first on every screen so the map shows (bsc#223).
@@ -125,18 +135,20 @@ body.printing #banner{display:block}
    the layers and the key behind buttons on the map, and the side panel a sheet over its foot. */
 @media (max-width:760px){
   body{overflow:hidden}header{position:relative;z-index:1100}
-  #titlebar{padding:6px 12px 0}h1{font-size:15px;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #titlebar{padding:6px 12px 0}h1{font-size:15px;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+  /* The Destination menu names the place just below, so the title keeps to the way of getting there. */
+  body.multi #titleof{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   /* The notice moves to the sheet's first lines, where it is read with the headline. */
   #titlebar .warn{display:none}
   #bar{position:static;flex-wrap:wrap;gap:6px 8px;padding:6px 12px 8px}
   .grp{flex:0 1 auto;flex-wrap:wrap;gap:6px 8px;min-width:0}
   /* Each hidden label stays inside its control, not past the page's edge; a long name is cut, not the row. */
   #bar label{flex:none;position:relative;max-width:100%}
-  /* Two rows: the destination (its name cut short if need be), the trip length and Filters, then
-     the ways of getting there across the screen. */
+  /* Two rows: the ways of getting there across the screen, under the title, then the destination
+     (its name cut short if need be), the trip length and Filters. */
   #pick{display:contents}#bar>*{order:5}#bar #destwrap{order:1;flex:1 1 0;min-width:0}#dest{width:100%;max-width:none;text-overflow:ellipsis}
-  #bar #limitwrap{order:2}#morebtn{order:3}#bar #modewrap{order:4;flex:1 1 100%}
-  #modesw{display:flex;width:100%}#bar .seg button{flex:1;padding:0 8px}#limitwrap .lab,#destwrap .lab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #bar #modewrap{order:0;flex:1 1 100%}#bar #limitwrap{order:2}#morebtn{order:3}
+  #modesw{display:flex;width:100%}#modesw button{min-width:0;min-height:44px;padding:0 6px;font-size:15px}#modesw .pic{width:23px;height:23px}#limitwrap .lab,#destwrap .lab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   #more{left:8px;right:8px;max-width:none}#more>button,#more>a{min-height:44px}#runnote{max-width:none}
   #help dl{display:block}#help dd{margin:0 0 5px}
   /* The page does not scroll on a phone: the help scrolls within its own box and leaves the map room. */
@@ -154,7 +166,7 @@ body.printing #banner{display:block}
   /* The three figures in one line: "67 priority places: 62 streets, 5 crossings". */
   .tiles{display:block;margin:2px 0}.tile{display:inline;border:0;padding:0}.tile b{display:inline;margin-right:.25em;font-size:inherit;line-height:inherit}.tile span{font-size:inherit;color:inherit}
   .tile:first-child b,.tile:first-child span{font-weight:700}.tile:first-child::after{content:": "}.tile:nth-child(2)::after{content:", "}
-  .pwarn{margin:4px 0;padding:2px 6px;border-radius:4px;background:var(--warn-bg);color:var(--warn-fg);font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sheet.up .pwarn{white-space:normal}#sheet.tight:not(.up) .pwarn{display:none}#sheet.min:not(.up) #panel{visibility:hidden}
+  .pwarn{margin:4px 0;padding:2px 6px;border-radius:4px;background:var(--warn-bg);color:var(--warn-fg);font-size:12.5px;line-height:1.35;font-weight:600}#sheet.tight:not(.up) .pwarn{display:none}#sheet.min:not(.up) #panel{visibility:hidden}
   #tolists{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:6px;padding:0;border:0;border-top:1px solid var(--hair);border-radius:0;background:none;font-weight:600;font-size:15px;text-align:left}
   #tolists span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#tolists::after{content:"\203A";font-size:22px;line-height:1}
   /* The map's controls: Layers and zoom at the top right, the key and the credits above the sheet's peek. */
@@ -200,6 +212,8 @@ body.printing #pfoot{display:block;flex-basis:100%;font-size:9pt;line-height:1.3
 body.printing #pfoot .note{color:#111}body.printing #pwarn{font-weight:600}body.printing #pview{overflow-wrap:anywhere}
 body.printing :is(#sheet,header,#site-bar){display:none}
 body.printing :is(.lbox,.leaflet-control-layers,.leaflet-control-zoom,.leaflet-control-attribution,.leaflet-popup-pane,.leaflet-control-container .legend,#tip,#sources){display:none!important}
+/* A phone on its side has little height: tighter rows, and the switch in the destination's where it fits. */
+@media (max-width:760px) and (max-height:430px) and (min-width:480px){#titlebar{padding-top:2px}#bar{gap:4px 8px;padding:2px 12px 4px}#bar #modewrap{flex:0 0 auto}#modesw button{min-height:40px}#bar #destwrap{min-width:7em}}
 @media print{
   @page{size:letter landscape;margin:.5in}
   html,body{height:auto;display:block;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
@@ -208,11 +222,11 @@ body.printing :is(.lbox,.leaflet-control-layers,.leaflet-control-zoom,.leaflet-c
 </style></head><body>
 <div id="site-bar"></div>
 <header>
-<div id="titlebar"><h1>/*TITLE*/</h1><span class="warn">/*WARN*/</span></div>
+<div id="titlebar"><h1><span id="titlemode"></span><span id="titleof">: /*TITLE*/</span></h1><span class="warn">/*WARN*/</span></div>
 <div id="bar">
 <div class="grp" id="pick">
+<label id="modewrap" title="Whose routes the map shows: people biking, walking or, where the study has it, driving"><span class="lab vh">Getting there by</span> <select id="mode" aria-label="Getting there by"></select><span id="modesw" role="group" aria-label="Getting there by"></span></label>
 <label id="destwrap" title="Open another destination's map, or the map of all of them together. It opens on the same way of getting there, with the same layers on"><span class="lab">Destination</span> <select id="dest" autocomplete="off"></select></label>
-<label id="modewrap" title="Whose routes the map shows: people walking, cycling or, where the study has it, driving"><span class="lab vh">Getting there by</span> <select id="mode" aria-label="Getting there by"></select><span class="seg" id="modesw" role="group" aria-label="Getting there by"></span></label>
 <label id="limitwrap" title="The longest trip counted. A shorter one drops homes and routes past it and splits the trips again, and the barriers count only the homes left"><span class="lab">Longest trip</span> <select id="limit"></select></label>
 </div>
 <div class="grp" id="layers">
@@ -276,15 +290,15 @@ const capOf=r=>{const c=r.summary.time_cap_min;return c===null||c===undefined||!
 const bandsOf=s=>Object.keys(s).map(k=>/^within_([0-9.]+)_min_weight$/.exec(k)).filter(Boolean).map(m=>+m[1]).sort((a,b)=>a-b);
 // Sand, not teal, so the bands do not clash with the green trips: the nearest band deepest, each further one paler toward the ground.
 const SEQ=["#dccfae","#ece5d3","#f3eee1","#f7f4ec"],LATE="#e2c9b8",NEVER="#bdbdbd";
-const VERB={walk:"walked",bike:"cycled",car:"drove"},CAN={walk:"walk",bike:"cycle",car:"drive"};
+const VERB={walk:"walked",bike:"biked",car:"drove"},CAN={walk:"walk",bike:"bike",car:"drive"};
 // Two choices: the mode, then one of that mode's route models (its main one first).
 const modeSel=$("mode"),runSel=$("run"),limitSel=$("limit");
 // A run's views at shorter trip limits are runs too, with their limit set.
 const limitKey=r=>r.limit===null||r.limit===undefined?"":String(r.limit);
 // Car overlap is worked out at each trip limit from the mode's own trips there:
-// walking on the walking view, cycling on the cycling view, both on the driving view.
+// walking on the walking view, biking on the biking view, both on the driving view.
 const overlapOf=r=>((D.overlap||{})[r.mode]||{})[limitKey(r)]||[];
-const OVERLAP_WITH={walk:"walking",bike:"cycling"};
+const OVERLAP_WITH={walk:"walking",bike:"biking"};
 const OVERLAP={"top 1%":"#08306b","top 5%":"#2171b5","top 10%":"#9ecae1"};
 function fillLimits(){const keep=limitSel.value,ofMode=D.runs.filter(r=>r.mode===modeSel.value);limitSel.replaceChildren();
   const full=ofMode.find(r=>limitKey(r)==="");const fc=full?capOf(full):null;
@@ -293,23 +307,35 @@ function fillLimits(){const keep=limitSel.value,ofMode=D.runs.filter(r=>r.mode==
   limitSel.value=[...limitSel.options].some(o=>o.value===keep)?keep:"";
   $("limitwrap").style.display=limitSel.options.length>1?"":"none";}
 for(const m of [...new Set(D.runs.map(r=>r.mode))]){const o=document.createElement("option");o.value=m;o.textContent=MODE[m]||m;modeSel.appendChild(o);}
-// The same choice as a switch, where the screen is wide enough for one.
-for(const o of modeSel.options){const b=document.createElement("button");b.type="button";b.dataset.mode=o.value;b.textContent=o.textContent;$("modesw").append(b);
-  b.addEventListener("click",()=>{if(modeSel.value===o.value)return;modeSel.value=o.value;modeSel.dispatchEvent(new Event("change"));});}
+// The same choice as a switch, biking first, each with its picture and word.  The menu, never shown,
+// keeps the study's own order, so a map opens on the mode it always has.
+const PIC={bike:'<circle cx="5.4" cy="16" r="4"/><circle cx="18.6" cy="16" r="4"/><path d="M5.4 16 9 8.5H15.5L18.6 16M9 8.5 11.8 16H5.4M11.8 16 15.5 8.5 14.8 5.5H17.4M7.2 6.3H10.4"/>',
+  walk:'<circle class="s" cx="13" cy="3.4" r="2.3"/><path d="M12.4 8 11 14.2 14.4 17.2 15.6 22M11 14.2 7.8 21.6M12.4 8 8.4 10 7.4 13.6M12.4 8 14.8 11.4 18 12.4"/>',
+  car:'<path d="M3 16.5V12.5L5.5 11 7.5 6.8H16.5L18.5 11 21 12.5V16.5ZM5.5 11H18.5"/><circle class="s" cx="7" cy="17.5" r="2.1"/><circle class="s" cx="17" cy="17.5" r="2.1"/>'};
+const pic=m=>PIC[m]?`<svg class="pic" viewBox="0 0 24 24" aria-hidden="true">${PIC[m]}</svg>`:"";
+const SWITCH=["bike","walk","car"],modesHere=[...modeSel.options].map(o=>o.value);
+for(const m of [...SWITCH.filter(m=>modesHere.includes(m)),...modesHere.filter(m=>!SWITCH.includes(m))]){const b=document.createElement("button");b.type="button";b.dataset.mode=m;b.innerHTML=`${pic(m)}<span>${esc(MODE[m]||m)}</span>`;$("modesw").append(b);
+  b.addEventListener("click",()=>{if(modeSel.value===m)return;modeSel.value=m;modeSel.dispatchEvent(new Event("change"));});}
+// The switch and the title name the mode on show.
+function showMode(m){$("modesw").dataset.on=m;for(const b of $("modesw").children)b.setAttribute("aria-pressed",String(b.dataset.mode===m));
+  $("titlemode").innerHTML=`${pic(m)}${esc(MODE[m]||m)} routes`;}
 function fillRuns(){const was=D.runs.find(r=>r.id===runSel.value);runSel.replaceChildren();
   for(const r of D.runs.filter(r=>r.mode===modeSel.value&&limitKey(r)===limitSel.value)){const o=document.createElement("option");o.value=r.id;o.textContent=(r.label||r.preset)+(r.main?" (main)":"");o.title=r.title;runSel.appendChild(o);}
   const same=was&&D.runs.find(r=>r.mode===modeSel.value&&r.preset===was.preset&&limitKey(r)===limitSel.value);if(same)runSel.value=same.id;}
 fillLimits();fillRuns();
-// The address may hold a view to return to, its parts in this order: latitude, longitude,
+// The address may hold a view to return to, its parts in this order: the mode in a word, as on
+// the site's crash map (older links start at the next part), latitude, longitude,
 // zoom, the run (a mode, route model and trip limit), the place whose pop-up is open, the
 // layers that are on, and the background ("osm" for OpenStreetMap tiles, else the built-in
 // streets).  A link made before a part was added stops short of it and that part keeps its
 // default, so old links still open; anything else in the address is ignored.
 const LAYER_BOX={trips:"showflow",time:"showcells",risk:"showexposure",barriers:"showscreen",crashes:"showcrashes",unusual:"showunusual",agreement:"showagree",cars:"showoverlap",corners:"showcrash",outline:"showoutline"};
-function linked(hash=location.hash){const hv=hash.slice(1).split(","),hn=hv.slice(0,3).map(Number);
+const WORD={bike:"biking",walk:"walking",car:"driving"};
+function linked(hash=location.hash){const hv=hash.slice(1).split(","),mode=Object.keys(WORD).find(m=>WORD[m]===hv[0])||"";if(mode)hv.shift();
+  const hn=hv.slice(0,3).map(Number);
   const ok=hv.length>=3&&hv.slice(0,3).every(x=>x.trim()!=="")&&hn.every(isFinite)&&Math.abs(hn[0])<=90&&Math.abs(hn[1])<=180&&hn[2]>=0&&hn[2]<=22;
   const part=i=>{try{return hv[i]?decodeURIComponent(hv[i]):"";}catch(e){return "";}};
-  return {at:ok?hn:null,run:part(3),place:part(4),layers:hv.length>5?part(5).split("-"):null,bg:part(6)};}
+  return {at:ok?hn:null,mode,run:part(3),place:part(4),layers:hv.length>5?part(5).split("-"):null,bg:part(6)};}
 // Show the run a link names.  A map without it (another destination's, with other route
 // models or limits) shows its nearest: the same mode at the same limit, else the same mode.
 function showRun(id){if(!id)return false;const r=D.runs.find(r=>r.id===id);
@@ -319,17 +345,19 @@ function showRun(id){if(!id)return false;const r=D.runs.find(r=>r.id===id);
   modeSel.value=mode;fillLimits();
   const same=cut===""?null:[...limitSel.options].find(o=>o.value!==""&&+o.value===+cut);
   limitSel.value=same?same.value:"";fillRuns();return true;}
+// A mode as the study opens it: at the study's chosen trip limit, if this map has it.  A mode
+// this map lacks changes nothing.
+function startMode(m){if(!modesHere.includes(m))return false;modeSel.value=m;fillLimits();
+  const want=(D.start||{}).limit,pick=want===null||want===undefined?null:[...limitSel.options].find(o=>o.value===""?(()=>{const f=D.runs.find(r=>r.mode===m&&limitKey(r)==="");return f&&capOf(f)===+want;})():+o.value===+want);
+  if(pick)limitSel.value=pick.value;fillRuns();return true;}
 // The layers a link names are on and every other is off.  One this map lacks keeps the
 // choice with its checkbox hidden, to carry on to a destination that has it.  A link
 // from before it named them shows the layers a map starts with.
 function showLayers(names){const on=names&&new Set(names);for(const [n,id] of Object.entries(LAYER_BOX))$(id).checked=on?on.has(n):$(id).defaultChecked;}
 const layersOn=()=>Object.entries(LAYER_BOX).filter(([,id])=>$(id).checked).map(([n])=>n).join("-")||"none";
 const FIRST=linked();
-if(showRun(FIRST.run)){}
-// Otherwise the study's chosen view, if this map has it: a mode, then one of its limits.
-else if(D.start&&D.start.mode&&[...modeSel.options].some(o=>o.value===D.start.mode)){modeSel.value=D.start.mode;fillLimits();
-  const want=D.start.limit,pick=want===null||want===undefined?null:[...limitSel.options].find(o=>o.value===""?(()=>{const f=D.runs.find(r=>r.mode===modeSel.value&&limitKey(r)==="");return f&&capOf(f)===+want;})():+o.value===+want);
-  if(pick)limitSel.value=pick.value;fillRuns();}
+// The run a link names, else its mode in a word, else the study's chosen view.
+if(!showRun(FIRST.run)&&!startMode(FIRST.mode)&&D.start)startMode(D.start.mode);
 modeSel.addEventListener("change",()=>{fillLimits();fillRuns();draw();});
 limitSel.addEventListener("change",()=>{fillRuns();draw();});
 const map=L_.map("map");
@@ -345,7 +373,7 @@ document.documentElement.style.setProperty("--peek",PEEK+"px");
 const PAGES=D.pages||[],destSel=$("dest"),here=PAGES.findIndex(p=>!p.href);
 PAGES.forEach((p,i)=>{const o=document.createElement("option");o.value=i;o.textContent=p.name;destSel.append(o);});
 destSel.selectedIndex=here;$("destwrap").style.display=PAGES.length>1?"":"none";
-const pageLink=p=>p.href+"#,,,"+encodeURIComponent(run().id)+",,"+layersOn()+bgPart();
+const pageLink=p=>p.href+"#"+WORD[run().mode]+",,,,"+encodeURIComponent(run().id)+",,"+layersOn()+bgPart();
 destSel.addEventListener("change",()=>{const p=PAGES[destSel.value];if(p&&p.href)location.href=pageLink(p);});
 document.body.classList.toggle("multi",PAGES.length>1);
 // Coming back with the browser's Back button, the menu names this page again.
@@ -355,7 +383,7 @@ const run=()=>D.runs.find(r=>r.id===runSel.value)||D.runs[0];
 // The pop-up open now, by its place's key; empty when none is open or it has no key.
 let OPEN="";
 const bgPart=()=>osm&&map.hasLayer(osm)?",osm":"";
-function remember(){const c=map.getCenter();history.replaceState(null,"","#"+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom()+","+encodeURIComponent(run().id)+","+encodeURIComponent(OPEN)+","+layersOn()+bgPart());relink();}
+function remember(){const c=map.getCenter();history.replaceState(null,"","#"+WORD[run().mode]+","+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom()+","+encodeURIComponent(run().id)+","+encodeURIComponent(OPEN)+","+layersOn()+bgPart());relink();}
 // A pop-up's link to another destination's map follows the view: it is rewritten whenever the view changes, and once
 // more when followed. Only the map's own links: the site bar around the map is the host's.
 function relinkOne(a){const p=PAGES[+a.dataset.destPage];if(p&&p.href)a.href=pageLink(p);}
@@ -834,7 +862,7 @@ function draw(){
     L_.rectangle([[s[0],s[1]],[s[2],s[3]]],{renderer:cellR,key:"h:"+c,stroke:false,fillColor:band(min,bands,cap),fillOpacity:solid?1:.6})
       .bindPopup(`<div class="pop"><b>${min===null?"Most homes here cannot get there":"Median "+dec(min)+" min"}</b><div>${num(w)} ${esc(r.unit)}</div></div>`).addTo(cellLayer).bringToBack();}
   whiten(shaded);
-  for(const b of $("modesw").children)b.setAttribute("aria-pressed",String(b.dataset.mode===modeSel.value));
+  showMode(modeSel.value);
   // Overlap is a band in the car color around the trips line, wider than
   // it, so even the busiest walk or bike street cannot hide it.  Drawn first:
   // trips and overlap share a canvas, which paints in the order drawn.
@@ -986,11 +1014,13 @@ function expectedTip(r){const s=r.summary,c=(D.curves||{})[s.decay_curve],u=r.un
 // The place address is tried with numbers written as the links write them.
 const CM=(()=>{try{const el=document.querySelector("#site-bar script#host-links"),h=el&&JSON.parse(el.textContent),c=h&&h.crash_map;
   const ok=u=>{if(typeof u!=="string"||u.trim()==="")return false;try{const p=new URL(u,location.href).protocol;return p==="http:"||p==="https:"||(p==="file:"&&location.protocol==="file:");}catch(e){return false;}};
-  const fill=(u,lat,lng,z)=>u.replace(/\{lat\}/g,lat).replace(/\{lng\}/g,lng).replace(/\{zoom\}/g,z);
+  // {mode}, where the host writes it, passes the choice on; the crash map has no driving, so that opens on biking.
+  const word=u=>u.replace(/\{mode\}/g,run().mode==="walk"?WORD.walk:WORD.bike);
+  const fill=(u,lat,lng,z)=>word(u).replace(/\{lat\}/g,lat).replace(/\{lng\}/g,lng).replace(/\{zoom\}/g,z);
   if(!c||!ok(c.area)||(c.place!==undefined&&c.place!==null&&!(typeof c.place==="string"&&[["-89.99999","-179.99999","13"],["89.99999","179.99999","18"]].every(v=>ok(fill(c.place,...v))))))return null;
   // The host's pop-up file, read against this page; one that is not such an address is left out alone.
   const popups=typeof c.popups==="string"&&ok(c.popups)?new URL(c.popups,location.href).href:null;
-  return {area:c.area,place:c.place||null,popups,fill,ok,label:typeof c.label==="string"&&c.label?c.label:"the crash map",
+  return {get area(){return word(c.area);},place:c.place||null,popups,fill,ok,label:typeof c.label==="string"&&c.label?c.label:"the crash map",
     covers:Array.isArray(c.covers)&&c.covers.length===2&&c.covers.flat().length===4&&c.covers.flat().every(Number.isFinite)?L_.latLngBounds(c.covers):null};}catch(e){return null;}})();
 if(CM&&CM.popups)POPS_STATE="idle";
 const CRASH_NOTE=()=>"Police-recorded crashes: a different source from this map’s modeled potential trips. No crash on record does not make a place safe.";
@@ -1346,5 +1376,5 @@ if(NARROW&&!FIRST.at)map.fitBounds(D.bounds,{paddingBottomRight:peekPad(),animat
 // read from the event, not the address: a move of the map (a resize, say) can rewrite the
 // address with the old view before the browser tells the page of the paste.  An event
 // made by a script may carry no address: then the address bar's is read.
-addEventListener("hashchange",e=>{const v=linked(e.newURL?new URL(e.newURL).hash:location.hash);if(!v.at&&!v.run&&!v.place&&!v.layers){remember();return;}showRun(v.run);if(v.at)map.setView([v.at[0],v.at[1]],v.at[2],{animate:false});showBackground(v.bg);showLinked(v);});
+addEventListener("hashchange",e=>{const v=linked(e.newURL?new URL(e.newURL).hash:location.hash);if(!v.at&&!v.mode&&!v.run&&!v.place&&!v.layers){remember();return;}if(!showRun(v.run)&&v.mode!==run().mode)startMode(v.mode);if(v.at)map.setView([v.at[0],v.at[1]],v.at[2],{animate:false});showBackground(v.bg);showLinked(v);});
 </script></body></html>
