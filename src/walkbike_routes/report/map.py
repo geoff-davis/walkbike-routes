@@ -1292,11 +1292,17 @@ def _screen_rows(
         rows.append(
             {
                 "rank": int(row["rank"]),
-                "label": text.place_name(screens.label(row))
-                + (f" ({words})" if (words := screens.length_words(row)) else ""),
+                # Which section or junction this is: a place listed for two kinds of
+                # change has one, whatever its name (two crossings may share a name).
+                "id": str(row.get("section_id") or ""),
+                # The street alone: its miles say how long, not how many sections.
+                "label": text.place_name(screens.label({**row, "section_count": 0})),
+                "miles": _finite(row.get("miles"), 2),
+                "per_mile": _finite(row.get("minutes_per_mile"), 0),
                 "treatment": screens.treatment_label(row["treatment"]),
                 "key": str(row["treatment"]),  # for its colour, whatever its words
-                "minutes": round(float(row["weighted_generalized_minutes_saved"]), 1),
+                # Unrounded: the list is in this order, across kinds and within a place.
+                "minutes": _unrounded(row["weighted_generalized_minutes_saved"]),
                 "helped": _finite(helped, 1),
                 "counted": _finite(row["analyzed_weight"], 1),
                 # As the report prints them: part of one person is not "0".
@@ -1306,6 +1312,8 @@ def _screen_rows(
                 "part": _part_note(row),
                 "today_text": _today(row, flows),
                 "from": _from_each(row, labels),
+                # The destinations it helps, most first.
+                "helps": [(labels or {}).get(d, d) for d, _ in _by_destination(row, labels)],
                 "lines": [_line(p, to_degrees) for p in parts if p.geom_type != "Point"],
                 "points": [_line(p, to_degrees)[0] for p in points],
             }
@@ -1315,10 +1323,17 @@ def _screen_rows(
 
 def _from_each(row: Mapping[Any, Any], labels: Mapping[str, str] | None) -> str:
     """Each destination's minutes saved, most first, for a combined screen's row."""
+    names = labels or {}
+    pairs = _by_destination(row, labels)
+    return ", ".join(f"{names.get(d, d)} {m:,.1f} min" for d, m in pairs)
+
+
+def _by_destination(
+    row: Mapping[Any, Any], labels: Mapping[str, str] | None
+) -> list[tuple[str, float]]:
+    """Each destination and its minutes saved, for a combined screen's row; else empty."""
     pairs = row.get("by_destination") if labels is not None else None
-    if not isinstance(pairs, list) or not pairs:
-        return ""
-    return ", ".join(f"{labels.get(d, d)} {m:,.1f} min" for d, m in pairs)  # type: ignore[union-attr]
+    return pairs if isinstance(pairs, list) else []
 
 
 def _today(row: Mapping[Any, Any], flows: gpd.GeoDataFrame | None) -> str | None:

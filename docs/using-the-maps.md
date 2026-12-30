@@ -181,6 +181,7 @@ is on when a map opens; untick it to see the trips alone.
 - **Click a row in the list** to go to that place on the map. Its popup
   says why it is ranked. With a keyboard, Tab to a row and press Enter.
   The panel opens with the first few; **All N streets and M crossings**
+  (or **Reasons, and places to watch**, when the few are all there are)
   lists them all. When the lists are long, a **Jump to** line at their top goes straight
   to each one. With both lists, a link under **Along streets** jumps past
   the streets to the priority crossings, and **Back to streets** returns.
@@ -233,17 +234,22 @@ Tick **Barriers** to see where one change would open better routes. Each
 change is tried on its own: a sidewalk, a marked crosswalk, a signal or
 crossing beacon, or a protected bike lane.
 
-- **Each kind of change has its own list,** numbered from the place where
-  it helps most.
-- **Helped** is how many weighted trips would get a better route.
-- **Route-cost minutes saved** adds up how much better those routes get.
-  Route cost counts stress and crossings as well as time by the clock, so
-  these are not minutes off anyone's trip.
+- **One list, "Changes that would open new routes",** numbered from the
+  biggest total saving. The numbers on the map are the same.
+- **Each row says what to add,** and about how many modeled trips it would
+  help: the report's weighted trips, which are not trips a day.
+  On the all-destinations map it also names the destinations it helps
+  most. A place listed for two changes appears once, with both: they are
+  alternatives, so their figures are not added.
+- **The bar** compares each place's total saving with the first place's. A
+  place's pop-up gives the figure, in route-cost minutes: how much better
+  those routes get. Route cost counts stress and crossings as well as time
+  by the clock, so these are not minutes off anyone's trip.
   [What route-cost minutes are](methods/routes.md#route-models).
 - **Click a row** to go to the place.
 
-In the picture, the top marked crosswalk is at 4th Avenue and J Street: it
-would help 20 weighted trips and save 4.7 route-cost minutes. Barriers are
+In the picture, the marked crosswalk at 4th Avenue and J Street would help
+20 modeled trips and save 4.7 route-cost minutes. Barriers are
 often on busy roads that few routes use today, because people go around
 them, so this list can differ a lot from the traffic danger list.
 

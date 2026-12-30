@@ -1581,8 +1581,10 @@ const ahead = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION
 const risk = one("How are priorities chosen?", D.docs.risk), barriers = one("How are barrier improvements ranked?", D.docs.barriers);
 if (!ahead(risk, first('tr[data-go]:not([data-go^="b:"])')) || !ahead(barriers, first('tr[data-go^="b:"]')) || ahead(barriers, risk))
   fail("help away from its list");
-if (!barriers.parentElement.textContent.includes("travel time plus the route model’s extra minutes for traffic stress, crossings and turns"))
-  fail("what the barrier score counts: " + barriers.parentElement.textContent);
+if (!barriers.parentElement.textContent.startsWith("Each change is tried on its own; it is a screen of where to look, not a design or cost."))
+  fail("the barrier list's caveat: " + barriers.parentElement.textContent);
+if (!$("how").textContent.includes("travel time plus the route model’s extra minutes for traffic stress, crossings and turns"))
+  fail("what the barrier score counts");
 const reads = told().filter(a => a.textContent === "How to read this list").map(a => a.href);
 if (reads.join() !== [D.docs.guide + "#2-where-routes-meet-traffic-danger", D.docs.guide + "#4-barriers"].join()) fail("guide sections: " + reads);
 const s = run().summary, panel = $("panel").textContent;
@@ -2214,7 +2216,7 @@ const pri = run().exposure.filter(x => x.tier === "priority");
 if (top.length !== Math.min(5, pri.length) || !document.querySelector("#panel .top").previousElementSibling.textContent.startsWith("Priority places")) fail("the top list: " + top.length + " of " + pri.length);
 if (document.querySelector("#panel .top").compareDocumentPosition($("modeldetails")) & Node.DOCUMENT_POSITION_PRECEDING) fail("the list is after the disclosures");
 const all = $("alllist"), n = run().exposure.filter(x => x.tier === "priority").length;
-if (!/^All \\d+ (street|crossing)/.test(all.textContent)) fail("the link: " + all.textContent);
+if (all.textContent !== "Reasons, and places to watch" && !/^All \\d+ (street|crossing)/.test(all.textContent)) fail("the link: " + all.textContent);
 top[0].click();
 if (!$("showexposure").checked || !document.querySelector(".leaflet-popup")) fail("a top place did not open on the map");
 $("showexposure").checked = false; draw(); map.closePopup();
@@ -3513,6 +3515,14 @@ if ($("alllist").textContent !== "All the places to watch") fail("no way to the 
 if ($("longer").textContent !== `Show 20 minutes: ${n} priority place${n === 1 ? "" : "s"}`) fail("button: " + $("longer").textContent);
 $("longer").click();
 if ($("limit").value !== "" || run() !== full || $("longer") || !document.querySelector("#lists .top") || document.activeElement !== $("lplaces")) fail("the button did not show the longer trips");
+// The button says what the full list adds: with every priority place named already, not a count of them.
+const link = (n, m) => { const r = run(), one = full.exposure[0];
+  r.exposure = [...Array(n + m)].map((_, i) => ({...one, tag: "S" + (i + 1), rank: i + 1, kind: "street", tier: i < n ? "priority" : "watch"}));
+  r.fix_first = {street: n, crossing: 0}; draw(); return $("alllist").textContent; };
+const lists = [run().exposure, run().fix_first];
+for (const [n, m, want] of [[1, 2, "Reasons, and places to watch"], [5, 0, "The reasons"], [6, 0, "All 6 streets"], [0, 2, "All the places to watch"]])
+  if (link(n, m) !== want) fail(`${n} and ${m}: ` + $("alllist").textContent);
+[run().exposure, run().fix_first] = lists; draw();
 const kept = [full.exposure, full.fix_first];
 full.exposure = watch; full.fix_first = none; pick("limit", "5");
 if ($("longer") || !$("lists").textContent.includes("A longer trip length has none either.") || !$("lists").textContent.includes("places to watch")) fail("none at any length: " + $("lists").textContent);
@@ -3653,3 +3663,58 @@ if (firstPlaces(made.map(({score, ...x}) => x)).map(x => x.tag).join() !== "S1,C
 """
     )
     assert _result(joint, exercise) == ['data-ok="ok"']
+
+
+# Barriers are one list, the biggest total saving first; a place listed for two kinds of change is one
+# row, matched on its section or junction, and its figures are never added up.
+ONE_LIST = """
+const fail = why => { throw new Error(why); };
+const r = run(), at = [39.756, -104.99];
+const make = (id, key, treatment, rank, minutes, helped_text, more) => ({id, key, treatment, rank, minutes, helped_text, helped: +helped_text, counted: 400,
+  counted_text: "400", share: 5, label: "Elm Street and Oak Avenue", miles: null, per_mile: null, part: "", from: "", helps: [], today_text: null, lines: [], points: [at], ...more});
+r.flow_words = "weighted trips by residents";
+r.screen = [make("J1", "crosswalk", "marked crosswalk", 1, 10, "20"), make("J1", "signal", "signal or crossing beacon", 1, 40, "30"),
+  make("J2", "signal", "signal or crossing beacon", 2, 5, "1", {helps: ["A", "B", "C", "D"]}),
+  make("W1", "sidewalk", "sidewalk", 1, 80, "60", {label: "Main Street", miles: 1.3, per_mile: 61, helps: ["A", "B"]})];
+$("showscreen").checked = true; draw();
+const rows = [...document.querySelectorAll('#panel tr[data-go^="b:"]')], say = i => rows[i].children[1].textContent;
+if (rows.length !== 3 || document.querySelectorAll("#barriers table").length !== 1) fail(rows.length + " rows");
+if (rows.map(x => x.dataset.go).join() !== "b:sidewalk:1,b:signal:1,b:signal:2") fail("order: " + rows.map(x => x.dataset.go));
+if (!say(0).includes("Add a sidewalk, 1.30 miles.") || !say(0).includes("Helps about 60 modeled trips to A and B")) fail(say(0));
+if (!say(1).includes("Add a signal or crossing beacon, or a marked crosswalk.") || !say(1).includes("Helps about 30 modeled trips")) fail(say(1));
+if (!say(2).includes("Helps about 1 modeled trip to A, B and 2 more")) fail(say(2));
+const bars = rows.map(x => x.querySelector('.bar[role="img"]'));
+if (bars.map(b => b.firstChild.style.width).join() !== "100%,50%,6.3%" && bars.map(b => parseFloat(b.firstChild.style.width)).join() !== "100,50,6.3") fail("bars");
+if (!bars[1].getAttribute("aria-label").includes("50% of the largest")) fail("the bar's words");
+if (/saved per mile|sections\\)|50 weighted/.test($("barriers").textContent)) fail("figures left in the row");
+if ([...document.querySelectorAll(".rk span")].map(x => x.textContent).sort().join() !== "1,2,3") fail("the marks' numbers");
+// Links made when each kind had its own list: either tag opens the one place.
+for (const tag of ["b:crosswalk:1", "b:signal:1"]) { showLinked({layers: ["barriers"], place: tag});
+  const pop = document.querySelector(".leaflet-popup .pop").textContent;
+  if (!pop.startsWith("2. Elm Street") || !pop.includes("saves 40 ") || !pop.includes("saves 10 ") || !pop.includes("do not add up")) fail(tag + ": " + pop); }
+if (!document.querySelector(".legend .kb").textContent.includes("Two-color number: either change")) fail("the key");
+// The key, on the screen and in print, shows a number of each mark's style, from the list.
+const styles = box => [...document.querySelectorAll(box + " .rn")].map(x => x.textContent + ":" + (x.style.background.includes("gradient") ? "two" : "one")).join();
+if (styles(".legend .kb") !== "3:one,1:one,2:two") fail("the key's numbers: " + styles(".legend .kb"));
+toPrint(); if (styles("#pkey") !== "3:one,1:one,2:two") fail("the print key's numbers: " + styles("#pkey")); fromPrint();
+// Savings that print the same still sort by the whole figure, across kinds and within a place.
+const listed = r.screen;
+r.screen = [make("J7", "crosswalk", "marked crosswalk", 1, 10.012, "9"), make("J8", "crosswalk", "marked crosswalk", 2, 10.01, "20"),
+  make("J8", "signal", "signal or crossing beacon", 1, 10.04, "30"), make("J9", "signal", "signal or crossing beacon", 2, 10.03, "8")];
+draw();
+const near = [...document.querySelectorAll('#panel tr[data-go^="b:"]')];
+if (near.map(x => x.dataset.go).join() !== "b:signal:1,b:signal:2,b:crosswalk:1") fail("near ties: " + near.map(x => x.dataset.go));
+if (!near[0].textContent.includes("Helps about 30 ")) fail("the smaller change's trips: " + near[0].textContent);
+r.screen = listed; draw();
+r.flow_words = "residents"; draw();
+if (!document.querySelector("#barriers tr[data-go]").textContent.includes("Helps about 60 residents")) fail("the study's own unit");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("size", [(1280, 800), (390, 844)])
+def test_barriers_are_one_list_with_each_place_once(
+    pages: list[Path], size: tuple[int, int]
+) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    assert _result(school, ONE_LIST, size=size) == ['data-ok="ok"']
