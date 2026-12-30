@@ -77,7 +77,7 @@ body.printing #banner{display:block}
 #tip{position:fixed;z-index:10000;max-width:20rem;background:var(--fg);color:#fff;padding:5px 8px;border-radius:4px;font-size:13px;line-height:1.35;pointer-events:none}
 #panel tr[data-go]{cursor:pointer}#panel tr[data-go]:hover td{background:var(--bg)}#panel tr[data-go]:focus-visible{outline:2px solid #111;outline-offset:-2px}.jump{margin:4px 0 8px}#panel .hop{margin:0 0 6px}
 #panel details{margin-top:4px}#panel summary{cursor:pointer;color:var(--muted);padding:4px 0}#panel details[open]>summary{color:var(--fg);font-weight:600}
-#panel :is(.lead,.drive,.not){margin:10px 0;font-size:14px}#panel .not{color:var(--muted);font-size:13px}#lists>h2:first-child{margin-top:8px}#panel .longer{margin:8px 0}#panel .top td{padding:8px 8px 8px 0;font-weight:600}
+#panel :is(.lead,.drive,.not){margin:10px 0;font-size:14px}#panel .not{color:var(--muted);font-size:13px}#lists>h2:first-child{margin-top:8px}#panel .longer{margin:8px 0}.changes .bar{height:6px;margin:5px 0 3px;border-radius:3px;background:var(--hair)}.bar i{display:block;height:100%;min-width:2px;border-radius:3px}#panel .top td{padding:8px 8px 8px 0;font-weight:600}
 /* Three figures a reader wants first: the priority places, and how many are streets and crossings. */
 .tiles{display:flex;gap:8px;margin:10px 0;font-variant-numeric:tabular-nums}.tile{flex:1 1 0;min-width:0;border:1px solid var(--line);border-radius:6px;padding:8px 10px}
 .tile b{display:block;font-size:26px;line-height:1.1}.tile span{font-size:13px;color:var(--muted)}
@@ -877,12 +877,13 @@ function draw(){
   if(ag&&$("showagree").checked){
     for(const i of ag.some)L_.polyline(D.edges.g[i],{renderer:overR,key:"e:"+i,color:"#e08a1e",...followed(()=>agreeW(flowWidth.get(i))),opacity:.75,dashArray:"2 6",lineCap:"butt"}).bindPopup(()=>edgePopup(i)).addTo(agreeLayer);
     for(const i of ag.every)L_.polyline(D.edges.g[i],{renderer:overR,key:"e:"+i,color:"#111",...followed(()=>agreeW(flowWidth.get(i))),opacity:.55}).bindPopup(()=>edgePopup(i)).addTo(agreeLayer);}
-  if($("showscreen").checked)for(const s of screenOf(r)){const c=treatColour(s.key),drawn=[],pop=`<div class="pop"><h3>${s.rank}. ${esc(s.label)}</h3><div>${esc(s.treatment)}; helps ${esc(s.helped_text)} ${esc(r.flow_words)}; ${dec(s.minutes)} weighted route-cost minutes saved</div>${s.today_text?`<div class="note">Busiest street here today: ${esc(s.today_text)} ${esc(r.flow_words)}. "Helps" also counts people who would switch to it, so the two differ.</div>`:""}${s.part?`<div class="note">${esc(s.part)}</div>`:""}${s.from?`<div class="note">From each destination: ${esc(s.from)}</div>`:""}</div>`;
-    for(const ln of s.lines)drawn.push(L_.polyline(ln,{pane:"screen",key:screenTag(s),color:c,...followed(barrierW),opacity:.9,dashArray:"1 6",lineCap:"round"}).bindPopup(pop).addTo(screenLayer));
-    for(const pt of s.points)drawn.push(L_.circleMarker(pt,{pane:"screen",key:screenTag(s),radius:7,color:c,weight:3,fill:false}).bindPopup(pop).addTo(screenLayer));
+  if($("showscreen").checked)for(const p of changePlaces(r)){const s=p.best,c=treatColour(s.key),key=screenTag(s),drawn=[],pop=changePop(p,r);
+    for(const ln of s.lines)drawn.push(L_.polyline(ln,{pane:"screen",key,color:c,...followed(barrierW),opacity:.9,dashArray:"1 6",lineCap:"round"}).bindPopup(pop).addTo(screenLayer));
+    for(const pt of s.points)drawn.push(L_.circleMarker(pt,{pane:"screen",key,radius:7,color:c,weight:3,fill:false}).bindPopup(pop).addTo(screenLayer));
     const mid=s.lines.length?s.lines[0][Math.floor(s.lines[0].length/2)]:s.points[0];if(!mid)continue;
-    PLACE[screenTag(s)]={layer:drawn[0],at:mid,box:L_.latLngBounds([...s.lines.flat(),...s.points])};
-    L_.marker(mid,{pane:"screen",key:screenTag(s),keyboard:false,icon:L_.divIcon({className:"rk",iconSize:[24,16],html:`<span style="background:${c}">${s.rank}</span>`})}).bindPopup(pop).addTo(screenLayer);}
+    // Each kind of change's own tag opens the place, so a link made when each had a list still does.
+    for(const x of p.changes)PLACE[screenTag(x)]={layer:drawn[0],at:mid,box:L_.latLngBounds([...s.lines.flat(),...s.points])};
+    L_.marker(mid,{pane:"screen",key,keyboard:false,icon:L_.divIcon({className:"rk",iconSize:[24,16],html:`<span style="background:${markFill(p)}">${p.n}</span>`})}).bindPopup(pop).addTo(screenLayer);}
   if($("showoutline").checked)outlineLayer.addTo(map);else outlineLayer.remove();
   if($("showcrash").checked)crashLayer.addTo(map);else crashLayer.remove();
   $("crashwrap").style.display=crashLayer.getLayers().length?"":"none";
@@ -973,7 +974,28 @@ function treatments(rows){return [...new Set(rows.map(x=>x.treatment))];}
 // A shorter limit has no barriers of its own, so it shows the full limit's and says so.
 // Each trip limit has its own barriers: only the homes within it count.
 function screenOf(r){return r.screen;}
+// A barrier's identifier, kept in links: its kind of change and its rank within it.
 const screenTag=s=>`b:${s.key}:${s.rank}`;
+// The barriers as one list, the biggest total saving first.  A place listed for two kinds of change
+// is one row: the same section or junction in the data, drawn alike, never the name alone.  They are
+// alternatives, each worked out on its own, so nothing is added up: the larger gives the order and the bar.
+const LISTED=new Map();
+function changePlaces(r){if(LISTED.get(r)?.of===r.screen)return LISTED.get(r).places;const by=new Map();
+  for(const s of screenOf(r)){const k=s.id?JSON.stringify([s.id,s.lines,s.points]):screenTag(s);if(by.has(k))by.get(k).push(s);else by.set(k,[s]);}
+  const places=[...by.values()].map(g=>{const changes=[...g].sort((a,b)=>b.minutes-a.minutes);return {changes,best:changes[0]};}).sort((a,b)=>b.best.minutes-a.best.minutes);
+  places.forEach((p,i)=>{p.n=i+1;});LISTED.set(r,{of:r.screen,places});return places;}
+const splitFill=(a,b)=>`linear-gradient(90deg,${a} 50%,${b} 50%)`;
+const markFill=p=>p.changes.length>1?splitFill(treatColour(p.changes[0].key),treatColour(p.changes[1].key)):treatColour(p.best.key);
+const milesOf=s=>s.miles===null||s.miles===undefined?"":`, ${s.miles<.01?"under 0.01":s.miles.toFixed(2)} miles`;
+const addWords=list=>`Add ${list.map(s=>`a ${s.treatment}${milesOf(s)}`).join(", or ")}.`;
+// Trips where the study counts trips; else the people it counts, in its own words.
+const helpsWords=(s,r)=>{const trips=/^weighted trips/.test(r.flow_words),few=!/^[0-9]/.test(s.helped_text);
+  return `Helps ${few?"":"about "}${s.helped_text} ${trips?`modeled trip${s.helped_text==="1"||few?"":"s"}`:r.flow_words}`;};
+// The destinations it helps, most first: all of three, else the first two and how many more.
+const andList=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a.at(-1);
+const helpsWhom=s=>{const d=s.helps||[];return d.length?` to ${andList(d.length>3?[...d.slice(0,2),`${d.length-2} more`]:d)}`:"";};
+function changePop(p,r){const s=p.best;
+  return `<div class="pop"><h3>${p.n}. ${esc(s.label)}</h3>${p.changes.map(x=>`<div><b>${esc(addWords([x]))}</b> Helps ${esc(x.helped_text)}${x.counted!==null?` of the ${esc(x.counted_text)}`:""} ${esc(r.flow_words)}${x.counted!==null?` counted${x.share!==null?` (${x.share}%)`:""}`:""}; saves ${dec(x.minutes)} weighted route-cost minutes in total${x.per_mile!==null&&x.per_mile!==undefined?`, ${num(x.per_mile)} per mile`:""}.</div>${x.part?`<div class="note">${esc(x.part)}</div>`:""}${x.from?`<div class="note">From each destination: ${esc(x.from)}</div>`:""}`).join("")}${p.changes.length>1?`<div class="note">These are alternatives, each worked out on its own. Their figures do not add up.</div>`:""}${s.today_text?`<div class="note">Busiest street here today: ${esc(s.today_text)} ${esc(r.flow_words)}. "Helps" also counts people who would switch to it, so the two differ.</div>`:""}<div class="note">Route-cost minutes count traffic stress, crossings and turns as well as clock time.</div></div>`;}
 // The all-destinations map's places in a few words: the menu above lists them by name.
 const allOf=()=>{const n=D.combined.length;return n===1?"the routes to the 1 destination":n===2?"the routes to both destinations":`the routes to all ${n} destinations`;};
 function heading(r,col){const cap=capOf(r),m=MODE[r.mode]||r.mode;
@@ -1060,7 +1082,6 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   const guideAt=k=>DOCS.guide?` · ${away(DOCS.guide+"#"+GUIDE_AT[k],"How to read this list")}`:"";
   // Each list's help goes by its own list, once.
   const riskHelp=`<div class="note">Places where many people’s routes meet traffic${EVERY_PLACE?", priority places first, each with the reasons for its points":""}. ${away(DOCS.risk,"How are priorities chosen?")}${guideAt("risk")}</div>`;
-  let barHelp=`<div class="note">Each change is scored on its own by the route-cost minutes it would save: travel time plus the route model’s extra minutes for traffic stress, crossings and turns, added up over everyone. It helps those whose route gets at least half a route-cost minute cheaper (a quarter of one for a signal, marked crosswalk or bike lane; a run saved without that figure counts everyone whose route gets cheaper). ${away(DOCS.barriers,"How are barrier improvements ranked?")}${guideAt("barriers")}</div>`;
   const full=limitKey(r)!==""&&D.runs.find(x=>x.mode===r.mode&&x.preset===r.preset&&limitKey(x)==="");
   let cut="";if(full)cut=`<div class="note">Trips cut at ${dec(r.limit)} minutes: homes and routes past it are left out and the trips split again.${r.screened?" Barriers count only the homes within it.":full.screen.length?` This run did not work barriers out at this limit; choose ${dec(capOf(full))} minutes to see them.`:""}</div>`;
   const places=ALL?`<details class="places"><summary>The ${D.combined.length} destination${D.combined.length===1?"":"s"}</summary><div class="note">${esc(allOf()[0].toUpperCase()+allOf().slice(1))}, added up. Each place's figure is the sum over them; its priority is judged on that sum, and each place says how many come from each.</div><div class="note">${D.combined.map(destLink).join(", ")}</div>${D.combined.some((n,i)=>pageOf(i)>=0)?`<div class="note">Each name opens that destination’s own map, as the Destination menu does.</div>`:""}</details>`:"";
@@ -1103,11 +1124,10 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   else{const has=D.runs.find(x=>x.mode===r.mode&&limitKey(x)===limitKey(r)&&judgedOf(x));
     if(has)lists+=`<h2 id="lplaces" tabindex="-1" data-short="Priority places">Priority places</h2><p class="note">Worked out only for the route model ${esc(has.label||has.preset)}. Choose it under ${esc($("morebtn").textContent)} to see them.</p>`;}
   const S=screenOf(r);
-  if(S.length&&$("showscreen").checked){for(const t of treatments(S)){const rows=S.filter(x=>x.treatment===t);
-    const b=rows[0];
-    bars+=`<h2 data-short="Barriers: ${esc(t)}">Barriers: where a ${esc(t)} would open new routes, top ${rows.length}</h2>${[barHelp,barHelp=""][0]}${b.helped!==null&&b.counted!==null?`<div class="note">The best helps ${esc(b.helped_text)} of the ${esc(b.counted_text)} ${esc(r.flow_words)} counted${b.share!==null?` (${b.share}%)`:""}.</div>`:""}<table><tr><th class="n">#</th><th>Place</th><th class="n">${esc(r.flow_heading)} helped</th><th class="n" title="The drop in route cost, added up over everyone, smaller gains too, in minutes. Route cost is travel time plus extra minutes for traffic stress, crossings and turns (often called generalized cost).">Route-cost min saved</th></tr>`+
-    rows.map(x=>`<tr data-go="${esc(screenTag(x))}" tabindex="0" title="Show on the map"><td class="n">${x.rank}</td><td>${esc(x.label)}${x.part?`<div class="note">${esc(x.part)}</div>`:""}${x.from?`<div class="note">From each destination: ${esc(x.from)}</div>`:""}</td><td class="n">${esc(x.helped_text)}</td><td class="n">${dec(x.minutes)}</td></tr>`).join("")+"</table>";}
-    how+=`<p>Barriers: route-cost minutes saved by each change on its own, added up over everyone: the route model's cost (often called generalized cost), in minutes, which counts stress and crossings as well as clock time (<a href="https://github.com/geoff-davis/walkbike-routes/blob/main/docs/routing-methods.md#route-cost-minutes" target="_blank" rel="noopener">more</a>). Helped: those whose route gets at least half a route-cost minute cheaper (a quarter of one for a signal, marked crosswalk or bike lane; a run saved without that figure counts everyone whose route gets cheaper), many of whom would only switch to the place once it is treated. Each change is ranked on its own; a street is listed once, with the best of its three busiest sections; places that save nothing are left out. A screen of where to look, not a design.${ALL?" Here each change's minutes and people are added up over the destinations that list it; a destination that ranked it too low to list adds nothing, so the sums are at least what is shown.":""} ${away(DOCS.barriers,"How barriers are found")}</p>`;}
+  if(S.length&&$("showscreen").checked){const places=changePlaces(r),most=places[0].best.minutes||1;
+    bars+=`<h2 data-short="Changes that would open new routes">Changes that would open new routes</h2><p class="note">Each change is tried on its own; it is a screen of where to look, not a design or cost. The longer the bar, the more route cost it saves in total. ${away(DOCS.barriers,"How are barrier improvements ranked?")}${guideAt("barriers")}</p><table class="changes"><tr><th class="n">#</th><th>Place and change</th></tr>`+
+    places.map(p=>{const s=p.best,part=Math.max(0,Math.min(100,100*s.minutes/most));return `<tr data-go="${esc(screenTag(s))}" tabindex="0" title="Show on the map"><td class="n">${p.n}</td><td>${esc(s.label)}<div>${esc(addWords(p.changes))}</div><div class="note">${esc(helpsWords(s,r)+helpsWhom(s))}</div><div class="bar" role="img" aria-label="Total saving: ${part>0&&part<1?"under 1":num(part)}% of the largest in this list"><i style="width:${part.toFixed(1)}%;background:${treatColour(s.key)}"></i></div></td></tr>`;}).join("")+"</table>";
+    how+=`<p>Barriers: route-cost minutes saved by each change on its own, added up over everyone: the route model's cost (often called generalized cost), in minutes: travel time plus the route model’s extra minutes for traffic stress, crossings and turns (<a href="https://github.com/geoff-davis/walkbike-routes/blob/main/docs/routing-methods.md#route-cost-minutes" target="_blank" rel="noopener">more</a>). Helped: those whose route gets at least half a route-cost minute cheaper (a quarter of one for a signal, marked crosswalk or bike lane; a run saved without that figure counts everyone whose route gets cheaper), many of whom would only switch to the place once it is treated. The biggest total saving comes first. Which places are listed is settled within each kind of change: sidewalks and bike lanes by minutes saved per mile, the rest by minutes saved. A place listed for two kinds is one row, by the larger; the two are alternatives, and their figures are not added. A street is listed once, with the best of its three busiest sections; places that save nothing are left out. A screen of where to look, not a design.${ALL?" Here each change's minutes and people are added up over the destinations that list it; a destination that ranked it too low to list adds nothing, so the sums are at least what is shown.":""} ${away(DOCS.barriers,"How barriers are found")}</p>`;}
   if(r.source)how+=`<p>Route model: ${esc(r.title)}. ${esc(r.source)}${DOCS.assumptions?` ${away(DOCS.assumptions,"List of assumptions")}`:""}</p>`;
   const decayed=s.decay_curve&&s.decay_curve!=="none";
   if(ALL)how=`<p>Line width: potential flow, the ${u} who would use each street on the way to any of the destinations, added up as each destination's map counts them. It shows where trips would go, not how many happen; these are not counts.</p>`+how;
@@ -1218,9 +1238,10 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
   if(r.exposure.length&&$("showexposure").checked){const one=t=>r.exposure.find(x=>(x.tier==="priority")===(t==="priority"))||{tag:t==="priority"?"S1":"C1",tier:t};
     h+=`<b>Priority places</b>${["priority","watch"].map(t=>`<div><span class="sw" style="background:${TIER_COL[t]};height:${dangerW(fullW(1),t==="priority")}px"></span>${tierMark(one(t))} ${t==="priority"?"Priority":"Watch"}</div>`).join("")}<div class="note" style="color:#5d646c">Wider or larger: more people. A street is drawn all along at the width of its busiest point. S: along a street. C: a crossing, hollow for watch. Numbered by rank: zoom in to see more numbers.</div>`;}
   const LS=screenOf(r);
-  if(LS.length&&$("showscreen").checked){h+=`<b>Barriers: where a change would open new routes</b>`;
+  if(LS.length&&$("showscreen").checked){h+=`<b>Barriers: changes that would open new routes</b>`;const two=changePlaces(r).find(p=>p.changes.length>1);
     for(const t of treatments(LS)){const c=treatColour(LS.find(x=>x.treatment===t).key),at=LS.some(x=>x.treatment===t&&x.points.length);
-      h+=`<div><span class="sw" style="${at?`border:3px solid ${c};border-radius:50%;width:8px;height:8px;background:none`:`background:repeating-linear-gradient(90deg,${c} 0 2px,transparent 2px 6px);height:${barrierW()}px`}"></span>${esc(t)}, numbered by rank</div>`;}}
+      h+=`<div><span class="sw" style="${at?`border:3px solid ${c};border-radius:50%;width:8px;height:8px;background:none`:`background:repeating-linear-gradient(90deg,${c} 0 2px,transparent 2px 6px);height:${barrierW()}px`}"></span>${esc(t)}</div>`;}
+    h+=`${two?`<div><span class="sw" style="height:12px;border-radius:6px;background:${markFill(two)}"></span>Two-color number: either change</div>`:""}<div class="note" style="color:#5d646c">Numbered as in the list, the biggest total saving first.</div>`;}
   if(D.outlines.length&&$("showoutline").checked){h+="<b>Outlines</b>";
     const line=served=>`<span class="sw" style="background:${served?OUTLINE_COL:`repeating-linear-gradient(90deg,${OUTLINE_COL} 0 8px,transparent 8px 12px)`};height:${outlineW()}px"></span>`;
     if(D.outlines.length<=OUTLINES_BY_NAME)for(const o of D.outlines)h+=`<div>${line(o.served)}${esc(o.name)}</div>`;
