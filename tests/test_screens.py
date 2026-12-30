@@ -517,6 +517,27 @@ def test_the_screen_report_says_how_many_people_each_change_helps(
     assert "Weighted trips helped" in screen_table(screen, is_decayed=True).header
 
 
+def test_the_map_names_a_barriers_street_alone_with_its_section_and_miles(tmp_path: Path) -> None:
+    from pyproj import Transformer
+
+    from walkbike_routes.report.map import _screen
+
+    path = tmp_path / "screen.parquet"
+    gpd.GeoDataFrame(
+        {
+            "rank": [1], "section_id": ["W:7"], "place_kind": ["street"], "place_streets": [["Oak"]],
+            "place_near": [""], "section_count": [3], "treatment": ["sidewalk"], "miles": [1.234],
+            "minutes_per_mile": [81.0], "benefiting_weight": [50.0], "analyzed_weight": [600.0],
+            "weighted_generalized_minutes_saved": [100.0],
+        },
+        geometry=[LineString([(500000, 4100000), (501986, 4100000)])], crs="EPSG:26910",
+    ).to_parquet(path)  # fmt: skip
+    to_degrees = Transformer.from_crs("EPSG:26910", "EPSG:4326", always_xy=True)
+    (row,) = _screen(tmp_path, path, to_degrees, lambda p: True)
+    assert (row["id"], row["label"], row["miles"], row["per_mile"]) == ("W:7", "Oak", 1.23, 81)
+    assert row["helps"] == []  # one destination's own map names none
+
+
 def test_the_map_prints_a_part_of_one_person_helped_as_the_report_does(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

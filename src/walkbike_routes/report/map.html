@@ -1117,7 +1117,9 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
         rows.map(x=>`<tr data-go="${esc(x.tag)}" tabindex="0" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}<div class="note">${x.tier==="priority"&&D.plain_rule?"":`<b>${gl(x.reason||x.tier)}</b> `}${gl(x.factors)}${x.from?`<br>From each destination: ${esc(x.from)}`:""}</div></td><td class="n">${esc(x.people)}</td><td class="n">${esc(x.points)}</td></tr>`).join("")+"</table>";}}
     else if(r.exposure.length){const rows=firstPlaces(pri);
       if(rows.length)lists+=`<table class="top">${rows.map(x=>`<tr data-go="${esc(x.tag)}" tabindex="0" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}</td></tr>`).join("")}</table>`;
-      lists+=`<p><button type="button" class="link" id="alllist" title="Lists every place here with its reasons, and the places to watch">${rows.length?`All ${[...n(first.street,"street"),...n(first.crossing,"crossing")].join(" and ")}`:"All the places to watch"}</button></p>`;
+      // A short list that already names every priority place offers what the full one adds.
+      const watch=r.exposure.length>pri.length,adds=watch?"Reasons, and places to watch":"The reasons";
+      lists+=`<p><button type="button" class="link" id="alllist" title="Lists every place here with its reasons${watch?", and the places to watch":""}">${rows.length&&rows.length===pri.length?adds:rows.length?`All ${[...n(first.street,"street"),...n(first.crossing,"crossing")].join(" and ")}`:"All the places to watch"}</button></p>`;
       if(rows.length)lists+=riskHelp;}
     if(r.exposure.length)how+=`<p>${esc(D.exposure_note||"")} ${away(DOCS.risk,"How traffic danger points and priority work")}</p>`;}
   // Not worked out for this route model: said, never as none found.
@@ -1241,7 +1243,7 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
   if(LS.length&&$("showscreen").checked){h+=`<b>Barriers: changes that would open new routes</b>`;const two=changePlaces(r).find(p=>p.changes.length>1);
     for(const t of treatments(LS)){const c=treatColour(LS.find(x=>x.treatment===t).key),at=LS.some(x=>x.treatment===t&&x.points.length);
       h+=`<div><span class="sw" style="${at?`border:3px solid ${c};border-radius:50%;width:8px;height:8px;background:none`:`background:repeating-linear-gradient(90deg,${c} 0 2px,transparent 2px 6px);height:${barrierW()}px`}"></span>${esc(t)}</div>`;}
-    h+=`${two?`<div><span class="sw" style="height:12px;border-radius:6px;background:${markFill(two)}"></span>Two-color number: either change</div>`:""}<div class="note" style="color:#5d646c">Numbered as in the list, the biggest total saving first.</div>`;}
+    h+=`${two?`<div><span class="sw" style="height:12px;border-radius:6px;background:${markFill(two)}"></span>Two-color number: either change</div>`:""}<div class="note" style="color:#5d646c">Numbered from the biggest total saving.</div>`;}
   if(D.outlines.length&&$("showoutline").checked){h+="<b>Outlines</b>";
     const line=served=>`<span class="sw" style="background:${served?OUTLINE_COL:`repeating-linear-gradient(90deg,${OUTLINE_COL} 0 8px,transparent 8px 12px)`};height:${outlineW()}px"></span>`;
     if(D.outlines.length<=OUTLINES_BY_NAME)for(const o of D.outlines)h+=`<div>${line(o.served)}${esc(o.name)}</div>`;

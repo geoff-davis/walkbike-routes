@@ -1295,7 +1295,8 @@ def _screen_rows(
                 # Which section or junction this is: a place listed for two kinds of
                 # change has one, whatever its name (two crossings may share a name).
                 "id": str(row.get("section_id") or ""),
-                "label": text.place_name(screens.label(row)),
+                # The street alone: its miles say how long, not how many sections.
+                "label": text.place_name(screens.label({**row, "section_count": 0})),
                 "miles": _finite(row.get("miles"), 2),
                 "per_mile": _finite(row.get("minutes_per_mile"), 0),
                 "treatment": screens.treatment_label(row["treatment"]),

@@ -396,5 +396,5 @@ def crossing_label(crossed: list[str], near: str) -> str:
 
 
 def street_label(name: str, sections: int) -> str:
-    """Name a whole street tried at once, by how many sections it joins."""
-    return f"{name} ({sections} sections)"
+    """Name a whole street tried at once, by how many sections it joins; 0 leaves them out."""
+    return f"{name} ({sections} sections)" if sections else name

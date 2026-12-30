@@ -2216,7 +2216,7 @@ const pri = run().exposure.filter(x => x.tier === "priority");
 if (top.length !== Math.min(5, pri.length) || !document.querySelector("#panel .top").previousElementSibling.textContent.startsWith("Priority places")) fail("the top list: " + top.length + " of " + pri.length);
 if (document.querySelector("#panel .top").compareDocumentPosition($("modeldetails")) & Node.DOCUMENT_POSITION_PRECEDING) fail("the list is after the disclosures");
 const all = $("alllist"), n = run().exposure.filter(x => x.tier === "priority").length;
-if (!/^All \\d+ (street|crossing)/.test(all.textContent)) fail("the link: " + all.textContent);
+if (all.textContent !== "Reasons, and places to watch" && !/^All \\d+ (street|crossing)/.test(all.textContent)) fail("the link: " + all.textContent);
 top[0].click();
 if (!$("showexposure").checked || !document.querySelector(".leaflet-popup")) fail("a top place did not open on the map");
 $("showexposure").checked = false; draw(); map.closePopup();
@@ -3515,6 +3515,14 @@ if ($("alllist").textContent !== "All the places to watch") fail("no way to the 
 if ($("longer").textContent !== `Show 20 minutes: ${n} priority place${n === 1 ? "" : "s"}`) fail("button: " + $("longer").textContent);
 $("longer").click();
 if ($("limit").value !== "" || run() !== full || $("longer") || !document.querySelector("#lists .top") || document.activeElement !== $("lplaces")) fail("the button did not show the longer trips");
+// The button says what the full list adds: with every priority place named already, not a count of them.
+const link = (n, m) => { const r = run(), one = full.exposure[0];
+  r.exposure = [...Array(n + m)].map((_, i) => ({...one, tag: "S" + (i + 1), rank: i + 1, kind: "street", tier: i < n ? "priority" : "watch"}));
+  r.fix_first = {street: n, crossing: 0}; draw(); return $("alllist").textContent; };
+const lists = [run().exposure, run().fix_first];
+for (const [n, m, want] of [[1, 2, "Reasons, and places to watch"], [5, 0, "The reasons"], [6, 0, "All 6 streets"], [0, 2, "All the places to watch"]])
+  if (link(n, m) !== want) fail(`${n} and ${m}: ` + $("alllist").textContent);
+[run().exposure, run().fix_first] = lists; draw();
 const kept = [full.exposure, full.fix_first];
 full.exposure = watch; full.fix_first = none; pick("limit", "5");
 if ($("longer") || !$("lists").textContent.includes("A longer trip length has none either.") || !$("lists").textContent.includes("places to watch")) fail("none at any length: " + $("lists").textContent);
