@@ -1342,6 +1342,9 @@ def _exposure(
     """
     rows: list[dict[str, Any]] = []
     first = {"street": 0, "crossing": 0}
+    # Whether the lists were made for this run at all: they are only for some route
+    # models and modes, and the page must not read one never made as none found.
+    judged = any(folder / f"exposure_{kind}s.parquet" in scored for kind in first)
     for kind in ("street", "crossing"):
         path = folder / f"exposure_{kind}s.parquet"
         if path not in scored:
@@ -1363,6 +1366,8 @@ def _exposure(
                     "people": text.people(_finite(row["people"], 12)),
                     # The same people as a number: the map draws a place by it.
                     "count": float(_finite(row["people"], 12) or 0),
+                    # Unrounded, to order the first places as site.json's ``priority`` does.
+                    "score": _unrounded(row.get("exposure")),
                     "points": text.points(_significant(row["risk_points"])),
                     "length": text.length(float(geometry.length)) if kind == "street" else "",
                     "factors": exposure_factors.reasons(row, said),
@@ -1373,7 +1378,7 @@ def _exposure(
                     "spots": [_line(p, to_degrees)[0] for p in parts if p.geom_type == "Point"],
                 }
             )
-    return {"exposure": rows, "fix_first": first}
+    return {"exposure": rows, "fix_first": first, "judged": judged}
 
 
 def _significant(value: object) -> float | None:

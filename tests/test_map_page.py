@@ -20,7 +20,7 @@ import pytest
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config, demo
 from walkbike_routes.report import map as map_module
-from walkbike_routes.report import tables
+from walkbike_routes.report import scoring, site_export, tables
 from walkbike_routes.report.map import build_maps
 from walkbike_routes.report.text import DRAFT, SYNTHETIC
 
@@ -205,16 +205,19 @@ def _linked(page: Path, fragment: str, exercise: str, run: str = RUN) -> list[st
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
-def test_fix_first_starts_off_unless_a_link_names_one_of_its_places(
+def test_priority_places_start_on_and_a_link_to_one_opens_it(
     pages: list[Path], tmp_path: Path
 ) -> None:
     page = pages[0]
+    on = 'if (!$("showexposure").checked) throw new Error("off");'
+    assert _result(page, on) == ['data-ok="ok"']
+    # A link that names its layers shows exactly those.
     off = 'if ($("showexposure").checked) throw new Error("on");'
-    assert _result(page, off) == ['data-ok="ok"']
+    assert _linked(page, "0,0,3,walk-broach-2016,,trips", off) == ['data-ok="ok"']
     tag = re.search(r'"tag":"([A-Z][0-9]+)"', page.read_text())
     assert tag is not None
     # The report's link: centre, zoom, run, place.
-    on = 'if (!$("showexposure").checked) throw new Error("off");'
+    on = f'if (!$("showexposure").checked || OPEN !== "{tag[1]}") throw new Error("off");'
     assert _linked(page, f"0,0,3,walk-broach-2016,{tag[1]}", on) == ['data-ok="ok"']
 
 
@@ -1017,7 +1020,7 @@ def test_a_link_opens_the_same_run_position_and_layers(pages: list[Path]) -> Non
 # to open: each still shows its run, with the layers a map starts with.
 OLD_LINK = """
 const boxes = [...document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
-if (boxes !== "showflow,showcells,showoutline") throw new Error("layers: " + boxes);
+if (boxes !== "showflow,showcells,showexposure,showoutline") throw new Error("layers: " + boxes);
 if (run().id !== "%s") throw new Error("run: " + run().id);
 if (%s) throw new Error("zoom: " + map.getZoom());
 """
@@ -1330,7 +1333,7 @@ def test_the_print_view_is_one_landscape_page(pages: list[Path], size: tuple[int
 
 
 # A link that lists its layers shows exactly those, even with a place in it: only a
-# link from before the layers were listed turns Where routes meet traffic danger on for its place.
+# link from before the layers were listed opens its place on the layers a map starts with.
 PLACE_AND_LAYERS = """
 const boxes = [...document.querySelectorAll(":is(#layers,#more) input[type=checkbox]")].filter(b => b.checked).map(b => b.id).join();
 if (boxes !== "showflow") throw new Error("layers: " + boxes);
@@ -1360,16 +1363,16 @@ draw();
 if (boxes() !== "showexposure") fail("before: " + boxes());
 await pasted("#39.75600,-104.99000,16,walk-broach-2016");
 if (run().id !== "walk-broach-2016" || map.getZoom() !== 16) fail("view: " + run().id + " at zoom " + map.getZoom());
-if (boxes() !== "showflow,showcells,showoutline") fail("layers: " + boxes());
-if (!location.hash.endsWith(",16,walk-broach-2016,,trips-time-outline")) fail("address: " + location.hash);
+if (boxes() !== "showflow,showcells,showexposure,showoutline") fail("layers: " + boxes());
+if (!location.hash.endsWith(",16,walk-broach-2016,,trips-time-risk-outline")) fail("address: " + location.hash);
 $("showagree").checked = true; draw();
 await pasted("#39.75600,-104.99000,15");
 if (run().id !== "walk-broach-2016" || map.getZoom() !== 15) fail("position only: " + run().id + " at zoom " + map.getZoom());
-if (boxes() !== "showflow,showcells,showoutline") fail("position only, layers: " + boxes());
+if (boxes() !== "showflow,showcells,showexposure,showoutline") fail("position only, layers: " + boxes());
 $("showagree").checked = true; draw();
 await pasted("#sources");
-if (boxes() !== "showagree,showflow,showcells,showoutline" || map.getZoom() !== 15) fail("not a view: " + boxes());
-if (!location.hash.endsWith(",,trips-time-agreement-outline")) fail("address not tidied: " + location.hash);
+if (boxes() !== "showagree,showflow,showcells,showexposure,showoutline" || map.getZoom() !== 15) fail("not a view: " + boxes());
+if (!location.hash.endsWith(",,trips-time-risk-agreement-outline")) fail("address not tidied: " + location.hash);
 """
 
 
@@ -1428,7 +1431,8 @@ if (!document.querySelector("#panel .figs")) fail("no headline figures");
 $("showexposure").checked = true; $("showscreen").checked = true; draw();
 const rows = [...document.querySelectorAll("#panel tr[data-go]")];
 if (!rows.length || !rows.some(r => r.dataset.go.startsWith("b:"))) fail("no results listed");
-if (!rows.every(r => before($("sources"), r))) fail("results ahead of the disclosures");
+if (!rows.every(r => before(r, details()))) fail("disclosures ahead of the results");
+if (!rows.filter(r => !r.dataset.go.startsWith("b:")).every(r => before(r, document.querySelector("#panel .lead")))) fail("the figures ahead of the priority places");
 if (!before(document.querySelector("#panel .lead"), details())) fail("the explanation after Model details");
 for (const table of document.querySelectorAll("#panel table"))
   if (!details().contains(table) && !table.querySelector("tr[data-go]")) fail("a table of figures ahead of Model details");
@@ -1518,7 +1522,7 @@ if (boxes() !== before) fail("opening the help changed the layers");
 const terms = [...help.querySelectorAll("dt")];
 const said = name => { const t = terms.find(t => t.textContent.startsWith(name)); return t ? t.nextElementSibling.textContent : fail("the help lacks " + name); };
 for (const name of ["Destination", "Getting there by", "Barriers", "Trips", "Travel time"]) said(name);
-if (!said("Where routes meet traffic danger").includes("Priority places")) fail("the note on risk: " + said("Where routes meet traffic danger"));
+if (!said("Priority places").includes("places to watch")) fail("the note on risk: " + said("Priority places"));
 if (!terms.some(t => t.textContent === "Longest trip") || !terms.some(t => t.textContent.endsWith(" (under More options)"))) fail("settings under More options: " + terms.map(t => t.textContent));
 if (terms.some(t => !t.textContent.trim())) fail("a control with no name in the help");
 for (const w of document.querySelectorAll("#layers label, #more label"))
@@ -1568,8 +1572,8 @@ if (!noteOf($("overlapwrap")).includes("to this map's destination only, not all 
 LIST_HELP = """
 const fail = why => { throw new Error(why); };
 const told = () => [...document.querySelectorAll("#panel a")];
-if (told().some(a => /priorities|barrier improvements|read this list/.test(a.textContent))) fail("help for lists that are off");
-$("showexposure").checked = true; $("showscreen").checked = true; draw();
+if (told().some(a => /barrier improvements/.test(a.textContent))) fail("help for lists that are off");
+$("showscreen").checked = true; draw(); $("alllist").click();
 const one = (text, href) => { const found = told().filter(a => a.textContent === text);
   if (found.length !== 1 || found[0].href !== href) fail(text + ": " + found.map(a => a.href)); return found[0]; };
 const first = rows => document.querySelector("#panel " + rows);
@@ -1584,7 +1588,7 @@ if (reads.join() !== [D.docs.guide + "#2-where-routes-meet-traffic-danger", D.do
 const s = run().summary, panel = $("panel").textContent;
 if (!panel.includes(s.homes_counted ? "living " + s.homes_counted + ". Homes elsewhere are left out" : "at every home with a route there")) fail("whose homes count");
 if (s.decay_curve && s.decay_curve !== "none" && !panel.includes("The trip lines count nearer homes more")) fail("how trips are weighted");
-if (!ahead(document.querySelector("#panel .figs"), risk)) fail("the figures are not first");
+if (!ahead(risk, document.querySelector("#panel .figs"))) fail("the figures ahead of the priority places");
 """
 
 
@@ -2039,7 +2043,7 @@ const has = {showflow: true, showcells: !ALL, showexposure: r.exposure.length > 
   showcrashes: (D.crashes || []).length > 0, showunusual: (D.unusual || []).length > 0, showcrash: (D.crash || []).length > 0};
 const want = Object.keys(has).filter(k => has[k]).join(), shown = [...layers.querySelectorAll("label")].filter(seen).map(w => w.querySelector("input").id).join();
 if (shown !== want) fail("layers listed: " + shown + ", not " + want);
-if (!shown.includes("showexposure")) fail("this page should have places where routes meet traffic danger");
+if (!shown.includes("showexposure")) fail("this page should have priority places");
 if (!seen($("helpbtn")) || !layers.contains($("helpbtn")) || box($("helpbtn")).top < box(layers.querySelector("label:last-of-type")).top) fail("Layer help is not at the foot of the panel");
 if (layers.firstElementChild.textContent !== "Layers" || !seen(layers.firstElementChild)) fail("the panel has no heading");
 // The key is open, bottom left, and covers nothing: not the background switch, the scale
@@ -2203,12 +2207,12 @@ if (tiles.length !== 3 || !tiles[0].startsWith(String(f.street + f.crossing)) ||
 if (document.querySelectorAll("#panel p.lead").length !== 1) fail("the explanation");
 const names = [...document.querySelectorAll("#panel > details > summary")].map(s => s.textContent).join();
 if (names !== (ALL ? "The " + D.combined.length + " destinations," : "") + "Model details,How this map is made,Sources") fail("disclosures: " + names);
-if ($("showexposure").checked) fail("the danger layer starts on");
+if (!$("showexposure").checked) fail("priority places start off");
+$("showexposure").checked = false; draw();
 const top = [...document.querySelectorAll("#panel .top tr[data-go]")];
-const pri = run().exposure.filter(x => x.tier === "priority"), kinds = new Set(top.map(r => r.dataset.go[0]));
-if (top.length !== Math.min(5, pri.length) || !document.querySelector("#panel .top").previousElementSibling.textContent.startsWith("Top priorit")) fail("the top list: " + top.length + " of " + pri.length);
-if (pri.some(x => x.kind === "street") && pri.some(x => x.kind !== "street") && kinds.size !== 2) fail("the top list leaves out streets or crossings: " + top.map(r => r.dataset.go));
-if (document.querySelector("#panel .top").compareDocumentPosition($("sources")) & Node.DOCUMENT_POSITION_FOLLOWING) fail("the list is ahead of the disclosures");
+const pri = run().exposure.filter(x => x.tier === "priority");
+if (top.length !== Math.min(5, pri.length) || !document.querySelector("#panel .top").previousElementSibling.textContent.startsWith("Priority places")) fail("the top list: " + top.length + " of " + pri.length);
+if (document.querySelector("#panel .top").compareDocumentPosition($("modeldetails")) & Node.DOCUMENT_POSITION_PRECEDING) fail("the list is after the disclosures");
 const all = $("alllist"), n = run().exposure.filter(x => x.tier === "priority").length;
 if (!/^All \\d+ (street|crossing)/.test(all.textContent)) fail("the link: " + all.textContent);
 top[0].click();
@@ -2306,7 +2310,7 @@ RESIZE = r"""<script>window.addEventListener("load", () => setTimeout(async () =
     if ($("layers").firstElementChild.nextElementSibling !== $("flowwrap")) throw new Error(where + ": the layers' order"); };
   try {
     // A place's pop-up is open, and named in the link: crossing the width keeps both.
-    $("showexposure").checked = true; draw();
+    $("alllist").click();
     const row = document.querySelector('#panel tr[data-go^="S"]'), tag = row.dataset.go; row.click();
     const kept = where => { if (!document.querySelector(".leaflet-popup") || decodeURIComponent(location.hash.split(",")[5] || "") !== tag)
       throw new Error(where + ": the open place was lost: " + location.hash); };
@@ -2684,6 +2688,7 @@ def test_lines_and_marks_narrow_with_the_zoom_and_the_key_follows(pages: list[Pa
 # Names sit beside their street, never on each other, an area's name or a destination.
 NAMES_BESIDE = """
 const fail = why => { throw new Error(why); };
+$("showexposure").checked = false; draw();  // a danger line may move a name off its first spot
 $("showflow").checked = true; $("showoutline").checked = true; draw();
 // A name's box on screen: its center, turn and half sizes, read from the page.
 const box = e => { const b = e.getBoundingClientRect(), a = +(/rotate\\((-?[\\d.]+)deg/.exec(e.style.transform) || [0, 0])[1] * Math.PI / 180;
@@ -2830,14 +2835,15 @@ def test_list_rows_work_from_the_keyboard(pages: list[Path]) -> None:
 JUMP = """
 const fail = why => { throw new Error(why); };
 $("showexposure").checked = true; $("showscreen").checked = true; draw();
-const heads = [...document.querySelectorAll("#lists h2")];
+if ($("alllist")) $("alllist").click();
+const heads = [...document.querySelectorAll("#lists h3,#barriers h2")];
 const jumps = [...document.querySelectorAll("#lists .jump [data-jump]")];
 if (%s) {
   if (heads.length < 2 || jumps.length !== heads.length) fail("jumps " + jumps.length + " for " + heads.length);
   jumps.forEach((b, i) => { if (b.dataset.jump !== heads[i].id || !b.textContent.split(": ").every(w => heads[i].textContent.includes(w))) fail(b.textContent + " / " + heads[i].textContent); });
   jumps.at(-1).click();
   if (document.activeElement !== heads.at(-1)) fail("focus: " + document.activeElement.outerHTML.slice(0, 80));
-  if (!$("tolists") || $("tolists").textContent !== heads[0].textContent) fail("peek: " + ($("tolists") || {}).textContent);
+  if (!$("tolists") || $("tolists").textContent !== $("lplaces").textContent) fail("peek: " + ($("tolists") || {}).textContent);
 } else if (jumps.length) fail("a jump line on short lists");
 """
 
@@ -2930,7 +2936,7 @@ def test_more_options_shows_only_when_it_holds_a_setting(
 # scrolls the panel (a phone's raised sheet too).  A single list has neither.
 HOP = """
 const fail = why => { throw new Error(why); };
-$("showexposure").checked = true; draw();
+$("alllist").click();
 if (NARROW) sheet(true);
 const r = run(), kinds = new Set(r.exposure.map(x => x.kind));
 if (!kinds.has("street") || !kinds.has("crossing")) fail("the demo needs both lists: " + [...kinds]);
@@ -3459,3 +3465,191 @@ def test_links_to_a_crash_map_pass_the_mode_on_where_the_host_asks(
     hosted = school.with_name("_mode_host.html")
     hosted.write_text(school.read_text().replace('<div id="site-bar"></div>', slot, 1))
     assert _result(hosted, PASSED % json.dumps(passes)) == ['data-ok="ok"']
+
+
+# The panel: the priority places straight after the tiles, a few of them until the reader asks for
+# them all.  The choice lasts through a change of mode, longest trip or layers, and folds back.
+FEW_THEN_ALL = """
+const fail = why => { throw new Error(why); };
+const pick = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("change")); };
+pick("mode", "walk"); pick("limit", "");
+const rows = () => [...document.querySelectorAll("#lists tr[data-go]")];
+const order = ["h2.pt", ".tiles", ".not", "#lists", ".lead", "#barriers", "#modeldetails", "#how", "#sources"].map(s => document.querySelector("#panel " + s));
+if (order.some(e => !e)) fail("missing: " + order.map(e => e && e.className));
+for (let i = 1; i < order.length; i++) if (!(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING)) fail("order at " + i);
+if (document.querySelector("#panel .not").textContent !== "These are modeled trips, not counts.") fail("the short line");
+if (!$("showexposure").checked || rows().length > 5 || !rows().length || rows().some(r => !r.closest(".top"))) fail("opens with " + rows().length + " rows");
+if (NARROW) sheet(true);  // lowered, the lists are out of reach
+$("alllist").click();
+if (rows().length !== run().exposure.length || document.activeElement !== $("lplaces")) fail("the full list: " + rows().length);
+if (!rows().some(r => r.querySelector(".note"))) fail("no reasons");
+if ([...document.querySelectorAll("#panel h2,#panel h3")].map(h => h.tagName).join() !== "H2,H2" + ",H3".repeat(new Set(run().exposure.map(x => x.kind)).size) + ($("modeldetails").querySelector("h2") ? ",H2" : "")) fail("headings");
+pick("mode", "bike"); if (!$("fewlist")) fail("lost on a change of mode");
+pick("limit", "5"); if (!$("fewlist")) fail("lost on a change of longest trip");
+$("showexposure").checked = false; $("showexposure").dispatchEvent(new Event("change"));
+if (!$("fewlist") || rows().length !== run().exposure.length) fail("lost with the layer off");
+rows()[0].click();
+if (!$("showexposure").checked || !document.querySelector(".leaflet-popup")) fail("a row did not turn the layer on");
+$("showexposure").checked = false; draw(); $("fewlist").click();
+if (!$("alllist") || rows().length > 5 || $("showexposure").checked) fail("did not fold back");
+"""
+
+
+# No priority place: said at the top, with the next longer trip that has one, or that none has.
+# A route model whose lists were never made is not said to have none.
+NONE_HERE = """
+const fail = why => { throw new Error(why); };
+const pick = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("change")); };
+pick("mode", "walk"); pick("limit", "5");
+const short = run(), full = D.runs.find(r => r.mode === "walk" && r.preset === short.preset && limitKey(r) === "");
+if (!full.exposure.length) fail("the demo needs places at the full limit");
+const n = full.fix_first.street + full.fix_first.crossing; if (!n) fail("the demo needs a priority place");
+const watch = full.exposure.map(x => ({...x, tier: "watch"}));
+const none = {street: 0, crossing: 0};
+short.exposure = watch; short.fix_first = none; short.judged = true; draw();
+if ($("lplaces").textContent !== "No priority places within 5 minutes") fail("heading: " + $("lplaces").textContent);
+if ($("tolists").textContent !== $("lplaces").textContent) fail("a phone's row: " + $("tolists").textContent);
+if ($("alllist").textContent !== "All the places to watch") fail("no way to the places to watch");
+if ($("longer").textContent !== `Show 20 minutes: ${n} priority place${n === 1 ? "" : "s"}`) fail("button: " + $("longer").textContent);
+$("longer").click();
+if ($("limit").value !== "" || run() !== full || $("longer") || !document.querySelector("#lists .top") || document.activeElement !== $("lplaces")) fail("the button did not show the longer trips");
+const kept = [full.exposure, full.fix_first];
+full.exposure = watch; full.fix_first = none; pick("limit", "5");
+if ($("longer") || !$("lists").textContent.includes("A longer trip length has none either.") || !$("lists").textContent.includes("places to watch")) fail("none at any length: " + $("lists").textContent);
+short.exposure = []; draw();
+if (!$("lists").textContent.includes("No priority places within 5 minutes") || $("alllist")) fail("judged and empty: " + $("lists").textContent);
+// Never worked out for this view: no claim that there are none.
+short.judged = false; draw();
+if (/No priority/.test($("panel").textContent)) fail("claims none for lists never made");
+[full.exposure, full.fix_first] = kept;
+"""
+
+
+# One line each, seen without hovering: why driving is there, and what the two comparisons show.
+PLAIN_LINES = """
+const fail = why => { throw new Error(why); };
+const pick = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("change")); };
+if (document.querySelector("#panel .drive")) fail("the driving line on " + run().mode);
+$("morebtn").click();
+for (const k of ["agree", "overlap"]) for (const m of ["walk", "bike", "car"]) {
+  pick("mode", m); const sub = $(k + "sub"), on = $(k + "wrap").style.display !== "none";
+  if ($("show" + k).getAttribute("aria-describedby") !== sub.id || !sub.textContent.startsWith("Shows ")) fail(k + " is not tied to its line");
+  if ((sub.getClientRects().length > 0) !== on) fail(k + "'s line without its checkbox, or the other way, on " + m); }
+if ($("overlapwrap").style.display === "none") fail("the demo should compare car trips");
+const line = document.querySelector("#panel .drive");
+if (!line || !line.getClientRects().length || !/Modeled car trips to this destination.*Not all traffic/.test(line.textContent)) fail("driving: " + (line && line.textContent));
+if (/No priority/.test($("panel").textContent)) fail("driving is said to have no priority places");
+if (NARROW && line.getBoundingClientRect().bottom > innerHeight) fail("the driving line is below the lowered sheet");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("size", [(1280, 800), (390, 844)])
+def test_the_panel_opens_with_a_few_priority_places_and_keeps_the_readers_choice(
+    pages: list[Path], size: tuple[int, int]
+) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    assert _result(school, FEW_THEN_ALL, size=size) == ['data-ok="ok"']
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_a_view_with_no_priority_places_says_so_and_offers_longer_trips(pages: list[Path]) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    assert _result(school, NONE_HERE) == ['data-ok="ok"']
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("size", [(1280, 800), (390, 844)])
+def test_driving_and_the_comparisons_say_what_they_show(
+    compared: list[Path], size: tuple[int, int]
+) -> None:
+    school = next(p for p in compared if p.parent.name == "school")
+    assert _result(school, PLAIN_LINES, size=size) == ['data-ok="ok"']
+
+
+# Filters (More options on a wide screen) fits above the bottom of the window and scrolls.
+FILTERS = """
+modeSel.value = "walk"; modeSel.dispatchEvent(new Event("change")); $("morebtn").click();
+const more = $("more"), last = [...more.querySelectorAll("button, a, label, .sub")].filter(e => e.offsetParent).pop();
+for (const id of ["agreesub", "overlapsub"]) if (!$(id).offsetParent) throw new Error("hidden: " + id);
+if (NARROW && !more.contains($("print"))) throw new Error("Print is not under Filters");
+const box = more.getBoundingClientRect();
+if (box.bottom > innerHeight) throw new Error("the box runs past the screen: " + box.bottom + " of " + innerHeight);
+const style = getComputedStyle(more);
+if (more.scrollHeight > more.clientHeight + 1 && style.overflowY !== "auto") throw new Error("it cannot be scrolled");
+more.scrollTop = more.scrollHeight;
+const r = last.getBoundingClientRect();
+if (r.top < box.top || r.bottom > box.bottom) throw new Error("cut off: " + last.id + " " + [r.top, r.bottom, box.top, box.bottom]);
+const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+if (!last.contains(hit)) throw new Error("covered: " + last.id + " by " + (hit && (hit.id || hit.className || hit.tagName)));
+if (NARROW && $("print").getBoundingClientRect().height < 44) throw new Error("Print shrank");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("size", [(568, 320), (640, 360), (320, 568), (1280, 300)])
+def test_everything_under_filters_can_be_reached_on_a_short_screen(
+    compared: list[Path], size: tuple[int, int]
+) -> None:
+    page = next(p for p in compared if p.parent.name == "school")
+    inner, outer = page.with_name("_filters.html"), page.with_name("_filters_frame.html")
+    inner.write_text(page.read_text().replace("</body>", TELL % FILTERS, 1))
+    outer.write_text(FRAME % (inner.name, *size))
+    try:
+        assert _dump(outer) == ['data-ok="ok"']
+    finally:
+        inner.unlink()
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_layer_has_one_name_everywhere(pages: list[Path]) -> None:
+    exercise = """
+const fail = why => { throw new Error(why); };
+$("limit").value = ""; $("limit").dispatchEvent(new Event("change")); $("helpbtn").click();
+if (nameOf($("exposurewrap")) !== "Priority places") fail("checkbox: " + nameOf($("exposurewrap")));
+if (![...document.querySelectorAll(".legend .kb b")].some(b => b.textContent === "Priority places")) fail("key");
+if ($("lplaces").textContent !== "Priority places") fail("panel");
+toPrint();
+if (!document.querySelector("#ptop h3") || $("ptop").querySelector("h3").textContent !== "Priority places") fail("print");
+if (!$("pfilters").textContent.includes("priority places, and places to watch")) fail("print's layers: " + $("pfilters").textContent);
+fromPrint();
+const said = [document.body.innerText, ...[...document.querySelectorAll("[title]")].map(e => e.title)].join(" ");
+if (/where routes meet traffic danger|top priorit/i.test(said)) fail("an old name");
+"""
+    for page in pages:
+        assert _result(page, exercise) == ['data-ok="ok"'], page.parent.name
+
+
+def test_only_the_main_route_models_lists_are_marked_as_made(compared: list[Path]) -> None:
+    school = next(p for p in compared if p.parent.name == "school")
+    data = school.read_text().split("const D=", 1)[1]
+    runs = json.JSONDecoder().raw_decode(data)[0]["runs"]
+    made = {(r["mode"], r["main"]) for r in runs if r["judged"]}
+    assert made == {("walk", True), ("bike", True)}
+    assert all(r["judged"] for r in runs if r["exposure"])
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_first_places_are_those_of_site_json_in_its_order(pages: list[Path]) -> None:
+    out = pages[0].parent.parent
+    joint = next(p for p in pages if p.parent.name == "all-destinations")
+    listed = site_export.priority(out, map_module.read_summary(out), scoring.score(out))
+    want = {m: [p["tag"] for p in listed if p["mode"] == m][:5] for m in ("walk", "bike")}
+    assert all(want.values())
+    exercise = (
+        "const want = "
+        + json.dumps(want)
+        + """;
+const fail = why => { throw new Error(why); };
+const tags = () => [...document.querySelectorAll("#lists .top tr[data-go]")].map(r => r.dataset.go).join();
+for (const m of ["walk", "bike"]) { showRun(D.runs.find(r => r.mode === m && r.main && limitKey(r) === "").id); draw();
+  if (tags() !== want[m].join()) fail(m + ": " + tags() + " for " + want[m]);
+  const shown = document.createElement("div"); shown.innerHTML = printTop(run());
+  if ([...shown.querySelectorAll(".tm")].map(t => t.textContent).join() !== want[m].join()) fail("print, " + m); }
+// The order is by score, not by kind and rank; without scores the kinds take turns.
+const made = ["street", "street", "crossing"].map((kind, i) => ({kind, rank: [1, 2, 1][i], tag: "S1,S2,C1".split(",")[i], score: [9, 8, 7][i]}));
+if (firstPlaces(made).map(x => x.tag).join() !== "S1,S2,C1") fail("by score");
+if (firstPlaces(made.map(({score, ...x}) => x)).map(x => x.tag).join() !== "S1,C1,S2") fail("without scores");
+"""
+    )
+    assert _result(joint, exercise) == ['data-ok="ok"']

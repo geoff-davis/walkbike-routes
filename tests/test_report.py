@@ -556,7 +556,7 @@ def test_the_page_has_a_mode_menu_a_title_and_plain_labels(out: Path) -> None:
         not in page.split('<script id="map-data">', 1)[1].split("const CREDITS=", 1)[1]
     )
     assert "Barriers: where a change would open new routes" in page
-    assert "Where routes meet traffic danger" in page
+    assert "Priority places" in page
     # Figures read the same whatever the reader's language.
     assert "toLocaleString(undefined" not in page and 'toLocaleString("en-US"' in page
 

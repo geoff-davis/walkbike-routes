@@ -382,3 +382,16 @@ def test_without_an_area_each_destinations_own_area_is_loaded() -> None:
     assert named.area.buffer_m == config.ROUTING_MARGIN_M
     assert config.parse(changed("area.buffer_m", ...)).area.buffer_m == 0  # a place: as before
     assert config.parse(changed("area", {"buildings": "none"})).area.source == "destinations"
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / "config").glob("*.yaml")), ids=lambda p: p.stem)
+def test_a_shipped_study_opens_each_map_on_its_full_limit(path: Path) -> None:
+    """A map lists the priority places its study's site.json does only at the full limit."""
+    study = config.load(path)
+    opens = study.map.limit_min
+    if opens is None:
+        return  # a map opens on the full limit unless told otherwise
+    mode = study.map.mode or study.modes[0]
+    assert opens == study.time_caps_min[mode]
+    # Another mode opens on its own full limit unless a shorter one has the same minutes.
+    assert opens not in study.shorter_limits_min
