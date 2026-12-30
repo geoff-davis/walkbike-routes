@@ -66,7 +66,8 @@ body.printing #banner{display:block}
   text-shadow:-1px -1px 0 #fbfbf9,1px -1px 0 #fbfbf9,-1px 1px 0 #fbfbf9,1px 1px 0 #fbfbf9,0 0 3px #fbfbf9;pointer-events:none}
 /* A danger place's label: a dot on a street's place, a leader, and a pill with its rank, set clear of the others. */
 .rk{background:none;border:none;font-size:11px;font-weight:700;color:#fff;text-align:center;line-height:16px}
-.rk span{display:inline-block;min-width:16px;height:16px;border-radius:8px;background:#222;padding:0 4px;white-space:nowrap}
+.rk span,.legend .rn,#pkey .rn{display:inline-block;min-width:16px;height:16px;border-radius:8px;background:#222;padding:0 4px;white-space:nowrap}
+.legend .rn,#pkey .rn{font-size:12px;font-weight:700;color:#fff;text-align:center;line-height:16px}
 .dk{background:none;border:none}.dk svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .dk .tm{position:absolute;box-sizing:border-box;height:16px;line-height:16px;text-align:center;box-shadow:0 0 0 1.3px #fff;cursor:pointer}.dk .tm.wat{box-shadow:0 0 0 1.3px #fff,inset 0 0 0 1.5px var(--watch)}
 #panel{width:340px;overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:16px 18px;font-size:13.5px}
@@ -883,7 +884,7 @@ function draw(){
     const mid=s.lines.length?s.lines[0][Math.floor(s.lines[0].length/2)]:s.points[0];if(!mid)continue;
     // Each kind of change's own tag opens the place, so a link made when each had a list still does.
     for(const x of p.changes)PLACE[screenTag(x)]={layer:drawn[0],at:mid,box:L_.latLngBounds([...s.lines.flat(),...s.points])};
-    L_.marker(mid,{pane:"screen",key,keyboard:false,icon:L_.divIcon({className:"rk",iconSize:[24,16],html:`<span style="background:${markFill(p)}">${p.n}</span>`})}).bindPopup(pop).addTo(screenLayer);}
+    L_.marker(mid,{pane:"screen",key,keyboard:false,icon:L_.divIcon({className:"rk",iconSize:[24,16],html:markNumber(p)})}).bindPopup(pop).addTo(screenLayer);}
   if($("showoutline").checked)outlineLayer.addTo(map);else outlineLayer.remove();
   if($("showcrash").checked)crashLayer.addTo(map);else crashLayer.remove();
   $("crashwrap").style.display=crashLayer.getLayers().length?"":"none";
@@ -985,6 +986,7 @@ function changePlaces(r){if(LISTED.get(r)?.of===r.screen)return LISTED.get(r).pl
   const places=[...by.values()].map(g=>{const changes=[...g].sort((a,b)=>b.minutes-a.minutes);return {changes,best:changes[0]};}).sort((a,b)=>b.best.minutes-a.best.minutes);
   places.forEach((p,i)=>{p.n=i+1;});LISTED.set(r,{of:r.screen,places});return places;}
 const splitFill=(a,b)=>`linear-gradient(90deg,${a} 50%,${b} 50%)`;
+const markNumber=p=>`<span class="rn" style="background:${markFill(p)}">${p.n}</span>`;
 const markFill=p=>p.changes.length>1?splitFill(treatColour(p.changes[0].key),treatColour(p.changes[1].key)):treatColour(p.best.key);
 const milesOf=s=>s.miles===null||s.miles===undefined?"":`, ${s.miles<.01?"under 0.01":s.miles.toFixed(2)} miles`;
 const addWords=list=>`Add ${list.map(s=>`a ${s.treatment}${milesOf(s)}`).join(", or ")}.`;
@@ -1240,10 +1242,10 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
   if(r.exposure.length&&$("showexposure").checked){const one=t=>r.exposure.find(x=>(x.tier==="priority")===(t==="priority"))||{tag:t==="priority"?"S1":"C1",tier:t};
     h+=`<b>Priority places</b>${["priority","watch"].map(t=>`<div><span class="sw" style="background:${TIER_COL[t]};height:${dangerW(fullW(1),t==="priority")}px"></span>${tierMark(one(t))} ${t==="priority"?"Priority":"Watch"}</div>`).join("")}<div class="note" style="color:#5d646c">Wider or larger: more people. A street is drawn all along at the width of its busiest point. S: along a street. C: a crossing, hollow for watch. Numbered by rank: zoom in to see more numbers.</div>`;}
   const LS=screenOf(r);
-  if(LS.length&&$("showscreen").checked){h+=`<b>Barriers: changes that would open new routes</b>`;const two=changePlaces(r).find(p=>p.changes.length>1);
-    for(const t of treatments(LS)){const c=treatColour(LS.find(x=>x.treatment===t).key),at=LS.some(x=>x.treatment===t&&x.points.length);
-      h+=`<div><span class="sw" style="${at?`border:3px solid ${c};border-radius:50%;width:8px;height:8px;background:none`:`background:repeating-linear-gradient(90deg,${c} 0 2px,transparent 2px 6px);height:${barrierW()}px`}"></span>${esc(t)}</div>`;}
-    h+=`${two?`<div><span class="sw" style="height:12px;border-radius:6px;background:${markFill(two)}"></span>Two-color number: either change</div>`:""}<div class="note" style="color:#5d646c">Numbered from the biggest total saving.</div>`;}
+  if(LS.length&&$("showscreen").checked){h+=`<b>Barriers: changes that would open new routes</b>`;const places=changePlaces(r),two=places.find(p=>p.changes.length>1);
+    for(const t of treatments(LS)){const c=treatColour(LS.find(x=>x.treatment===t).key),at=LS.some(x=>x.treatment===t&&x.points.length),one=places.find(p=>p.changes.length===1&&p.best.treatment===t);
+      h+=`<div><span class="sw" style="${at?`border:3px solid ${c};border-radius:50%;width:8px;height:8px;background:none`:`background:repeating-linear-gradient(90deg,${c} 0 2px,transparent 2px 6px);height:${barrierW()}px`}"></span>${one?markNumber(one)+" ":""}${esc(t)}</div>`;}
+    h+=`${two?`<div>${markNumber(two)} Two-color number: either change</div>`:""}<div class="note" style="color:#5d646c">Numbered from the biggest total saving.</div>`;}
   if(D.outlines.length&&$("showoutline").checked){h+="<b>Outlines</b>";
     const line=served=>`<span class="sw" style="background:${served?OUTLINE_COL:`repeating-linear-gradient(90deg,${OUTLINE_COL} 0 8px,transparent 8px 12px)`};height:${outlineW()}px"></span>`;
     if(D.outlines.length<=OUTLINES_BY_NAME)for(const o of D.outlines)h+=`<div>${line(o.served)}${esc(o.name)}</div>`;

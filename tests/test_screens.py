@@ -528,13 +528,14 @@ def test_the_map_names_a_barriers_street_alone_with_its_section_and_miles(tmp_pa
             "rank": [1], "section_id": ["W:7"], "place_kind": ["street"], "place_streets": [["Oak"]],
             "place_near": [""], "section_count": [3], "treatment": ["sidewalk"], "miles": [1.234],
             "minutes_per_mile": [81.0], "benefiting_weight": [50.0], "analyzed_weight": [600.0],
-            "weighted_generalized_minutes_saved": [100.0],
+            "weighted_generalized_minutes_saved": [100.04],
         },
         geometry=[LineString([(500000, 4100000), (501986, 4100000)])], crs="EPSG:26910",
     ).to_parquet(path)  # fmt: skip
     to_degrees = Transformer.from_crs("EPSG:26910", "EPSG:4326", always_xy=True)
     (row,) = _screen(tmp_path, path, to_degrees, lambda p: True)
     assert (row["id"], row["label"], row["miles"], row["per_mile"]) == ("W:7", "Oak", 1.23, 81)
+    assert row["minutes"] == 100.04  # whole, so that the page can sort near ties
     assert row["helps"] == []  # one destination's own map names none
 
 

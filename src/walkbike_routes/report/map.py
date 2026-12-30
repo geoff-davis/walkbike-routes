@@ -1301,7 +1301,8 @@ def _screen_rows(
                 "per_mile": _finite(row.get("minutes_per_mile"), 0),
                 "treatment": screens.treatment_label(row["treatment"]),
                 "key": str(row["treatment"]),  # for its colour, whatever its words
-                "minutes": round(float(row["weighted_generalized_minutes_saved"]), 1),
+                # Unrounded: the list is in this order, across kinds and within a place.
+                "minutes": _unrounded(row["weighted_generalized_minutes_saved"]),
                 "helped": _finite(helped, 1),
                 "counted": _finite(row["analyzed_weight"], 1),
                 # As the report prints them: part of one person is not "0".

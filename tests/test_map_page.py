@@ -3693,6 +3693,19 @@ for (const tag of ["b:crosswalk:1", "b:signal:1"]) { showLinked({layers: ["barri
   const pop = document.querySelector(".leaflet-popup .pop").textContent;
   if (!pop.startsWith("2. Elm Street") || !pop.includes("saves 40 ") || !pop.includes("saves 10 ") || !pop.includes("do not add up")) fail(tag + ": " + pop); }
 if (!document.querySelector(".legend .kb").textContent.includes("Two-color number: either change")) fail("the key");
+// The key, on the screen and in print, shows a number of each mark's style, from the list.
+const styles = box => [...document.querySelectorAll(box + " .rn")].map(x => x.textContent + ":" + (x.style.background.includes("gradient") ? "two" : "one")).join();
+if (styles(".legend .kb") !== "3:one,1:one,2:two") fail("the key's numbers: " + styles(".legend .kb"));
+toPrint(); if (styles("#pkey") !== "3:one,1:one,2:two") fail("the print key's numbers: " + styles("#pkey")); fromPrint();
+// Savings that print the same still sort by the whole figure, across kinds and within a place.
+const listed = r.screen;
+r.screen = [make("J7", "crosswalk", "marked crosswalk", 1, 10.012, "9"), make("J8", "crosswalk", "marked crosswalk", 2, 10.01, "20"),
+  make("J8", "signal", "signal or crossing beacon", 1, 10.04, "30"), make("J9", "signal", "signal or crossing beacon", 2, 10.03, "8")];
+draw();
+const near = [...document.querySelectorAll('#panel tr[data-go^="b:"]')];
+if (near.map(x => x.dataset.go).join() !== "b:signal:1,b:signal:2,b:crosswalk:1") fail("near ties: " + near.map(x => x.dataset.go));
+if (!near[0].textContent.includes("Helps about 30 ")) fail("the smaller change's trips: " + near[0].textContent);
+r.screen = listed; draw();
 r.flow_words = "residents"; draw();
 if (!document.querySelector("#barriers tr[data-go]").textContent.includes("Helps about 60 residents")) fail("the study's own unit");
 """
