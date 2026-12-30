@@ -118,7 +118,7 @@ body.printing #banner{display:block}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #guidelink{padding:10px 4px}
 /* More options opens under its button, over the map, so the controls stay one row. */
-#more{position:absolute;z-index:1500;top:100%;margin-top:-4px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px 14px;max-width:min(30rem,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--card)}
+#more{position:absolute;z-index:1500;top:100%;margin-top:-4px;display:flex;flex-flow:column nowrap;align-items:flex-start;gap:10px;padding:12px 14px;max-width:min(30rem,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--card);box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain}#more>*{flex:none}
 #more label{color:var(--fg)}#more .sub{margin:-8px 0 0 23px;color:var(--muted);font-size:13px;line-height:1.35}
 /* On a laptop the row never breaks: the Destination menu gives way first, its name cut short, so the tools
    stay where they are when the mode, the limits or a button's words change. */
@@ -411,7 +411,9 @@ function arrange(){for(const [el,kids] of AUTHORED)el.append(...kids);$("morebtn
   $("runnote").before($("guidelink"),$("copy"),$("print"));}
 arrange();
 // More options opens under its button (a phone's Filters across the screen); a click elsewhere or Escape closes it.
-function showMore(on){$("more").hidden=!on;$("morebtn").setAttribute("aria-expanded",String(on));$("more").style.left=on&&!NARROW?$("morebtn").offsetLeft+"px":"";}
+function showMore(on){$("more").hidden=!on;$("morebtn").setAttribute("aria-expanded",String(on));$("more").style.left=on&&!NARROW?$("morebtn").offsetLeft+"px":"";moreRoom();}
+// The box ends above the bottom of the window, and scrolls when it holds more: a phone on its side is short.
+function moreRoom(){const m=$("more");if(!m.hidden)m.style.maxHeight=Math.max(80,innerHeight-m.getBoundingClientRect().top-8)+"px";}
 $("morebtn").addEventListener("click",()=>showMore($("more").hidden));showMore(false);
 // A map with one route model and nothing to compare (the all-destinations map) has nothing
 // under More options but the note naming its model, which the title says already: a wide
@@ -429,7 +431,7 @@ document.addEventListener("focusin",e=>{if(e.target.closest("#map"))outside(e);}
 document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("more").hidden){showMore(false);$("morebtn").focus();}
   else if(LBOX.classList.contains("open")&&$("help").hidden){showLayersBox(false);$("laybtn").focus();}});  // the help, open over it, closes first
 // The controls take more or less room as they open, close and wrap: size the map again.
-if(window.ResizeObserver)new ResizeObserver(()=>{map.invalidateSize({animate:false});fit();}).observe($("map"));
+if(window.ResizeObserver)new ResizeObserver(()=>{map.invalidateSize({animate:false});fit();moreRoom();}).observe($("map"));
 // A bar the site puts above the page takes room from the map: size the map again
 // whenever the bar's height changes, and keep the key within the map.
 const bar=$("site-bar");
@@ -1078,7 +1080,6 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   else det+=`<div class="note">This study ran one route model for ${mode.toLowerCase()}${limitKey(r)!==""?" with this longest trip counted":""}, so there is no other to compare it with.</div>`;}
   if(ag)det+=`<div class="note"><b>Model agreement</b>, under More options, shows on the map how consistent these route models are. ${AGREE_IS}</div>`;
   // The priority places come first: a few of them, or every list in full once the reader asks.
-  // Streets and crossings each have their own ranks: the first of each, then the second of each, and so on.
   const judged=judgedOf(r);
   if(judged){const pri=r.exposure.filter(x=>x.tier==="priority"),first=firstOf(r),n=(v,one)=>v?[`${num(v)} ${v===1?one:one+"s"}`]:[];
     lists+=`<h2 id="lplaces" tabindex="-1" data-short="Priority places">${pri.length?"Priority places":`No priority places${cap!==null?` within ${dec(cap)} minutes`:""}`}</h2>`;
@@ -1138,7 +1139,11 @@ let HOW_OPEN=false,SOURCES_OPEN=false,DETAILS_OPEN=false;
 // How many priority places the panel lists until the reader asks for them all, a choice that lasts
 // while the mode, the longest trip and the layers change.
 const TOP_PLACES=5;let EVERY_PLACE=false;
-const firstPlaces=rows=>[...rows].sort((a,b)=>a.rank-b.rank||(a.kind==="street"?0:1)-(b.kind==="street"?0:1)).slice(0,TOP_PLACES);
+// The worst first, streets and crossings together, in the order of site.json's `priority`
+// (site_export.py), so a page made from that names the same places first; a tie keeps the
+// run's order, streets first.  Data without the score takes the two kinds in turn, by rank.
+const firstPlaces=rows=>{const scored=rows.every(x=>Number.isFinite(x.score));
+  return [...rows].sort((a,b)=>scored?b.score-a.score:a.rank-b.rank||(a.kind==="street"?0:1)-(b.kind==="street"?0:1)).slice(0,TOP_PLACES);};
 // Whether priority places were worked out for this run: a list may be empty, or never made.
 const judgedOf=r=>r.judged||r.exposure.length>0;
 // The same mode and route model at each longer trip limit, nearest first, and the first with a priority place.
@@ -1270,7 +1275,7 @@ function refit(pp,again=true){if(!map.hasLayer(pp))return;map.stop();const auto=
   let dy=b.bottom>low?b.bottom-low:0;if(b.top-dy<top)dy=b.top-top;
   let dx=b.right>m.right-5?b.right-m.right+5:0;if(b.left-dx<m.left+5)dx=b.left-m.left-5;
   if(dx||dy)map.panBy([dx,dy],{animate:false});}
-function onWidth(){const pp=map._popup,open=pp&&map.hasLayer(pp);
+function onWidth(){const pp=map._popup,open=pp&&map.hasLayer(pp);moreRoom();
   // A phone that turns stays a phone: the peek is sized again and an open pop-up moved clear of it.
   if(NARROWQ.matches===NARROW){if(NARROW){helpRoom();sizePeek();popupWidth();map.invalidateSize({animate:false});if(open)refit(pp);fit();}return;}
   NARROW=NARROWQ.matches;

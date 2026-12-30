@@ -62,7 +62,7 @@ destination has a single map and no Destination menu.
   each area, deepest where the trip is shortest. Local streets inside the
   shading are white. Areas past the longest trip counted are not shaded.
 - **The list on the right** starts with how many priority places the map
-  has, then names the first few. **All N streets and M crossings** lists
+  has, then names the worst few. **All N streets and M crossings** lists
   every one with its reasons, and the places to watch; **Show only the
   first 5** folds the list again. Under them are how many people can get
   there within the limit, the middle trip time among them, and whose homes

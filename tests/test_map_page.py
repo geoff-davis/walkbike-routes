@@ -20,7 +20,7 @@ import pytest
 from walkbike_routes import __main__ as cli
 from walkbike_routes import config, demo
 from walkbike_routes.report import map as map_module
-from walkbike_routes.report import tables
+from walkbike_routes.report import scoring, site_export, tables
 from walkbike_routes.report.map import build_maps
 from walkbike_routes.report.text import DRAFT, SYNTHETIC
 
@@ -2210,9 +2210,8 @@ if (names !== (ALL ? "The " + D.combined.length + " destinations," : "") + "Mode
 if (!$("showexposure").checked) fail("priority places start off");
 $("showexposure").checked = false; draw();
 const top = [...document.querySelectorAll("#panel .top tr[data-go]")];
-const pri = run().exposure.filter(x => x.tier === "priority"), kinds = new Set(top.map(r => r.dataset.go[0]));
+const pri = run().exposure.filter(x => x.tier === "priority");
 if (top.length !== Math.min(5, pri.length) || !document.querySelector("#panel .top").previousElementSibling.textContent.startsWith("Priority places")) fail("the top list: " + top.length + " of " + pri.length);
-if (pri.some(x => x.kind === "street") && pri.some(x => x.kind !== "street") && kinds.size !== 2) fail("the top list leaves out streets or crossings: " + top.map(r => r.dataset.go));
 if (document.querySelector("#panel .top").compareDocumentPosition($("modeldetails")) & Node.DOCUMENT_POSITION_PRECEDING) fail("the list is after the disclosures");
 const all = $("alllist"), n = run().exposure.filter(x => x.tier === "priority").length;
 if (!/^All \\d+ (street|crossing)/.test(all.textContent)) fail("the link: " + all.textContent);
@@ -3568,6 +3567,40 @@ def test_driving_and_the_comparisons_say_what_they_show(
     assert _result(school, PLAIN_LINES, size=size) == ['data-ok="ok"']
 
 
+# Filters (More options on a wide screen) fits above the bottom of the window and scrolls.
+FILTERS = """
+modeSel.value = "walk"; modeSel.dispatchEvent(new Event("change")); $("morebtn").click();
+const more = $("more"), last = [...more.querySelectorAll("button, a, label, .sub")].filter(e => e.offsetParent).pop();
+for (const id of ["agreesub", "overlapsub"]) if (!$(id).offsetParent) throw new Error("hidden: " + id);
+if (NARROW && !more.contains($("print"))) throw new Error("Print is not under Filters");
+const box = more.getBoundingClientRect();
+if (box.bottom > innerHeight) throw new Error("the box runs past the screen: " + box.bottom + " of " + innerHeight);
+const style = getComputedStyle(more);
+if (more.scrollHeight > more.clientHeight + 1 && style.overflowY !== "auto") throw new Error("it cannot be scrolled");
+more.scrollTop = more.scrollHeight;
+const r = last.getBoundingClientRect();
+if (r.top < box.top || r.bottom > box.bottom) throw new Error("cut off: " + last.id + " " + [r.top, r.bottom, box.top, box.bottom]);
+const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+if (!last.contains(hit)) throw new Error("covered: " + last.id + " by " + (hit && (hit.id || hit.className || hit.tagName)));
+if (NARROW && $("print").getBoundingClientRect().height < 44) throw new Error("Print shrank");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("size", [(568, 320), (640, 360), (320, 568), (1280, 300)])
+def test_everything_under_filters_can_be_reached_on_a_short_screen(
+    compared: list[Path], size: tuple[int, int]
+) -> None:
+    page = next(p for p in compared if p.parent.name == "school")
+    inner, outer = page.with_name("_filters.html"), page.with_name("_filters_frame.html")
+    inner.write_text(page.read_text().replace("</body>", TELL % FILTERS, 1))
+    outer.write_text(FRAME % (inner.name, *size))
+    try:
+        assert _dump(outer) == ['data-ok="ok"']
+    finally:
+        inner.unlink()
+
+
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
 def test_the_layer_has_one_name_everywhere(pages: list[Path]) -> None:
     exercise = """
@@ -3594,3 +3627,29 @@ def test_only_the_main_route_models_lists_are_marked_as_made(compared: list[Path
     made = {(r["mode"], r["main"]) for r in runs if r["judged"]}
     assert made == {("walk", True), ("bike", True)}
     assert all(r["judged"] for r in runs if r["exposure"])
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_first_places_are_those_of_site_json_in_its_order(pages: list[Path]) -> None:
+    out = pages[0].parent.parent
+    joint = next(p for p in pages if p.parent.name == "all-destinations")
+    listed = site_export.priority(out, map_module.read_summary(out), scoring.score(out))
+    want = {m: [p["tag"] for p in listed if p["mode"] == m][:5] for m in ("walk", "bike")}
+    assert all(want.values())
+    exercise = (
+        "const want = "
+        + json.dumps(want)
+        + """;
+const fail = why => { throw new Error(why); };
+const tags = () => [...document.querySelectorAll("#lists .top tr[data-go]")].map(r => r.dataset.go).join();
+for (const m of ["walk", "bike"]) { showRun(D.runs.find(r => r.mode === m && r.main && limitKey(r) === "").id); draw();
+  if (tags() !== want[m].join()) fail(m + ": " + tags() + " for " + want[m]);
+  const shown = document.createElement("div"); shown.innerHTML = printTop(run());
+  if ([...shown.querySelectorAll(".tm")].map(t => t.textContent).join() !== want[m].join()) fail("print, " + m); }
+// The order is by score, not by kind and rank; without scores the kinds take turns.
+const made = ["street", "street", "crossing"].map((kind, i) => ({kind, rank: [1, 2, 1][i], tag: "S1,S2,C1".split(",")[i], score: [9, 8, 7][i]}));
+if (firstPlaces(made).map(x => x.tag).join() !== "S1,S2,C1") fail("by score");
+if (firstPlaces(made.map(({score, ...x}) => x)).map(x => x.tag).join() !== "S1,C1,S2") fail("without scores");
+"""
+    )
+    assert _result(joint, exercise) == ['data-ok="ok"']
