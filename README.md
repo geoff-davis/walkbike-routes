@@ -399,9 +399,10 @@ pictures. In short:
   that compare routes.
 - **The Layers button** opens a panel that turns each layer on and off. **Layer
   help** at its foot says what each one shows.
-- **The side panel** opens with how many priority places there are, how many
-  people can get there and the median trip. Below are the lists; click a row to
-  see its place on the map. At the foot, "Model details" and "How this map is
+- **The side panel** opens with how many priority places there are and the
+  first few, with a button that lists them all; click a row to see its place on
+  the map. Below are how many people can get there and the median trip, then the
+  barriers when that layer is on. At the foot, "Model details" and "How this map is
   made" hold the method, and "Sources" lists every data credit.
 - **Copy link** copies an address that opens the map as it is, and **Print**
   prints it with its key, figures and credits.
@@ -413,7 +414,7 @@ A map shows only the layers its study has data for:
 | Trips | yes | How many people's routes would use each street, as line width. |
 | Travel time | yes | The median trip time from the homes in each 150 m square, shaded where it is within the longest trip counted. |
 | Attendance area or other outlines | yes | The outlines the study draws. |
-| Where routes meet traffic danger | no | Every priority street (S) and crossing (C) in dark ink, and the ten highest-ranked of each to watch in amber. A popup gives the reasons for each place's points. |
+| Priority places | yes | Every priority street (S) and crossing (C) in dark ink, and the ten highest-ranked of each to watch in amber. A popup gives the reasons for each place's points. |
 | Barriers | no | The improvement screen's best places for each kind of change. |
 | Model agreement (More options) | no | Streets in the top tenth of trips under every route model, and those there under only some. |
 | Car overlap (More options) | no | Streets busy with both walking or cycling trips and car trips to the same destination. |

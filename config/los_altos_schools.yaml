@@ -203,7 +203,7 @@ time_bands_min: [5, 10, 15, 20]
 shorter_limits_min: [10, 15]  # the map can switch to 10- or 15-minute trips
 map:  # the view each map opens on
   mode: bike
-  limit_min: 10
+  limit_min: 20
 demand:
   weight: residents
 overrides: overrides/los_altos.yaml  # reviewed corrections to OSM

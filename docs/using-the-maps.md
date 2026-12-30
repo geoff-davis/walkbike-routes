@@ -37,7 +37,7 @@ side panel.
 | Layer or menu | One destination's map | All destinations |
 | --- | --- | --- |
 | Trips | yes | yes, added up |
-| Where routes meet traffic danger | yes | yes, the joint lists |
+| Priority places | yes | yes, the joint lists |
 | Barriers | yes | yes, added up |
 | Travel time | yes | no |
 | Car overlap | yes | no |
@@ -62,18 +62,23 @@ destination has a single map and no Destination menu.
   each area, deepest where the trip is shortest. Local streets inside the
   shading are white. Areas past the longest trip counted are not shaded.
 - **The list on the right** starts with how many priority places the map
-  has, then how many people can get there within the limit and the middle
-  trip time among them. Under them are the first few priority places and a
-  link that lists them all.
+  has, then names the first few. **All N streets and M crossings** lists
+  every one with its reasons, and the places to watch; **Show only the
+  first 5** folds the list again. Under them are how many people can get
+  there within the limit, the middle trip time among them, and whose homes
+  count. If no place is priority within the longest trip you chose, the list
+  says so, with a button for the next longer trip that has some.
 - **The row above the map** starts with a switch between **Biking** and
   **Walking** (and **Driving**, where a study also models car trips to the
-  destination, such as school drop-off). The title names the choice. Then
+  destination, such as school drop-off). The driving map is there to show
+  which streets drivers would share with people walking and biking; it is
+  not all traffic. The title names the choice. Then
   come the **Destination** menu, the **Longest
   trip** menu, **More options**
   and **How to use this map**, which opens this guide. **Copy link** and
   **Print** are at its right.
 - **Layers**, the panel at the top right of the map, turns each layer on
-  and off. **Where routes meet traffic danger**, **Barriers** and, where a
+  and off. **Priority places** are on when a map opens. **Barriers** and, where a
   study has them, **Recorded bike crashes** and **Stand-out intersections** are
   the ones to tick when you are looking into a street or
   a crossing. Where the study has boundaries, such as school attendance
@@ -91,10 +96,10 @@ destination has a single map and no Destination menu.
 A menu or checkbox appears only when the study has something to show for
 it, so your map may have fewer than these pictures.
 
-Under the headline figures the list says whose homes they count: for a
+Under the figures the panel says whose homes they count: for a
 school, the children living in its attendance area where the study has
-one. Each list that is on starts with a line on how its places are chosen
-or ranked, and links to the method and to this guide's section on it.
+one. Each list has a line on how its places are chosen
+or ranked, with links to the method and to this guide's section on it.
 
 ### More options
 
@@ -112,11 +117,11 @@ button out.
   under the settings says in words which one the map is using, and Model
   details links to its full description.
 - **Model agreement** and **Car overlap** are layers that compare route
-  models and modes (sections 3 and 5).
+  models and modes (sections 3 and 5). A line under each says what it shows.
 
 ### On a phone
 
-![The demo school's map on a phone, with Where routes meet traffic danger on](images/guide/phone.png)
+![The demo school's map on a phone, with priority places on](images/guide/phone.png)
 
 On a narrow screen the map fills the screen under two rows of controls:
 **Biking** and **Walking** across the screen, then the destination,
@@ -153,12 +158,13 @@ it to look at the trips most likely to be made on foot.
 
 ## 2. Where routes meet traffic danger
 
-![The Where routes meet traffic danger checkbox](images/guide/risk-controls.png)
+![The Priority places checkbox](images/guide/risk-controls.png)
 
 ![Priority and watch places, with one street's popup open](images/guide/risk.png)
 
-Tick **Where routes meet traffic danger** to see the places where many routes run
-along or across traffic.
+The **Priority places** layer shows the places where many routes run
+along or across traffic: the priority places, and the next ones to watch. It
+is on when a map opens; untick it to see the trips alone.
 
 - **S** is a stretch of street and **C** is a crossing. They are numbered
   by rank, so S1 is the top street.
@@ -174,7 +180,8 @@ along or across traffic.
   top places of each kind have a label: zoom in to see more.
 - **Click a row in the list** to go to that place on the map. Its popup
   says why it is ranked. With a keyboard, Tab to a row and press Enter.
-  When the lists are long, a **Jump to** line at their top goes straight
+  The panel opens with the first few; **All N streets and M crossings**
+  lists them all. When the lists are long, a **Jump to** line at their top goes straight
   to each one. With both lists, a link under **Along streets** jumps past
   the streets to the priority crossings, and **Back to streets** returns.
 - **On a site with a map of recorded crashes**, each place's popup links to
@@ -353,7 +360,7 @@ without them is not saying that the area has no crashes.
   background was part of it opens on the built-in streets.
 - **Printing:** **Print** makes a landscape page on US Letter paper.
   The title and a line listing what the map shows run along the top. Below
-  them is the map as you see it, with the key and the top priority places
+  them is the map as you see it, with the key and the first priority places
   beside it. At the foot are the notices, the sources, this view's link
   and the date. A list of sources longer than three lines prints on a
   second page, leaving the first to the map. Menus, the panel and the map's
