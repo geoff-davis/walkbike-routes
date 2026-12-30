@@ -1294,7 +1294,7 @@ def _screen_rows(
                 "rank": int(row["rank"]),
                 # Which section or junction this is: a place listed for two kinds of
                 # change has one, whatever its name (two crossings may share a name).
-                "id": str(row["section_id"]),
+                "id": str(row.get("section_id") or ""),
                 "label": text.place_name(screens.label(row)),
                 "miles": _finite(row.get("miles"), 2),
                 "per_mile": _finite(row.get("minutes_per_mile"), 0),
