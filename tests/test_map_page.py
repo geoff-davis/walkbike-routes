@@ -3320,7 +3320,7 @@ if (want !== "drawn") {
   // A link to a mark of the file, followed before the file has come, opens it once it does.
   const k = few.options.key; map.closePopup(); POPS.biking = {state: "idle", url: POPS.biking.url};
   showLinked({at: null, run: "", place: k, layers: ["unusual"], bg: ""});
-  if (POPS_WANT !== k) fail("the link's mark is not kept: " + POPS_WANT);
+  if (POPS_WANT?.key !== k) fail("the link's mark is not kept: " + POPS_WANT);
   await wait();
   if (!map._popup || map._popup._source.options.key !== k || !map.hasLayer(map._popup)) fail("the linked mark did not open");
 }
@@ -3990,9 +3990,30 @@ if (!row() || row().textContent !== "Also a stand-out intersection for biking: 2
 if (!row().querySelector("a").href.endsWith("/corner/near/")) fail("link: " + row().innerHTML);
 if (!$("panel").textContent.includes("They are not used in this map's routes or lists")) fail("no caution");
 PLACE[c.tag].layer.openPopup(); if (!map._popup.getElement().querySelector(".stand a")) fail("the pop-up lacks the line");
+// The lists come late: a place opened by its label, and any other pop-up, stay open and in the address.
+const late = async () => { delete LISTS.biking; wantLists(); await wait(); };
+const some = {format: 1, biking: {years: "", standout: [corner(28, "Far", 9, null), corner(4, "Near", 7, null)]}};
+map.closePopup(); await late(); badgeLayer.getLayers().find(l => l.options.key === c.tag).openPopup(); const held = map._popup;
+give[L](some); await wait();
+if (!held.isOpen() || map._popup !== held || OPEN !== c.tag || !location.hash.includes("," + c.tag + ",")) fail("a late list closed the open place: " + location.hash);
+if (!held.getElement().querySelector(".stand")?.textContent.includes("7 crashes") || !row().textContent.includes("7 crashes")) fail("a late list did not add its line");
+$("showflow").checked = true; draw(); await late(); const trip = flowLayer.getLayers()[0]; trip.openPopup(); const words = map._popup.getElement().textContent;
+give[L](some); await wait(); if (!trip.isPopupOpen() || map._popup.getElement().textContent !== words) fail("a late list closed a street's pop-up");
+map.closePopup();
 const line = {kind: "street", spots: [], lines: [[[la, lo - .001], [la, lo + .001]]]};
 if (standLine(line, true).match(/<li>/g).length !== 2 || !standLine(line).includes("Passes 2 stand-out intersections for biking")) fail("street: " + standLine(line, true));
 go("walk"); if ($("panel").querySelector(".stand")) fail("a corner 31 m off, or of the other way, is named");
+// A link's mark lapses when the reader switches: the two files may have marks of the same key.
+go("bike"); const same = crashesLayer.getLayers()[0].options.key;
+for (const order of [[B, W], [W, B]]) { map.closePopup(); for (const w of ["biking", "walking"]) POPS[w] = {state: "idle", url: POPS[w].url};
+  go("bike"); showLinked({at: null, run: "", place: same, layers: ["crashes"], bg: ""}); if (POPS_WANT?.key !== same) fail("the link's mark is not kept");
+  go("walk"); for (const f of order) { give[f](as("2005", "Corner")); await wait(); }
+  if (map._popup?.isOpen() || location.hash.includes(encodeURIComponent(same))) fail("a biking link opened a walking crash: " + order);
+  if (!crashesLayer.getLayers().some(l => l.options.key === same)) fail("no mark of the same key to mistake"); }
+// Over crashes only listed risky intersections are drawn, even where none is listed.
+POPS.walking.marks = popMarks({...file, url: location.href, risky: [{at: [0, 0], rank: null, e: 1}]}); CRASH_DRAWN = ""; $("showcrashes").checked = $("showcrash").checked = true; draw();
+if (n(crashLayer) || !key().includes("None here is on the city’s list")) fail("an unlisted risky circle over crashes: " + n(crashLayer));
+$("showcrashes").checked = false; draw(); if (n(crashLayer) !== 1 || key().includes("None here")) fail("the unlisted circle is gone with crashes off");
 // A file that does not come leaves nothing drawn, and says so.
 POPS.walking = {state: "idle", url: POPS.walking.url}; draw(); give[W](null); await wait();
 if (sizes() !== "0,0,0" || $("crashnote").textContent !== "The pedestrian crash records did not load, so none are drawn.") fail(sizes() + $("crashnote").textContent);

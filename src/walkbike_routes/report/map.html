@@ -700,9 +700,10 @@ const OWN=(()=>{const R=D.crash||[],U=D.unusual||[],C=D.crashes||[],rk=placeKeys
 // below).  Each is fetched when a crash layer is first on in its way.  One with format 1 takes the
 // place of the study's own, each pop-up in the crash map's words, ending with a link to that spot on
 // the crash map.  Without a biking one the study's own stay; without a walking one nothing is drawn,
-// and a line under the boxes says so.  POPS_WANT is the mark a link named before its file came.
+// and a line under the boxes says so.  POPS_WANT is the mark a link
+// named before its file came, {way, key}: it lapses when the reader switches or opens something else.
 const POPS={biking:{state:"none"},walking:{state:"none"}},BY={biking:"bike",walking:"pedestrian"};
-let POPS_WANT="",POPS_BOTH=false;
+let POPS_WANT=null,POPS_BOTH=false;
 const crashWay=()=>WORD[run().mode];
 const crashSet=w=>w==="driving"?null:POPS[w].marks||(w==="biking"?OWN:null);
 // The marks of one file's list, each entry with a place; a list that is not one gives none.
@@ -732,7 +733,7 @@ function wantPops(){const w=crashWay(),P=POPS[w];if(!P||P.state!=="idle"||!CRASH
   fetch(P.url).then(r=>{if(!r.ok)throw new Error("not found");if(r.url)from=r.url;return r.json();})
     .then(f=>{if(!f||typeof f!=="object"||Array.isArray(f)||f.format!==1)throw new Error("not format 1");P.marks=popMarks({...f,url:from});P.state="read";})
     .catch(()=>{P.state="failed";})
-    .then(()=>{if(crashWay()!==w)return;draw();const want=P.marks?POPS_WANT:"";POPS_WANT="";
+    .then(()=>{if(crashWay()!==w)return;draw();const want=P.marks&&POPS_WANT&&POPS_WANT.way===w&&!(map._popup&&map._popup.isOpen())?POPS_WANT.key:"";POPS_WANT=null;
       if(want)for(const g of CRASH_LAYERS){if(!map.hasLayer(g))continue;const hit=g.getLayers().find(l=>l.options.key===want);if(hit){hit.openPopup();break;}}});}
 // The boxes: name and note by way; the marks each draws.
 const CRASH_BOXES=[["showcrashes","crasheswrap",crashesLayer,"crashes",k=>`Recorded ${k} crashes`,k=>`${k==="bike"?"Bike":"Pedestrian"} crashes in police reports (California, from TIMS and CCRS)`],
@@ -748,8 +749,9 @@ const riskyR=(e,s)=>Math.max(2,16*share(e,s.emax)),standR=(x,s)=>Math.max(6,16*s
 const riskyStyle=(e,s,w)=>({color:"#fff",weight:.8,fillColor:riskyAt(share(e,s.emax),w)});
 const standStyle=look=>look==="changed"?WATCHED:{color:"#fff",weight:1.8,fillColor:look==="very"?RING:RING_PALE};
 // With recorded crashes on as well, stand-outs are double rings and the risky list square frames,
-// so the dots under them can be read and clicked; risky intersections off the list wait.
-const OVER=()=>$("showcrashes").checked,framed=s=>OVER()&&s.risky.some(m=>m.ranked);
+// so the dots under them can be read and clicked; risky intersections off the list wait.  The
+// study's own have no such list, and stay circles.
+const OVER=()=>$("showcrashes").checked,framed=s=>OVER()&&s!==OWN;
 // The smallest crossing drawn, in px: a serious injury's dot, red too, stays smaller (set by draw).
 let smallC=()=>Infinity,CRASH_DRAWN="";
 function fitCrash(){const k=zoomFit(),most=.75*smallC();for(const g of CRASH_LAYERS)g.eachLayer(l=>{const o=l.options,r=o.least?Math.max(o.least,o.base*k):o.sev===1?Math.min(o.base*k,most):o.base*k;if(r!==l.getRadius())l.setRadius(r);});}
@@ -769,7 +771,7 @@ function crashMarks(){const w=crashWay(),s=crashSet(w),now=[w,w==="driving"?"":P
   for(const m of s.crashes){const [,fill,edge]=SEV[m.sev];add(crashesLayer,m,"crashes",{radius:spotR(m.sev,m.n),sev:m.sev,color:edge,weight:edge==="#fff"?.8:1,fillColor:fill,fillOpacity:1});}
   if(again&&CRASH_LAYERS.some(g=>map.hasLayer(g)&&g.hasLayer(again)))again.openPopup();}
 // The boxes and the line under them, for this way of getting there.  Driving has no crash map.
-function crashBoxes(){const w=crashWay(),s=crashSet(w),k=BY[w],own=D.runs.some(r=>r.mode==="bike"),none=[];let any=false;
+function crashBoxes(){if(POPS_WANT&&POPS_WANT.way!==crashWay())POPS_WANT=null;const w=crashWay(),s=crashSet(w),k=BY[w],own=D.runs.some(r=>r.mode==="bike"),none=[];let any=false;
   for(const [id,wrap,layer,list,name,note] of CRASH_BOXES){const on=w!=="driving"&&(POPS_BOTH||own&&OWN[list].length>0||!!s&&s[list].length>0);
     $(wrap).style.display=on?"":"none";if($(id).checked&&on)layer.addTo(map);else layer.remove();if(!on)continue;any=true;
     if($(wrap).dataset.way!==w){$(wrap).dataset.way=w;$(wrap).title=note(k)+"; not used in this map's routes or lists";$(id+"name").textContent=name(k);}
@@ -781,7 +783,7 @@ function crashBoxes(){const w=crashWay(),s=crashSet(w),k=BY[w],own=D.runs.some(r
 function crashKey(){const w=crashWay(),s=crashSet(w),k=BY[w];if(!s)return "";let h="";const on=(id,wrap)=>$(id).checked&&$(wrap).style.display!=="none";
   const note=t=>`<div class="note" style="color:#5d646c">${t}</div>`,doc=(u,t)=>w==="biking"?` ${away(u,t)}`:"",yrs=esc(s.years),inYrs=yrs?` in ${yrs}`:"";
   const svg=b=>`<svg width="24" height="24" style="vertical-align:middle;margin:0 4px 0 2px" aria-hidden="true">${b}</svg>`;
-  if(on("showcrash","crashwrap")&&s.risky.length)h+=`<b>Risky intersections</b>`+(framed(s)?`<div>${svg(`<rect x="4" y="4" width="16" height="16" fill="#fff" stroke="${FRAME}" stroke-width="3"/>`)}On the city’s list of the ${s.risky.filter(m=>m.ranked).length} riskiest, by the crash model's estimate. The others show with recorded crashes off.</div>`
+  if(on("showcrash","crashwrap")&&s.risky.length)h+=`<b>Risky intersections</b>`+(framed(s)?!s.risky.some(m=>m.ranked)?`<div>None here is on the city’s list. They show with recorded crashes off.</div>`:`<div>${svg(`<rect x="4" y="4" width="16" height="16" fill="#fff" stroke="${FRAME}" stroke-width="3"/>`)}On the city’s list of the ${s.risky.filter(m=>m.ranked).length} riskiest, by the crash model's estimate. The others show with recorded crashes off.</div>`
       :`<div>The crash model's estimate for each intersection, in ${k} crashes ${esc(s.per)}${yrs?`, from crashes recorded in ${yrs}`:""}; bigger and darker is more:</div>${keyRefs(s.emax,e=>riskyR(e,s),e=>riskyStyle(e,s,w))}${s.risky.some(m=>m.ranked)?`<div>Outlined: on the city’s list of risky intersections</div>`:""}`)
     +note(`From the crash model on bikesafetyca.org, a separate model made from police-recorded crashes; not used in this map's routes or lists.${doc(DOCS.forecast,"How the crash model works")}`);
   if(on("showcrashes","crasheswrap")&&s.crashes.length){const span=s.crashYears||s.years,names=new Map(s.crashes.map(m=>[m.name,m.sev]));
@@ -812,8 +814,9 @@ function wantLists(){if(!CM||!CM.lists)return;let from=CM.lists;
     .then(f=>{if(!f||f.format!==1)throw new Error("not format 1");
       for(const w of ["biking","walking"]){const l=f[w];if(l&&typeof l==="object")LISTS[w]={years:str(l.years),standout:popsOf(l,"standout").filter(c=>Number.isFinite(c.n)).map(c=>({at:c.at,title:str(c.title),n:c.n,few:!!c.few,href:hostURL(c.page,from)}))};}
       NEAR=new WeakMap();
-      // Drawing again closes a pop-up a reader has open on a place: it is opened again, with the line.
-      const src=map._popup&&map._popup.isOpen()&&map._popup._source,key=src&&exposureLayer.hasLayer(src)?src.options.key:"";draw();if(key&&PLACE[key])PLACE[key].layer.openPopup(PLACE[key].at);}).catch(()=>{});}
+      // Only the lists' words change, so the map is not drawn again: that would close an open pop-up.
+      // A place's own is filled again where it is.
+      const r=run(),pp=map._popup;panel(r,bandsOf(r.summary));fit();if(pp&&pp.isOpen()&&typeof pp.getContent()==="function"&&PLACE[OPEN])pp.update();}).catch(()=>{});}
 map.on("zoomend",()=>{fitCrash();
   const r=run();legend(r,shownBands(bandsOf(r.summary),capOf(r)));});
 // Each destination's mark names it on hover; a click on its name in the key opens that name.
@@ -903,7 +906,7 @@ function draw(){
   const danger=$("showexposure").checked&&r.exposure.length>0,topCrossing=Math.max(...r.exposure.map(e=>e.kind==="street"?0:e.count),0)||1;
   // Crossings over streets, priority over watch, and the lower the rank the further under.
   if(danger)for(const e of [...drawnPlaces(r)].sort((a,b)=>(a.kind!=="street")-(b.kind!=="street")||(a.tier==="priority")-(b.tier==="priority")||b.rank-a.rank)){const first=e.tier==="priority",c=first?TIER_COL.priority:TIER_COL.watch,
-    pop=`<div class="pop"><h3>${esc(e.tag)}. ${esc(e.label)}</h3><div>${e.kind==="street"?"Along the street":"Crossing"}: ${esc(e.people)} ${esc(r.flow_words)}${e.kind==="street"?` at the busiest point, over ${esc(e.length)}`:""}</div><div><b>${gl(e.reason||e.tier)}</b></div><div>${gl(`Why ${e.points} traffic danger points: ${e.factors}`)}</div>${e.from?`<div>From each destination: ${esc(e.from)}</div>`:""}${standLine(e,true)}${crashLink(e)}</div>`;
+    pop=()=>`<div class="pop"><h3>${esc(e.tag)}. ${esc(e.label)}</h3><div>${e.kind==="street"?"Along the street":"Crossing"}: ${esc(e.people)} ${esc(r.flow_words)}${e.kind==="street"?` at the busiest point, over ${esc(e.length)}`:""}</div><div><b>${gl(e.reason||e.tier)}</b></div><div>${gl(`Why ${e.points} traffic danger points: ${e.factors}`)}</div>${e.from?`<div>From each destination: ${esc(e.from)}</div>`:""}${standLine(e,true)}${crashLink(e)}</div>`;
     const drawn=[],w=fullW(Math.sqrt(Math.min(1,e.count/(top||1)))),wide=()=>dangerW(w,first),cased=()=>dangerW(w,first)+2*CASING,gem=first&&e.kind!=="street"&&crashDots(),round=()=>dangerR(5+6*Math.sqrt(e.count/topCrossing),first)*(gem?DIAMOND:1);
     // A white casing, in its own pane under every line, keeps the lines apart from the trips beneath.
     for(const ln of e.lines){L_.polyline(ln,{pane:"dcase",key:e.tag,color:"#fff",wide:cased,weight:cased(),opacity:.9,lineCap:"round",interactive:false}).addTo(exposureLayer);
@@ -1496,7 +1499,7 @@ function showLinked(v){map.closePopup();showLayers(v.layers);EVERY_PLACE=v.drawn
     let hit=null;g.eachLayer(l=>{if(!hit&&l.options.key===v.place)hit=l;});
     if(hit){hit.openPopup(hit.getLatLng?hit.getLatLng():hit.getBounds().getCenter());return;}}
   // A crash mark of the host's file, whose file is still coming: it opens once drawn.
-  const P=POPS[crashWay()];POPS_WANT=v.place&&P&&P.state==="loading"?v.place:"";}
+  const P=POPS[crashWay()];POPS_WANT=v.place&&P&&P.state==="loading"?{way:crashWay(),key:v.place}:null;}
 showBackground(FIRST.bg);showLinked(FIRST);wantLists();
 // The first fit used a guess at the peek; with the panel drawn it is fitted again to the measured one.
 if(NARROW&&!FIRST.at)map.fitBounds(D.bounds,{paddingBottomRight:peekPad(),animate:false});
