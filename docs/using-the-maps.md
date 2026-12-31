@@ -62,9 +62,10 @@ destination has a single map and no Destination menu.
   each area, deepest where the trip is shortest. Local streets inside the
   shading are white. Areas past the longest trip counted are not shaded.
 - **The list on the right** starts with how many priority places the map
-  has, then names the worst few. **All N streets and M crossings** lists
-  every one with its reasons, and the places to watch; **Show only the
-  first 5** folds the list again. Under them are how many people can get
+  has, then names the worst few. **Show all**, with the number of places,
+  puts every one on the map and in the list, with its reasons, and the
+  places to watch; **Show only the top places** goes back to the few. Under
+  them are how many people can get
   there within the limit, the middle trip time among them, and whose homes
   count. If no place is priority within the longest trip you chose, the list
   says so, with a button for the next longer trip that has some.
@@ -83,9 +84,9 @@ destination has a single map and no Destination menu.
   the ones to tick when you are looking into a street or
   a crossing. Where the study has boundaries, such as school attendance
   areas, a checkbox named for them draws their outlines.
-- **The background**, where the map can load map tiles, is chosen above
-  the Layers panel: **Built-in streets** or **OpenStreetMap**, which shows
-  more street names.
+- **Base map**, beside the **Layers** button, chooses the background, where
+  the map can load map tiles: **Built-in streets** or **OpenStreetMap**,
+  which shows more street names.
 - **The key** is at the bottom left of the map. Click **Key** to close it
   or open it again.
 
@@ -244,7 +245,7 @@ children's routes meet drop-off traffic.
 
 ![The Barriers checkbox](images/guide/barriers-controls.png)
 
-![Numbered barrier places, with the top crosswalk's popup open](images/guide/barriers.png)
+![Numbered barrier places, with the first one's popup open: a signal or crossing beacon](images/guide/barriers.png)
 
 Tick **Barriers** to see where one change would open better routes. Each
 change is tried on its own: a sidewalk, a marked crosswalk, a signal or
@@ -264,8 +265,8 @@ crossing beacon, or a protected bike lane.
   [What route-cost minutes are](methods/routes.md#route-models).
 - **Click a row** to go to the place.
 
-In the picture, the marked crosswalk at 4th Avenue and J Street would help
-20 modeled trips and save 4.7 route-cost minutes. Barriers are
+In the picture, a signal or crossing beacon at 11th Avenue and Main Street
+would help 31 of the 328 modeled trips and save 27.7 route-cost minutes. Barriers are
 often on busy roads that few routes use today, because people go around
 them, so this list can differ a lot from the traffic danger list.
 
