@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: review round 3
+- Status: accepted at `47406bc6f9c4c0fb66a5b51d6bcff9b4093b5068`, round 3
+- Next action: open the pull request; the merge waits for the user
 - Review target: `51ade6467c27ad4b7bef2b353789d5e0a6e9a7b2` -> `47406bc6f9c4c0fb66a5b51d6bcff9b4093b5068`
-- Open findings: RMCL-01, fixed in full, for the reviewer to verify
+- Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
@@ -107,3 +107,14 @@ Round 3 target: `47406bc6f9c4c0fb66a5b51d6bcff9b4093b5068` (same loop, `route-ma
   and the crash link alone. The first three stay open and in the address; the last still opens its crash.
 
 The test fails on `06fd62f`. `make check`: 2,015 passed.
+
+## Review, loop route-map-crash-layers-1, round 3 of 3
+
+- Reviewer: `walkbike-reviewer`
+- Target reviewed: `51ade6467c27ad4b7bef2b353789d5e0a6e9a7b2` -> `47406bc6f9c4c0fb66a5b51d6bcff9b4093b5068`
+- **RMCL-01 · Fixed.** In Chrome I held the biking file, opened its crash link, then followed a newer C1 link in the same tab. Both the base and `06fd62f` replaced C1 with the incoming crash. On `47406bc` C1 stayed open and in the address. Clicking its label or opening a street also preserved the newer choice. Closing C1 before the reply left it closed. A current crash link still opened its mark, and a second crash link won over the first. I verified the C1, street, close and current-link cases at 390 and 1280 pixels wide. Switching to Walking before either reply kept the biking selection cleared in both reply orders.
+- The redraw preserved the key and position of open home, street, barrier and crossing pop-ups in separate probes. I rechecked the delayed street list, ranked and unranked overlays, and crossing shapes. **RMCL-02 and RMCL-03 remain fixed.**
+- Checks passed in the detached clone with `uv sync --locked --offline`, `make check TEST_WORKERS=3` (2,015 passed, 10 warnings, 95.98% coverage) and `git diff --check` across the requested range.
+- I used the demo school map with synthetic files and controlled response timing. I relied on the previous rounds for the rest of the slice and on the implementer for the real-city comparison.
+- Open findings: none
+- Verdict: accepted
