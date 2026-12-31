@@ -356,9 +356,10 @@ that map. Most intersections are small, so the few with the most stand
 out. Crash marks shrink when you zoom out.
 
 On some sites a priority place also says when it is beside a stand-out
-intersection, such as "Also a stand-out intersection for walking: 6 crashes on
-record". For a crossing that is the nearest one within 30 meters. For a street it is
-every one within 30 meters of its line.
+intersection or one on the city's risky list, such as "Also a stand-out and
+risky intersection for walking: 6 crashes on record". For a crossing that is the
+nearest one within 30 meters. For a street it is every one within 30 meters of its
+line, each counted once. Click the street for their names and which list each is on.
 
 None of them is used in this map's routes or lists. They are there to
 compare against: a priority place with recorded crashes nearby is worth a

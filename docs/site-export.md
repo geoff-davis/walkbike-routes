@@ -386,9 +386,9 @@ it. It puts a block of links in the site bar, as JSON:
   there: `{"biking": "...", "walking": "..."}`. Leave out a way with no crash
   map. `popups` alone is read as the biking file.
 - `covers_by_mode` (optional) is `covers` for each way, where they differ.
-- `lists` (optional) is the address of a small file of stand-out
+- `lists` (optional) is the address of a small file of stand-out and risky
   intersections, read when the map opens. See
-  [below](#stand-out-intersections-beside-priority-places).
+  [below](#listed-intersections-beside-priority-places).
 - Each pop-up of a place on **Priority places** gets a
   link, and the side panel gets one to `area`: below the lists on a wide
   screen, and by the summary on a phone, where the raised sheet opens. Each one says
@@ -452,24 +452,31 @@ for the whole format). In short:
   In **Walking** nothing is drawn, never bike crashes, and a line under the
   boxes says so.
 
-#### Stand-out intersections beside priority places
+#### Listed intersections beside priority places
 
-With `lists`, each priority place beside a stand-out intersection says so, in
-its row and its pop-up, for the way of getting there on show:
+With `lists`, each priority place beside a stand-out or risky intersection says
+so, in its row and its pop-up, for the way of getting there on show:
 
 ```json
 {"format": 1,
  "biking": {"years": "2015–2024",
             "standout": [{"at": [37.0, -122.0], "title": "Elm Street / Main Street",
-                          "n": 9, "few": false, "page": "corner/elm-main/"}]},
- "walking": {"years": "2015–2024", "standout": []}}
+                          "n": 9, "few": false, "page": "corner/elm-main/"}],
+            "risky": [{"at": [37.0, -122.0], "title": "Elm Street / Main Street",
+                       "rank": 1, "n": 9, "page": null}]},
+ "walking": {"years": "2015–2024", "standout": [], "risky": []}}
 ```
 
 - `n` is the crashes on record there, and `few` marks too few to be sure.
   `page` links to the corner's own page, read against this file's address.
   Use `null` where it has none.
-- A crossing names the nearest corner within 30 m. A street names every
-  corner within 30 m of its line.
-- The line says how many crashes are on record. A note says that they are not
-  used in the map's routes or lists.
+- `rank` is the place on the city's risky list. An entry of `risky` without
+  one is left out.
+- An intersection on both lists has the same `at` in each. It is named once,
+  as "stand-out and risky", with the stand-out entry's figures.
+- A crossing names the nearest corner within 30 m. A street counts every
+  corner within 30 m of its line, each once. Its pop-up names them and says
+  which list each is on.
+- The line says how many crashes are on record. A note says what each list is,
+  and that they are not used in the map's routes or lists.
 - If the file does not come or does not read, the line is left out.

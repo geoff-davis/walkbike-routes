@@ -419,9 +419,11 @@ map.on("popupclose",e=>{const s=e.popup._source;if(s&&s.options.key===OPEN){OPEN
 // On a phone an opened pop-up makes room for itself: the peek may give way, and it is moved into view.
 map.on("popupopen",e=>{if(!NARROW)return;sizePeek();popupWidth();refit(e.popup,false);});
 // A pop-up keeps clear of a phone's panel too.
-// On a phone it is no taller than the map left above the peek; its contents scroll.
+// It is no taller than the map, or on a phone than the map left above the peek; its contents scroll.
 const popupWidth=()=>L_.Popup.mergeOptions({maxWidth:NARROW?Math.max(180,Math.min(300,innerWidth-70)):300,autoPanPaddingBottomRight:[5,5+peekPad()[1]],
-  maxHeight:NARROW?Math.max(60,$("map").clientHeight-peekH()-90):null});popupWidth();
+  maxHeight:NARROW?Math.max(60,$("map").clientHeight-peekH()-90):Math.max(200,$("map").clientHeight-50)});popupWidth();
+// A wide map that changes size takes an open pop-up with it; a phone's is seen to where its width is.
+map.on("resize",()=>{popupWidth();const pp=map._popup;if(!NARROW&&pp&&map.hasLayer(pp)&&!document.body.classList.contains("printing"))refit(pp);});
 // A phone keeps its own arrangement: two rows of the destination, the longest trip, Filters and
 // the way of getting there, with Filters holding the rest: the route model, the comparisons, the
 // guide, Copy link and Print.  The layers are on the map at every width.
@@ -802,26 +804,37 @@ function crashKey(){const w=crashWay(),s=crashSet(w),k=BY[w];if(!s)return "";let
       +(!OVER()&&pale?`<div>${swatch(8,standStyle("likely"))}Light purple: less sure${has("few")?", some with too few crashes to be sure":""}</div>`:"")+(has("changed")?`<div>${swatch(7,WATCHED)}Dashed gray: changed corner, still watching</div>`:"")
       +note(`Listed by the crash model, from police reports. Not proof of a badly built intersection: more people may ${w==="walking"?"walk":"ride"} through it than its streets suggest. Not used in this map's routes or lists.${doc(DOCS.unusual,"How these intersections are picked")}`);}
   return h;}
-// The host's lists of stand-out intersections by way (crash_map.lists), read when the map opens, for
-// a line on each priority place beside one.  Without them the line is left out.
+// The host's lists of stand-out and risky intersections by way (crash_map.lists), read when the map
+// opens, for a line on each priority place beside one.  Without them the line is left out.
 const NEAR_M=30,LISTS={};let NEAR=new WeakMap();
 // Meters from a corner to a place: its crossing points, or a street's line.
 function metersTo([la,lo],e){const kx=111320*Math.cos(la*Math.PI/180),P=([a,b])=>[(b-lo)*kx,(a-la)*110574];let d=Infinity;
   if(e.kind!=="street"&&e.spots.length){for(const s of e.spots)d=Math.min(d,Math.hypot(...P(s)));return d;}
   for(const ln of e.lines)for(let i=0;i<ln.length;i++){const [x,y]=P(ln[i]),[u,v]=P(ln[Math.min(i+1,ln.length-1)]),dx=u-x,dy=v-y,t=Math.max(0,Math.min(1,-(x*dx+y*dy)/(dx*dx+dy*dy||1)));d=Math.min(d,Math.hypot(x+t*dx,y+t*dy));}
   return d;}
+// Each listed intersection once, whichever of the two lists it is on: the same point is the same one.
+function listed(l,from){const all=new Map(),read=(k,ok)=>popsOf(l,k).filter(c=>Number.isFinite(c.n)&&ok(c)).forEach(c=>{const id=c.at.join(),was=all.get(id),href=hostURL(c.page,from);
+    if(was){was[k]=true;was.few=was.few||!!c.few;was.href=was.href||href;}else all.set(id,{at:c.at,title:str(c.title),n:c.n,few:!!c.few,href,[k]:true});});
+  read("standout",()=>true);read("risky",c=>Number.isFinite(c.rank));return [...all.values()];}
 // A crossing has only the nearest one; a street, each one it passes.
-function standsBy(e){const L=LISTS[crashWay()];if(!L)return [];if(!NEAR.has(e)){const near=L.standout.map(c=>[metersTo(c.at,e),c]).filter(([d])=>d<=NEAR_M).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);NEAR.set(e,e.kind==="street"?near:near.slice(0,1));}return NEAR.get(e);}
-const crashesOn=c=>`${num(c.n)} ${c.n===1?"crash":"crashes"} on record${c.few?", too few to be sure":""}`;
-function standLine(e,full){const at=standsBy(e),w=crashWay();if(!at.length)return "";const link=(c,t)=>c.href?`<a href="${esc(c.href)}">${t}</a>`:t;
-  const names=full?`<ul>${at.map(c=>`<li>${link(c,esc(c.title))}: ${crashesOn(c)}</li>`).join("")}</ul>`:"";
-  if(e.kind!=="street")return `<div class="stand">${link(at[0],`Also a stand-out intersection for ${w}`)}: ${crashesOn(at[0])}</div>`;
-  return `<div class="stand">Passes ${at.length===1?`a stand-out intersection for ${w}${full?":":`: ${crashesOn(at[0])}`}`:`${num(at.length)} stand-out intersections for ${w}${full?":":""}`}${names}</div>`;}
-const standNote=rows=>rows.some(e=>standsBy(e).length)?`<p class="note">Stand-out intersections come from police crash records${LISTS[crashWay()].years?`, ${esc(LISTS[crashWay()].years)}`:""}: more crashes than a similar intersection would usually have. They are not used in this map's routes or lists.</p>`:"";
+function standsBy(e){const L=LISTS[crashWay()];if(!L)return [];if(!NEAR.has(e)){const near=L.places.map(c=>[metersTo(c.at,e),c]).filter(([d])=>d<=NEAR_M).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);NEAR.set(e,e.kind==="street"?near:near.slice(0,1));}return NEAR.get(e);}
+const crashesOn=c=>`${c.n?num(c.n):"no"} ${c.n===1?"crash":"crashes"} on record${c.few?", too few to be sure":""}`;
+const onLists=c=>c.standout&&c.risky?"stand-out and risky":c.standout?"stand-out":"risky";
+// How many a street passes, each counted once: one on both lists is said apart, not added to each.
+function passes(at,w){const both=at.filter(c=>c.standout&&c.risky).length,only=k=>at.filter(c=>onLists(c)===k).length,s=only("stand-out"),r=only("risky");
+  if(both)return `${num(at.length)} stand-out or risky intersections for ${w}, ${both===at.length?"all":num(both)} on both lists`;
+  return `${[s&&`${num(s)} stand-out`,r&&`${num(r)} risky`].filter(Boolean).join(" and ")} ${(r||s)===1?"intersection":"intersections"} for ${w}`;}
+function standLine(e,full){const at=standsBy(e),w=crashWay();if(!at.length)return "";const link=(c,t)=>c.href?`<a href="${esc(c.href)}">${t}</a>`:t,c=at[0];
+  const names=full?`<ul>${at.map(c=>`<li>${link(c,esc(c.title))} (${onLists(c)}): ${crashesOn(c)}</li>`).join("")}</ul>`:"";
+  if(e.kind!=="street")return `<div class="stand">${link(c,c.standout?`Also a ${onLists(c)} intersection for ${w}`:`Also on the city's list of risky intersections for ${w}`)}: ${crashesOn(c)}</div>`;
+  return `<div class="stand">Passes ${at.length===1?`a ${onLists(c)} intersection for ${w}${full?":":`: ${crashesOn(c)}`}`:`${passes(at,w)}${full?":":""}`}${names}</div>`;}
+// Where the lines come from, for the lists that are named in them.
+function standNote(rows){const at=rows.flatMap(standsBy),yrs=at.length&&LISTS[crashWay()].years;if(!at.length)return "";
+  return `<p class="note">${at.some(c=>c.standout)?"Stand-out intersections have more crashes on record than a similar intersection would usually have. ":""}${at.some(c=>c.risky)?"Risky intersections are the ones on the city's list, by a crash model's estimate. ":""}Crashes on record are from police reports${yrs?`, ${esc(yrs)}`:""}. They are not used in this map's routes or lists.</p>`;}
 function wantLists(){if(!CM||!CM.lists)return;let from=CM.lists;
   fetch(CM.lists).then(r=>{if(!r.ok)throw new Error("not found");if(r.url)from=r.url;return r.json();})
     .then(f=>{if(!f||f.format!==1)throw new Error("not format 1");
-      for(const w of ["biking","walking"]){const l=f[w];if(l&&typeof l==="object")LISTS[w]={years:str(l.years),standout:popsOf(l,"standout").filter(c=>Number.isFinite(c.n)).map(c=>({at:c.at,title:str(c.title),n:c.n,few:!!c.few,href:hostURL(c.page,from)}))};}
+      for(const w of ["biking","walking"]){const l=f[w];if(l&&typeof l==="object")LISTS[w]={years:str(l.years),places:listed(l,from)};}
       NEAR=new WeakMap();
       // Only the lists' words change, so the map is not drawn again: that would close an open pop-up.
       // A place's own is filled again where it is.

@@ -4001,7 +4001,42 @@ $("showflow").checked = true; draw(); await late(); const trip = flowLayer.getLa
 give[L](some); await wait(); if (!trip.isPopupOpen() || map._popup.getElement().textContent !== words) fail("a late list closed a street's pop-up");
 map.closePopup();
 const line = {kind: "street", spots: [], lines: [[[la, lo - .001], [la, lo + .001]]]};
+const says = (e, full, want) => { const d = document.createElement("div"); d.innerHTML = standLine(e, full); if (d.textContent !== want) fail(`${JSON.stringify(d.textContent)} is not ${JSON.stringify(want)}`); };
 if (standLine(line, true).match(/<li>/g).length !== 2 || !standLine(line).includes("Passes 2 stand-out intersections for biking")) fail("street: " + standLine(line, true));
+// The risky list: alone, with the stand-outs, and on both lists, where an intersection counts once.
+const risk = (m, title, n, rank = 1, page = null) => ({at: [up(m), lo], title, n, rank, page});
+const lists = async (standout, risky) => { map.closePopup(); await late(); give[L]({format: 1, biking: {years: "2001–2002", standout, risky}}); await wait(); };
+const note = () => [...$("panel").querySelectorAll("p.note")].map(p => p.textContent).find(t => t.includes("not used in this map's routes or lists")) || "";
+await lists([], [risk(4, "Near", 6), risk(2, "Unlisted", 3, null)]);
+if (row()?.textContent !== "Also on the city's list of risky intersections for biking: 6 crashes on record") fail("risky row: " + row()?.textContent);
+if (!note().includes("on the city's list") || note().includes("Stand-out") || !note().includes("2001–2002")) fail("risky note: " + note());
+says(line, false, "Passes a risky intersection for biking: 6 crashes on record");
+says(line, true, "Passes a risky intersection for biking:Near (risky): 6 crashes on record");
+await lists([corner(4, "Near", 2, null)], [risk(4, "Near", 2, 1, "corner/near/"), risk(9, "Far", 0)]);
+if (row()?.textContent !== "Also a stand-out and risky intersection for biking: 2 crashes on record, too few to be sure" || !row().querySelector("a")) fail("both: " + row()?.outerHTML);
+if (!note().includes("on the city's list") || !note().includes("Stand-out")) fail("note for both: " + note());
+says(line, false, "Passes 2 stand-out or risky intersections for biking, 1 on both lists");
+says(line, true, "Passes 2 stand-out or risky intersections for biking, 1 on both lists:Near (stand-out and risky): 2 crashes on record, too few to be sureFar (risky): no crashes on record");
+await lists([corner(4, "A", 5, null), corner(-6, "B", 5, null)], [risk(8, "C", 5), risk(-10, "D", 5), risk(12, "E", 5), risk(31, "Beyond", 5)]);
+says(line, false, "Passes 2 stand-out and 3 risky intersections for biking");
+// A long list of them scrolls inside a pop-up no taller than the map.
+const road = run().exposure.find(e => e.kind === "street" && e.lines.length);
+if (road) { const [a, b] = road.lines[0][0]; await lists([], Array.from({length: 40}, (_, i) => ({at: [a + i / 1e7, b], title: "Corner " + i, n: 1, rank: i + 1, page: null})));
+  if (!PLACE[road.tag]) { NAMED = {run: run().id, tag: road.tag}; draw(); }
+  PLACE[road.tag].layer.openPopup(); await wait(); const box = map._popup.getElement();
+  if (box.querySelectorAll(".stand li").length !== 40 || box.offsetHeight > $("map").clientHeight) fail("a pop-up taller than the map: " + box.offsetHeight);
+  // Left open while a wide map gets shorter, it is fitted again: its last name can be reached, and it keeps its place in the address.
+  if (!NARROW) { const el = $("map"), tall = el.style.height, held = map._popup; el.style.height = "360px"; map.invalidateSize({animate: false}); await wait();
+    const m = el.getBoundingClientRect(), b = held.getElement().getBoundingClientRect(), inside = held.getElement().querySelector(".leaflet-popup-content");
+    if (map._popup !== held || !held.isOpen() || b.top < m.top || b.bottom > m.bottom) fail(`after a resize the pop-up is at ${b.top} to ${b.bottom} of ${m.top} to ${m.bottom}`);
+    inside.scrollTop = 1e6; const last = inside.lastElementChild.getBoundingClientRect(); if (inside.scrollHeight <= inside.clientHeight || last.bottom > m.bottom + 1) fail("the end of the pop-up is out of reach: " + last.bottom);
+    if (OPEN !== road.tag || !location.hash.includes("," + road.tag + ",")) fail("the resize lost the place: " + location.hash);
+    el.style.height = tall; map.invalidateSize({animate: false}); await wait(); } }
+else fail("no street to try");
+await lists([corner(4, "A", 5, null)], [risk(8, "C", 5)]);
+says(line, false, "Passes 1 stand-out and 1 risky intersection for biking");
+await lists([corner(4, "A", 5, null), corner(-6, "B", 5, null)], [risk(4, "A", 5), risk(-6, "B", 5)]);
+says(line, false, "Passes 2 stand-out or risky intersections for biking, all on both lists");
 go("walk"); if ($("panel").querySelector(".stand")) fail("a corner 31 m off, or of the other way, is named");
 // A link's mark lapses when the reader switches: the two files may have marks of the same key.
 go("bike"); const same = crashesLayer.getLayers()[0].options.key;
