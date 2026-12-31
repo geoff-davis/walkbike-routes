@@ -179,7 +179,9 @@ local_layers:
   under each mode's first route model, walking first, then cycling, each
   worst first. With several destinations these are the joint lists, every
   destination's routes added up. To show the worst places, split the list
-  by `mode` and take the first few of each. Taking the first entries of the
+  by `mode` and take the first few of each. The maps open with each mode's
+  first three streets and first three crossings: the first three whose `tag`
+  starts with `S`, and the first three with `C`. Taking the first entries of the
   whole list shows only walking. Don't merge the two modes into one
   ranking either: their numbers are on different scales, and cycling's are
   usually larger. Each has:
@@ -279,9 +281,9 @@ changes that address to its own page.
 
 A list in the side panel also links to its own section of the guide, as
 the same address followed by `#2-where-routes-meet-traffic-danger` or `#4-barriers`:
-the anchors GitHub and Python-Markdown's `toc` extension give those
-headings. A site that renders the guide should keep those ids on the
-headings, or the links open the top of the page. The lists' links to the
+the first is an anchor written above its heading, which has a longer name
+now, and the second is what GitHub and Python-Markdown's `toc` extension give
+that heading. A site that renders the guide should keep both ids, or the links open the top of the page. The lists' links to the
 methods (`docs.risk` and `docs.barriers` in the data block) have no
 fragment.
 
@@ -379,7 +381,7 @@ it. It puts a block of links in the site bar, as JSON:
 - `popups` (optional) is the address of a pop-up file the site writes from
   its crash map, read against the route map's own address, for example
   `"../crash-map-popups.json"`. See below.
-- Each pop-up of a place on **Where routes meet traffic danger** gets a
+- Each pop-up of a place on **Priority places** gets a
   link, and the side panel gets one to `area`: below the lists on a wide
   screen, and by the summary on a phone, where the raised sheet opens. Each one says
   that the crashes are police records, a different source from the map's

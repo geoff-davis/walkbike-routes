@@ -312,10 +312,10 @@ def test_main_runs_list_where_routes_meet_traffic(out: Path) -> None:
     assert list(crossings.columns) == CROSSING_COLUMNS
     assert out / "school" / "walk-shortest" / "exposure_streets.parquet" not in scored
     text = tables.build_report(out)[0].read_text()
-    assert "### Walking: where routes meet traffic danger" in text
-    section = text.split("### Walking: where routes meet traffic danger", 1)[1].split("\n### ", 1)[
-        0
-    ]
+    assert "### Walking: priority places, where routes meet traffic danger" in text
+    section = text.split("### Walking: priority places, where routes meet traffic danger", 1)[
+        1
+    ].split("\n### ", 1)[0]
     # Every priority place is listed, under the name the map gives it.
     for kind, listed in (("S", streets), ("C", crossings)):
         for rank in listed[listed.tier.eq("priority")]["rank"]:

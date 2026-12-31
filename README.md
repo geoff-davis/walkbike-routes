@@ -27,7 +27,9 @@ homes count more, as they do in the National Household Travel Survey. The
 thick lines are the streets that matter most for getting there. The shading
 shows how long the trip takes from each area.
 
-### Where routes meet traffic danger
+<a id="where-routes-meet-traffic-danger"></a>
+
+### Priority places: where routes meet traffic danger
 
 ![Cycling to both Claremont schools: priority streets in dark ink and streets to watch in amber over green trip lines, with the top street's popup explaining its points](docs/images/claremont-traffic-today.png)
 
@@ -364,15 +366,15 @@ Run again into the same folder, a study keeps its routes unless something
 they depend on has changed ([Running it again](docs/adapting.md#running-it-again)).
 The report says whose homes each destination counts from those settings.
 
-Where routes meet traffic danger, and where car flow meets walking or cycling
-flow, are not among these files: the report and the site export work them out
+Priority places, where routes meet traffic danger, and where car flow meets
+walking or cycling flow, are not among these files: the report and the site export work them out
 from the files, so `walkbike-routes report --out out/` shows a change to how the
 code scores or words them without routing again. The
 rules are the code's current defaults with the config's own
 `exposure_overrides`, as recorded in `manifest.json`; the full rules the run
 worked out are saved beside them as a record and not read. For walking and
 cycling (first preset), streets and crossings are ranked separately, by
-flow × hand-set traffic danger points (see "Where routes meet traffic danger" in
+flow × hand-set traffic danger points (see "Priority places: where routes meet traffic danger" in
 `docs/assumptions.md`); with two or more destinations there are also lists
 with every destination's routes added up, each place saying how many of its
 people come from each. The car overlap is where to look, not a measure of danger.
@@ -400,8 +402,8 @@ pictures. In short:
 - **The Layers button** opens a panel that turns each layer on and off. **Layer
   help** at its foot says what each one shows.
 - **The side panel** opens with how many priority places there are and the
-  first few, with a button that lists them all; click a row to see its place on
-  the map. Below are how many people can get there and the median trip, then the
+  top three streets and top three crossings, the only ones the map draws until you click the button that shows
+  them all; click a row to see its place on the map. Below are how many people can get there and the median trip, then the
   barriers when that layer is on. At the foot, "Model details" and "How this map is
   made" hold the method, and "Sources" lists every data credit.
 - **Copy link** copies an address that opens the map as it is, and **Print**

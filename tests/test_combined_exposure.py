@@ -61,9 +61,9 @@ def test_the_report_and_map_show_where_people_come_from(out: Path) -> None:
     together = text.split("## All destinations together", 1)[1].split("\n## ", 1)[0]
     assert "[Open the map](all-destinations/map.html)" in together
     # Walking before cycling, whatever order the folders sort in.
-    assert together.index("### Walking: where routes meet traffic danger") < together.index(
-        "### Cycling: where routes meet traffic danger"
-    )
+    assert together.index(
+        "### Walking: priority places, where routes meet traffic danger"
+    ) < together.index("### Cycling: priority places, where routes meet traffic danger")
     assert "From each destination" in text
     assert text.index("## All destinations together") < text.index("## Demo Elementary")
     assert out / ALL_DESTINATIONS / "map.html" in paths

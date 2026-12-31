@@ -235,4 +235,4 @@ longer they are than the best, in proportion, rather than by minutes.
 - [Every assumed value and where it comes from](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md)
 - [Route-cost minutes](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/routing-methods.md#route-cost-minutes)
 - [Distance weighting from the travel survey](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/assumptions.md#distance-decay-walking-and-cycling)
-- [Next: where routes meet traffic danger](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/risk.md)
+- [Next: priority places, where routes meet traffic danger](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/risk.md)

@@ -80,8 +80,7 @@ body.printing #banner{display:block}
 #panel details{margin-top:4px}#panel summary{cursor:pointer;color:var(--muted);padding:4px 0}#panel details[open]>summary{color:var(--fg);font-weight:600}
 #panel :is(.lead,.drive,.not){margin:10px 0;font-size:14px}#panel .not{color:var(--muted);font-size:13px}#lists>h2:first-child{margin-top:8px}#panel .longer{margin:8px 0}.changes .bar{height:6px;margin:5px 0 3px;border-radius:3px;background:var(--hair)}.bar i{display:block;height:100%;min-width:2px;border-radius:3px}#panel .top td{padding:8px 8px 8px 0;font-weight:600}
 /* Three figures a reader wants first: the priority places, and how many are streets and crossings. */
-.tiles{display:flex;gap:8px;margin:10px 0;font-variant-numeric:tabular-nums}.tile{flex:1 1 0;min-width:0;border:1px solid var(--line);border-radius:6px;padding:8px 10px}
-.tile b{display:block;font-size:26px;line-height:1.1}.tile span{font-size:13px;color:var(--muted)}
+#panel .tiles{margin:10px 0;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
 .figs{margin:2px 0 8px;border:1px solid var(--line);border-radius:6px}.fig{display:flex;gap:10px;align-items:baseline;padding:5px 10px;border-bottom:1px solid var(--line)}.fig:last-child{border-bottom:0}
 .fig b{flex:none;white-space:nowrap;font-size:20px;line-height:1.2;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}.fig span{color:var(--muted);line-height:1.3}
 .tm{display:inline-block;border-radius:8px;padding:0 5px;font-size:12px;font-weight:700;white-space:nowrap}
@@ -100,6 +99,7 @@ body.printing #banner{display:block}
 #layers.onmap .lh{display:block;padding-bottom:4px}
 #layers.onmap label{color:var(--fg);font-size:14px;line-height:1.3;min-height:30px;gap:10px;cursor:pointer}
 #layers.onmap input{width:16px;height:16px;margin:0;flex:none}
+#layers.onmap #placesall{align-self:flex-start;min-height:30px;margin-left:26px}
 #layers.onmap #helpbtn{align-self:stretch;margin-top:8px;padding:10px 0 0;border-top:1px solid var(--hair);border-radius:0}
 .legend{background:var(--panel);padding:10px 14px;border:1px solid var(--line);border-radius:8px;box-shadow:var(--card);font-size:13px;line-height:1.5;max-width:250px}
 .legend b{display:block;margin-top:4px}.legend b:first-child{margin-top:0}
@@ -162,11 +162,9 @@ body.printing #banner{display:block}
   #grip::before{content:"";width:40px;height:4px;border-radius:2px;background:var(--line)}
   #panel{position:relative;flex:1;min-height:0;width:auto;border:0;padding:0 16px 12px;overflow:hidden;font-size:14px}#sheet.up #panel{overflow-y:auto}
   #panel h2.pt{font-size:16px}.ph{display:block}
-  /* At the peek the headline and its count keep to a line each, so the row for the lists stays in view. */
-  #sheet:not(.up) :is(h2.pt,.tiles){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  /* The three figures in one line: "67 priority places: 62 streets, 5 crossings". */
-  .tiles{display:block;margin:2px 0}.tile{display:inline;border:0;padding:0}.tile b{display:inline;margin-right:.25em;font-size:inherit;line-height:inherit}.tile span{font-size:inherit;color:inherit}
-  .tile:first-child b,.tile:first-child span{font-weight:700}.tile:first-child::after{content:": "}.tile:nth-child(2)::after{content:", "}
+  /* At the peek the headline keeps to a line, so the row for the lists stays in view; its count may take two. */
+  #sheet:not(.up) h2.pt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #panel .tiles{margin:2px 0;font-size:inherit}
   .pwarn{margin:4px 0;padding:2px 6px;border-radius:4px;background:var(--warn-bg);color:var(--warn-fg);font-size:12.5px;line-height:1.35;font-weight:600}#sheet.tight:not(.up) .pwarn{display:none}#sheet.min:not(.up) #panel{visibility:hidden}
   #tolists{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:6px;padding:0;border:0;border-top:1px solid var(--hair);border-radius:0;background:none;font-weight:600;font-size:15px;text-align:left}
   #tolists span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#tolists::after{content:"\203A";font-size:22px;line-height:1}
@@ -234,7 +232,8 @@ body.printing :is(.lbox,.leaflet-control-layers,.leaflet-control-zoom,.leaflet-c
 <b class="lh">Layers</b>
 <label id="flowwrap" title="Modeled potential trips, not counts. Line width: how many people's routes would use each street"><input type="checkbox" id="showflow" checked> Trips</label>
 <label id="cellswrap" title="Shading: the median trip time from the homes in each area"><input type="checkbox" id="showcells" checked> Travel time</label>
-<label id="exposurewrap" title="Priority places, and places to watch: where many people's routes meet traffic"><input type="checkbox" id="showexposure" checked> Priority places</label>
+<label id="exposurewrap" title="Priority places: where many people's routes meet traffic. The map opens with the first few; the button under this box, or under the list, adds the rest and the places to watch"><input type="checkbox" id="showexposure" checked> Priority places</label>
+<button id="placesall" class="link" type="button" hidden></button>
 <label id="outlinewrap"><input type="checkbox" id="showoutline" checked> <span id="outlinelab">attendance area</span></label>
 <label id="screenwrap" title="Barriers: where a change would open new routes"><input type="checkbox" id="showscreen"> Barriers</label>
 <label id="crasheswrap" title="Bike crashes in police reports (California, from TIMS and CCRS); not used in this map's routes or lists"><input type="checkbox" id="showcrashes"> Recorded bike crashes</label>
@@ -245,7 +244,7 @@ body.printing :is(.lbox,.leaflet-control-layers,.leaflet-control-zoom,.leaflet-c
 <button id="morebtn" type="button" aria-expanded="false" aria-controls="more" title="The route model, and the layers that compare models">More options</button>
 <a id="guidelink" target="_blank" rel="noopener" hidden>How to use this map</a>
 <div class="grp" id="tools">
-<button id="copy" type="button" aria-live="polite" title="Copies this page's address, which opens the map as it is now: this destination, way of getting there, route model, longest trip counted, position, layers, background and any open pop-up">Copy link</button>
+<button id="copy" type="button" aria-live="polite" title="Copies this page's address, which opens the map as it is now: this destination, way of getting there, route model, longest trip counted, position, layers, background, the places shown and any open pop-up">Copy link</button>
 <button id="print" type="button" title="Prints the map as it is now, with its key and lists">Print</button>
 </div>
 <div class="grp" id="more" hidden>
@@ -258,6 +257,7 @@ body.printing :is(.lbox,.leaflet-control-layers,.leaflet-control-zoom,.leaflet-c
 </div>
 </div>
 <div id="help" role="region" aria-label="Layer help" hidden></div>
+<div id="placessaid" class="vh" role="status"></div>
 </header>
 <div id="banner"><div id="btitle"></div><div id="bsub"></div><div id="pline"><b id="pcount"></b> <span id="pfilters"></span></div></div>
 <main><div id="map"></div><div id="pside"><h3>Key</h3><div id="pkey"></div><div id="ptop"></div></div><div id="pfoot"><div id="pwarn"></div><div class="note">/*NOTCOUNTS*/ <span id="pdata">Data: /*CREDITS*/.</span><span id="psee"> Sources: on page 2.</span></div><div id="pview"></div></div><div id="psrc"><h3>Sources</h3><div id="psrclist"></div></div><div id="sheet"><button id="grip" type="button" aria-controls="panel" aria-expanded="false" aria-label="Raise the panel for its lists"></button><aside id="panel"></aside></div></main>
@@ -332,13 +332,15 @@ fillLimits();fillRuns();
 // layers that are on, and the background ("osm" for OpenStreetMap tiles, else the built-in
 // streets).  A link made before a part was added stops short of it and that part keeps its
 // default, so old links still open; anything else in the address is ignored.
+// The last of all says which places are drawn: "all", or the tag of one drawn beside the first few
+// whose pop-up is closed.  Without it the map draws the first few and the place the link opens.
 const LAYER_BOX={trips:"showflow",time:"showcells",risk:"showexposure",barriers:"showscreen",crashes:"showcrashes",unusual:"showunusual",agreement:"showagree",cars:"showoverlap",corners:"showcrash",outline:"showoutline"};
 const WORD={bike:"biking",walk:"walking",car:"driving"};
 function linked(hash=location.hash){const hv=hash.slice(1).split(","),mode=Object.keys(WORD).find(m=>WORD[m]===hv[0])||"";if(mode)hv.shift();
   const hn=hv.slice(0,3).map(Number);
   const ok=hv.length>=3&&hv.slice(0,3).every(x=>x.trim()!=="")&&hn.every(isFinite)&&Math.abs(hn[0])<=90&&Math.abs(hn[1])<=180&&hn[2]>=0&&hn[2]<=22;
   const part=i=>{try{return hv[i]?decodeURIComponent(hv[i]):"";}catch(e){return "";}};
-  return {at:ok?hn:null,mode,run:part(3),place:part(4),layers:hv.length>5?part(5).split("-"):null,bg:part(6)};}
+  return {at:ok?hn:null,mode,run:part(3),place:part(4),layers:hv.length>5?part(5).split("-"):null,bg:part(6),drawn:part(7)};}
 // Show the run a link names.  A map without it (another destination's, with other route
 // models or limits) shows its nearest: the same mode at the same limit, else the same mode.
 function showRun(id){if(!id)return false;const r=D.runs.find(r=>r.id===id);
@@ -376,7 +378,21 @@ document.documentElement.style.setProperty("--peek",PEEK+"px");
 const PAGES=D.pages||[],destSel=$("dest"),here=PAGES.findIndex(p=>!p.href);
 PAGES.forEach((p,i)=>{const o=document.createElement("option");o.value=i;o.textContent=p.name;destSel.append(o);});
 destSel.selectedIndex=here;$("destwrap").style.display=PAGES.length>1?"":"none";
-const pageLink=p=>p.href+"#"+WORD[run().mode]+",,,,"+encodeURIComponent(run().id)+",,"+layersOn()+bgPart();
+// The priority places drawn and listed: the first few, or every one and the places to watch once the
+// reader asks, a choice that lasts while the mode, the longest trip and the layers change.
+const TOP_EACH=3;let EVERY_PLACE=false;
+// The places a map opens with, on the map, in the panel's lists, in the key, the labels, the print and
+// the buttons' words: this is the one place that chooses them.  The first few streets and the first few
+// crossings, each by its own rank: the two need different fixes, and points compare fairly only within a
+// kind.  A kind with fewer shows those, and the other does not fill its room.
+const KINDS=[["street","Along streets"],["crossing","Crossings"]];
+const topEach=rows=>KINDS.flatMap(([k])=>rows.filter(e=>e.kind===k).sort((a,b)=>a.rank-b.rank).slice(0,TOP_EACH));
+const shortList=r=>topEach(r.exposure.filter(e=>e.tier==="priority"));
+// Whether there are more priority places than those.
+const countPri=r=>r.exposure.filter(e=>e.tier==="priority").length,moreThanShort=r=>countPri(r)>shortList(r).length;
+// A place outside the first few that a link names: drawn beside them, on the view it was named on.
+let NAMED=null;
+const pageLink=p=>p.href+"#"+WORD[run().mode]+",,,,"+encodeURIComponent(run().id)+",,"+layersOn()+endPart(EVERY_PLACE?"all":"");
 destSel.addEventListener("change",()=>{const p=PAGES[destSel.value];if(p&&p.href)location.href=pageLink(p);});
 document.body.classList.toggle("multi",PAGES.length>1);
 // Coming back with the browser's Back button, the menu names this page again.
@@ -385,8 +401,10 @@ if(FIRST.at)map.setView([FIRST.at[0],FIRST.at[1]],FIRST.at[2]);else map.fitBound
 const run=()=>D.runs.find(r=>r.id===runSel.value)||D.runs[0];
 // The pop-up open now, by its place's key; empty when none is open or it has no key.
 let OPEN="";
-const bgPart=()=>osm&&map.hasLayer(osm)?",osm":"";
-function remember(){const c=map.getCenter();history.replaceState(null,"","#"+WORD[run().mode]+","+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom()+","+encodeURIComponent(run().id)+","+encodeURIComponent(OPEN)+","+layersOn()+bgPart());relink();}
+const drawnPart=()=>EVERY_PLACE?"all":NAMED&&NAMED.run===run().id&&NAMED.tag!==OPEN?NAMED.tag:"";
+// The background and the places drawn, each left out where it is what a map opens with.
+const endPart=drawn=>{const bg=osm&&map.hasLayer(osm)?"osm":"";return (bg||drawn?","+bg:"")+(drawn?","+encodeURIComponent(drawn):"");};
+function remember(){const c=map.getCenter();history.replaceState(null,"","#"+WORD[run().mode]+","+c.lat.toFixed(5)+","+c.lng.toFixed(5)+","+map.getZoom()+","+encodeURIComponent(run().id)+","+encodeURIComponent(OPEN)+","+layersOn()+endPart(drawnPart()));relink();}
 // A pop-up's link to another destination's map follows the view: it is rewritten whenever the view changes, and once
 // more when followed. Only the map's own links: the site bar around the map is the host's.
 function relinkOne(a){const p=PAGES[+a.dataset.destPage];if(p&&p.href)a.href=pageLink(p);}
@@ -827,6 +845,9 @@ function fit(){const m=$("map"),h=m.clientHeight,w=m.clientWidth,tall=s=>{const 
   m.style.setProperty("--key-max",Math.max(40,h-(tight?Math.max(tall(".leaflet-top.leaflet-left"),right):tall(".leaflet-top.leaflet-left"))-110)+"px");}
 // Priority places, and places to watch: a street as wide as a trip line with its people would be, a
 // crossing's circle by its people too; places to watch are thinner, and their crossings hollow.
+// Which are drawn: the short list's places and one a link names, or every one.
+const drawnPlaces=r=>{if(EVERY_PLACE)return r.exposure;const few=shortList(r),named=NAMED&&NAMED.run===r.id?r.exposure.filter(e=>e.tag===NAMED.tag&&!few.includes(e)):[];
+  return [...few,...named];};
 const dangerW=(w,first)=>first?Math.max(2.4,tripW(w)*1.05):Math.max(1.6,tripW(w)*.7);
 const dangerR=(x,first)=>{const z=map.getZoom();return Math.max(2.6,x*(z>=16?1:z>=15?.95:z>=14?.8:z>=13?.62:.48)*(first?1:.8));};
 const CASING=1.5; // px of white each side of a danger line
@@ -849,7 +870,7 @@ function draw(){
   CROWD=crowdOf(r,flowWidth);
   const danger=$("showexposure").checked&&r.exposure.length>0,topCrossing=Math.max(...r.exposure.map(e=>e.kind==="street"?0:e.count),0)||1;
   // Crossings over streets, priority over watch, and the lower the rank the further under.
-  if(danger)for(const e of [...r.exposure].sort((a,b)=>(a.kind!=="street")-(b.kind!=="street")||(a.tier==="priority")-(b.tier==="priority")||b.rank-a.rank)){const first=e.tier==="priority",c=first?TIER_COL.priority:TIER_COL.watch,
+  if(danger)for(const e of [...drawnPlaces(r)].sort((a,b)=>(a.kind!=="street")-(b.kind!=="street")||(a.tier==="priority")-(b.tier==="priority")||b.rank-a.rank)){const first=e.tier==="priority",c=first?TIER_COL.priority:TIER_COL.watch,
     pop=`<div class="pop"><h3>${esc(e.tag)}. ${esc(e.label)}</h3><div>${e.kind==="street"?"Along the street":"Crossing"}: ${esc(e.people)} ${esc(r.flow_words)}${e.kind==="street"?` at the busiest point, over ${esc(e.length)}`:""}</div><div><b>${gl(e.reason||e.tier)}</b></div><div>${gl(`Why ${e.points} traffic danger points: ${e.factors}`)}</div>${e.from?`<div>From each destination: ${esc(e.from)}</div>`:""}${crashLink(e)}</div>`;
     const drawn=[],w=fullW(Math.sqrt(Math.min(1,e.count/(top||1)))),wide=()=>dangerW(w,first),cased=()=>dangerW(w,first)+2*CASING,round=()=>dangerR(5+6*Math.sqrt(e.count/topCrossing),first);
     // A white casing, in its own pane under every line, keeps the lines apart from the trips beneath.
@@ -896,18 +917,19 @@ function draw(){
   $("outlinewrap").style.display=D.outlines.length?"":"none";$("cellswrap").style.display=ALL?"none":"";
   // A menu with one choice is not a choice.
   $("modewrap").style.display=modeSel.options.length>1?"":"none";$("runwrap").style.display=runSel.options.length>1?"":"none";
-  $("agreewrap").style.display=ag?"":"none";$("screenwrap").style.display=screenOf(r).length?"":"none";$("exposurewrap").style.display=r.exposure.length?"":"none";$("overlapwrap").style.display=overlapOf(r).length?"":"none";
+  $("agreewrap").style.display=ag?"":"none";$("screenwrap").style.display=screenOf(r).length?"":"none";$("exposurewrap").style.display=r.exposure.length?"":"none";placesButton(r);$("overlapwrap").style.display=overlapOf(r).length?"":"none";
   for(const k of ["agree","overlap"])$(k+"sub").style.display=$(k+"wrap").style.display;
   moreButton();
   for(const g of ["pick","layers"])$(g).style.display=[...$(g).children].some(c=>c.style.display!=="none")?"":"none";
   $("runnote").textContent=`Route model: the rules for choosing each route, such as how far people go to avoid busy streets, hills and crossings. In use: ${r.label||r.preset}${r.main&&runSel.options.length>1?", the study's main choice":""}.`;
   lineWidths();names();badges();heading(r,col);panel(r,bandsOf(r.summary));legend(r,bands);remember();outlineNote();describe();helpBox();fit();
 }
-// Name tags: zoomed out, only each list's first few, so they do not bury the map.  Each sits in
+// Name tags: with every place drawn and zoomed out, only each list's first few, so they do not bury
+// the map; the short list's places always have theirs.  Each sits in
 // the first of eight directions, at six distances, that covers no other tag, no other place
 // and no danger line, priority places first; a 1px leader joins it to a dot on
 // its street, or to its crossing's own circle, which a dot would make look hollow.
-const BADGES=[],DLINES=[],DSPOTS=[],BADGE_ZOOM=15,badgeTop=()=>{const z=map.getZoom();return z>=BADGE_ZOOM?Infinity:z>=14?10:5;},badgeLayer=L_.layerGroup().addTo(map);
+const BADGES=[],DLINES=[],DSPOTS=[],BADGE_ZOOM=15,badgeTop=()=>{const z=map.getZoom();return !EVERY_PLACE||z>=BADGE_ZOOM?Infinity:z>=14?10:5;},badgeLayer=L_.layerGroup().addTo(map);
 const TAG_H=16,TAG_PAD=10,TAG_GAP=[9,20,32,45,60,76],TAG_DIRS=[[1,0],[1,-1],[1,1],[0,-1],[0,1],[-1,0],[-1,-1],[-1,1]];
 let tagMeasure=null;
 function tagWidth(s){if(!tagMeasure){tagMeasure=document.createElement("canvas").getContext("2d");}
@@ -1010,10 +1032,14 @@ function heading(r,col){const cap=capOf(r),m=MODE[r.mode]||r.mode;
   $("flowwrap").title="Modeled potential trips, not counts: "+(decayed?`from homes within ${dec(cap)} min (nearer homes count more)`
     :cap!==null?`if everyone within ${dec(cap)} min ${VERB[r.mode]||"went"}`:`if everyone ${VERB[r.mode]||"went"}`)+". Line width: how many people's routes would use each street";
   $("cellswrap").title=cap!==null?`Time to get there, for areas within ${dec(cap)} min`:"Time to get there from each area";}
-// The three figures a reader wants first: the priority places, and how many are streets and crossings.
+// The headline, in one line: how many priority places there are, and which of them the map shows.
 const firstOf=r=>r.fix_first||{street:0,crossing:0};
-function tiles(r){const first=firstOf(r),n=first.street+first.crossing;if(!r.exposure.length&&!n)return "";
-  return `<div class="tiles">${[[n,n===1?"priority place":"priority places"],[first.street,first.street===1?"street":"streets"],[first.crossing,first.crossing===1?"crossing":"crossings"]].map(([a,b])=>`<div class="tile"><b>${num(a)}</b><span>${b}</span></div>`).join("")}</div>`;}
+const some=(v,one)=>`${num(v)} ${v===1?one:one+"s"}`;
+// "Top 3 streets and top 3 crossings of 71 priority places"; a kind shown whole goes without "top".
+const shortWords=r=>KINDS.flatMap(([k])=>{const all=firstOf(r)[k],n=shortList(r).filter(e=>e.kind===k).length;return n?[(all>n?"top ":"")+some(n,k)]:[];}).join(" and ");
+const shortLine=r=>`${shortWords(r)} of ${some(countAll(r),"priority place")}`,capital=t=>t[0].toUpperCase()+t.slice(1);
+function tiles(r){const first=firstOf(r),n=countAll(r);if(!r.exposure.length&&!n)return "";
+  return `<p class="tiles">${!moreThanShort(r)?some(n,"priority place"):EVERY_PLACE?`${some(n,"priority place")}: ${some(first.street,"street")}, ${some(first.crossing,"crossing")}`:capital(shortLine(r))}</p>`;}
 // Who can get there, and how long it takes them.
 function figures(r){const s=r.summary,cap=capOf(r),f=[];
   if(!ALL&&s.within_cap_weight!==null&&s.within_cap_weight!==undefined){
@@ -1104,24 +1130,22 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   if(ag)det+=`<div class="note"><b>Model agreement</b>, under More options, shows on the map how consistent these route models are. ${AGREE_IS}</div>`;
   // The priority places come first: a few of them, or every list in full once the reader asks.
   const judged=judgedOf(r);
-  if(judged){const pri=r.exposure.filter(x=>x.tier==="priority"),first=firstOf(r),n=(v,one)=>v?[`${num(v)} ${v===1?one:one+"s"}`]:[];
+  if(judged){const pri=r.exposure.filter(x=>x.tier==="priority"),first=firstOf(r);
     lists+=`<h2 id="lplaces" tabindex="-1" data-short="Priority places">${pri.length?"Priority places":`No priority places${cap!==null?` within ${dec(cap)} minutes`:""}`}</h2>`;
     if(!pri.length){const more=longerWith(r),to=more&&firstOf(more);
       lists+=more?`<p class="longer"><button type="button" id="longer" data-limit="${esc(limitKey(more))}">Show ${capOf(more)!==null?`${dec(capOf(more))} minutes`:"every trip"}: ${num(to.street+to.crossing)} priority place${to.street+to.crossing===1?"":"s"}</button></p>`
         :`<p class="note">${longerThan(r).length?"A longer trip length has none either. ":""}${r.exposure.length?"There are places to watch: traffic danger, but fewer points or fewer people.":"No places to watch either."}</p>`;}
     if(EVERY_PLACE&&r.exposure.length){
-      const kinds=[["street","Along streets"],["crossing","Crossings"]].map(([k,title])=>[k,title,r.exposure.filter(x=>x.kind===k).sort((a,b)=>(b.tier==="priority")-(a.tier==="priority")||a.rank-b.rank)]).filter(x=>x[2].length);
-      lists+=riskHelp+`<p><button type="button" class="link" id="fewlist">${pri.length>TOP_PLACES?`Show only the first ${TOP_PLACES}`:pri.length?"Show the short list":"Hide the places to watch"}</button></p>`;
+      const kinds=KINDS.map(([k,title])=>[k,title,r.exposure.filter(x=>x.kind===k).sort((a,b)=>(b.tier==="priority")-(a.tier==="priority")||a.rank-b.rank)]).filter(x=>x[2].length);
+      lists+=riskHelp+`<p><button type="button" class="link" id="fewlist">${fewWords(r)}</button></p>`;
       // With both lists, a long list of streets does not bury the crossings: a link under each heading goes to the other.
       const nc=first.crossing||0,hop=k=>kinds.length<2?"":`<p class="note hop"><button type="button" class="link" data-jump="${k==="street"?"lcrossing":"lstreet"}">${k==="street"?nc?`Jump to the ${num(nc)} priority crossing${nc===1?"":"s"}`:"Jump to the crossings":"Back to streets"}</button></p>`;
       for(const [k,title,rows] of kinds){const nf=first[k]||0,more=rows.length-rows.filter(x=>x.tier==="priority").length;
         lists+=`<h3 data-short="${title}" id="l${k}" tabindex="-1">${title}: ${num(nf)} priority${more?`, and the top ${more} to watch`:""}</h3>${hop(k)}<table><tr><th>#</th><th>Place</th><th class="n">${esc(r.flow_heading)}</th><th class="n">${tip("Points",GL["traffic danger points"]||"")}</th></tr>`+
         rows.map(x=>`<tr data-go="${esc(x.tag)}" tabindex="0" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}<div class="note">${x.tier==="priority"&&D.plain_rule?"":`<b>${gl(x.reason||x.tier)}</b> `}${gl(x.factors)}${x.from?`<br>From each destination: ${esc(x.from)}`:""}</div></td><td class="n">${esc(x.people)}</td><td class="n">${esc(x.points)}</td></tr>`).join("")+"</table>";}}
-    else if(r.exposure.length){const rows=firstPlaces(pri);
-      if(rows.length)lists+=`<table class="top">${rows.map(x=>`<tr data-go="${esc(x.tag)}" tabindex="0" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}</td></tr>`).join("")}</table>`;
-      // A short list that already names every priority place offers what the full one adds.
-      const watch=r.exposure.length>pri.length,adds=watch?"Reasons, and places to watch":"The reasons";
-      lists+=`<p><button type="button" class="link" id="alllist" title="Lists every place here with its reasons${watch?", and the places to watch":""}">${rows.length&&rows.length===pri.length?adds:rows.length?`All ${[...n(first.street,"street"),...n(first.crossing,"crossing")].join(" and ")}`:"All the places to watch"}</button></p>`;
+    else if(r.exposure.length){const rows=shortList(r);
+      for(const [k,title] of KINDS){const of=rows.filter(x=>x.kind===k);if(of.length)lists+=`<h3>${title}</h3><table class="top">${of.map(x=>`<tr data-go="${esc(x.tag)}" tabindex="0" title="Show on the map"><td>${tierMark(x)}</td><td>${esc(x.label)}</td></tr>`).join("")}</table>`;}
+      lists+=`<p><button type="button" class="link" id="alllist" title="Shows every place here on the map, and lists each with its reasons${r.exposure.length>pri.length?", and the places to watch":""}">${allWords(r)}</button></p>`;
       if(rows.length)lists+=riskHelp;}
     if(r.exposure.length)how+=`<p>${esc(D.exposure_note||"")} ${away(DOCS.risk,"How traffic danger points and priority work")}</p>`;}
   // Not worked out for this route model: said, never as none found.
@@ -1160,14 +1184,23 @@ function panel(r,bands){const s=r.summary,u=esc(r.unit),cap=capOf(r);
   $("how").addEventListener("toggle",e=>{if(!saved)HOW_OPEN=e.target.open;});
   $("sources").addEventListener("toggle",e=>{SOURCES_OPEN=e.target.open;});}
 let HOW_OPEN=false,SOURCES_OPEN=false,DETAILS_OPEN=false;
-// How many priority places the panel lists until the reader asks for them all, a choice that lasts
-// while the mode, the longest trip and the layers change.
-const TOP_PLACES=5;let EVERY_PLACE=false;
-// The worst first, streets and crossings together, in the order of site.json's `priority`
-// (site_export.py), so a page made from that names the same places first; a tie keeps the
-// run's order, streets first.  Data without the score takes the two kinds in turn, by rank.
-const firstPlaces=rows=>{const scored=rows.every(x=>Number.isFinite(x.score));
-  return [...rows].sort((a,b)=>scored?b.score-a.score:a.rank-b.rank||(a.kind==="street"?0:1)-(b.kind==="street"?0:1)).slice(0,TOP_PLACES);};
+// The one choice of which places show, in words, under the list and beside the layer's checkbox: a short
+// list that already names every priority place offers what the rest of it adds.
+const countAll=r=>firstOf(r).street+firstOf(r).crossing;
+const allWords=r=>{const pri=countPri(r),watch=r.exposure.length>pri;
+  return moreThanShort(r)?`Show all ${num(countAll(r))} on the map and in the list`:pri?watch?"Reasons, and places to watch":"The reasons":"All the places to watch";};
+const fewWords=r=>{return moreThanShort(r)?"Show only the top places":countPri(r)?"Show the short list":"Hide the places to watch";};
+// In Layers, only where it changes the map: a phone's lowered sheet hides the one under the list.
+function placesButton(r){const b=$("placesall"),pri=countPri(r),watch=r.exposure.length>pri;more=moreThanShort(r);b.hidden=!(more||watch);
+  b.textContent=more?EVERY_PLACE?fewWords(r):`Show all ${num(countAll(r))}`:EVERY_PLACE?"Hide the places to watch":"Show the places to watch";
+  b.title=EVERY_PLACE?"Goes back to the short list, on the map and in the panel":`Shows every priority place${watch?", and the places to watch,":""} on the map and in the panel's list`;}
+// Said to a screen reader once the choice is made, from either button.
+function sayPlaces(r){const pri=countPri(r),n=r.exposure.length-pri,watch=n?some(n,"place")+" to watch":"";
+  $("placessaid").textContent=EVERY_PLACE?`The map and the list show ${[pri?(pri>1?"all ":"")+some(countAll(r),"priority place"):"",watch].filter(Boolean).join(" and ")}.`
+    :moreThanShort(r)?`The map and the list show ${shortLine(r)}.`:`The map and the list show ${pri?some(pri,"priority place"):"no priority places"}.`;}
+// Showing them all turns their layer on; going back leaves it as it is, and lets go of a place a link named.
+function showEvery(on){EVERY_PLACE=on;NAMED=null;if(on)$("showexposure").checked=true;draw();sayPlaces(run());}
+$("placesall").addEventListener("click",()=>showEvery(!EVERY_PLACE));
 // Whether priority places were worked out for this run: a list may be empty, or never made.
 const judgedOf=r=>r.judged||r.exposure.length>0;
 // The same mode and route model at each longer trip limit, nearest first, and the first with a priority place.
@@ -1187,11 +1220,10 @@ $("panel").addEventListener("keydown",byKey("tr[data-go]"));
 $("panel").addEventListener("click",ev=>{const j=ev.target.closest("[data-jump]");if(!j)return;const to=$(j.dataset.jump);to.scrollIntoView({block:"start"});to.focus({preventScroll:true});});
 // A row of the lists shows its place on the map.
 $("panel").addEventListener("click",ev=>{const row=ev.target.closest("tr[data-go]");
-  // The whole list, or a row of either list, turns its layer on: the place is then on the map to show.
+  // A row of either list turns its layer on: the place is then on the map to show.
   const all=ev.target.closest("#alllist"),few=ev.target.closest("#fewlist"),longer=ev.target.closest("#longer");
-  if(all||few)EVERY_PLACE=!!all;
-  if(all||(row&&!PLACE[row.dataset.go]))$("showexposure").checked=true;
-  if(all||few||(row&&!PLACE[row.dataset.go]))draw();
+  if(all||few)showEvery(!!all);
+  if(row&&!PLACE[row.dataset.go]){$("showexposure").checked=true;draw();}
   if(longer){limitSel.value=longer.dataset.limit;limitSel.dispatchEvent(new Event("change"));}
   // The button pressed is gone: the keyboard goes on from the list's heading.
   if((all||few||longer)&&$("lplaces")){$("lplaces").focus({preventScroll:true});if(few)$("lplaces").scrollIntoView({block:"nearest"});}
@@ -1239,8 +1271,10 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
     else{if(bands.length)h+=`<div><span class="sq" style="background:${SEQ[Math.min(bands.length,SEQ.length-1)]}"></span>over ${dec(lo)} min</div>`;h+=`<div><span class="sq" style="background:${NEVER}"></span>cannot get there</div><div class="note" style="color:#5d646c">Not shaded: where no homes are counted.</div>`;}}
   if(D.agreement[r.agree||r.mode]&&$("showagree").checked)h+=`<b>Model agreement: the busiest 10% of streets with trips</b><div><span class="sw" style="background:#111;opacity:.55;height:${agreeW(fullW(1))}px"></span>under every route model tested</div><div><span class="sw" style="background:#e08a1e;height:${agreeW(fullW(1))}px"></span>under only some of them</div><div class="note" style="color:#5d646c">Compares the ${D.runs.filter(x=>x.mode===r.mode&&limitKey(x)===limitKey(r)).length} route models tested for ${esc((MODE[r.mode]||r.mode).toLowerCase())}${limitKey(r)!==""?` within ${dec(r.limit)} minutes`:capOf(r)!==null?` within ${dec(capOf(r))} minutes, the longest trip counted`:""}.</div>`;
   if(overlapOf(run()).length&&$("showoverlap").checked)h+=`<b>Car and ${OVERLAP_WITH[run().mode]||"walk/bike"} overlap</b>${Object.entries(OVERLAP).map(([t,c])=>`<div><span class="sw" style="background:${c};height:${bandW(0)}px"></span>${t}</div>`).join("")}<div class="note" style="color:#5d646c">A blue band around the trips line. Car trips are modeled trips to ${ALL?"these destinations":"this destination"} only, not all traffic. Where to look, not a measure of traffic danger.</div>`;
-  if(r.exposure.length&&$("showexposure").checked){const one=t=>r.exposure.find(x=>(x.tier==="priority")===(t==="priority"))||{tag:t==="priority"?"S1":"C1",tier:t};
-    h+=`<b>Priority places</b>${["priority","watch"].map(t=>`<div><span class="sw" style="background:${TIER_COL[t]};height:${dangerW(fullW(1),t==="priority")}px"></span>${tierMark(one(t))} ${t==="priority"?"Priority":"Watch"}</div>`).join("")}<div class="note" style="color:#5d646c">Wider or larger: more people. A street is drawn all along at the width of its busiest point. S: along a street. C: a crossing, hollow for watch. Numbered by rank: zoom in to see more numbers.</div>`;}
+  // Only what is drawn: no row for a tier, and no words for a kind, that is not on the map.
+  const shown=$("showexposure").checked?drawnPlaces(r):[];
+  if(shown.length){const tiers=["priority","watch"].map(t=>[t,shown.find(x=>(x.tier==="priority")===(t==="priority"))]).filter(([,x])=>x),of=k=>shown.filter(x=>(x.kind==="street")===(k==="street")),st=of("street"),cr=of("crossing");
+    h+=`<b>Priority places</b>${tiers.map(([t,x])=>`<div><span class="sw" style="background:${TIER_COL[t]};height:${dangerW(fullW(1),t==="priority")}px"></span>${tierMark(x)} ${t==="priority"?"Priority":"Watch"}</div>`).join("")}<div class="note" style="color:#5d646c">Wider or larger: more people.${st.length?" A street is drawn all along at the width of its busiest point. S: along a street.":""}${cr.length?` C: a crossing${cr.some(x=>x.tier!=="priority")?", hollow for watch":""}.`:""} ${EVERY_PLACE?"Numbered by rank: zoom in to see more numbers.":"Numbered by rank, streets and crossings apart."}</div>`;}
   const LS=screenOf(r);
   if(LS.length&&$("showscreen").checked){h+=`<b>Barriers: changes that would open new routes</b>`;const places=changePlaces(r),two=places.find(p=>p.changes.length>1);
     for(const t of treatments(LS)){const c=treatColour(LS.find(x=>x.treatment===t).key),at=LS.some(x=>x.treatment===t&&x.points.length),one=places.find(p=>p.changes.length===1&&p.best.treatment===t);
@@ -1312,18 +1346,24 @@ function onWidth(){const pp=map._popup,open=pp&&map.hasLayer(pp);moreRoom();
   map.invalidateSize({animate:false});if(open)refit(pp);fit();}
 NARROWQ.addEventListener("change",onWidth);addEventListener("resize",onWidth);
 ["run","showflow","showcells","showagree","showexposure","showscreen","showoverlap","showoutline","showcrash","showcrashes","showunusual"].forEach(i=>$(i).addEventListener("change",draw));
+// The places the map draws, in words; none drawn, no words.
+function placesWords(r){const n=drawnPlaces(r),pri=countPri(r),few=shortList(r).length,named=EVERY_PLACE?[]:n.slice(few);
+  if(EVERY_PLACE)return [pri?"priority places":"",r.exposure.length>pri?"places to watch":""].filter(Boolean).join(", and ");
+  return [few?pri>few?`priority places: ${shortWords(r)}`:"priority places":"",...named.map(e=>e.tag)].filter(Boolean).join(", and ");}
 function filters(){const r=run(),t=[`${MODE[r.mode]||r.mode}, route model ${r.label||r.preset}: ${r.title}`];
   const cap=capOf(r);if(cap!==null)t.push(`longest trip ${dec(cap)} min`);
-  for(const [id,txt] of [["showflow","trips: modeled potential trips"],["showcells","time to get there"],["showexposure","priority places, and places to watch"],["showscreen","barriers: where a change would open new routes"],["showagree","model agreement: streets busy under every route model tested, or under only some"],["showoverlap","car overlap"],["showoutline","outlines"],["showcrash","risky intersections"],["showcrashes","recorded bike crashes"],["showunusual","stand-out intersections"]])if($(id).checked&&$(id).parentElement.style.display!=="none")t.push(txt);
+  for(const [id,txt] of [["showflow","trips: modeled potential trips"],["showcells","time to get there"],["showexposure",placesWords(r)],["showscreen","barriers: where a change would open new routes"],["showagree","model agreement: streets busy under every route model tested, or under only some"],["showoverlap","car overlap"],["showoutline","outlines"],["showcrash","risky intersections"],["showcrashes","recorded bike crashes"],["showunusual","stand-out intersections"]])if($(id).checked&&$(id).parentElement.style.display!=="none"&&txt)t.push(txt);
   return t.join(" · ")+` · zoom ${map.getZoom()} · background: ${osm&&map.hasLayer(osm)?"OpenStreetMap tiles":"built-in streets"}`;}
 // The print view's count: the panel's headline figures and its count of priority places.
-function printCount(){const pair=e=>[...e.children].map(c=>c.textContent.trim()).join(" "),t=[...$("panel").querySelectorAll(".tiles .tile")].map(pair);
-  return [...[...$("panel").querySelectorAll(".fig")].map(pair),...(t.length?[t[0]+(t.length>1?": "+t.slice(1).join(", "):"")]:[])].join(" · ");}
-// The print view's first priority places, whichever layers are on: label, place, weighted trips and points.
-// With no priority place, the first places to watch.
-function printTop(r){const ex=r.exposure||[],pri=ex.some(x=>x.tier==="priority");
-  const rows=firstPlaces(ex.filter(x=>!pri||x.tier==="priority"));
-  return rows.length?`<h3>${pri?"Priority places":"Places to watch"}</h3><table><tr><th></th><th>Place</th><th class="n">${esc(r.flow_heading)}</th><th class="n">Points</th></tr>${rows.map(x=>`<tr><td>${tierMark(x)}</td><td>${esc(x.label)}</td><td class="n">${esc(x.people)}</td><td class="n">${esc(x.points)}</td></tr>`).join("")}</table>`:"";}
+function printCount(){const pair=e=>[...e.children].map(c=>c.textContent.trim()).join(" "),t=$("panel").querySelector(".tiles");
+  return [...[...$("panel").querySelectorAll(".fig")].map(pair),...(t?[t.textContent]:[])].join(" · ");}
+// The print view's list, whichever layers are on: label, place, weighted trips and points.  It has the
+// short list's places and one a link named; with every place drawn, the short list alone, saying so.
+// With no priority place, the first places to watch where every place is drawn.
+function printTop(r){const ex=r.exposure||[],pri=ex.filter(x=>x.tier==="priority"),rows=!EVERY_PLACE?drawnPlaces(r):pri.length?shortList(r):topEach(ex);
+  const head=EVERY_PLACE?moreThanShort(r)?capital(shortLine(r)):pri.length?"Priority places":ex.length>rows.length?"The first places to watch":"Places to watch"
+    :rows.some(x=>x.tier!=="priority")?pri.length?"Priority places, and one to watch":"A place to watch":"Priority places";
+  return rows.length?`<h3>${head}</h3><table><tr><th></th><th>Place</th><th class="n">${esc(r.flow_heading)}</th><th class="n">Points</th></tr>${rows.map(x=>`<tr><td>${tierMark(x)}</td><td>${esc(x.label)}</td><td class="n">${esc(x.people)}</td><td class="n">${esc(x.points)}</td></tr>`).join("")}</table>`:"";}
 // Copy link to this view: the page's address, which is kept in step with the view.
 const COPY=$("copy").textContent;let copied=0;
 async function copyLink(){remember();const link=location.href;
@@ -1419,7 +1459,11 @@ document.addEventListener("scroll",hide,true);addEventListener("wheel",hide,{pas
 // Priority places start on, like the other layers a map opens with.  A link that names its layers
 // shows exactly those; one that names none, as the report's links to a place do, shows the opening ones.
 // The link alone says which pop-up is open: any open before it closes first.
-function showLinked(v){map.closePopup();showLayers(v.layers);draw();
+// It also says whether every place is drawn; a place it names outside the first few is
+// drawn beside them, where it has their layer on.
+function showLinked(v){map.closePopup();showLayers(v.layers);EVERY_PLACE=v.drawn==="all";
+  const r=run(),few=shortList(r),named=[v.place,v.drawn].map(t=>r.exposure.find(e=>e.tag===t)).find(e=>e&&!few.includes(e));
+  NAMED=named&&!EVERY_PLACE&&$("showexposure").checked?{run:r.id,tag:named.tag}:null;draw();
   const hp=v.place&&PLACE[v.place];if(hp){hp.layer.openPopup(hp.at||hp.box.getCenter());return;}
   // Any other place a pop-up was open on: a home square, a street, a crash mark.
   if(v.place)for(const g of [cellLayer,flowLayer,overlapLayer,agreeLayer,crashLayer,unusualLayer,crashesLayer]){if(!map.hasLayer(g))continue;
@@ -1435,5 +1479,5 @@ if(NARROW&&!FIRST.at)map.fitBounds(D.bounds,{paddingBottomRight:peekPad(),animat
 // read from the event, not the address: a move of the map (a resize, say) can rewrite the
 // address with the old view before the browser tells the page of the paste.  An event
 // made by a script may carry no address: then the address bar's is read.
-addEventListener("hashchange",e=>{const v=linked(e.newURL?new URL(e.newURL).hash:location.hash);if(!v.at&&!v.mode&&!v.run&&!v.place&&!v.layers){remember();return;}if(!showRun(v.run)&&v.mode!==run().mode)startMode(v.mode);if(v.at)map.setView([v.at[0],v.at[1]],v.at[2],{animate:false});showBackground(v.bg);showLinked(v);});
+addEventListener("hashchange",e=>{const v=linked(e.newURL?new URL(e.newURL).hash:location.hash);if(!v.at&&!v.mode&&!v.run&&!v.place&&!v.layers&&!v.drawn){remember();return;}if(!showRun(v.run)&&v.mode!==run().mode)startMode(v.mode);if(v.at)map.setView([v.at[0],v.at[1]],v.at[2],{animate:false});showBackground(v.bg);showLinked(v);});
 </script></body></html>

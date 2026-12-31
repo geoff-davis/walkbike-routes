@@ -1619,6 +1619,8 @@ def test_the_guide_has_the_sections_the_map_links_to() -> None:
         re.sub(r"[^a-z0-9 -]", "", h.lower()).strip().replace(" ", "-")
         for h in re.findall(r"^#+ (.+)$", guide, flags=re.M)
     }
+    # And the ones written out, which keep an older name's links working.
+    anchors |= set(re.findall(r'<a id="([^"]+)"></a>', guide))
     assert wanted and set(wanted) <= anchors, (wanted, sorted(anchors))
 
 
@@ -2203,9 +2205,9 @@ D.labels.forEach((l, i) => { l[3] = [91, 135, 179.5, 265, -135][i % 5]; });
 map.setZoom(17, {animate: false}); base();
 const turns = [...document.querySelectorAll(".sl span")].map(s => +/rotate\\(([-0-9.]+)deg\\)/.exec(s.style.transform)[1]);
 if (!turns.length || turns.some(t => !(t > -95 && t <= 85))) fail("a name upside down: " + turns);
-// The panel: three tiles, one paragraph, the disclosures, then the first few priority places.
-const tiles = [...document.querySelectorAll("#panel .tile")].map(t => t.textContent), f = run().fix_first;
-if (tiles.length !== 3 || !tiles[0].startsWith(String(f.street + f.crossing)) || !/priority places?$/.test(tiles[0]) || !/streets?$/.test(tiles[1]) || !/crossings?$/.test(tiles[2])) fail("tiles: " + tiles);
+// The panel: the count in one line, one paragraph, the disclosures, then the first few priority places.
+const f = run().fix_first, many = f.street + f.crossing, line = document.querySelector("#panel .tiles").textContent;
+if (Math.max(f.street, f.crossing) > 3 ? !/^(Top 3|\\d) (street|crossing).* of \\d+ priority places$/.test(line) || !line.includes(` of ${many} `) : line !== `${many} priority place${many === 1 ? "" : "s"}`) fail("the count: " + line);
 if (document.querySelectorAll("#panel p.lead").length !== 1) fail("the explanation");
 const names = [...document.querySelectorAll("#panel > details > summary")].map(s => s.textContent).join();
 if (names !== (ALL ? "The " + D.combined.length + " destinations," : "") + "Model details,How this map is made,Sources") fail("disclosures: " + names);
@@ -2213,10 +2215,10 @@ if (!$("showexposure").checked) fail("priority places start off");
 $("showexposure").checked = false; draw();
 const top = [...document.querySelectorAll("#panel .top tr[data-go]")];
 const pri = run().exposure.filter(x => x.tier === "priority");
-if (top.length !== Math.min(5, pri.length) || !document.querySelector("#panel .top").previousElementSibling.textContent.startsWith("Priority places")) fail("the top list: " + top.length + " of " + pri.length);
+if (top.length !== Math.min(3, f.street) + Math.min(3, f.crossing) || document.querySelector("#lists").firstElementChild.textContent !== "Priority places") fail("the top list: " + top.length + " of " + pri.length);
 if (document.querySelector("#panel .top").compareDocumentPosition($("modeldetails")) & Node.DOCUMENT_POSITION_PRECEDING) fail("the list is after the disclosures");
 const all = $("alllist"), n = run().exposure.filter(x => x.tier === "priority").length;
-if (all.textContent !== "Reasons, and places to watch" && !/^All \\d+ (street|crossing)/.test(all.textContent)) fail("the link: " + all.textContent);
+if (all.textContent !== "Reasons, and places to watch" && !/^Show all \\d+ on the map and in the list$/.test(all.textContent)) fail("the link: " + all.textContent);
 top[0].click();
 if (!$("showexposure").checked || !document.querySelector(".leaflet-popup")) fail("a top place did not open on the map");
 $("showexposure").checked = false; draw(); map.closePopup();
@@ -2413,7 +2415,7 @@ ROTATE_FRAME = """<!doctype html><meta charset="utf-8"><body style="margin:0">
 ROTATE = r"""<script>window.addEventListener("load", () => setTimeout(async () => {
   try {
     $("sheet").style.transition = "none";
-    $("showexposure").checked = true; draw();
+    EVERY_PLACE = true; $("showexposure").checked = true; draw();
     const p = PLACE[run().exposure[0].tag], at = p.at || p.box.getCenter(), h = $("map").clientHeight;
     map.setView(at, 16, {animate: false}); map.panBy(NARROW ? [0, h / 2 - (h - peekH() - 15)] : [-150, 0], {animate: false});
     __TALL__p.layer.openPopup(at);
@@ -2495,7 +2497,7 @@ DANGER = """
 const fail = why => { throw new Error(why); };
 $("mode").value = "walk"; $("mode").dispatchEvent(new Event("change"));
 $("limit").value = ""; $("limit").dispatchEvent(new Event("change"));
-$("showexposure").checked = true; draw();
+EVERY_PLACE = true; $("showexposure").checked = true; draw();
 const r = run(), cols = new Set(), cases = [];
 const widths = new Map();
 exposureLayer.eachLayer(l => { if (l.options.pane === "exposure" && l.getLatLngs) { cols.add(l.options.color + "/" + l.options.opacity); widths.set(l.options.key, l.options.weight); } });
@@ -2566,6 +2568,7 @@ $("mode").value = "walk"; $("mode").dispatchEvent(new Event("change"));
 const e0 = run().exposure[0], [la, lo] = e0.lines[0][0], made = (rank, tier, count, d) => ({...e0, kind: "crossing", tag: "C" + rank, rank, tier, count, lines: [], spots: [[la + d, lo + d]]});
 run().exposure = [{...e0, tier: "priority"}, ...run().exposure.slice(1), made(1, "priority", 50, .002), made(2, "watch", 40, .0022), made(12, "watch", 10, .004)];
 $("showexposure").checked = true; draw();
+EVERY_PLACE = true; draw();
 const r = run(), top = Math.max(...r.flow.map(x => x[1])), at = map.getCenter();
 if (r.exposure.some(e => typeof e.count !== "number")) fail("people not a number");
 const crossings = r.exposure.filter(e => e.spots.length), most = Math.max(...crossings.map(e => e.count));
@@ -3021,6 +3024,7 @@ def test_the_joint_map_names_each_destination_with_a_link_to_its_map(
 # trips.  With no block, or one that does not read, there are no links.
 CRASH_LINKS = """
 const fail = why => { throw new Error(why); };
+EVERY_PLACE = true;
 $("showexposure").checked = true; draw();
 const r = run(), want = %s;
 const pop = kind => { const e = r.exposure.find(x => x.kind === kind); if (!e) fail("no " + kind);
@@ -3442,7 +3446,7 @@ for (const b of [...$("modesw").children]) {
   const area = document.querySelector("#panel a[data-crash=area]").getAttribute("href");
   if (area !== "/city/crashes/" + (word && "#" + word)) fail(b.dataset.mode + " area: " + area);
   if (b.dataset.mode === "car") continue; // no danger places when driving
-  $("limit").value = ""; $("limit").dispatchEvent(new Event("change")); $("showexposure").checked = true; draw();
+  $("limit").value = ""; $("limit").dispatchEvent(new Event("change")); $("showexposure").checked = EVERY_PLACE = true; draw();
   const p = PLACE[run().exposure[0].tag];
   p.layer.openPopup(p.at || p.box.getCenter());
   const place = map._popup.getElement().querySelector("a[data-crash=place]").getAttribute("href"); // the last one may still be fading
@@ -3480,7 +3484,7 @@ const order = ["h2.pt", ".tiles", ".not", "#lists", ".lead", "#barriers", "#mode
 if (order.some(e => !e)) fail("missing: " + order.map(e => e && e.className));
 for (let i = 1; i < order.length; i++) if (!(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING)) fail("order at " + i);
 if (document.querySelector("#panel .not").textContent !== "These are modeled trips, not counts.") fail("the short line");
-if (!$("showexposure").checked || rows().length > 5 || !rows().length || rows().some(r => !r.closest(".top"))) fail("opens with " + rows().length + " rows");
+if (!$("showexposure").checked || rows().length > 6 || !rows().length || rows().some(r => !r.closest(".top"))) fail("opens with " + rows().length + " rows");
 if (NARROW) sheet(true);  // lowered, the lists are out of reach
 $("alllist").click();
 if (rows().length !== run().exposure.length || document.activeElement !== $("lplaces")) fail("the full list: " + rows().length);
@@ -3493,7 +3497,7 @@ if (!$("fewlist") || rows().length !== run().exposure.length) fail("lost with th
 rows()[0].click();
 if (!$("showexposure").checked || !document.querySelector(".leaflet-popup")) fail("a row did not turn the layer on");
 $("showexposure").checked = false; draw(); $("fewlist").click();
-if (!$("alllist") || rows().length > 5 || $("showexposure").checked) fail("did not fold back");
+if (!$("alllist") || rows().length > 6 || $("showexposure").checked) fail("did not fold back");
 """
 
 
@@ -3520,7 +3524,7 @@ const link = (n, m) => { const r = run(), one = full.exposure[0];
   r.exposure = [...Array(n + m)].map((_, i) => ({...one, tag: "S" + (i + 1), rank: i + 1, kind: "street", tier: i < n ? "priority" : "watch"}));
   r.fix_first = {street: n, crossing: 0}; draw(); return $("alllist").textContent; };
 const lists = [run().exposure, run().fix_first];
-for (const [n, m, want] of [[1, 2, "Reasons, and places to watch"], [5, 0, "The reasons"], [6, 0, "All 6 streets"], [0, 2, "All the places to watch"]])
+for (const [n, m, want] of [[1, 2, "Reasons, and places to watch"], [3, 0, "The reasons"], [6, 0, "Show all 6 on the map and in the list"], [0, 2, "All the places to watch"]])
   if (link(n, m) !== want) fail(`${n} and ${m}: ` + $("alllist").textContent);
 [run().exposure, run().fix_first] = lists; draw();
 const kept = [full.exposure, full.fix_first];
@@ -3621,7 +3625,7 @@ if (![...document.querySelectorAll(".legend .kb b")].some(b => b.textContent ===
 if ($("lplaces").textContent !== "Priority places") fail("panel");
 toPrint();
 if (!document.querySelector("#ptop h3") || $("ptop").querySelector("h3").textContent !== "Priority places") fail("print");
-if (!$("pfilters").textContent.includes("priority places, and places to watch")) fail("print's layers: " + $("pfilters").textContent);
+if (!$("pfilters").textContent.includes("priority places")) fail("print's layers: " + $("pfilters").textContent);
 fromPrint();
 const said = [document.body.innerText, ...[...document.querySelectorAll("[title]")].map(e => e.title)].join(" ");
 if (/where routes meet traffic danger|top priorit/i.test(said)) fail("an old name");
@@ -3640,11 +3644,13 @@ def test_only_the_main_route_models_lists_are_marked_as_made(compared: list[Path
 
 
 @pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
-def test_the_first_places_are_those_of_site_json_in_its_order(pages: list[Path]) -> None:
+def test_the_first_places_are_the_first_of_each_kind_in_site_json(pages: list[Path]) -> None:
     out = pages[0].parent.parent
     joint = next(p for p in pages if p.parent.name == "all-destinations")
     listed = site_export.priority(out, map_module.read_summary(out), scoring.score(out))
-    want = {m: [p["tag"] for p in listed if p["mode"] == m][:5] for m in ("walk", "bike")}
+    of = {m: [p["tag"] for p in listed if p["mode"] == m] for m in ("walk", "bike")}
+    # The first three streets and the first three crossings: site.json has each kind in its rank's order.
+    want = {m: [t for k in "SC" for t in [x for x in of[m] if x[0] == k][:3]] for m in of}
     assert all(want.values())
     exercise = (
         "const want = "
@@ -3656,10 +3662,6 @@ for (const m of ["walk", "bike"]) { showRun(D.runs.find(r => r.mode === m && r.m
   if (tags() !== want[m].join()) fail(m + ": " + tags() + " for " + want[m]);
   const shown = document.createElement("div"); shown.innerHTML = printTop(run());
   if ([...shown.querySelectorAll(".tm")].map(t => t.textContent).join() !== want[m].join()) fail("print, " + m); }
-// The order is by score, not by kind and rank; without scores the kinds take turns.
-const made = ["street", "street", "crossing"].map((kind, i) => ({kind, rank: [1, 2, 1][i], tag: "S1,S2,C1".split(",")[i], score: [9, 8, 7][i]}));
-if (firstPlaces(made).map(x => x.tag).join() !== "S1,S2,C1") fail("by score");
-if (firstPlaces(made.map(({score, ...x}) => x)).map(x => x.tag).join() !== "S1,C1,S2") fail("without scores");
 """
     )
     assert _result(joint, exercise) == ['data-ok="ok"']
@@ -3718,3 +3720,168 @@ def test_barriers_are_one_list_with_each_place_once(
 ) -> None:
     school = next(p for p in pages if p.parent.name == "school")
     assert _result(school, ONE_LIST, size=size) == ['data-ok="ok"']
+
+
+# The map opens on the short list's places alone: the first three streets and the first three crossings.
+# Made-up places, streets and crossings by turns; ``places(run, 0, 4, 2)`` has that many priority
+# streets and crossings, then places to watch.
+MADE_PLACES = """
+const fail = why => { throw new Error(why); };
+const pick = (id, v) => { $(id).value = v; $(id).dispatchEvent(new Event("change")); };
+const model = D.runs.find(r => r.exposure.length).exposure[0], [la, lo] = D.runs.find(r => r.exposure.length).exposure.flatMap(e => [...e.lines.flat(), ...e.spots])[0];
+const places = (r, streets, crossings, watch) => { r.judged = true; const n = {street: 0, crossing: 0}, left = {street: streets, crossing: crossings};
+  const add = (kind, tier) => { const i = n.street + n.crossing, street = kind === "street", a = la + (i % 4) * .002, b = lo + Math.floor(i / 4) * .003, rank = ++n[kind];
+    return {...model, kind, tag: (street ? "S" : "C") + rank, rank, tier, count: 50 - i, label: "Place " + (i + 1),
+      lines: street ? [[[a, b], [a, b + .001]]] : [], spots: street ? [] : [[a, b]]}; };
+  r.exposure = []; while (left.street + left.crossing) for (const k of ["street", "crossing"]) if (left[k]) { left[k]--; r.exposure.push(add(k, "priority")); }
+  for (let i = 0; i < watch; i++) r.exposure.push(add(i % 2 ? "crossing" : "street", "watch"));
+  r.fix_first = {street: streets, crossing: crossings}; };
+for (const r of D.runs) if (r.mode !== "car") r.mode === "walk" ? places(r, 6, 6, 4) : places(r, 5, 4, 4);
+const SIX = "S1,S2,S3,C1,C2,C3", sorted = a => [...a].sort().join(), full = () => sorted(run().exposure.map(e => e.tag));
+const drawn = () => sorted(new Set(exposureLayer.getLayers().map(l => l.options.key))), tagged = () => sorted(new Set(badgeLayer.getLayers().map(l => l.options.key)));
+const top6 = sorted(SIX.split(",")), listed = () => [...document.querySelectorAll("#lists tr[data-go]")].map(r => r.dataset.go).join();
+const headline = () => document.querySelector("#panel .tiles").textContent, key = () => document.querySelector(".legend .kb").textContent;
+showLinked({layers: null, place: "", drawn: ""}); pick("mode", "walk"); pick("limit", "");
+if (NARROW) sheet(true);
+"""
+
+OPENS_SHORT = """
+if (listed() !== SIX || drawn() !== top6) fail("listed " + listed() + ", drawn " + drawn());
+for (const z of [11, 13, 14, 16]) { map.setView([la, lo], z, {animate: false}); if (tagged() !== top6) fail("labels at zoom " + z + ": " + tagged()); }
+for (const l of exposureLayer.getLayers()) if (l.options.pane === "exposure") { const e = run().exposure.find(x => x.tag === l.options.key);
+  if (l.options.opacity !== 1 && !l.getRadius) fail(e.tag + " is faint"); if (l.getRadius && l.options.fillColor !== TIER_COL.priority) fail(e.tag + " is not filled"); }
+if (flowLayer.getLayers().some(l => l.options.opacity !== .5)) fail("the trips changed strength");
+"""
+
+ONE_CHOICE = """
+const said = () => $("placessaid").textContent, both = on => { if (drawn() !== (on ? full() : top6) || (on ? sorted(listed().split(",")) !== full() : listed() !== SIX)) fail("not one choice: " + listed() + " / " + drawn()); };
+if ($("alllist").textContent !== "Show all 12 on the map and in the list") fail($("alllist").textContent);
+const b = $("placesall"); if (b.previousElementSibling !== $("exposurewrap") || b.tagName !== "BUTTON" || b.hidden || b.textContent !== "Show all 12") fail("in Layers: " + b.textContent);
+if ($("placessaid").getAttribute("role") !== "status" || $("placessaid").closest("[hidden],[inert]")) fail("not announced");
+$("alllist").click(); both(true);
+if (!/all 12 priority places and 4 places to watch/.test(said()) || document.activeElement !== $("lplaces")) fail("said: " + said());
+if ($("fewlist").textContent !== "Show only the top places" || b.textContent !== "Show only the top places") fail("the way back: " + b.textContent);
+pick("mode", "bike"); both(true); pick("limit", "5"); both(true); pick("limit", ""); pick("mode", "walk");
+$("showcells").click(); both(true); $("showexposure").click(); $("showexposure").click(); both(true);
+$("fewlist").click(); both(false); if (!/top 3 streets and top 3 crossings of 12 priority places/.test(said())) fail("said: " + said());
+pick("mode", "bike"); both(false); if (b.textContent !== "Show all 9") fail(b.textContent); pick("mode", "walk");
+// From Layers, with the phone's sheet down: the button is in reach, keeps the focus and turns its layer on.
+sheet(false); showLayersBox(true); $("showexposure").click(); b.focus();
+if (document.activeElement !== b || b.getBoundingClientRect().height < 24) fail("the button is out of reach");
+b.click(); both(true); if (!$("showexposure").checked || document.activeElement !== b) fail("the layer, or the focus");
+b.click(); both(false);
+places(run(), 1, 2, 0); draw(); if (!b.hidden) fail("a button that would change nothing");
+places(run(), 1, 2, 2); draw(); if (b.hidden || b.textContent !== "Show the places to watch") fail(b.textContent);
+"""
+
+# A kind with fewer than three shows those, without a heading where it has none, and the other kind does
+# not take its room.
+FEWER = """
+const heads = () => [...document.querySelectorAll("#lists h3")].map(h => h.textContent).join();
+for (const [st, cr, want, line, titles] of [[6, 5, "S1,S2,S3,C1,C2,C3", "Top 3 streets and top 3 crossings of 11 priority places", "Along streets,Crossings"],
+  [0, 6, "C1,C2,C3", "Top 3 crossings of 6 priority places", "Crossings"], [1, 9, "S1,C1,C2,C3", "1 street and top 3 crossings of 10 priority places", "Along streets,Crossings"],
+  [7, 2, "S1,S2,S3,C1,C2", "Top 3 streets and 2 crossings of 9 priority places", "Along streets,Crossings"], [2, 0, "S1,S2", "2 priority places", "Along streets"]]) {
+  places(run(), st, cr, 3); draw();
+  if (listed() !== want || drawn() !== sorted(want.split(",")) || tagged() !== drawn()) fail(st + " and " + cr + ": " + listed() + " / " + drawn());
+  if (headline() !== line || heads() !== titles) fail(headline() + " / " + heads());
+  if (!st && /S: along/.test(key())) fail("the key names streets that are not there");
+  toPrint(); const got = [...$("ptop").querySelectorAll(".tm")].map(t => t.textContent).join(); fromPrint(); if (got !== want) fail("print: " + got); }
+"""
+
+ONE_LINE = """
+if (headline() !== "Top 3 streets and top 3 crossings of 12 priority places") fail(headline());
+sheet(false); if (document.querySelector("#panel .tiles").inert || !document.querySelector("#panel .tiles").getClientRects().length) fail("not in the lowered sheet");
+$("placesall").click(); if (headline() !== "12 priority places: 6 streets, 6 crossings") fail(headline());
+places(run(), 1, 0, 2); draw(); if (headline() !== "1 priority place") fail(headline());
+$("placesall").click(); if (headline() !== "1 priority place") fail(headline());
+places(run(), 3, 3, 2); draw(); if (headline() !== "6 priority places") fail(headline());
+"""
+
+KEY_DRAWN = """
+if (/Watch|hollow|zoom in/.test(key()) || !/Priority/.test(key()) || !/S: along/.test(key()) || !/C: a crossing\\./.test(key())) fail("short: " + key());
+$("placesall").click(); if (!/Watch/.test(key()) || !/hollow for watch/.test(key()) || !/zoom in/.test(key())) fail("full: " + key());
+$("placesall").click(); places(run(), 1, 0, 0); draw(); if (/C: a crossing/.test(key())) fail("a crossing that is not there: " + key());
+"""
+
+NONE_DRAWN = """
+places(run(), 0, 0, 4); draw();
+if (drawn() || tagged() || /Priority places/.test(key())) fail("drawn: " + drawn());
+if (!/^No priority places/.test($("lplaces").textContent) || $("alllist").textContent !== "All the places to watch") fail($("lists").textContent);
+toPrint(); if ($("ptop").textContent || /priority places|to watch/.test($("pfilters").textContent)) fail("print: " + $("ptop").textContent + $("pfilters").textContent); fromPrint();
+$("alllist").click(); if (drawn() !== full() || !/Watch/.test(key()) || headline() !== "0 priority places") fail("the places to watch: " + drawn());
+$("fewlist").click(); if (drawn()) fail("still drawn");
+"""
+
+LINKS = """
+const open = () => map._popup && map.hasLayer(map._popup) ? map._popup._source.options.key : "", hash = () => location.hash, go = h => showLinked(linked(h));
+const old = place => "#walking," + [la, lo, 12, encodeURIComponent(run().id), place, "trips-risk"].join();
+for (const [tag, kind] of [["C5", "priority"], ["S8", "watch"]]) { go(old(tag));
+  if (drawn() !== sorted([...SIX.split(","), tag]) || !tagged().split(",").includes(tag) || open() !== tag || EVERY_PLACE || listed() !== SIX) fail(kind + ": " + drawn() + " open " + open());
+  if (/Watch/.test(key()) !== (kind === "watch")) fail("the key for " + tag);
+  if (hash().split(",").length !== 7) fail("more in the address than needed: " + hash());
+  // Closed, the place stays, and stays in the address without opening again.
+  map.closePopup(); const h = hash(); if (drawn() !== sorted([...SIX.split(","), tag])) fail("gone once closed");
+  go(old("")); if (drawn() !== top6) fail("an old link: " + drawn());
+  go(h); if (drawn() !== sorted([...SIX.split(","), tag]) || open()) fail("not as copied: " + h); }
+// The place is one of this view's: another view does not draw its namesake.
+pick("mode", "bike"); if (drawn() !== top6) fail("a namesake: " + drawn()); pick("mode", "walk");
+go(old("S1")); if (drawn() !== top6 || open() !== "S1") fail("one of the six: " + drawn());
+go(old("C5").replace("trips-risk", "trips")); if (drawn() || open()) fail("a link without the layer");
+go(old("C5")); $("placesall").click(); $("placesall").click(); if (drawn() !== top6) fail("not the top places again: " + drawn());
+$("placesall").click(); const all = hash(); if (!all.endsWith(",,all")) fail("the address: " + all);
+go(old("")); if (EVERY_PLACE) fail("an old link opens on every place");
+go(all); if (drawn() !== full()) fail("the full state is lost: " + drawn());
+if (!pageLink({href: "x.html"}).endsWith(",,all")) fail("the menu: " + pageLink({href: "x.html"}));
+if (new URL(pageLink({href: "x.html"}), "http://a.test/").hash.split(",")[5] !== "") fail("the parts moved");
+$("placesall").click(); if (pageLink({href: "x.html"}).endsWith("all") || hash().endsWith("all")) fail("still says all");
+"""
+
+PRINTS = """
+const shown = () => [...$("ptop").querySelectorAll(".tm")].map(t => t.textContent).join(), head = () => $("ptop").querySelector("h3").textContent;
+toPrint(); if (shown() !== SIX || drawn() !== top6 || head() !== "Priority places" || !$("pcount").textContent.includes("Top 3 streets and top 3 crossings of 12 priority places")) fail("short: " + head() + " " + shown() + " " + $("pcount").textContent);
+if (!$("pfilters").textContent.includes("priority places: top 3 streets and top 3 crossings") || /to watch/.test($("pfilters").textContent + $("pkey").textContent + head())) fail("short, words: " + $("pfilters").textContent); fromPrint();
+if (drawn() !== top6) fail("after print");
+showLinked({layers: null, place: "C5", drawn: ""}); toPrint();
+if (shown() !== SIX + ",C5" || !$("pfilters").textContent.includes("top 3 streets and top 3 crossings, and C5") || !$("pview").textContent.endsWith(",C5")) fail("a linked place: " + shown() + $("pview").textContent); fromPrint();
+$("placesall").click(); toPrint();
+if (drawn() !== full() || shown() !== SIX || head() !== "Top 3 streets and top 3 crossings of 12 priority places" || !$("pfilters").textContent.includes("priority places, and places to watch") || !$("pview").textContent.endsWith(",all")) fail("full: " + head()); fromPrint();
+if (drawn() !== full()) fail("after print, full");
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("size", [(1280, 800), (390, 844)])
+@pytest.mark.parametrize(
+    "exercise",
+    [
+        pytest.param(OPENS_SHORT, id="opens-short"),
+        pytest.param(ONE_CHOICE, id="one-choice"),
+        pytest.param(FEWER, id="fewer-of-a-kind"),
+        pytest.param(ONE_LINE, id="one-line"),
+        pytest.param(KEY_DRAWN, id="key"),
+        pytest.param(NONE_DRAWN, id="none"),
+        pytest.param(LINKS, id="links"),
+        pytest.param(PRINTS, id="print"),
+    ],
+)
+def test_the_map_draws_the_short_list_until_asked_for_every_place(
+    pages: list[Path], exercise: str, size: tuple[int, int]
+) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    assert _result(school, MADE_PLACES + exercise, size=size) == ['data-ok="ok"']
+
+
+def test_older_links_to_the_priority_places_headings_still_work() -> None:
+    root = Path(__file__).resolve().parents[1]
+    was, now = (
+        "where-routes-meet-traffic-danger",
+        "riority places: where routes meet traffic danger",
+    )
+    for name, anchor in (
+        ("docs/using-the-maps.md", "2-" + was),
+        ("docs/assumptions.md", was),
+        ("README.md", was),
+    ):
+        text = (root / name).read_text()
+        assert f'<a id="{anchor}"></a>' in text, name
+        assert re.search(rf"^#+ (2\. )?P{now}$", text, flags=re.M), name

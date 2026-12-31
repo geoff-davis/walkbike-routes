@@ -1381,8 +1381,6 @@ def _exposure(
                     "people": text.people(_finite(row["people"], 12)),
                     # The same people as a number: the map draws a place by it.
                     "count": float(_finite(row["people"], 12) or 0),
-                    # Unrounded, to order the first places as site.json's ``priority`` does.
-                    "score": _unrounded(row.get("exposure")),
                     "points": text.points(_significant(row["risk_points"])),
                     "length": text.length(float(geometry.length)) if kind == "street" else "",
                     "factors": exposure_factors.reasons(row, said),

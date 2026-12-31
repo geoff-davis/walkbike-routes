@@ -138,7 +138,8 @@ bottom left, opens the key across the foot of the screen; tap **Close** to
 put it away.
 
 The side panel is a sheet over the foot of the map. It shows the headline:
-how many priority places there are, the draft notice in one line, and a
+how many priority places there are and how many the map shows, the draft
+notice in one line, and a
 row naming the first list. Tap that row, or tap or drag the handle at the
 top of the sheet, to raise the sheet and read the lists. A tap on a place
 in a list lowers the sheet and shows the place on the map.
@@ -156,15 +157,28 @@ A tap on a checkbox turns its layer on or off and shows no note. Tap
 map counts. A shorter one, where a study offers it, keeps only the homes within it. Use
 it to look at the trips most likely to be made on foot.
 
-## 2. Where routes meet traffic danger
+<a id="2-where-routes-meet-traffic-danger"></a>
+
+## 2. Priority places: where routes meet traffic danger
 
 ![The Priority places checkbox](images/guide/risk-controls.png)
 
-![Priority and watch places, with one street's popup open](images/guide/risk.png)
+![The top three crossings in the panel, with the first one's popup open](images/guide/risk.png)
 
 The **Priority places** layer shows the places where many routes run
-along or across traffic: the priority places, and the next ones to watch. It
-is on when a map opens; untick it to see the trips alone.
+along or across traffic. It is on when a map opens; untick it to see the
+trips alone.
+
+A map opens with only the top three streets and the top three crossings, the
+same places on the map and in the side panel's two short lists. Each kind is
+ranked on its own, because streets and crossings need different fixes. A
+kind with fewer than three shows those. The line at the top of the panel says
+how many there are: "Top 3 streets and top 3 crossings of 71 priority places".
+Click **Show all 71 on the map and in the list**, under the lists, to see every
+one, with the reasons for its points, and the next places to watch. **Show
+only the top places** goes back. The list of layers has the same button,
+under **Priority places**. Your choice stays while you change the way of
+getting there, the longest trip or the layers.
 
 - **S** is a stretch of street and **C** is a crossing. They are numbered
   by rank, so S1 is the top street.
@@ -176,13 +190,14 @@ is on when a map opens; untick it to see the trips alone.
   along at the width of its busiest point.
 - **The label** beside each place gives its rank, white on crimson for
   priority and outlined in pink for watch. A thin line joins it to its
-  place, so labels in a crowd do not cover each other. Zoomed out, only the
-  top places of each kind have a label: zoom in to see more.
+  place, so labels in a crowd do not cover each other. The places a
+  map opens with always have theirs. With every place shown and the map zoomed out, only the top
+  places of each kind have a label: zoom in to see more.
 - **Click a row in the list** to go to that place on the map. Its popup
   says why it is ranked. With a keyboard, Tab to a row and press Enter.
-  The panel opens with the first few; **All N streets and M crossings**
-  (or **Reasons, and places to watch**, when the few are all there are)
-  lists them all. When the lists are long, a **Jump to** line at their top goes straight
+  When the short lists already have every priority place, the button reads
+  **Reasons, and places to watch**; with none, **All the places to watch**.
+  When the lists are long, a **Jump to** line at their top goes straight
   to each one. With both lists, a link under **Along streets** jumps past
   the streets to the priority crossings, and **Back to streets** returns.
 - **On a site with a map of recorded crashes**, each place's popup links to
@@ -191,11 +206,12 @@ is on when a map opens; untick it to see the trips alone.
   with none on record is not shown to be safe. The browser's Back button
   returns to this map as you left it.
 
-In the picture, S1 is Main Street from 11th Avenue to 13th Avenue. Its
-popup says it is priority because it has 5 traffic danger points and
-about 7 weighted trips use it, and then where the points come from: no known
-sidewalk on a street with 20,000 to 30,000 vehicles a day (+4), and a
-speed limit of 35 mph or more (+1).
+In the picture, C1 is the crossing at 11th Avenue and Main Street. Its
+popup says it is priority because it has 6 traffic danger points and
+about 24 weighted trips use it, and then where the points come from: 20,000
+to 30,000 vehicles a day on the street crossed (+3), 35 mph or faster (+1),
+4 or more lanes to cross (+1), and no crosswalk on the map (+1). No street
+on this map is a priority, so the panel lists crossings only.
 
 Two terms:
 
@@ -357,17 +373,21 @@ without them is not saying that the area has no crashes.
 - **Sharing:** click **Copy link** and paste the link into a
   message. It opens the map as you have it: the destination, the way of
   getting there, the route model and longest trip counted, where the map is and how
-  far it is zoomed in, the layers you have ticked, the background, and the
-  place whose pop-up is open, which opens again. The page's address is that
+  far it is zoomed in, the layers you have ticked, the background, whether
+  every priority place is shown, and the place whose pop-up is open, which
+  opens again. A link to a place outside the short lists shows that place
+  beside theirs. The page's address is that
   same link, so copying the address does the same.
 - **Older links** still open. A new link starts with `biking`, `walking` or
   `driving`; one made before that opens the same view. A link made before the layers were part of
   it opens its view with the layers a map starts with; one made before the
-  background was part of it opens on the built-in streets.
+  background was part of it opens on the built-in streets. One that does not
+  ask for every priority place opens on the top three of each kind.
 - **Printing:** **Print** makes a landscape page on US Letter paper.
   The title and a line listing what the map shows run along the top. Below
-  them is the map as you see it, with the key and the first priority places
-  beside it. At the foot are the notices, the sources, this view's link
+  them is the map as you see it, with the key and the top priority places
+  beside it. With every place shown on the map, the list is still the top
+  three of each kind, and says so. At the foot are the notices, the sources, this view's link
   and the date. A list of sources longer than three lines prints on a
   second page, leaving the first to the map. Menus, the panel and the map's
   buttons are left out.

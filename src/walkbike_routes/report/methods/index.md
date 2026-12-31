@@ -20,7 +20,7 @@ trips, estimates of how many people will walk or cycle, or crash rates.
 3. **Adding it up.** Each home's people are weighted by how often trips of
    that length are made, spread over its routes, and added street by street.
    That is the line width on the map.
-4. **Where routes meet traffic danger.** Each street and crossing gets
+4. **Priority places: where routes meet traffic danger.** Each street and crossing gets
    traffic danger points
    for heavy or fast traffic, lanes to cross, missing sidewalks or
    crosswalks and stressful cycling. Places with enough points and enough
@@ -35,7 +35,7 @@ trips, estimates of how many people will walk or cycle, or crash rates.
   people, route models, the longest trip counted and weighted trips, with a
   worked
   example of one home's routes.
-- [Where routes meet traffic danger](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/risk.md):
+- [Priority places: where routes meet traffic danger](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/risk.md):
   traffic danger points, priority and watch, with a worked crossing and street.
 - [Barriers: where a change would open new routes](https://github.com/geoff-davis/walkbike-routes/blob/main/docs/methods/barriers.md):
   the changes tried and how savings are counted, with a worked example.
