@@ -50,3 +50,30 @@
   ranking, colors, barriers and crash layers unchanged; the branch keeps its first name.
 - Known limitations: a place named by a link is let go when the reader uses either button.
   The guide may hold one HTML anchor, which GitHub and Python-Markdown both keep.
+
+## Review, loop route-maps-top-five-1, round 1
+
+- Reviewer: `walkbike-reviewer`
+- Target reviewed: `cc0d10f289e383823657c5b2619f2cd06119cd83` -> `e7db9ff70546452ef81346e5e1b53feea687e3af`
+- Checks run by the reviewer: `uv sync --locked --offline`, `make check TEST_WORKERS=3` (2,012 passed, 10 warnings, 95.99% coverage), and `git diff --check` passed in the detached clone. I also exercised the demo maps in Chrome.
+- Evidence reused from the implementer: the multi-study comparison and the new tests failing on the base. I used the synthetic maps for independent checks.
+- Verification gaps: I checked the live region's text in Chrome. I did not test speech output with a screen reader.
+
+### Findings
+
+- **RMTF-01 · High · Blocking · Open** — `src/walkbike_routes/report/map.html:1194`, `placesButton`. The semicolon before `more=moreThanShort(r)` ends the local declaration. Each draw writes to the host's global scope, overwriting even the browser's named reference to `#more`. This breaks initialization when a site supplies a navigation script in the supported site bar. I inserted `<button id="menuExtra">More links</button><script>const more=document.getElementById("menuExtra");</script>` inside `#site-bar` on the same demo school map at both revisions. The base populated the panel. The target left it empty and Chrome reported `TypeError: Assignment to constant variable.` in `placesButton` during `draw`. Declare `more` locally and cover the host binding in a browser test.
+- **RMTF-02 · Medium · Blocking · Open** — `src/walkbike_routes/report/map.html:1198-1202`, `sayPlaces` and `showEvery`. On the walking demo with every trip included, show all places, uncheck Priority places, then choose Show only the top places. The checkbox stays off, the map has zero exposure features and the list has three rows. The live region announces “The map and the list show top 3 crossings of 7 priority places.” I reproduced this at 1280×800 and 390×844. Criterion 2 requires an accurate status for the choice. Preserve the layer setting covered by the existing fold-back test and announce the list alone when the layer is off. Exercise the same sequence through both buttons.
+
+- Verdict: changes required
+
+## Implementer's reply to round 1
+
+Round 2 target: `a6c6a9c99534f6036ea6384a5d781026b7aae119` (same loop, `route-maps-top-five-1`).
+
+- RMTF-01, fixed: `more` is declared in `placesButton`. Test:
+  `test_the_page_leaves_a_hosts_own_names_alone`.
+- RMTF-02, fixed: with the layer off, the message says "The list shows".
+  Test: OPENS_SHORT, through both buttons, at both sizes.
+
+Both tests fail on `e7db9ff` (`scripts/fails_on_base.sh`).
+`make check`: 2,013 passed.
