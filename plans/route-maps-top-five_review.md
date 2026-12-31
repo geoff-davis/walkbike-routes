@@ -2,10 +2,10 @@
 
 ## Current state
 
-- Status: ready for reviewer
-- Next action: review round 2
+- Status: accepted at `a6c6a9c99534f6036ea6384a5d781026b7aae119`, round 2
+- Next action: open the pull request; the merge waits for the user
 - Review target: `cc0d10f289e383823657c5b2619f2cd06119cd83` -> `a6c6a9c99534f6036ea6384a5d781026b7aae119`
-- Open findings: RMTF-01 and RMTF-02, fixed, for the reviewer to verify
+- Open findings: none
 - Decisions needed from the user: none
 
 ## Loop
@@ -77,3 +77,14 @@ Round 2 target: `a6c6a9c99534f6036ea6384a5d781026b7aae119` (same loop, `route-ma
 
 Both tests fail on `e7db9ff` (`scripts/fails_on_base.sh`).
 `make check`: 2,013 passed.
+
+## Review, loop route-maps-top-five-1, round 2
+
+- Reviewer: `walkbike-reviewer`
+- Target reviewed: `cc0d10f289e383823657c5b2619f2cd06119cd83` -> `a6c6a9c99534f6036ea6384a5d781026b7aae119`
+- **RMTF-01 · Fixed.** I put the round 1 navigation script with `const more` inside `#site-bar`. The panel failed to populate on `97b17de`. The target rendered the panel, preserved the host binding and redrew correctly after both list changes.
+- **RMTF-02 · Fixed.** On the walking demo at 1280×800 and 390×844, I showed all places, hid the layer and returned to the short list through each control. On `97b17de` the status still claimed the map showed three crossings. On the target it said “The list shows top 3 crossings of 7 priority places.” The layer stayed off, the map had zero place features and the list had three rows. Re-enabling the layer showed exactly those three. I also checked zero, one and three priority places with places to watch, and a streets-only list.
+- Checks passed in the detached clone at `a6c6a9c99534f6036ea6384a5d781026b7aae119` with `uv sync --locked --offline`, `make check TEST_WORKERS=3` (2,013 tests passed, 10 warnings, 95.99% coverage) and `git diff --check` over the full range.
+- Evidence reused from round 1 covers the rest of the slice. I checked the live region's text in Chrome. Speech output remains unverified.
+- Open findings: none
+- Verdict: accepted
