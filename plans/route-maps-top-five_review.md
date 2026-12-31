@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: review round 1
-- Review target: `cc0d10f289e383823657c5b2619f2cd06119cd83` -> `e7db9ff70546452ef81346e5e1b53feea687e3af`
-- Open findings: none
+- Next action: review round 2
+- Review target: `cc0d10f289e383823657c5b2619f2cd06119cd83` -> `a6c6a9c99534f6036ea6384a5d781026b7aae119`
+- Open findings: RMTF-01 and RMTF-02, fixed, for the reviewer to verify
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `route-maps-top-five-1`, round 1 of at most 3
+- Loop ID and round: `route-maps-top-five-1`, round 2 of at most 3
 - Implementer: Claude, in the remote-control pane `wG:p7` (named `bsc-implementer`), which hosts several sessions. No reply prompt is needed: I poll this file for the verdict.
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
