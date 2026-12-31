@@ -3770,6 +3770,10 @@ sheet(false); showLayersBox(true); $("showexposure").click(); b.focus();
 if (document.activeElement !== b || b.getBoundingClientRect().height < 24) fail("the button is out of reach");
 b.click(); both(true); if (!$("showexposure").checked || document.activeElement !== b) fail("the layer, or the focus");
 b.click(); both(false);
+// With the layer off, going back changes the list alone, and says so.
+for (const back of ["fewlist", "placesall"]) { showEvery(true); $("showexposure").click(); $(back).click();
+  if (drawn() || listed() !== SIX || said() !== "The list shows top 3 streets and top 3 crossings of 12 priority places.") fail(back + " with the layer off: " + said());
+  $("showexposure").click(); }
 places(run(), 1, 2, 0); draw(); if (!b.hidden) fail("a button that would change nothing");
 places(run(), 1, 2, 2); draw(); if (b.hidden || b.textContent !== "Show the places to watch") fail(b.textContent);
 """
@@ -3885,3 +3889,22 @@ def test_older_links_to_the_priority_places_headings_still_work() -> None:
         text = (root / name).read_text()
         assert f'<a id="{anchor}"></a>' in text, name
         assert re.search(rf"^#+ (2\. )?P{now}$", text, flags=re.M), name
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+def test_the_page_leaves_a_hosts_own_names_alone(pages: list[Path], tmp_path: Path) -> None:
+    # A site bar's script may use any name the map does not declare, such as one of an element's.
+    school = next(p for p in pages if p.parent.name == "school")
+    host = '<button id="menuExtra"></button><script>const more=$HOST;</script>'
+    copy = tmp_path / "map.html"
+    copy.write_text(
+        school.read_text().replace(
+            "<header>",
+            host.replace("$HOST", 'document.getElementById("menuExtra")') + "<header>",
+            1,
+        )
+    )
+    exercise = """
+if (more.id !== "menuExtra" || !document.querySelector("#panel .tiles")) throw new Error("the map took a host's name");
+"""
+    assert _result(copy, exercise) == ['data-ok="ok"']

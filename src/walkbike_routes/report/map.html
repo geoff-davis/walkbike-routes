@@ -1191,13 +1191,15 @@ const allWords=r=>{const pri=countPri(r),watch=r.exposure.length>pri;
   return moreThanShort(r)?`Show all ${num(countAll(r))} on the map and in the list`:pri?watch?"Reasons, and places to watch":"The reasons":"All the places to watch";};
 const fewWords=r=>{return moreThanShort(r)?"Show only the top places":countPri(r)?"Show the short list":"Hide the places to watch";};
 // In Layers, only where it changes the map: a phone's lowered sheet hides the one under the list.
-function placesButton(r){const b=$("placesall"),pri=countPri(r),watch=r.exposure.length>pri;more=moreThanShort(r);b.hidden=!(more||watch);
+function placesButton(r){const b=$("placesall"),pri=countPri(r),watch=r.exposure.length>pri,more=moreThanShort(r);b.hidden=!(more||watch);
   b.textContent=more?EVERY_PLACE?fewWords(r):`Show all ${num(countAll(r))}`:EVERY_PLACE?"Hide the places to watch":"Show the places to watch";
   b.title=EVERY_PLACE?"Goes back to the short list, on the map and in the panel":`Shows every priority place${watch?", and the places to watch,":""} on the map and in the panel's list`;}
 // Said to a screen reader once the choice is made, from either button.
 function sayPlaces(r){const pri=countPri(r),n=r.exposure.length-pri,watch=n?some(n,"place")+" to watch":"";
-  $("placessaid").textContent=EVERY_PLACE?`The map and the list show ${[pri?(pri>1?"all ":"")+some(countAll(r),"priority place"):"",watch].filter(Boolean).join(" and ")}.`
-    :moreThanShort(r)?`The map and the list show ${shortLine(r)}.`:`The map and the list show ${pri?some(pri,"priority place"):"no priority places"}.`;}
+  // With the layer off, going back changes the list alone.
+  const where=$("showexposure").checked?"The map and the list show":"The list shows";
+  $("placessaid").textContent=EVERY_PLACE?`${where} ${[pri?(pri>1?"all ":"")+some(countAll(r),"priority place"):"",watch].filter(Boolean).join(" and ")}.`
+    :moreThanShort(r)?`${where} ${shortLine(r)}.`:`${where} ${pri?some(pri,"priority place"):"no priority places"}.`;}
 // Showing them all turns their layer on; going back leaves it as it is, and lets go of a place a link named.
 function showEvery(on){EVERY_PLACE=on;NAMED=null;if(on)$("showexposure").checked=true;draw();sayPlaces(run());}
 $("placesall").addEventListener("click",()=>showEvery(!EVERY_PLACE));
