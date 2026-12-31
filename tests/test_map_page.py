@@ -3968,6 +3968,14 @@ $("showcrash").click(); if ($("crashnote").textContent) fail("note stays: " + $(
 // The serious injury's dot is smaller than the smallest crossing, at every zoom, and under it.
 $("showcrashes").click(); $("showexposure").checked = true; draw();
 const at = $("showexposure").checked && DSPOTS.length; if (!at) fail("no crossing drawn to compare");
+// Priority crossings are diamonds while the dots are drawn, circles without them, and the key says so.
+const gems = () => exposureLayer.getLayers().filter(l => l.options.pane === "cross" && l.options.fillColor === TIER_COL.priority).map(l => l instanceof Diamond);
+if (!gems().length || gems().includes(false) || !key().includes("Priority crossing, a diamond")) fail("not diamonds over crashes: " + gems());
+$("showcrashes").click(); if (gems().includes(true) || key().includes("diamond")) fail("diamonds with no crashes drawn");
+$("showcrashes").click();
+// The key names both of the yellow dots, entrances and complaints of pain, where both are drawn.
+map.setZoom(15, {animate: false}); if (!D.entrances.length) { D.entrances.push([0, 0]); draw(); }
+if (!key().includes("entrance") || !key().includes("complaint of pain")) fail("the key lacks a yellow dot: " + key());
 for (const z of [12, 14, 17]) { map.setZoom(z, {animate: false}); const dot = crashesLayer.getLayers().find(l => l.options.sev === 1);
   if (!(dot.getRadius() + dot.options.weight / 2 < Math.min(...DSPOTS.map(([, f]) => f())))) fail("a serious injury as big as a crossing at " + z); }
 const z = p => +getComputedStyle(map.getPane(p)).zIndex; if (!(z("cross") > z("crashes"))) fail("a crash over a crossing");

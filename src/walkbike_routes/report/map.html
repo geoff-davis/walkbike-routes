@@ -740,6 +740,10 @@ const CRASH_BOXES=[["showcrashes","crasheswrap",crashesLayer,"crashes",k=>`Recor
   ["showcrash","crashwrap",crashLayer,"risky",()=>"Risky intersections",k=>`Intersections where the crash model on bikesafetyca.org expects the most police-recorded ${k} crashes`]];
 // A square in a circle's place, for the risky list drawn over crashes.
 const Square=L_.CircleMarker.extend({_updatePath(){const p=this._point,r=Math.max(1,Math.round(this._radius));this._renderer._setPath(this,this._empty()?"M0 0":`M${p.x-r} ${p.y-r}h${2*r}v${2*r}h${-2*r}z`);}});
+// Priority crossings are diamonds while recorded crashes are drawn: with every place shown and zoomed
+// out most have no tag, and a small round one could be taken for a serious injury's dot.
+const Diamond=L_.CircleMarker.extend({_updatePath(){const p=this._point,r=this._radius;this._renderer._setPath(this,this._empty()?"M0 0":`M${p.x} ${p.y-r}l${r} ${r}l${-r} ${r}l${-r} ${-r}z`);}}),DIAMOND=1.35;
+const crashDots=()=>{const s=crashSet(crashWay());return $("showcrashes").checked&&!!s&&s.crashes.length>0;};
 const riskyR=(e,s)=>Math.max(2,16*share(e,s.emax)),standR=(x,s)=>Math.max(6,16*share(x,s.xmax));
 const riskyStyle=(e,s,w)=>({color:"#fff",weight:.8,fillColor:riskyAt(share(e,s.emax),w)});
 const standStyle=look=>look==="changed"?WATCHED:{color:"#fff",weight:1.8,fillColor:look==="very"?RING:RING_PALE};
@@ -900,11 +904,11 @@ function draw(){
   // Crossings over streets, priority over watch, and the lower the rank the further under.
   if(danger)for(const e of [...drawnPlaces(r)].sort((a,b)=>(a.kind!=="street")-(b.kind!=="street")||(a.tier==="priority")-(b.tier==="priority")||b.rank-a.rank)){const first=e.tier==="priority",c=first?TIER_COL.priority:TIER_COL.watch,
     pop=`<div class="pop"><h3>${esc(e.tag)}. ${esc(e.label)}</h3><div>${e.kind==="street"?"Along the street":"Crossing"}: ${esc(e.people)} ${esc(r.flow_words)}${e.kind==="street"?` at the busiest point, over ${esc(e.length)}`:""}</div><div><b>${gl(e.reason||e.tier)}</b></div><div>${gl(`Why ${e.points} traffic danger points: ${e.factors}`)}</div>${e.from?`<div>From each destination: ${esc(e.from)}</div>`:""}${standLine(e,true)}${crashLink(e)}</div>`;
-    const drawn=[],w=fullW(Math.sqrt(Math.min(1,e.count/(top||1)))),wide=()=>dangerW(w,first),cased=()=>dangerW(w,first)+2*CASING,round=()=>dangerR(5+6*Math.sqrt(e.count/topCrossing),first);
+    const drawn=[],w=fullW(Math.sqrt(Math.min(1,e.count/(top||1)))),wide=()=>dangerW(w,first),cased=()=>dangerW(w,first)+2*CASING,gem=first&&e.kind!=="street"&&crashDots(),round=()=>dangerR(5+6*Math.sqrt(e.count/topCrossing),first)*(gem?DIAMOND:1);
     // A white casing, in its own pane under every line, keeps the lines apart from the trips beneath.
     for(const ln of e.lines){L_.polyline(ln,{pane:"dcase",key:e.tag,color:"#fff",wide:cased,weight:cased(),opacity:.9,lineCap:"round",interactive:false}).addTo(exposureLayer);
       drawn.push(L_.polyline(ln,{pane:"exposure",key:e.tag,color:c,wide,weight:wide(),opacity:1,lineCap:"round"}).bindPopup(pop).addTo(exposureLayer));DLINES.push(ln);}
-    for(const pt of e.spots){drawn.push(L_.circleMarker(pt,{pane:"cross",key:e.tag,round,radius:round(),color:first?"#fff":c,weight:first?1.3:1.6,fillColor:first?c:"#fff",fillOpacity:1}).bindPopup(pop).addTo(exposureLayer));DSPOTS.push([pt,round]);}
+    for(const pt of e.spots){drawn.push(new (gem?Diamond:L_.CircleMarker)(pt,{pane:"cross",key:e.tag,round,radius:round(),color:first?"#fff":c,weight:first?1.3:1.6,fillColor:first?c:"#fff",fillOpacity:1}).bindPopup(pop).addTo(exposureLayer));DSPOTS.push([pt,round]);}
     const at=e.spots.length?e.spots[0]:e.lines.length?e.lines[0][Math.floor(e.lines[0].length/2)]:null;
     if(at)BADGES.push([e,at,pop]);
     if(drawn.length)PLACE[e.tag]={layer:drawn[0],at:at,box:L_.latLngBounds([...e.lines.flat(),...e.spots])};}
@@ -935,7 +939,7 @@ function draw(){
     for(const x of p.changes)PLACE[screenTag(x)]={layer:drawn[0],at:mid,box:L_.latLngBounds([...s.lines.flat(),...s.points])};
     L_.marker(mid,{pane:"screen",key,keyboard:false,icon:L_.divIcon({className:"rk",iconSize:[24,16],html:markNumber(p)})}).bindPopup(pop).addTo(screenLayer);}
   if($("showoutline").checked)outlineLayer.addTo(map);else outlineLayer.remove();
-  smallC=()=>Math.min(Infinity,...DSPOTS.map(([,f])=>f()));crashMarks();crashBoxes();fitCrash();
+  smallC=()=>Math.min(Infinity,...DSPOTS.map(([,f])=>f()))/(crashDots()?DIAMOND:1);crashMarks();crashBoxes();fitCrash();
   wantPops();
   $("outlinewrap").style.display=D.outlines.length?"":"none";$("cellswrap").style.display=ALL?"none":"";
   // A menu with one choice is not a choice.
@@ -1303,7 +1307,7 @@ function legend(r,bands){const d=lg.getContainer().querySelector(".kb");let h=""
   // Only what is drawn: no row for a tier, and no words for a kind, that is not on the map.
   const shown=$("showexposure").checked?drawnPlaces(r):[];
   if(shown.length){const tiers=["priority","watch"].map(t=>[t,shown.find(x=>(x.tier==="priority")===(t==="priority"))]).filter(([,x])=>x),of=k=>shown.filter(x=>(x.kind==="street")===(k==="street")),st=of("street"),cr=of("crossing");
-    h+=`<b>Priority places</b>${tiers.map(([t,x])=>`<div><span class="sw" style="background:${TIER_COL[t]};height:${dangerW(fullW(1),t==="priority")}px"></span>${tierMark(x)} ${t==="priority"?"Priority":"Watch"}</div>`).join("")}<div class="note" style="color:#5d646c">Wider or larger: more people.${st.length?" A street is drawn all along at the width of its busiest point. S: along a street.":""}${cr.length?` C: a crossing${cr.some(x=>x.tier!=="priority")?", hollow for watch":""}.`:""} ${EVERY_PLACE?"Numbered by rank: zoom in to see more numbers.":"Numbered by rank, streets and crossings apart."}</div>`;}
+    h+=`<b>Priority places</b>${tiers.map(([t,x])=>`<div><span class="sw" style="background:${TIER_COL[t]};height:${dangerW(fullW(1),t==="priority")}px"></span>${tierMark(x)} ${t==="priority"?"Priority":"Watch"}</div>`).join("")}${crashDots()&&cr.some(x=>x.tier==="priority")?`<div><svg width="16" height="16" style="vertical-align:middle;margin:0 6px 0 4px" aria-hidden="true"><path d="M8 1l7 7-7 7-7-7z" fill="${TIER_COL.priority}" stroke="#fff"/></svg>Priority crossing, a diamond while crashes are shown</div>`:""}<div class="note" style="color:#5d646c">Wider or larger: more people.${st.length?" A street is drawn all along at the width of its busiest point. S: along a street.":""}${cr.length?` C: a crossing${cr.some(x=>x.tier!=="priority")?", hollow for watch":""}.`:""} ${EVERY_PLACE?"Numbered by rank: zoom in to see more numbers.":"Numbered by rank, streets and crossings apart."}</div>`;}
   const LS=screenOf(r);
   if(LS.length&&$("showscreen").checked){h+=`<b>Barriers: changes that would open new routes</b>`;const places=changePlaces(r),two=places.find(p=>p.changes.length>1);
     for(const t of treatments(LS)){const c=treatColour(LS.find(x=>x.treatment===t).key),at=LS.some(x=>x.treatment===t&&x.points.length),one=places.find(p=>p.changes.length===1&&p.best.treatment===t);

@@ -336,9 +336,9 @@ drawn. **Driving** has no crash layers.
 - **Recorded bike crashes** or **Recorded pedestrian crashes:** crashes in
   police reports. Each dot is colored by the worst crash at that spot: black
   for a fatal crash, dark red for a serious injury, then orange, yellow and
-  gray. It is bigger with more crashes there. Serious-injury dots are always
-  smaller than a priority crossing, which has its **C** tag beside it and is
-  drawn on top.
+  gray. It is bigger with more crashes there. While these dots are on,
+  priority crossings are drawn as diamonds, on top and larger than any
+  serious-injury dot, so the two reds are not mixed up.
 - **Stand-out intersections:** more crashes than similar intersections, that is, the
   intersections with more crashes on record than a similar intersection would usually
   have. Dark purple circles are the surest. Light purple ones are less sure.
