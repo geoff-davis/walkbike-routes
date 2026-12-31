@@ -71,6 +71,10 @@ def pages(tmp_path_factory: pytest.TempPathFactory) -> list[Path]:
 
 
 # The same for an exercise that waits on the browser (``await``) before it is done.
+# The study's own crash layers are of bike crashes, so they are drawn in Biking alone.
+BIKING = """
+modeSel.value = "bike"; modeSel.dispatchEvent(new Event("change"));
+"""
 RUN_WAITING = """<script>window.addEventListener("load", () => setTimeout(async () => {
   try { %s; document.body.setAttribute("data-ok", "ok"); }
   catch (e) { document.body.setAttribute("data-err", String(e && e.message || e)); }
@@ -236,7 +240,7 @@ const looks = () => { const o = [];
 const before = JSON.stringify(looks());
 // The order lines and circles are painted in, which decides which one a click lands on.
 const order = () => { const of = new Map(); exposureLayer.eachLayer(l => { if (l._path) of.set(l._path, l.options.key); });
-  return JSON.stringify([...map.getPane("exposure").querySelectorAll("path")].map(p => of.get(p))); };
+  return JSON.stringify(["exposure", "cross"].flatMap(p => [...map.getPane(p).querySelectorAll("path")]).map(p => of.get(p))); };
 const drawnOrder = order();
 if (JSON.parse(drawnOrder).length < 2) fail("no lines drawn in the exposure pane");
 // The chosen place's tag is above every other tag; with none chosen, none is raised.
@@ -362,6 +366,7 @@ def test_the_reports_notes_long_tables_and_folds_work(pages: list[Path], tmp_pat
 # The risky intersections layer: drawn when its box is ticked, with a legend entry and popups.
 CRASH = (
     EXERCISE
+    + BIKING
     + """
 const box = $("showcrash");
 if (box.parentElement.style.display === "none") throw new Error("crash toggle hidden");
@@ -384,7 +389,7 @@ if (deep(big.options.fillColor) >= deep(small.options.fillColor)) throw new Erro
 // both return to their size.  The swatch for 1 matches a circle for 1 at each zoom.
 const z = map.getZoom(), at = big.options.radius;
 const swatchFor1 = () => parseFloat([...lg.getContainer().querySelectorAll(".ref")].find(r => r.textContent === "1").querySelector("span").style.width);
-const circleFor1 = () => 2 * crashR(1) * big.options.radius / big.options.base;
+const circleFor1 = () => 2 * riskyR(1, crashSet("biking")) * big.options.radius / big.options.base;
 for (const zoom of [15, 12, z]) {
   map.setZoom(zoom, {animate: false});
   if (Math.abs(swatchFor1() - circleFor1()) > 0.01) throw new Error(`zoom ${zoom}: swatch ${swatchFor1()}, circle ${circleFor1()}`);
@@ -419,6 +424,7 @@ def test_the_crash_forecast_layer_toggles_with_a_legend_and_popups(pages: list[P
 
 CRASHES = (
     EXERCISE
+    + BIKING
     + """
 const box = $("showcrashes");
 if (box.parentElement.style.display === "none") throw new Error("crashes toggle hidden");
@@ -430,7 +436,7 @@ const legend = lg.getContainer().innerHTML;
 if (!legend.includes("Recorded bike crashes (2019–2023)")) throw new Error("crashes legend");
 const [minor, worst] = crashesLayer.getLayers();
 if (worst.options.radius <= minor.options.radius) throw new Error("killed not drawn larger");
-if (worst.options.fillOpacity <= minor.options.fillOpacity) throw new Error("killed not more solid");
+if ([worst, minor].map(l => l.options.fillColor).join() !== "#1a1a1a,#e9c46a") throw new Error("not the crash map's colors");
 const rows = [...lg.getContainer().querySelectorAll(".sev")].map(r => r.textContent);
 if (rows.join() !== "fatal,complaint of pain") throw new Error("severity key: " + rows);
 worst.openPopup();
@@ -461,6 +467,7 @@ def test_the_recorded_crashes_layer_toggles_with_a_legend_and_popups(pages: list
 
 SMALL = (
     EXERCISE
+    + BIKING
     + """
 $("showcrash").checked = true; draw();
 const key = lg.getContainer().innerHTML;
@@ -478,6 +485,7 @@ if (!rest.every(l => l.options.base <= top.options.base / 2)) throw new Error("s
 # key entry, a pop-up giving the count beside the usual, and a name of its own in a link.
 UNUSUAL = (
     EXERCISE
+    + BIKING
     + """
 const fail = m => { throw new Error(m); };
 const box = $("showunusual");
@@ -494,7 +502,7 @@ if (!lg.getContainer().querySelector('a[href$="#56-more-crashes-than-similar-cor
   fail("the key does not link how the corners are picked");
 const [far, near] = unusualLayer.getLayers();
 if (far.options.radius <= near.options.radius) fail("further above the usual not drawn larger");
-if (far.options.weight <= near.options.weight) fail("further above the usual not drawn bolder");
+if (far.options.fillColor !== "#54278f" || far.options.color !== "#fff") fail("not the crash map's look: " + far.options.fillColor);
 if (lg.getContainer().querySelectorAll(".ref").length < 1) fail("no key values");
 if (far.options.pane !== "unusual") fail("pane: " + far.options.pane);
 const shown = l => { l.openPopup(); return [...document.querySelectorAll(".leaflet-popup-content")].pop().textContent; };
@@ -569,6 +577,7 @@ def marked(tmp_path_factory: pytest.TempPathFactory) -> Path:
 # The sentence turns at 0.05, on the figure as the forecast gave it.
 CUTOFF = (
     EXERCISE
+    + BIKING
     + """
 const fail = m => { throw new Error(m); };
 const said = {};
@@ -1626,6 +1635,7 @@ def test_the_guide_has_the_sections_the_map_links_to() -> None:
 
 TINY = (
     EXERCISE
+    + BIKING
     + """
 for (const id of ["showcrash", "showunusual"]) { $(id).checked = true; $(id).dispatchEvent(new Event("change")); }
 const said = [...lg.getContainer().querySelectorAll(".ref")].map(r => r.textContent).join();
@@ -3246,11 +3256,12 @@ const file = %s, want = %s, asked = [];
 const reply = want === "other" ? {...file, format: 2} : file;
 window.fetch = async u => { asked.push(String(u)); if (want === "missing") return {ok: false, json: async () => null}; return {ok: true, url: new URL("../moved/crash-map-popups.json", location.href).href, json: async () => reply}; };
 const wait = () => new Promise(r => setTimeout(r, 50));
-const sizes = () => [crashLayer, unusualLayer, crashesLayer].map(g => g.getLayers().length).join();
+const sizes = () => [crashLayer, unusualLayer, crashesLayer].map(g => g.getLayers().filter(l => l.options.key).length).join();
+modeSel.value = "bike"; modeSel.dispatchEvent(new Event("change"));
 const own = sizes();
 if (asked.length) fail("fetched before a crash layer was shown");
 $("showunusual").checked = true; draw(); await wait(); await wait();
-$("showcrash").checked = true; $("showcrashes").checked = true; draw(); await wait();
+$("showcrash").checked = true; draw(); await wait();
 const popText = (g, pick) => { map.closePopup(); const l = g.getLayers().find(pick); if (!l) fail("no mark"); l.openPopup(); return map._popup.getElement(); };
 if (want === "none") { if (asked.length) fail("fetched with no address: " + asked); }
 else if (asked.length !== 1 || asked[0] !== new URL("../crash-map-popups.json", location.href).href) fail("asked: " + asked);
@@ -3262,7 +3273,7 @@ if (want !== "drawn") {
   if (sizes() !== "2,3,2") fail("drawn from the file: " + sizes());
   const base = new URL("../moved/crash-map-popups.json", location.href);
   // The largest stand-out corner: its heading, name, tag, lines and link, in that order.
-  let p = popText(unusualLayer, l => l.options.mark === "standout");
+  let p = popText(unusualLayer, l => l.options.mark === "very");
   const t = p.textContent;
   for (const w of ["More crashes than similar intersections, 1 of 12", "Elm Street / Main Street", "On the boundary with Westfield", "Also rank 2 among the risky intersections.", "See this on the crash map"])
     if (!t.includes(w)) fail("stand-out pop-up lacks " + w + ": " + t);
@@ -3278,8 +3289,8 @@ if (want !== "drawn") {
   if (!p.querySelector("h3").textContent.startsWith("<img") || p.querySelector("img")) fail("title not escaped");
   if (p.querySelector(".cmf")) fail("a javascript: link was kept");
   if (!p.textContent.includes("too few to be sure")) fail("few: " + p.textContent);
-  const [big, few] = ["standout", "few"].map(k => unusualLayer.getLayers().find(l => l.options.mark === k));
-  if (few.options.color === big.options.color) fail("a corner too few to be sure looks like the rest");
+  const [big, few] = ["very", "few"].map(k => unusualLayer.getLayers().find(l => l.options.mark === k));
+  if (few.options.fillColor !== "#bcb4dd" || big.options.fillColor !== "#54278f") fail("a corner too few to be sure looks like the rest");
   const ch = unusualLayer.getLayers().find(l => l.options.mark === "changed");
   if (!ch.options.dashArray) fail("changed corner not dashed");
   p = popText(unusualLayer, l => l === ch);
@@ -3291,6 +3302,11 @@ if (want !== "drawn") {
   if (!p.textContent.includes("Rank 1 of the model's top 20")) fail("risky: " + p.textContent);
   if (p.querySelector(".cmf a").href !== new URL("crash-map.html?view=risk&corner=0.00020,0.00060", base).href) fail("risky link");
   // An intersection's crashes: its lines, its table with counts on the right, then its bold lead.
+  const quiet = lg.getContainer().textContent;
+  $("showcrashes").checked = true; draw();
+  // Over crashes: the listed risky intersection alone, in a square frame, and double rings.
+  if (sizes() !== "1,3,2" || crashLayer.getLayers()[1].options.color !== "#1f4f96" || !(crashLayer.getLayers()[0] instanceof Square)) fail("over crashes: " + sizes());
+  if (unusualLayer.getLayers().find(l => l.options.mark === "very").options.weight !== 8) fail("no double ring");
   p = popText(crashesLayer, l => l.options.radius > crashesLayer.getLayers()[0].options.radius - 1 && l.getLatLng().lat === 0.0003);
   const cells = [...p.querySelectorAll("td")].map(c => c.textContent).join("|");
   if (cells !== "car turning left|2" || !p.querySelector("td.n")) fail("table: " + cells);
@@ -3298,16 +3314,23 @@ if (want !== "drawn") {
   const worst = crashesLayer.getLayers().find(l => l.getLatLng().lat === 0.0003), minor = crashesLayer.getLayers().find(l => l.getLatLng().lat === 0.0001);
   if (worst.options.fillColor !== SEV[1][1] || minor.options.fillColor !== SEV[3][1]) fail("severity colors");
   // The key's years, figures and severities are the file's.
-  const key = lg.getContainer().textContent;
-  for (const w of ["estimate for each intersection, in bike crashes per 10 years", "2015–2024", "Light purple", "Dashed grey", "Outlined", "serious injury", "complaint of pain"])
+  const key = quiet + lg.getContainer().textContent;
+  for (const w of ["estimate for each intersection, in bike crashes per 10 years", "2015–2024", "Light purple", "Dashed gray", "Outlined", "serious injury", "complaint of pain"])
     if (!key.includes(w)) fail("key lacks " + w + ": " + key);
   // A link to a mark of the file, followed before the file has come, opens it once it does.
-  const k = few.options.key; map.closePopup();
-  unusualLayer.clearLayers(); POPS_STATE = "loading"; showLinked({at: null, run: "", place: k, layers: ["unusual"], bg: ""});
-  if (POPS_WANT !== k) fail("the link's mark is not kept: " + POPS_WANT);
-  usePops(POPS); await wait();
+  const k = few.options.key; map.closePopup(); POPS.biking = {state: "idle", url: POPS.biking.url};
+  showLinked({at: null, run: "", place: k, layers: ["unusual"], bg: ""});
+  if (POPS_WANT?.key !== k) fail("the link's mark is not kept: " + POPS_WANT);
+  await wait();
   if (!map._popup || map._popup._source.options.key !== k || !map.hasLayer(map._popup)) fail("the linked mark did not open");
 }
+// Never bike crashes in Walking: nothing drawn, and a line that says so.  Back in Biking the boxes are as they were.
+const there = sizes(); modeSel.value = "walk"; modeSel.dispatchEvent(new Event("change"));
+if (sizes() !== "0,0,0" || map._popup?.isOpen()) fail("bike crashes in Walking: " + sizes());
+if (!$("crashnote").textContent.includes("no pedestrian crash records")) fail("nothing said: " + $("crashnote").textContent);
+if (!$("showunusual").checked) fail("a box lost its tick");
+modeSel.value = "bike"; modeSel.dispatchEvent(new Event("change"));
+if (sizes() !== there || $("crashnote").textContent) fail("not back in Biking: " + sizes());
 """
 
 
@@ -3908,3 +3931,133 @@ def test_the_page_leaves_a_hosts_own_names_alone(pages: list[Path], tmp_path: Pa
 if (more.id !== "menuExtra" || !document.querySelector("#panel .tiles")) throw new Error("the map took a host's name");
 """
     assert _result(copy, exercise) == ['data-ok="ok"']
+
+
+# A host with a file for each way of getting there, and its lists: replies come when the test lets them.
+BY_WAY = """
+const fail = why => { throw new Error(why); };
+const file = %s, asked = [], give = {};
+const as = (words, title) => ({...file, years: words, standout: file.standout.slice(0, 1).map(m => ({...m, title})), risky: [], crashes: file.crashes});
+window.fetch = u => { const n = new URL(u).pathname.split("/").pop(); asked.push(n); return new Promise((ok, no) => { give[n] = f => f ? ok({ok: true, url: String(u), json: async () => f}) : no(new Error("lost")); }); };
+wantLists();
+const wait = () => new Promise(r => setTimeout(r, 30));
+const go = m => { modeSel.value = m; modeSel.dispatchEvent(new Event("change")); };
+const n = g => g.getLayers().filter(l => l.options.key).length, sizes = () => [crashLayer, unusualLayer, crashesLayer].map(n).join();
+const names = () => ["showcrashes", "showunusual", "showcrash"].map(i => $(i).parentElement.textContent.trim()).join();
+const B = "crash-map-popups.json", W = "crash-map-popups-walking.json", L = "crash-map-lists.json";
+go("bike"); if (asked.join() !== L) fail("asked early: " + asked);
+$("showunusual").click(); if (asked.at(-1) !== B || asked.length !== 2) fail("asked: " + asked);
+// Walking is chosen before the biking file comes: its late reply draws nothing here.
+go("walk"); if (asked.at(-1) !== W || asked.length !== 3) fail("asked: " + asked);
+if (names() !== "Recorded pedestrian crashes,Stand-out intersections,Risky intersections" || !$("crasheswrap").title.startsWith("Pedestrian crashes")) fail(names() + $("crasheswrap").title);
+give[B](as("2001–2002", "Biking corner")); await wait();
+if (sizes() !== "0,0,0") fail("a late biking reply was drawn in Walking");
+give[W](as("2003–2004", "Walking corner")); await wait();
+if (sizes() !== "0,1,2") fail("walking marks: " + sizes());
+unusualLayer.getLayers()[0].openPopup();
+if (!map._popup.getElement().textContent.includes("Walking corner")) fail("words: " + map._popup.getElement().textContent);
+const key = () => lg.getContainer().textContent;
+if (!key().includes("more pedestrian crashes on record in 2003–2004") || !key().includes("more people may walk through") || key().includes("How these intersections are picked")) fail("key: " + key());
+go("bike");
+if (map._popup.isOpen()) fail("a pop-up of the other way stayed open");
+if (!key().includes("more bike crashes on record in 2001–2002") || asked.length !== 3) fail("biking key, or asked again: " + key());
+if (!$("showunusual").checked || !names().startsWith("Recorded bike crashes")) fail("boxes: " + names());
+// An empty list is said, not left as a box that does nothing.
+$("showcrash").click(); if ($("crashnote").textContent !== "None on record for biking: risky intersections.") fail($("crashnote").textContent);
+$("showcrash").click(); if ($("crashnote").textContent) fail("note stays: " + $("crashnote").textContent);
+// The serious injury's dot is smaller than the smallest crossing, at every zoom, and under it.
+$("showcrashes").click(); $("showexposure").checked = true; draw();
+const at = $("showexposure").checked && DSPOTS.length; if (!at) fail("no crossing drawn to compare");
+// Priority crossings are diamonds while the dots are drawn, circles without them, and the key says so.
+const gems = () => exposureLayer.getLayers().filter(l => l.options.pane === "cross" && l.options.fillColor === TIER_COL.priority).map(l => l instanceof Diamond);
+if (!gems().length || gems().includes(false) || !key().includes("Priority crossing, a diamond")) fail("not diamonds over crashes: " + gems());
+$("showcrashes").click(); if (gems().includes(true) || key().includes("diamond")) fail("diamonds with no crashes drawn");
+$("showcrashes").click();
+// The key names both of the yellow dots, entrances and complaints of pain, where both are drawn.
+map.setZoom(15, {animate: false}); if (!D.entrances.length) { D.entrances.push([0, 0]); draw(); }
+if (!key().includes("entrance") || !key().includes("complaint of pain")) fail("the key lacks a yellow dot: " + key());
+for (const z of [12, 14, 17]) { map.setZoom(z, {animate: false}); const dot = crashesLayer.getLayers().find(l => l.options.sev === 1);
+  if (!(dot.getRadius() + dot.options.weight / 2 < Math.min(...DSPOTS.map(([, f]) => f())))) fail("a serious injury as big as a crossing at " + z); }
+const z = p => +getComputedStyle(map.getPane(p)).zIndex; if (!(z("cross") > z("crashes"))) fail("a crash over a crossing");
+// A severity this map does not know has no color of the known ones.
+if (sevAt("grave") !== SEV.length - 1 || popMarks({...file, url: location.href, crashes: [{at: [0, 0], worst: "grave"}]}).crashes[0].name !== "grave") fail("a color was guessed");
+// The lists: a line on the place, for this way alone, with the nearest corner of a crossing.
+const c = run().exposure.find(e => e.kind !== "street" && shortList(run()).includes(e)), [la, lo] = c.spots[0], up = m => la + m / 110574;
+const corner = (m, title, n, page) => ({at: [up(m), lo], title, n, few: n < 3, page});
+give[L]({format: 1, biking: {years: "2001–2002", standout: [corner(28, "Far", 9, null), corner(4, "Near", 2, "corner/near/")], risky: []}, walking: {years: "2003–2004", standout: [corner(31, "Beyond", 5, null)], risky: []}}); await wait();
+const row = () => $("panel").querySelector(`tr[data-go="${c.tag}"] .stand`);
+if (!row() || row().textContent !== "Also a stand-out intersection for biking: 2 crashes on record, too few to be sure") fail("row: " + row()?.textContent);
+if (!row().querySelector("a").href.endsWith("/corner/near/")) fail("link: " + row().innerHTML);
+if (!$("panel").textContent.includes("They are not used in this map's routes or lists")) fail("no caution");
+PLACE[c.tag].layer.openPopup(); if (!map._popup.getElement().querySelector(".stand a")) fail("the pop-up lacks the line");
+// The lists come late: a place opened by its label, and any other pop-up, stay open and in the address.
+const late = async () => { delete LISTS.biking; wantLists(); await wait(); };
+const some = {format: 1, biking: {years: "", standout: [corner(28, "Far", 9, null), corner(4, "Near", 7, null)]}};
+map.closePopup(); await late(); badgeLayer.getLayers().find(l => l.options.key === c.tag).openPopup(); const held = map._popup;
+give[L](some); await wait();
+if (!held.isOpen() || map._popup !== held || OPEN !== c.tag || !location.hash.includes("," + c.tag + ",")) fail("a late list closed the open place: " + location.hash);
+if (!held.getElement().querySelector(".stand")?.textContent.includes("7 crashes") || !row().textContent.includes("7 crashes")) fail("a late list did not add its line");
+$("showflow").checked = true; draw(); await late(); const trip = flowLayer.getLayers()[0]; trip.openPopup(); const words = map._popup.getElement().textContent;
+give[L](some); await wait(); if (!trip.isPopupOpen() || map._popup.getElement().textContent !== words) fail("a late list closed a street's pop-up");
+map.closePopup();
+const line = {kind: "street", spots: [], lines: [[[la, lo - .001], [la, lo + .001]]]};
+if (standLine(line, true).match(/<li>/g).length !== 2 || !standLine(line).includes("Passes 2 stand-out intersections for biking")) fail("street: " + standLine(line, true));
+go("walk"); if ($("panel").querySelector(".stand")) fail("a corner 31 m off, or of the other way, is named");
+// A link's mark lapses when the reader switches: the two files may have marks of the same key.
+go("bike"); const same = crashesLayer.getLayers()[0].options.key;
+for (const order of [[B, W], [W, B]]) { map.closePopup(); for (const w of ["biking", "walking"]) POPS[w] = {state: "idle", url: POPS[w].url};
+  go("bike"); showLinked({at: null, run: "", place: same, layers: ["crashes"], bg: ""}); if (POPS_WANT?.key !== same) fail("the link's mark is not kept");
+  go("walk"); for (const f of order) { give[f](as("2005", "Corner")); await wait(); }
+  if (map._popup?.isOpen() || location.hash.includes(encodeURIComponent(same))) fail("a biking link opened a walking crash: " + order);
+  if (!crashesLayer.getLayers().some(l => l.options.key === same)) fail("no mark of the same key to mistake"); }
+// In one way, whatever opens while the file is on its way stays open and in the address: a newer
+// link's place, one clicked by its label, a street.  A link followed by nothing else still opens its mark.
+go("bike"); $("showflow").checked = true; draw();
+const street = () => flowLayer.getLayers()[0];
+for (const [what, open, held] of [
+  ["a newer link", () => showLinked({at: null, run: "", place: c.tag, layers: ["risk", "crashes", "trips"], bg: ""}), c.tag],
+  ["a label", () => badgeLayer.getLayers().find(l => l.options.key === c.tag).openPopup(), c.tag],
+  ["a street", () => street().openPopup(), street().options.key],
+  ["nothing", () => {}, same]]) {
+  map.closePopup(); POPS.biking = {state: "idle", url: POPS.biking.url};
+  showLinked({at: null, run: "", place: same, layers: ["risk", "crashes", "trips"], bg: ""}); if (POPS_WANT?.key !== same) fail("not waiting before " + what);
+  open(); give[B](as("2005", "Corner")); await wait();
+  if (!map._popup.isOpen() || OPEN !== held || !location.hash.includes("," + encodeURIComponent(held) + ",")) fail(what + " did not stay open: " + OPEN + " " + location.hash); }
+go("walk");
+// Over crashes only listed risky intersections are drawn, even where none is listed.
+POPS.walking.marks = popMarks({...file, url: location.href, risky: [{at: [0, 0], rank: null, e: 1}]}); CRASH_DRAWN = ""; $("showcrashes").checked = $("showcrash").checked = true; draw();
+if (n(crashLayer) || !key().includes("None here is on the city’s list")) fail("an unlisted risky circle over crashes: " + n(crashLayer));
+$("showcrashes").checked = false; draw(); if (n(crashLayer) !== 1 || key().includes("None here")) fail("the unlisted circle is gone with crashes off");
+// A file that does not come leaves nothing drawn, and says so.
+POPS.walking = {state: "idle", url: POPS.walking.url}; draw(); give[W](null); await wait();
+if (sizes() !== "0,0,0" || $("crashnote").textContent !== "The pedestrian crash records did not load, so none are drawn.") fail(sizes() + $("crashnote").textContent);
+// Driving has no crash map: no boxes, no marks, no line.
+const real = run().mode; run().mode = "car"; draw();
+if (["crasheswrap", "unusualwrap", "crashwrap", "crashnote"].some(i => $(i).style.display !== "none") || sizes() !== "0,0,0") fail("crash boxes in Driving");
+run().mode = real; draw();
+"""
+
+
+@pytest.mark.skipif(CHROME is None, reason="no Chrome or Chromium to open the map in")
+@pytest.mark.parametrize("size", [(1280, 800), (390, 844)])
+def test_the_crash_layers_follow_the_way_of_getting_there(
+    pages: list[Path], size: tuple[int, int]
+) -> None:
+    school = next(p for p in pages if p.parent.name == "school")
+    crash_map = {
+        "area": "/city/crashes/",
+        "popups": "../crash-map-popups.json",
+        "popups_by_mode": {
+            "biking": "../crash-map-popups.json",
+            "walking": "../crash-map-popups-walking.json",
+        },
+        "lists": "../crash-map-lists.json",
+    }
+    block = json.dumps({"crash_map": crash_map})
+    slot = (
+        f'<div id="site-bar"><script type="application/json" id="host-links">{block}</script></div>'
+    )
+    hosted = school.with_name(f"_way_host_{size[0]}.html")
+    hosted.write_text(school.read_text().replace('<div id="site-bar"></div>', slot, 1))
+    exercise = BY_WAY % json.dumps(POPS_FILE)
+    assert _result(hosted, exercise, RUN_WAITING, size=size) == ['data-ok="ok"']

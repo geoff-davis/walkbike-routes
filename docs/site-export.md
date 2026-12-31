@@ -240,7 +240,8 @@ from `methods/<key>.md`).
 A run whose private config names the crash model's file (`crash_forecast`)
 or crash records draws them on its own maps as layers: "Risky
 intersections", "Recorded bike crashes" and, when the crash model marks
-them, "Stand-out intersections". An export leaves
+them, "Stand-out intersections". They are bike crashes, so the map shows
+them in **Biking** alone. An export leaves
 them out unless the study's config sets
 `site.crash_layers: true`. Set it only when those records may be shown to
 the public at the detail the map gives: each recorded crash's place, year,
@@ -381,6 +382,13 @@ it. It puts a block of links in the site bar, as JSON:
 - `popups` (optional) is the address of a pop-up file the site writes from
   its crash map, read against the route map's own address, for example
   `"../crash-map-popups.json"`. See below.
+- `popups_by_mode` (optional) names one such file for each way of getting
+  there: `{"biking": "...", "walking": "..."}`. Leave out a way with no crash
+  map. `popups` alone is read as the biking file.
+- `covers_by_mode` (optional) is `covers` for each way, where they differ.
+- `lists` (optional) is the address of a small file of stand-out
+  intersections, read when the map opens. See
+  [below](#stand-out-intersections-beside-priority-places).
 - Each pop-up of a place on **Priority places** gets a
   link, and the side panel gets one to `area`: below the lists on a wide
   screen, and by the summary on a phone, where the raised sheet opens. Each one says
@@ -395,10 +403,11 @@ it. It puts a block of links in the site bar, as JSON:
 
 #### The crash map's own pop-ups
 
-With `popups`, the map fetches that file the first time a crash layer
-(risky intersections, stand-out corners or recorded bike crashes) is
-shown. If it reads and has `"format": 1`, the three crash layers are drawn
-from it in place of the study's own, so the route map shows the same
+With `popups_by_mode` or `popups`, the map fetches the file for the way of
+getting there on show, the first time a crash layer (risky intersections,
+stand-out corners or recorded crashes) is on in it. If it reads and has
+`"format": 1`, the three crash layers are drawn from it in place of the
+study's own, so the route map shows the same
 corners and crashes as the crash map, in its words. bike-safety-ca writes
 the file (`site/route_popups.py` there, and `plans/route-map-popups.md`
 for the whole format). In short:
@@ -416,21 +425,51 @@ for the whole format). In short:
               "table": [[2, "car turning left"]], "more": [], "...": "..."}]}
 ```
 
-- Stand-out corners are rings sized by `x`; a `tier` of `few` (too few
-  crashes to be sure) is drawn lighter, in purple, and a `kind` of
-  `changed` (a changed corner still being watched) as a grey dashed ring.
+- Marks look as they do on the crash map. Stand-out corners are purple
+  circles sized by `x`, dark for a `tier` of `very` and light for `likely`
+  and `few` (too few crashes to be sure). A `kind` of `changed` (a changed
+  corner still being watched) is a gray dashed ring.
 - Risky intersections are circles sized and shaded by `e`, the expected
   crashes `per` the stated span; one with a `rank` is outlined.
-- Recorded bike crashes are dots sized by `n` and colored by `worst`, by
-  its place in `severities`.
+- Recorded crashes are dots sized by `n` and colored by `worst`. The five
+  names above have colors; any other name is drawn in a neutral white.
+- With recorded crashes on, stand-out corners are double rings, and only
+  risky intersections with a `rank` are drawn, as square frames.
 - Each pop-up is `head`, `title`, `tag`, each of `lines` (words, or
   `{"lead", "text"}` with the lead in bold), `table` and `more`, all shown
   as text, then `link_words` as a link to `link`, read against the file's
   own address. A link that is not a web address is left out. It opens in
   the same tab.
-- The key takes its years, `per` and largest values from the file. The
-  layers keep their names and checkboxes.
-- An entry without a place is skipped. With no `popups`, an address that
-  is not a web address, a fetch that fails (as it does for a map opened
-  from disk in most browsers), a file that does not read or another
-  `format`, the study's own crash layers and pop-ups are shown, as before.
+- The key takes its years, `per` and largest values from the file. The two
+  ways of getting there keep separate scales.
+- With `popups_by_mode`, the boxes show in **Biking** and **Walking**, even
+  where the study has no crash layers of its own: the records are the site's
+  to show. **Driving** has none.
+- An entry without a place is skipped. A file that cannot be used is one with
+  no address, a fetch that fails (as it does for a map opened from disk in
+  most browsers), a file that does not read, or another `format`. In
+  **Biking** the study's own crash layers are then shown, where it has them.
+  In **Walking** nothing is drawn, never bike crashes, and a line under the
+  boxes says so.
+
+#### Stand-out intersections beside priority places
+
+With `lists`, each priority place beside a stand-out intersection says so, in
+its row and its pop-up, for the way of getting there on show:
+
+```json
+{"format": 1,
+ "biking": {"years": "2015–2024",
+            "standout": [{"at": [37.0, -122.0], "title": "Elm Street / Main Street",
+                          "n": 9, "few": false, "page": "corner/elm-main/"}]},
+ "walking": {"years": "2015–2024", "standout": []}}
+```
+
+- `n` is the crashes on record there, and `few` marks too few to be sure.
+  `page` links to the corner's own page, read against this file's address.
+  Use `null` where it has none.
+- A crossing names the nearest corner within 30 m. A street names every
+  corner within 30 m of its line.
+- The line says how many crashes are on record. A note says that they are not
+  used in the map's routes or lists.
+- If the file does not come or does not read, the line is left out.

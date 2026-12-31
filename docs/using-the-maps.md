@@ -327,26 +327,38 @@ Click it to open it, as in the picture above.
 
 ## 6. Crash layers
 
-Some studies add up to three more checkboxes, all for bicycle crashes:
+Some studies add up to three more checkboxes. They follow **Biking** and
+**Walking**: bike crashes in one, pedestrian crashes in the other, never
+added together. A box you ticked stays ticked when you switch. If a map has
+no records for one of the two, a line under the boxes says so and nothing is
+drawn. **Driving** has no crash layers.
 
-- **Recorded bike crashes:** crashes in police reports. It is with the first
-  layers, beside **Barriers**. Where every destination has its own area,
-  such as a school's attendance area, it shows the crashes in those areas
-  and up to 500 m outside them, not the whole map. Each dot is colored by
-  the worst crash at that spot, from deep teal for a fatal crash to pale
-  for damage only, and is bigger with more crashes there.
+- **Recorded bike crashes** or **Recorded pedestrian crashes:** crashes in
+  police reports. Each dot is colored by the worst crash at that spot: black
+  for a fatal crash, dark red for a serious injury, then orange, yellow and
+  gray. It is bigger with more crashes there. While these dots are on,
+  priority crossings are drawn as diamonds, on top and larger than any
+  serious-injury dot, so the two reds are not mixed up.
 - **Stand-out intersections:** more crashes than similar intersections, that is, the
   intersections with more crashes on record than a similar intersection would usually
-  have, each drawn as a ring.
-  It is beside **Recorded bike crashes**.
+  have. Dark purple circles are the surest. Light purple ones are less sure.
 - **Risky intersections:** a separate crash model's estimate for each
-  intersection, in bike crashes per 10 years, from the police-recorded crashes
-  of the years it names. It is under **More options**.
+  intersection, in crashes per 10 years, from the police-recorded crashes
+  of the years it names. Darker is more: blue in **Biking**, brown in
+  **Walking**.
 
-As on the crash map, a risky-intersection circle or stand-out-intersection ring is bigger and
-a deeper teal the more crashes it stands for, measured against the most on
-that map. Most intersections are small and pale, so the few with the most stand
-out. Every crash mark shrinks when you zoom out.
+The colors and shapes are the ones on the site's crash map. With recorded crashes on as
+well, stand-out intersections become double rings and the intersections on the city's risky list
+become square frames, so you can still see and click the dots inside.
+
+Circles are bigger the more crashes they stand for, measured against the most on
+that map. Most intersections are small, so the few with the most stand
+out. Crash marks shrink when you zoom out.
+
+On some sites a priority place also says when it is beside a stand-out
+intersection, such as "Also a stand-out intersection for walking: 6 crashes on
+record". For a crossing that is the nearest one within 30 meters. For a street it is
+every one within 30 meters of its line.
 
 None of them is used in this map's routes or lists. They are there to
 compare against: a priority place with recorded crashes nearby is worth a
@@ -355,9 +367,9 @@ closer look, and a place with none may still have much traffic danger.
 Risky intersections are led by busy intersections, because busy intersections have the
 most crashes. **Stand-out intersections** asks a different question: where are
 there more than the streets would explain? A quiet intersection with three
-crashes can be on it when a busy one with five is not. Click a ring for
+crashes can be on it when a busy one with five is not. Click one for
 the crashes recorded there beside what a similar intersection would usually
-have. The crash model picks these intersections, not this map. A ring is a
+have. The crash model picks these intersections, not this map. Each is a
 place to look first, not proof of a badly built intersection: more people may
 ride through it than its streets suggest, and the records cannot tell the
 two apart.
