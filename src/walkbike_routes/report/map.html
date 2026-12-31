@@ -421,7 +421,9 @@ map.on("popupopen",e=>{if(!NARROW)return;sizePeek();popupWidth();refit(e.popup,f
 // A pop-up keeps clear of a phone's panel too.
 // It is no taller than the map, or on a phone than the map left above the peek; its contents scroll.
 const popupWidth=()=>L_.Popup.mergeOptions({maxWidth:NARROW?Math.max(180,Math.min(300,innerWidth-70)):300,autoPanPaddingBottomRight:[5,5+peekPad()[1]],
-  maxHeight:NARROW?Math.max(60,$("map").clientHeight-peekH()-90):Math.max(200,$("map").clientHeight-50)});popupWidth();map.on("resize",popupWidth);
+  maxHeight:NARROW?Math.max(60,$("map").clientHeight-peekH()-90):Math.max(200,$("map").clientHeight-50)});popupWidth();
+// A wide map that changes size takes an open pop-up with it; a phone's is seen to where its width is.
+map.on("resize",()=>{popupWidth();const pp=map._popup;if(!NARROW&&pp&&map.hasLayer(pp)&&!document.body.classList.contains("printing"))refit(pp);});
 // A phone keeps its own arrangement: two rows of the destination, the longest trip, Filters and
 // the way of getting there, with Filters holding the rest: the route model, the comparisons, the
 // guide, Copy link and Print.  The layers are on the map at every width.

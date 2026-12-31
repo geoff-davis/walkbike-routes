@@ -4024,7 +4024,14 @@ const road = run().exposure.find(e => e.kind === "street" && e.lines.length);
 if (road) { const [a, b] = road.lines[0][0]; await lists([], Array.from({length: 40}, (_, i) => ({at: [a + i / 1e7, b], title: "Corner " + i, n: 1, rank: i + 1, page: null})));
   if (!PLACE[road.tag]) { NAMED = {run: run().id, tag: road.tag}; draw(); }
   PLACE[road.tag].layer.openPopup(); await wait(); const box = map._popup.getElement();
-  if (box.querySelectorAll(".stand li").length !== 40 || box.offsetHeight > $("map").clientHeight) fail("a pop-up taller than the map: " + box.offsetHeight); }
+  if (box.querySelectorAll(".stand li").length !== 40 || box.offsetHeight > $("map").clientHeight) fail("a pop-up taller than the map: " + box.offsetHeight);
+  // Left open while a wide map gets shorter, it is fitted again: its last name can be reached, and it keeps its place in the address.
+  if (!NARROW) { const el = $("map"), tall = el.style.height, held = map._popup; el.style.height = "360px"; map.invalidateSize({animate: false}); await wait();
+    const m = el.getBoundingClientRect(), b = held.getElement().getBoundingClientRect(), inside = held.getElement().querySelector(".leaflet-popup-content");
+    if (map._popup !== held || !held.isOpen() || b.top < m.top || b.bottom > m.bottom) fail(`after a resize the pop-up is at ${b.top} to ${b.bottom} of ${m.top} to ${m.bottom}`);
+    inside.scrollTop = 1e6; const last = inside.lastElementChild.getBoundingClientRect(); if (inside.scrollHeight <= inside.clientHeight || last.bottom > m.bottom + 1) fail("the end of the pop-up is out of reach: " + last.bottom);
+    if (OPEN !== road.tag || !location.hash.includes("," + road.tag + ",")) fail("the resize lost the place: " + location.hash);
+    el.style.height = tall; map.invalidateSize({animate: false}); await wait(); } }
 else fail("no street to try");
 await lists([corner(4, "A", 5, null)], [risk(8, "C", 5)]);
 says(line, false, "Passes 1 stand-out and 1 risky intersection for biking");
