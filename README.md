@@ -420,7 +420,7 @@ A map shows only the layers its study has data for:
 | Barriers | no | The improvement screen's best places for each kind of change. |
 | Model agreement (More options) | no | Streets in the top tenth of trips under every route model, and those there under only some. |
 | Car overlap (More options) | no | Streets busy with both walking or cycling trips and car trips to the same destination. |
-| Recorded bike crashes | no | Police-reported bike crashes. It shows where crashes happened, not how dangerous a place is: busier places see more. |
+| Recorded crashes | no | Police-reported bike crashes in **Biking**; pedestrian crashes in **Walking**, on a site that supplies them. It shows where crashes happened, not how dangerous a place is: busier places see more. |
 | Stand-out intersections | no | Intersections with more recorded bike crashes than a similar one would usually have. |
 | Risky intersections | no | Intersections where a separate crash model expects the most bike crashes. |
 

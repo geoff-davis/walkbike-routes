@@ -116,7 +116,10 @@ def test_the_forecast_is_drawn_on_each_map_and_only_inside_the_streets(tmp_path:
         (1, 1.6, 2, "Made-up Ave & Side St"),
         (2, 0.4, 0, "Made-up St & Other St"),
     ]
-    assert 'id="showcrash"> Risky intersections' in (out / "school" / "map.html").read_text()
+    assert (
+        '<span id="showcrashname">Risky intersections</span>'
+        in (out / "school" / "map.html").read_text()
+    )
 
 
 def test_without_a_forecast_the_layer_is_empty_and_an_old_file_is_removed(tmp_path: Path) -> None:
@@ -326,7 +329,7 @@ def test_the_marked_corners_are_drawn_as_their_own_layer(tmp_path: Path) -> None
     # like it would usually have, and how far the forecast puts it above that.
     assert [p[2:] for p in _unusual(page)] == [[2, 0.3, 1.3, "Made-up Ave & Side St"]]
     assert len(_crash(page)) == 2  # the forecast layer still draws every corner
-    assert 'id="showunusual"> Stand-out intersections' in page
+    assert '<span id="showunusualname">Stand-out intersections</span>' in page
     assert _data(page)["docs"]["unusual"] == words.UNUSUAL_DOC
     assert not any("corner" in c for c in _credits(page))  # worded as the map is (MW-01)
     assert _credits(page)[-4:] == [

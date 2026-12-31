@@ -163,7 +163,7 @@ def test_recorded_crashes_are_drawn_on_each_map_and_only_inside_the_streets(
             [[2021, "severe injury", "child (under 13)"]],
             [[2023, "killed", "age not recorded"], [2019, "complaint of pain", "adult"]],
         ]
-        assert 'id="showcrashes"> Recorded bike crashes' in text
+        assert '<span id="showcrashesname">Recorded bike crashes</span>' in text
         assert "yclist crash" not in text
 
 
