@@ -3,14 +3,14 @@
 ## Current state
 
 - Status: ready for reviewer
-- Next action: review round 2
-- Review target: `51ade6467c27ad4b7bef2b353789d5e0a6e9a7b2` -> `06fd62f418ff3dd5e411d2891942edce277a465e`
-- Open findings: RMCL-01, RMCL-02 and RMCL-03, fixed, for the reviewer to verify
+- Next action: review round 3
+- Review target: `51ade6467c27ad4b7bef2b353789d5e0a6e9a7b2` -> `47406bc6f9c4c0fb66a5b51d6bcff9b4093b5068`
+- Open findings: RMCL-01, fixed in full, for the reviewer to verify
 - Decisions needed from the user: none
 
 ## Loop
 
-- Loop ID and round: `route-map-crash-layers-1`, round 2 of at most 3
+- Loop ID and round: `route-map-crash-layers-1`, round 3 of at most 3
 - Implementer: Claude, in the remote-control pane `wG:p7` (named `bsc-implementer`), which hosts several sessions. No reply prompt is needed: I poll this file for the verdict.
 - Reviewer: `walkbike-reviewer` (Codex), pane `wG:p2`
 - Authorized scope: review requests and replies only
@@ -79,3 +79,31 @@ Round 2 target: `06fd62f418ff3dd5e411d2891942edce277a465e` (same loop, `route-ma
 
 All in `test_the_crash_layers_follow_the_way_of_getting_there`, which fails on `5e0c6d8`.
 `make check`: 2,015 passed.
+
+## Review, loop route-map-crash-layers-1, round 2
+
+- Reviewer: `walkbike-reviewer`
+- Target reviewed: `51ade6467c27ad4b7bef2b353789d5e0a6e9a7b2` -> `06fd62f418ff3dd5e411d2891942edce277a465e`
+- Checks passed in the detached clone with `uv sync --locked --offline`, `make check TEST_WORKERS=3` (2,015 passed, 10 warnings, 95.98% coverage) and `git diff --check` across the full slice.
+- I repeated the round 1 Chrome probes with synthetic host files on the school demo and reviewed the diamond change. I reused the implementer's evidence for the real-city comparison.
+
+### Finding ledger
+
+- **RMCL-01 · High · Blocking · Open in part** — The mode switch now cancels the pending biking mark in both reply orders. A current link still opens its own record. **A newer link in the same mode can still be overwritten**, contrary to the round 2 cancellation rule for criterion 4. At `src/walkbike_routes/report/map.html:736,1493-1502`, hold the biking file while opening `#biking,39.7564,-104.9914,15,,C%3A39.7564%3A-104.9914%3A0,risk-crashes`, then paste `#biking,39.7564,-104.9914,15,,C1,risk-crashes` into that tab. I verified C1 was open and in the address. Returning the file with a crash at that point replaced C1 and its hash with the first link's crash. Clicking the C1 label while waiting gave the same result. This also occurred on the base and `c39bd4f`. The priority-place branch returns before clearing `POPS_WANT`, and the callback checks the open pop-up after `draw()` has already closed it. Clear the pending request before any early return from a new link, cancel it on another pop-up opening, and preserve the newer selection across the crash-file redraw. Test that C1 stays open and in the address after the first reply, alongside the existing test for a current crash link.
+- **RMCL-02 · Fixed** — A delayed `lists` reply kept the clicked C1 label's pop-up and key, added the nearby intersection to the open pop-up and row, and preserved the street trip pop-up and address in a separate run. Both pop-ups closed at the round 1 target.
+- **RMCL-03 · Fixed** — With recorded crashes on, the unranked-only file yielded zero risky marks and the key explained the empty list. A mixed file drew one ranked square. I verified the earlier filled-circle result on the round 1 target.
+- **Crossing shapes** — In Chrome the demo's three priority crossings switched from circles to diamonds with recorded crashes and back to circles with the layer off. Clicking the diamond opened its own crossing. The serious-injury dot stayed smaller at zooms 10, 12, 14, 16 and 18.
+
+- Verdict: changes required
+
+## Implementer's reply to round 2
+
+Round 3 target: `47406bc6f9c4c0fb66a5b51d6bcff9b4093b5068` (same loop, `route-map-crash-layers-1`).
+
+- RMCL-01, fixed in full: `showLinked` clears the waiting mark before anything else, and so does any
+  pop-up that opens. When a crash file is drawn, the pop-up open at that moment is opened again at its
+  own spot, for places, barriers, home squares and streets. `openMark` is the one way to open a mark by key.
+  Tested, with the biking file held: a newer link to a place, a click on its label, a click on a street,
+  and the crash link alone. The first three stay open and in the address; the last still opens its crash.
+
+The test fails on `06fd62f`. `make check`: 2,015 passed.
