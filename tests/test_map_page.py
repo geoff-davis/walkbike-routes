@@ -4010,6 +4010,20 @@ for (const order of [[B, W], [W, B]]) { map.closePopup(); for (const w of ["biki
   go("walk"); for (const f of order) { give[f](as("2005", "Corner")); await wait(); }
   if (map._popup?.isOpen() || location.hash.includes(encodeURIComponent(same))) fail("a biking link opened a walking crash: " + order);
   if (!crashesLayer.getLayers().some(l => l.options.key === same)) fail("no mark of the same key to mistake"); }
+// In one way, whatever opens while the file is on its way stays open and in the address: a newer
+// link's place, one clicked by its label, a street.  A link followed by nothing else still opens its mark.
+go("bike"); $("showflow").checked = true; draw();
+const street = () => flowLayer.getLayers()[0];
+for (const [what, open, held] of [
+  ["a newer link", () => showLinked({at: null, run: "", place: c.tag, layers: ["risk", "crashes", "trips"], bg: ""}), c.tag],
+  ["a label", () => badgeLayer.getLayers().find(l => l.options.key === c.tag).openPopup(), c.tag],
+  ["a street", () => street().openPopup(), street().options.key],
+  ["nothing", () => {}, same]]) {
+  map.closePopup(); POPS.biking = {state: "idle", url: POPS.biking.url};
+  showLinked({at: null, run: "", place: same, layers: ["risk", "crashes", "trips"], bg: ""}); if (POPS_WANT?.key !== same) fail("not waiting before " + what);
+  open(); give[B](as("2005", "Corner")); await wait();
+  if (!map._popup.isOpen() || OPEN !== held || !location.hash.includes("," + encodeURIComponent(held) + ",")) fail(what + " did not stay open: " + OPEN + " " + location.hash); }
+go("walk");
 // Over crashes only listed risky intersections are drawn, even where none is listed.
 POPS.walking.marks = popMarks({...file, url: location.href, risky: [{at: [0, 0], rank: null, e: 1}]}); CRASH_DRAWN = ""; $("showcrashes").checked = $("showcrash").checked = true; draw();
 if (n(crashLayer) || !key().includes("None here is on the city’s list")) fail("an unlisted risky circle over crashes: " + n(crashLayer));
