@@ -950,7 +950,9 @@ destinations at once, for comparing modeled flows with street counts.
   follows the trips drawn, and changing a view's longest trip counted changes it only
   through that mode's trips. The driving view shows the combined index.
 
-## Where routes meet traffic danger
+<a id="where-routes-meet-traffic-danger"></a>
+
+## Priority places: where routes meet traffic danger
 
 The improvement screen ranks places by the time a change would save, so it
 finds barriers, often busy roads at the edge of a catchment, that few routes

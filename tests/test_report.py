@@ -640,7 +640,9 @@ def test_the_guide_exists_and_its_links_and_pictures_do_too() -> None:
     assert words.GUIDE_DOC == f"{words.REPO}/blob/main/docs/using-the-maps.md"
     page = (docs / "using-the-maps.md").read_text()
     assert page.startswith("# ") and len(re.findall(r"^# ", page, re.M)) == 1
-    assert not re.search(r"<[a-zA-Z/][^>]*>", page)  # Markdown only
+    # Markdown only, but for an anchor that keeps an older heading's links working.
+    plain = re.sub(r'^<a id="[\w-]+"></a>$', "", page, flags=re.M)
+    assert not re.search(r"<[a-zA-Z/][^>]*>", plain)
     pictures = set()
     for target in re.findall(r"\]\(([^)]+)\)", page):
         name, _, section = target.partition("#")

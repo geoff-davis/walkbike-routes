@@ -1,4 +1,4 @@
-# Where routes meet traffic danger
+# Priority places: where routes meet traffic danger
 
 The route maps find the streets and crossings that many trips would use.
 This part asks how much traffic danger each of those places has, and lists

@@ -651,7 +651,7 @@ def fix_first_blocks(
     """The priority streets and crossings of one run, by rank: all, or the first ``limit``."""
     rules = rules or ExposureRules()
     first_streets, first_crossings = _first(streets), _first(crossings)
-    blocks: list[Block] = [Heading(3, f"{mode}: where routes meet traffic danger")]
+    blocks: list[Block] = [Heading(3, f"{mode}: priority places, where routes meet traffic danger")]
     if first_streets.empty and first_crossings.empty:
         if streets.empty and crossings.empty:
             blocks.append(Para("No street or crossing on these routes has traffic danger points."))
